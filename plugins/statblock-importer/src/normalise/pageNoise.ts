@@ -6,7 +6,8 @@ import type { RepeatingLine } from '../pipeline/analysisTypes';
  * a book keeps outside its CropBox), drawn invisibly, or a line that repeats on at least 30 %
  * of the pages within 2 % of the same place (same height, and the same left edge, right edge or
  * centre, since a footer grows from its aligned edge): running heads, folios, buyer watermarks.
- * Anywhere on the page a line repeats when its text does exactly (a watermark). A line standing
+ * Anywhere on the page a line repeats when its text does exactly (a watermark), unless it is one of a stack of lines
+ * that says other things from page to page (`keptInFlow`: a card's "Treasure: None"). A line standing
  * apart in the outer bands of the page (no other text within its own height on the side towards
  * the middle of the page; a watermark under a footer does not count) also repeats when its text does apart from digits ("p. 34" and "p. 35") or when its style does
  * (a footer that names the chapter: its words change, never its style or place).
@@ -144,4 +145,36 @@ function matches(line: RepeatingLine, place: LinePlace): boolean {
 
 export function isRepeating(place: LinePlace, repeating: readonly RepeatingLine[]): boolean {
   return repeating.some((line) => near(line, place) && matches(line, place));
+}
+
+/** Lines of one text begin at one edge, a line of words also a little further in, or share their middle: in shares of their height. */
+const SAME = 0.1;
+const INDENT = 0.6;
+/** Wider than high: neither a sign alone nor print turned on its side. */
+const isLine = ({ bbox: [x0, y0, x1, y1] }: PlacedLine): boolean => x1 - x0 > y1 - y0;
+
+/** Right over or under each other, in one text. */
+function stacked(a: PlacedLine, b: PlacedLine): boolean {
+  const height = Math.max(1, Math.min(a.bbox[3] - a.bbox[1], b.bbox[3] - b.bbox[1]));
+  const apart = Math.abs(a.bbox[1] + a.bbox[3] - b.bbox[1] - b.bbox[3]) / 2;
+  const further = Math.abs(a.bbox[0] - b.bbox[0]);
+  const aligned = further <= SAME * height || (isLine(a) && isLine(b) && (further <= INDENT * height || Math.abs(a.bbox[0] + a.bbox[2] - b.bbox[0] - b.bbox[2]) / 2 <= SAME * height));
+  return aligned && apart > 0.5 * height && Math.max(a.bbox[1] - b.bbox[3], b.bbox[1] - a.bbox[3]) <= height;
+}
+
+/**
+ * Which repeating lines are text all the same: those away from the outer bands in a stack with a line that does not
+ * repeat. A stack that repeats as a whole (a menu of the chapters on every page) is none.
+ */
+export function keptInFlow(lines: readonly PlacedLine[], repeating: readonly boolean[], pageHeight: number): boolean[] {
+  const inner = lines.map(({ bbox }) => (bbox[1] + bbox[3]) / 2 > MARGIN_BAND * pageHeight && (bbox[1] + bbox[3]) / 2 < (1 - MARGIN_BAND) * pageHeight);
+  const kept = lines.map(() => false);
+  const reached = lines.flatMap((_, at) => (repeating[at] ? [] : [at]));
+  for (const from of reached) lines.forEach((line, at) => {
+    const own = lines[from];
+    if (!repeating[at] || kept[at] || !inner[at] || !own || !stacked(line, own)) return;
+    kept[at] = true;
+    reached.push(at);
+  });
+  return kept;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxesOf } from '../../src/scanJob/book/teachMerge';
+import { boxesOf } from '../../src/scanJob/book/ground';
 import { NO_TEACHING, withFix } from '../../src/teach/bookTeaching';
 import { TeachingBook } from '../../src/textReader/teach/teachingBook';
 import { teachBook } from '../../src/textReader/teach/teachBook';

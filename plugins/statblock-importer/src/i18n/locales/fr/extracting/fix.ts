@@ -4,7 +4,6 @@ export const fix = {
   'ask.read': 'Lu ici',
   'ask.unread': 'Rien lu ici',
   'ask.misfit': 'Lu tel qu\'imprimé : ne correspond à aucun champ',
-  'ask.dragHint': 'Glissez dessus, ou',
   'ask.right': 'Correct',
   'ask.empty': 'Vide',
   'ask.type': 'Saisir',

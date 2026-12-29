@@ -140,16 +140,6 @@ $page-fade-in: 180ms;
         }
       }
 
-      // A question's card over the words of the value armed for pointing lets the drag start on them. Its rows of answers
-      // take a press whole, the gaps between their buttons too: a press that misses a button by a point is no press on the page.
-      &[data-drawing='point'] .asi-teach-card {
-        pointer-events: none;
-
-        .asi-teach-card__answers,
-        .asi-value-card__type {
-          pointer-events: auto;
-        }
-      }
     }
 
     // A press on them is a press on the page itself.
@@ -174,8 +164,7 @@ $page-fade-in: 180ms;
       transition: none;
     }
 
-    // One line over the spread: it takes no room, so nothing moves when it shows. It stands over a question's card
-    // on the page (`_teach.scss`), which would cover the start of what it says.
+    // One line over the spread: it takes no room, so nothing moves when it shows.
     .asi-book-status {
       @include atlas-elevated-surface;
       position: absolute;
@@ -193,6 +182,57 @@ $page-fade-in: 180ms;
 
       &[data-alert] {
         color: var(--text-error);
+      }
+    }
+
+    // A button that does nothing now (`WhyButton`): greyed out in its place, and still pointed at for its tooltip.
+    .btn.asi-why[aria-disabled='true'] {
+      cursor: default;
+      opacity: 0.5;
+
+      @media (hover: hover) {
+        &:hover {
+          background: transparent;
+        }
+
+        &.btn--default:hover {
+          background: var(--interactive-accent);
+        }
+
+        &.btn--secondary:hover {
+          background: var(--background-primary);
+        }
+      }
+    }
+
+    // The notes an import wrote, each a way to it; many scroll in their own room.
+    .asi-saved-notes {
+      @include atlas-flex-col($spacing-xs);
+      max-height: 40vh;
+      margin: 0;
+      padding: 0;
+      overflow-y: auto;
+      list-style: none;
+      @include atlas-scrollbar;
+    }
+
+    .asi-saved-notes__row {
+      @include atlas-flex-row($spacing-s);
+      justify-content: space-between;
+    }
+
+    .asi-saved-notes__link {
+      color: var(--link-color);
+      text-decoration: none;
+
+      &:hover {
+        color: var(--link-color-hover);
+        text-decoration: underline;
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
       }
     }
 
@@ -223,6 +263,11 @@ $page-fade-in: 180ms;
     // The dialog before a book is saved: the collection with the way to a new one, then the folder.
     .asi-book-save {
       @include atlas-flex-col($spacing-l);
+    }
+
+    .asi-book-save__switch {
+      @include atlas-flex-row($spacing-s);
+      justify-content: space-between;
     }
 
     .asi-book-save__collection {

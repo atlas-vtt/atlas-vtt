@@ -18,13 +18,13 @@ export class DrawnBoxes {
     return this.underWay > 0;
   }
 
-  /** What the box reads as in a book whose notes name `bookTemplate`; `null` as soon as the job goes, whether or not the reader has stopped yet. */
-  async read(box: Crop, bookTemplate: string | null): Promise<BoxReading | null> {
+  /** What the box reads as; `null` as soon as the job goes, whether or not the reader has stopped yet. */
+  async read(box: Crop): Promise<BoxReading | null> {
     const { signal } = this.stop;
     const gone = new Promise<null>((resolve) => signal.addEventListener('abort', () => resolve(null), { once: true }));
     this.underWay++;
     try {
-      const reading = this.document.readPages(signal, 0, (pages) => this.reader.readBox(pages, box.page, box.rect, signal, bookTemplate));
+      const reading = this.document.readPages(signal, 0, (pages) => this.reader.readBox(pages, box.page, box.rect, signal));
       // A reading that fails after the job went has no one left to tell.
       reading.catch(() => undefined);
       return await Promise.race([reading, gone]);

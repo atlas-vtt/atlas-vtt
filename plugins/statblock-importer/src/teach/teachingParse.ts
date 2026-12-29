@@ -1,5 +1,7 @@
 import { isPlainRecord } from '../atlasModel/statblocks/values/fieldValueOf';
 import { isNumber, listOf, rectOf } from '../store/fileParse';
+import type { BookCorrection } from '../ownSchema/bookCorrection';
+import { bookCorrectionOf } from '../ownSchema/correctionParse';
 import type { BoxAnswer, BoxedStatblock, BoxPart } from '../textReader/teach/boxes/boxTypes';
 import type { DraggedWord, FieldFix, FixValue } from '../textReader/teach/fixes/fixTypes';
 import type { BookTeaching, KeptTeaching, UnreadFix } from './bookTeaching';
@@ -23,9 +25,9 @@ function partOf(value: unknown): BoxPart | null {
   return rect && rect[2] > rect[0] && rect[3] > rect[1] ? { page: value.page, rect } : null;
 }
 
-function statblockOf(value: unknown): BoxedStatblock | null {
+export function statblockOf(value: unknown): BoxedStatblock | null {
   const parts = isPlainRecord(value) ? listOf(value.parts, partOf) : null;
-  return parts && parts.length > 0 ? { parts } : null;
+  return isPlainRecord(value) && parts && parts.length > 0 ? { ...(typeof value.id === 'string' ? { id: value.id } : {}), parts, ...(value.exact === true ? { exact: true as const } : {}) } : null;
 }
 
 function answerOf(value: unknown): BoxAnswer | null {
@@ -65,14 +67,17 @@ export function teachingOf(value: unknown): ReadTeaching | null {
   if (!boxes || !answers || (value.fixes !== undefined && !Array.isArray(value.fixes))) return null;
   if (value.fixes === undefined) return { teaching: { version: 1, boxes, answers }, unread: [] };
   const fixes: FieldFix[] = [];
+  const corrections: BookCorrection[] = [];
   const unread: UnreadFix[] = [];
   value.fixes.forEach((raw: unknown, at) => {
     const fix = fixOf(raw);
+    const correction = fix ? null : bookCorrectionOf(raw, statblockOf);
     if (fix) fixes.push(fix);
+    else if (correction) corrections.push(correction);
     else unread.push({ at, fix: raw });
   });
   if (unread.length > 0) console.error(`[Atlas Books] ${unread.length} fixed values of this book's teaching could not be read; they are kept in its file as they are`);
-  return { teaching: { version: 1, boxes, answers, fixes }, unread };
+  return { teaching: { version: 1, boxes, answers, fixes, ...(corrections.length > 0 ? { corrections } : {}) }, unread };
 }
 
 export function parseTeaching(text: string): ReadTeaching | null {
@@ -83,10 +88,14 @@ export function parseTeaching(text: string): ReadTeaching | null {
   }
 }
 
-/** What a kept teaching's file holds: the record, with the fixes this version could not read back in their places. */
-export function teachingFile({ teaching, unread = [] }: KeptTeaching): BookTeaching | (Omit<BookTeaching, 'fixes'> & { readonly fixes: readonly unknown[] }) {
-  if (unread.length === 0) return teaching;
-  const fixes: unknown[] = [...(teaching.fixes ?? [])];
+/**
+ * What a kept teaching's file holds: the record, with the fixes this version could not read back in their places. The
+ * corrections stand among the fixes: a plugin older than they are reads them as fixes of a later version and writes them back.
+ */
+export function teachingFile({ teaching, unread = [] }: KeptTeaching): BookTeaching | (Omit<BookTeaching, 'fixes' | 'corrections'> & { readonly fixes: readonly unknown[] }) {
+  const { corrections = [], ...record } = teaching;
+  if (unread.length === 0 && corrections.length === 0) return record;
+  const fixes: unknown[] = [...(record.fixes ?? []), ...corrections];
   for (const { at, fix } of [...unread].sort((a, b) => a.at - b.at)) fixes.splice(Math.min(at, fixes.length), 0, fix);
-  return { ...teaching, fixes };
+  return { ...record, fixes };
 }

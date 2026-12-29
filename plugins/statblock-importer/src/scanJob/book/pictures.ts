@@ -1,5 +1,6 @@
 import type { Rect } from '../../geometry/rect';
 import type { PageBitmap, PictureSpec } from '../../worker/protocol';
+import type { NoteVault } from '../noteWriter';
 import type { Crop } from './bookDraft';
 
 /**
@@ -26,14 +27,21 @@ export function pictureScale(side: number): number {
   return wanted / Math.max(1, side);
 }
 
-/** `bitmap` as a PNG `width` × `height` pixels, drawn at `x`, `y`: transparent around it. */
-export async function pictureBlob(bitmap: PageBitmap, { width, height, x, y } = { width: bitmap.width, height: bitmap.height, x: 0, y: 0 }): Promise<Blob> {
+/** What `draw` draws as a PNG `width` × `height` pixels. */
+export async function pictureBlobOf(width: number, height: number, draw: (context: OffscreenCanvasRenderingContext2D) => void): Promise<Blob> {
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('No drawing surface for the picture.');
-  if (bitmap.bitmap) context.drawImage(bitmap.bitmap, x, y);
-  else if (bitmap.rgba) context.putImageData(new ImageData(new Uint8ClampedArray(bitmap.rgba), bitmap.width, bitmap.height), x, y);
+  draw(context);
   return canvas.convertToBlob({ type: 'image/png' });
+}
+
+/** `bitmap` as a PNG `width` × `height` pixels, drawn at `x`, `y`: transparent around it. */
+export function pictureBlob(bitmap: PageBitmap, { width, height, x, y } = { width: bitmap.width, height: bitmap.height, x: 0, y: 0 }): Promise<Blob> {
+  return pictureBlobOf(width, height, (context) => {
+    if (bitmap.bitmap) context.drawImage(bitmap.bitmap, x, y);
+    else if (bitmap.rgba) context.putImageData(new ImageData(new Uint8ClampedArray(bitmap.rgba), bitmap.width, bitmap.height), x, y);
+  });
 }
 
 export async function pngOf(bitmap: PageBitmap): Promise<ArrayBuffer> {
@@ -105,4 +113,11 @@ export async function libraryPicture(bytes: ArrayBuffer, extension: string): Pro
   } finally {
     image.close();
   }
+}
+
+/** A picture of the vault, by its path, as Atlas's library takes it. */
+export async function vaultPicture(vault: Pick<NoteVault, 'readBinary'>, path: string): Promise<ArrayBuffer> {
+  const bytes = await vault.readBinary(path);
+  if (!bytes) throw new Error(`The vault has no picture at ${path}.`);
+  return libraryPicture(bytes, path.slice(path.lastIndexOf('.') + 1));
 }

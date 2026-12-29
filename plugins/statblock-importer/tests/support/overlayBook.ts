@@ -12,7 +12,7 @@ import { PANEL_PREFS_KEY } from '../../src/panels/panelPrefs';
 import { BookOverlay, type OverlayImporter } from '../../src/plugin/BookOverlay';
 import { ImporterSettings } from '../../src/plugin/importerSettings';
 import { atlasWith, memoryAdapter, memoryApp } from '../scanJob/scanFixtures';
-import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
+import { atlasSource, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
 import type { App as StandInApp, Scope as StandInScope } from '../mocks/obsidian';
 import { atlasStandIn } from './atlasApi';
 import { pageWorkers, THEMES } from './toolBook';
@@ -59,7 +59,7 @@ export async function openOverlayBook({ page = 3, zen = false }: { page?: number
   const vault = memoryApp();
   const sessions = new BookSessions({
     app: vault.app, workers: await pageWorkers([], []), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlas, { app: vault.app }),
-    stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), extracts: false,
+    stampOf: () => null, unopened: () => undefined, extracts: false,
   });
   const settings = new ImporterSettings({ loadData: () => Promise.resolve({ pageTurnAnimation: false, pageTurnSound: false }), saveData: () => Promise.resolve() });
   await settings.load();

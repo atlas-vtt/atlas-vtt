@@ -3,16 +3,17 @@ import { wordInk } from '../../scan/pixels/wordInk';
 import { wordSlant } from '../../scan/pixels/wordSlant';
 import { OCR_RASTER_WIDTH } from '../../scan/scanBook';
 import type { GrayImage, OcrLine, Rect as PixelRect } from '../../scan/scanTypes';
+import { withNumbersChecked, type NumberReader } from './numberLooks';
 import type { OcrTextLine, OcrTextPage, OcrTextWord } from './ocrText';
 
 /**
  * One page recognised whole by our own recogniser: drawn at the recogniser's width, levelled as
  * the scan reader levels a box (what shows through from the back of the leaf goes), read
- * with the recogniser finding the columns itself, and each word measured in the pixels for its ink.
+ * with the recogniser finding the columns itself, each word measured in the pixels for its ink, and each number looked at again.
  */
 
 /** What reads a whole page: the plugin's recogniser pool, or one recogniser under Node. */
-export interface PageRecogniser {
+export interface PageRecogniser extends Partial<NumberReader> {
   recognisePage(image: GrayImage): Promise<OcrLine[]>;
 }
 
@@ -35,5 +36,8 @@ export async function readOcrPage(page: number, pageWidth: number, draw: PageDra
   const levelled = levels(await draw(page, OCR_RASTER_WIDTH));
   const scale = levelled.width / Math.max(1, pageWidth);
   const lines = await recogniser.recognisePage(levelled);
-  return { page, lines: pageLines(lines, levelled, scale) };
+  const read = pageLines(lines, levelled, scale);
+  const { recogniseDigits, recogniseLine } = recogniser;
+  if (!recogniseDigits || !recogniseLine) return { page, lines: read };
+  return { page, lines: await withNumbersChecked(read, levelled, scale, { recogniseDigits: (image) => recogniseDigits.call(recogniser, image), recogniseLine: (image) => recogniseLine.call(recogniser, image) }) };
 }

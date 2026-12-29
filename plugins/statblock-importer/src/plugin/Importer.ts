@@ -11,6 +11,7 @@ import type { BookSession } from '../book/BookSession';
 import type { BookSessions, ProbeAdd } from '../book/BookSessions';
 import type { BookSource } from '../book/bookSource';
 import { parseBookSubpath } from '../read/readerLinks';
+import type { BookPlace } from '../read/readerTypes';
 import { PanelLayers } from '../panels/PanelLayers';
 import { BookOverlay } from './BookOverlay';
 import { openModal } from './overAtlas';
@@ -223,12 +224,11 @@ export class Importer {
     return this.bookOverlay.show(sha256, null, from);
   }
 
-  /** Shows the book in its panel at the place a link names (`subpath`, the link's part after `#`), in Read. */
-  async openAt(sha256: string, subpath: string): Promise<void> {
+  /** Shows the book in its panel at a place, or the one a link names (its part after `#`), in Read. */
+  async openAt(sha256: string, at: string | BookPlace): Promise<void> {
     if (!this.canShowBooks()) return;
-    const place = parseBookSubpath(subpath);
     this.library.worked(sha256);
-    return this.bookOverlay.show(sha256, place);
+    return this.bookOverlay.show(sha256, typeof at === 'string' ? parseBookSubpath(at) : at);
   }
 
   /**

@@ -11,6 +11,7 @@ import type { ReaderRecord } from '../read/readerTypes';
 import { catalogueText, draftProgress, parseCatalogue, readingProgress, sameProgress, type BookEntry } from './bookEntry';
 import { BookFiles, CoverFiles, setAsideUnreadable, writeWhole, type BookAdapter, type Disk } from './bookFiles';
 import { KeyedQueue } from './keyedQueue';
+import { NoteOrigins } from './noteOrigins';
 import { RecognitionFiles } from './recognitionFiles';
 import { reconcileStore } from './reconcileStore';
 import { SearchIndexFiles } from './searchIndexFiles';
@@ -52,6 +53,8 @@ export class BookStore {
   readonly recognitions: RecognitionFiles;
   /** Per-book cached text search indexes (derived cache, rebuilt if unreadable or outdated). */
   readonly searchIndexes: SearchIndexFiles;
+  /** Where in which book the statblocks of the imported notes are printed; it stays as a book is forgotten. */
+  readonly origins: NoteOrigins;
   private readonly disk: Disk;
   private entries: ReadonlyMap<string, BookEntry> = new Map();
   private loading: Promise<boolean> | null = null;
@@ -106,6 +109,8 @@ export class BookStore {
     this.covers = new CoverFiles(disk, `${dir}/covers`);
     this.recognitions = new RecognitionFiles(disk, `${dir}/recognition`);
     this.searchIndexes = new SearchIndexFiles(disk, `${dir}/search`);
+    this.origins = new NoteOrigins(disk, dir);
+    this.drafts.onWritten((draft) => void this.origins.learn(draft));
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -165,11 +170,12 @@ export class BookStore {
     }, (before) => (before?.openedAt === null ? 'now' : 'soon'));
   }
 
-  /** Whether a deferred catalogue change or in-flight catalogue write still waits to reach disk. */
-  get hasPending(): boolean { return this.dirty || this.later !== null || this.inFlight !== null; }
+  /** Whether a deferred change or in-flight write of the catalogue or the notes' origins still waits to reach disk. */
+  get hasPending(): boolean { return this.origins.hasPending || this.dirty || this.later !== null || this.inFlight !== null; }
 
-  /** Writes any deferred catalogue change now and resolves once every in-flight catalogue write finishes. */
+  /** Writes any deferred catalogue change now and resolves once every in-flight write of it and of the notes' origins finishes. */
   async flush(): Promise<void> {
+    await this.origins.flush();
     if (this.loading) await this.loading;
     await Promise.resolve();
     if (this.dirty || this.later !== null) await this.save();
@@ -183,7 +189,7 @@ export class BookStore {
    */
   async close(written: Promise<unknown>): Promise<void> {
     await written;
-    await this.loading;
+    await Promise.all([this.loading, this.origins.close()]);
     await Promise.resolve();
     const last = this.dirty || this.later !== null ? this.save() : this.inFlight ?? Promise.resolve();
     this.closed = true;

@@ -1,6 +1,5 @@
 import { isPlainRecord } from '../atlasModel/statblocks/values/fieldValueOf';
 import { t } from '../i18n';
-import { sameChoice, systemChoiceOf, type SystemChoice } from '../extract/bookSystem';
 import { STRIP_WIDTH } from '../ui/scan/book/stripWidth';
 import { SIDE_WIDTH } from '../ui/read/sideWidth';
 import { followMove, isWithin, NO_WATCH, parseWatch, type FolderWatchData, type PassedOver } from '../library/watchedFolders';
@@ -22,8 +21,6 @@ export interface ImporterSettingsData {
   readonly pageTurnAnimation: boolean;
   /** A page turned page by page sounds as paper does. */
   readonly pageTurnSound: boolean;
-  /** The game system the last book was read for, which the next book is offered first; absent before any. */
-  readonly lastSystem?: SystemChoice;
   /** The vault folders whose PDFs are added as books. */
   readonly watch: FolderWatchData;
 }
@@ -37,9 +34,8 @@ export function parseSettings(raw: unknown): ImporterSettingsData {
   const openLinksInAtlas = isPlainRecord(raw) && typeof raw.openLinksInAtlas === 'boolean' ? raw.openLinksInAtlas : DEFAULTS.openLinksInAtlas;
   const pageTurnAnimation = isPlainRecord(raw) && typeof raw.pageTurnAnimation === 'boolean' ? raw.pageTurnAnimation : DEFAULTS.pageTurnAnimation;
   const pageTurnSound = isPlainRecord(raw) && typeof raw.pageTurnSound === 'boolean' ? raw.pageTurnSound : DEFAULTS.pageTurnSound;
-  const lastSystem = isPlainRecord(raw) ? systemChoiceOf(raw.lastSystem) : null;
   const watch = isPlainRecord(raw) ? parseWatch(raw.watch) : NO_WATCH;
-  return { stripWidth, sideWidth, openLinksInAtlas, pageTurnAnimation, pageTurnSound, ...(lastSystem ? { lastSystem } : {}), watch };
+  return { stripWidth, sideWidth, openLinksInAtlas, pageTurnAnimation, pageTurnSound, watch };
 }
 
 /**
@@ -106,11 +102,6 @@ export class ImporterSettings {
   setPageTurnSound(pageTurnSound: boolean): void {
     if (pageTurnSound === this.data.pageTurnSound) return;
     this.write({ ...this.data, pageTurnSound });
-  }
-
-  setLastSystem(lastSystem: SystemChoice): void {
-    if (sameChoice(lastSystem, this.data.lastSystem)) return;
-    this.write({ ...this.data, lastSystem });
   }
 
   /** Watches the folder for PDFs, its books going to `collectionId` (`null`: Atlas's default collection); a folder watched already takes the collection. */

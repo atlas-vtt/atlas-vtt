@@ -76,8 +76,10 @@
   }
 
   // The crosshair that points at a value in the plugin's source: drawn only while its block is under
-  // the pointer, so a card of many values is not covered in buttons.
+  // the pointer, so a card of many values is not covered in buttons. It stands beside its value without
+  // room of its own: rows that moved as it showed took the press meant for the row before.
   .atlas-sb-field-fix {
+    position: absolute;
     display: none;
     margin-inline-start: $spacing-xs;
     vertical-align: middle;
@@ -91,6 +93,16 @@
 
     @starting-style {
       opacity: 0;
+    }
+  }
+
+  .atlas-sb-pane-slot--blocks {
+    position: relative;
+
+    .atlas-sb-field-fix {
+      inset-block-start: 0;
+      // In the card's margin: over the block it would cover the table's last heading.
+      inset-inline-end: calc(-1 * var(--size-4-4));
     }
   }
 

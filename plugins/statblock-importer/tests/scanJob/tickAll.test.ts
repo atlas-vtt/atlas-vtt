@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { draftOf, includedCount, type BookDraft } from '../../src/scanJob/book/bookDraft';
+import { includedCount, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer } from '../../src/scanJob/book/draftReducer';
-import { bookPdf, fiveE } from './scanFixtures';
+import { bookPdf, fiveE, tickedDraftOf } from './scanFixtures';
 
 const CHOICE = { templateId: 'builtin:5e-2024-monster', createMode: 'with', folder: 'Deep Dwellers' } as const;
 
 function book(): BookDraft {
-  return draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [fiveE(1, 'Aboleth'), fiveE(4, 'Goblin'), fiveE(7, 'Ogre')], CHOICE);
+  return tickedDraftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [fiveE(1, 'Aboleth'), fiveE(4, 'Goblin'), fiveE(7, 'Ogre')], CHOICE);
 }
 
 describe('ticking every statblock of a book', () => {

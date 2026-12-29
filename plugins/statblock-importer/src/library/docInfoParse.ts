@@ -30,9 +30,12 @@ function coverageOf(value: unknown): TextCoverage | null {
   const sampled = indicesOf(value.sampled);
   const withText = indicesOf(value.withText);
   const scanned = value.scanned === undefined ? undefined : indicesOf(value.scanned);
+  const unlettered = value.unlettered === undefined ? undefined : indicesOf(value.unlettered);
   const kind = KINDS.find((each) => each === value.kind);
-  if (!sampled || !withText || !kind || scanned === null) return null;
-  return { sampled, withText, kind, ...(scanned ? { scanned } : {}) };
+  if (!sampled || !withText || !kind || scanned === null || unlettered === null) return null;
+  // Without a page of text it may be a book of letterless fonts, which older summaries did not tell: it is looked at anew.
+  if (kind === 'none' && !unlettered) return { sampled: [], withText, kind };
+  return { sampled, withText, kind, ...(scanned ? { scanned } : {}), ...(unlettered ? { unlettered } : {}) };
 }
 
 export function parseDocInfo(value: unknown, sha256: string): PdfDocInfo | null {

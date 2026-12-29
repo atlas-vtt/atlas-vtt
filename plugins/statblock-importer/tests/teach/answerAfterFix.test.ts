@@ -28,10 +28,10 @@ describe('the line of the last fix', () => {
     const { extraction } = makeExtraction([], 10, { draft, sha256: 'e'.repeat(64), teach });
     const teacher = extraction.teacher;
     if (!teacher) throw new Error('no teacher');
-    await teacher.box(BOXED.parts[0] ?? { page: 2, rect: [40, 60, 290, 400] });
+    extraction.frames.box(BOXED.parts[0] ?? { page: 2, rect: [40, 60, 290, 400] });
     await settled(extraction, (state) => state.teach.state.phase.kind === 'asking');
     await teacher.fix({ statblock: BOXED, key: 'hp', value: { kind: 'typed', text: '9' } });
-    expect((await settled(extraction, (state) => state.teach.result !== null)).teach.result?.fix.key).toBe('hp');
+    expect((await settled(extraction, (state) => state.teach.result !== null)).teach.result).toMatchObject({ fix: { key: 'hp' } });
     await teacher.answer('no');
     const answered = await settled(extraction, (state) => state.teach.state.phase.kind === 'settled');
     expect([answered.teach.result, answered.draft?.statblocks.length]).toEqual([null, 1]);

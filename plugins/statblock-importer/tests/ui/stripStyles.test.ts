@@ -7,9 +7,8 @@ describe('the statblock the strip shows', () => {
   });
 });
 
-describe('a statblock\'s box on a page', () => {
-  it('offers its art only while the pointer has come over it and lights it, not to a page shown under a pointer that stood still or to a hover on the strip', () => {
-    expect(declarations('.asi-importer .asi-book-box[data-hovered]:hover .asi-book-box__actions')).toEqual(expect.arrayContaining(['opacity: 1', 'pointer-events: auto']));
-    expect(declarations('.asi-importer .asi-book-box:hover .asi-book-box__actions')).toEqual([]);
+describe('a statblock\'s frame on a page', () => {
+  it('leaves the print under it readable where the statblock is not ticked, as every one found starts', () => {
+    expect(declarations('.asi-importer .asi-book-box:not([data-included])').filter((each) => each.startsWith('background') || each.startsWith('opacity'))).toEqual([]);
   });
 });

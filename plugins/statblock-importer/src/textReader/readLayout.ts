@@ -8,6 +8,7 @@ import type { BookMapping } from './model/bookMapping';
 import { applyProfile } from './profile/applyProfile';
 import { factsFromDetection, type BookFacts } from './profile/bookFacts';
 import { matchProfile, matchProfiles } from './profile/profileMatch';
+import type { BookSchema } from '../ownSchema/bookSchemaRecord';
 import type { ReadingProfile } from '../profiles/profileTypes';
 import { bookTemplate, textStatblocks } from './textStatblocks';
 import type { ReadStatblock } from '../scanJob/scanJobTypes';
@@ -31,6 +32,8 @@ export interface TemplateInput {
 export interface LayoutRead {
   readonly template: string | null;
   readonly statblocks: ReadStatblock[];
+  /** The templates made of the Book itself, which each statblock names its own of; absent for a Book read into the vault's. */
+  readonly schema?: BookSchema;
 }
 
 /** Each kind of statblock (a variant) and the template that reads most of it. */

@@ -3,6 +3,7 @@ import { isReservedKey } from '../atlasModel/statblocks/model/reservedKeys';
 import type { FieldValue } from '../atlasModel/statblocks/model/templateTypes';
 import { isEmptyValue } from '../atlasModel/statblocks/values/emptyValue';
 import { toFieldValue } from '../atlasModel/statblocks/values/fieldValueOf';
+import { asMarkdown, asPrinted } from './bookText';
 import type { StatblockFields } from './scanJobTypes';
 
 /**
@@ -20,15 +21,21 @@ export const IMAGE_KEY = 'image';
 /** A note's properties without its picture, as a save writes them: what saves compare, key by key, with what a note holds. */
 export type NoteProperties = Readonly<Record<string, FieldValue>>;
 
-/** A list without the items that say nothing, unless its places carry meaning (numbers by slot). */
+/** A list without the items that say nothing, unless its places carry meaning (numbers by slot, one of them unread). */
 function tidied(value: FieldValue): FieldValue {
-  if (!Array.isArray(value) || value.some((item) => typeof item === 'number')) return value;
+  if (!Array.isArray(value) || value.some((item) => typeof item === 'number' || item === null)) return value;
   return value.filter((item) => !isEmptyValue(item));
+}
+
+/** The name in Markdown, as Atlas's sheet draws it: as the values write it, where it is the one they have. */
+function writtenName(fields: StatblockFields, name: string): string {
+  const own = typeof fields.name === 'string' ? fields.name.trim() : '';
+  return asPrinted(own) === name ? own : asMarkdown(name);
 }
 
 /** The note's properties, in the order they are written; `image` is a vault path, as Atlas writes it. */
 export function noteProperties(fields: StatblockFields, name: string, templateId: string, image: string | null = null): Record<string, FieldValue> {
-  const properties: Record<string, FieldValue> = { [STATBLOCK_KEY]: true, [TEMPLATE_KEY]: templateId, name };
+  const properties: Record<string, FieldValue> = { [STATBLOCK_KEY]: true, [TEMPLATE_KEY]: templateId, name: writtenName(fields, name) };
   if (image) properties[IMAGE_KEY] = image;
   for (const [key, value] of Object.entries(fields)) {
     if (key === 'name' || (image && key === IMAGE_KEY) || isReservedKey(key) || isEmptyValue(value)) continue;

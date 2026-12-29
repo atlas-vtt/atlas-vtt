@@ -18,6 +18,7 @@
 @use 'parts/book-bar' as book-bar;
 @use 'parts/scan-page' as scan-page;
 @use 'parts/teach' as teach;
+@use 'parts/own-print' as own-print;
 @use 'parts/scan-strip' as scan-strip;
 @use 'parts/scan-card' as scan-card;
 @use 'parts/scan-art' as scan-art;
@@ -66,6 +67,7 @@
 @include book-bar.book-bar;
 @include scan-page.scan-page;
 @include teach.teach;
+@include own-print.own-print;
 @include scan-strip.scan-strip;
 @include scan-card.scan-card;
 @include scan-art.scan-art;

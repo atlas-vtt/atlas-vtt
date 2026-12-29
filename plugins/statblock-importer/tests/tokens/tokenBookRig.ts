@@ -13,7 +13,7 @@ import type { BookStore } from '../../src/store/bookStore';
 import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
 import type { WorkerMethod, WorkerRequest } from '../../src/worker/protocol';
 import { atlasWith, memoryAdapter, memoryApp, tokenLibrary, type LibraryStandIn, type MemoryApp } from '../scanJob/scanFixtures';
-import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
+import { atlasSource, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
 import { info, SHA } from '../support/jobFixtures';
 import { unloadAfterTest } from '../support/unloadAfterTest';
 
@@ -102,7 +102,7 @@ export async function openBook({ library, app, disk = memoryAdapter(), sha = SHA
   const books = storeOn(disk);
   const sessions = new BookSessions({
     app, workers: recordingWorkers(asked), ...TEXTS, books, atlas: atlasSource(atlasWith({ tokens: library, playerView, libraryMaps, assetManager, books: atlasBooks }), { app }),
-    stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), extracts: false,
+    stampOf: () => null, unopened: () => undefined, extracts: false,
   });
   // A mark or a draft's change waits for its save on Node's clock, which outlives the test's page.
   unloadAfterTest(sessions);

@@ -65,6 +65,7 @@ export class ImportJournal {
       exists: (path) => vault.exists(path),
       createFolder: (path) => vault.createFolder(path),
       fileNames: (folder, extension) => vault.fileNames(folder, extension),
+      folderNames: (folder) => vault.folderNames(folder),
       read: (path) => vault.read(path),
       readBinary: (path) => vault.readBinary(path),
       create: (path, value) => written(path, false, () => text(path), () => vault.create(path, value)),

@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { LucideIcon } from 'lucide-react';
+import { usePanelKeys } from '../panel/PanelContext';
 import { usePanelModal } from './panelModal';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { CloseButton, EASE_OUT_CONTROL_POINTS, handledByAnotherControl, PANEL_ENTER_MS, PANEL_EXIT_MS } from './primitives';
@@ -28,7 +29,8 @@ interface DialogProps {
  * A dialog inside the import tab: the elevated surface with Atlas's panel corner and close header,
  * over a dimmed tab, modal to the document only while its panel is (`usePanelModal`). It opens and closes as Atlas's
  * dialogs do (fade, rise and grow; reduced motion: a fade), takes focus while open and gives it back, and closes on an
- * Escape no control inside used, also one pressed in its panel or on the page before the focus is in it.
+ * Escape no control inside used, also one pressed in its panel or on the page before the focus is in it. Obsidian gives
+ * Escape to the book's keys before the page hears it: there the dialog comes first too, before the tool under it.
  */
 export function Dialog({ open, title, icon: Icon, onClose, closeLabel, closeOnBackdrop = false, returnFocus, className, children, footer }: DialogProps): React.JSX.Element {
   const titleId = useId();
@@ -39,6 +41,13 @@ export function Dialog({ open, title, icon: Icon, onClose, closeLabel, closeOnBa
   closeRef.current = onClose;
   const returnFocusRef = useRef(returnFocus);
   returnFocusRef.current = returnFocus;
+
+  const keys = usePanelKeys();
+  useEffect(() => (open && keys ? keys.useEscape(() => {
+    if (!closeRef.current) return false;
+    closeRef.current();
+    return true;
+  }) : undefined), [open, keys]);
 
   useEffect(() => {
     if (!open) return undefined;

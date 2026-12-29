@@ -9,7 +9,9 @@ import { summarisePage, type PageSummary } from '../pipeline/summarise';
 import { factsFromStyles } from './profile/bookFacts';
 import { glyphRulesOf } from '../profiles/profileGlyphs';
 import { matchProfiles } from './profile/profileMatch';
+import type { OwnReading } from '../ownSchema/bookSchemaRecord';
 import type { ReadingProfile } from '../profiles/profileTypes';
+import type { Rect } from '../geometry/rect';
 import type { PageContent } from '../source/pdfTypes';
 import type { LayoutRead, TemplateInput } from './readLayout';
 import { unpackOcrText, type OcrTextJson } from './ocr/ocrText';
@@ -38,6 +40,8 @@ export interface TextBookRequest {
   readonly skip: readonly number[];
   /** The pages our recogniser read, whose text stands in for the PDF's own (`textSource`). */
   readonly ocr?: OcrTextJson | null;
+  /** Reads a Book none of the profiles knows by what it prints, whatever the templates. */
+  readonly own?: OwnReading | null;
 }
 
 /** A Book's pages laid out into one stream of lines, and the records detection finds in them. */
@@ -48,6 +52,8 @@ export interface LaidOutBook {
   readonly skipped: readonly number[];
   /** Where the letters of a page stand, read anew from the page as it was laid out; `null` for a page passed over. */
   readonly glyphs: (page: number) => PageGlyphs | null;
+  /** The small shapes and pictures a page draws, as signs among its words may be; read anew from the page. */
+  readonly drawn?: (page: number) => readonly Rect[];
 }
 
 export interface TextBookReading {
@@ -67,6 +73,14 @@ function rulesFor(summaries: readonly (PageSummary | null)[], profiles: readonly
 /** The raw spans of `page` (by index) the book's lines were read from. */
 export function rawSpansRead(lines: readonly BookLine[], page: number): Set<number> {
   return new Set(lines.flatMap((line) => (line.page === page ? line.spans.flatMap((span) => span.raw.map(spanIndex)) : [])));
+}
+
+/** Longer than this (pt) nothing drawn is a sign among words, and shorter it is a dot of an ornament. */
+const SIGN = [2, 40] as const;
+
+function drawnShapes({ images, vectors }: PageContent): Rect[] {
+  const shapes = [...images, ...vectors.filter((shape) => !shape.rectangle)].map(({ bbox }) => bbox);
+  return shapes.filter(([x0, y0, x1, y1]) => Math.min(x1 - x0, y1 - y0) >= SIGN[0] && Math.max(x1 - x0, y1 - y0) <= SIGN[1]);
 }
 
 /** `step` hears where the laying out is before each step; it goes on once it resolves. */
@@ -98,6 +112,13 @@ export async function layOutTextBook(bookPages: TextPages, request: Pick<TextBoo
     if (skipped.includes(page)) return null;
     return pages.read(page, (content) => pageGlyphs(content, context, rawSpansRead(lines, page)));
   };
-  return { lines, detection: detectRecords(lines), skipped, glyphs };
+  // Asked for number by number, and again with every word the user says of the book.
+  const shapes = new Map<number, readonly Rect[]>();
+  const drawn = (page: number): readonly Rect[] => {
+    const own = shapes.get(page) ?? (skipped.includes(page) ? [] : pages.read(page, drawnShapes) ?? []);
+    shapes.set(page, own);
+    return own;
+  };
+  return { lines, detection: detectRecords(lines), skipped, glyphs, drawn };
 }
 

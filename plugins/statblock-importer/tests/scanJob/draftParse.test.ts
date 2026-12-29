@@ -50,18 +50,22 @@ describe('a draft read back', () => {
     }
   });
 
-  it('reads back a token chosen from Atlas\'s library as art, and the record that keeps it the user\'s', () => {
-    const chosen = { of: { kind: 'art', id: 'statblock-3' }, tokenId: 'old1', imagePath: 'atlas-vtt/assets/Goblin.png', made: { art: 'library|old1', name: 'Goblin', statblockPath: 'Bestiary/Goblin.md' }, chosen: true } as const;
-    const written = ([
-      { type: 'setArt', id: 'statblock-3', art: { kind: 'library', tokenId: 'old1', imagePath: 'atlas-vtt/assets/Goblin.png', linksNote: false } },
-      { type: 'recordSaved', saved: draft().saved, library: [...draft().library, chosen] },
-    ] satisfies DraftAction[]).reduce(draftReducer, draft());
-    expect(parseDraft(JSON.stringify(draftFile(written)), 'f00d')).toEqual(written);
-    const broken = JSON.parse(JSON.stringify(draftFile(written))) as { statblocks: Record<string, unknown>[] };
-    for (const art of [{ kind: 'library', tokenId: 'old1', imagePath: 'a.png' }, { kind: 'library', tokenId: '', imagePath: 'a.png', linksNote: true }, { kind: 'library', tokenId: 'old1', linksNote: true }]) {
-      if (broken.statblocks[1]) broken.statblocks[1].art = art;
-      expect(parseDraft(JSON.stringify(broken), 'f00d'), JSON.stringify(art)).toBeNull();
-    }
+  it('reads a token taken over from Atlas\'s library before as its picture alone, and forgets that token, which is the user\'s', () => {
+    const file = JSON.parse(JSON.stringify(draftFile(draft()))) as { statblocks: Record<string, unknown>[]; library: unknown[] };
+    const own = [...file.library];
+    Object.assign(file.statblocks[1] ?? {}, { art: { kind: 'library', tokenId: 'old1', imagePath: 'atlas-vtt/assets/Goblin.png', linksNote: false } });
+    file.library.push({ of: { kind: 'art', id: 'statblock-3' }, tokenId: 'old1', imagePath: 'atlas-vtt/assets/Goblin.png', made: { art: 'library|old1', name: 'Goblin', statblockPath: 'Bestiary/Goblin.md' }, chosen: true });
+    const read = parseDraft(JSON.stringify(file), 'f00d');
+    expect([read?.statblocks[1]?.art, read?.library]).toEqual([{ kind: 'vault', path: 'atlas-vtt/assets/Goblin.png' }, own]);
+    Object.assign(file.statblocks[1] ?? {}, { art: { kind: 'library', tokenId: 'old1' } });
+    expect(parseDraft(JSON.stringify(file), 'f00d')).toBeNull();
+  });
+
+  it('reads back the statblock a token was drawn for, and that statblocks without art get no token', () => {
+    const written = draftReducer(draftReducer(draft(), { type: 'addToken', name: 'Goblin', crop: { page: 1, rect: [0, 0, 9, 9] }, statblock: 'statblock-3' }), { type: 'chooseInitials', on: false });
+    const read = parseDraft(JSON.stringify(draftFile(written)), 'f00d');
+    expect([read?.tokens.at(-1)?.statblock, read?.initials]).toEqual(['statblock-3', false]);
+    expect(read).toEqual(written);
   });
 
   it('reads back that the vault took a statblock\'s art away, which keeps its token, and drops the mark beside art', () => {

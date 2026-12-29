@@ -13,11 +13,17 @@ export interface TemplateChoice {
 export interface BoxMenu {
   /** The statblock's doubts, in plain words. */
   readonly doubts: readonly string[];
-  /** The book's template first, then every other template of the library. */
-  readonly templates: readonly TemplateChoice[];
+  /** The book's template first, then every other template of the library; `null` for a book whose templates are its own. */
+  readonly templates: readonly TemplateChoice[] | null;
   /** The template its note names now; `null`: the book's. */
   readonly templateId: string | null;
   readonly chooseTemplate: (id: string | null) => void;
+  /** Arms the page for the box of a further part of it; `null` where the book takes none yet. */
+  readonly addPart: (() => void) | null;
+  /** Takes the part the menu was opened on out of its frame; `null` on its first part, which carries its name. */
+  readonly removePart: (() => void) | null;
+  /** Takes the statblock out of the book's list for good. */
+  readonly remove: () => void;
   /** Arms the page for a square drawn as its art. */
   readonly pickArt: () => void;
   /** `null` while it has no art. */
@@ -57,7 +63,7 @@ function placeOf(event: React.MouseEvent<HTMLElement>): MenuPlace {
 function showTemplates(menu: BoxMenu, place: MenuPlace): void {
   const list = new Menu();
   list.addItem((item) => item.setTitle(t('book.template.label')).setIsLabel(true));
-  for (const choice of menu.templates) {
+  for (const choice of menu.templates ?? []) {
     list.addItem((item) => item.setTitle(choice.name).setChecked(choice.id === menu.templateId).onClick(() => {
       if (choice.id !== menu.templateId) menu.chooseTemplate(choice.id);
     }));
@@ -67,8 +73,8 @@ function showTemplates(menu: BoxMenu, place: MenuPlace): void {
 
 /**
  * A statblock box's right-click menu, as the strip shows nothing but the statblock: its doubts, its
- * template (a second menu, where the first stood), Pick art and Remove art, and the way back to its
- * values as read.
+ * template (a second menu, where the first stood), Pick art and Remove art, the way back to its
+ * values as read, and what changes its frame: a part added or taken out, or the statblock removed.
  */
 export function openBoxMenu(event: React.MouseEvent<HTMLElement>, menu: BoxMenu): void {
   event.preventDefault();
@@ -77,11 +83,16 @@ export function openBoxMenu(event: React.MouseEvent<HTMLElement>, menu: BoxMenu)
   for (const doubt of menu.doubts) shown.addItem((item) => item.setTitle(doubt).setIcon('triangle-alert').setIsLabel(true));
   if (menu.doubts.length > 0) shown.addSeparator();
   // Opened once the first menu has closed, so the click that chose it closes nothing of the second.
-  shown.addItem((item) => item.setTitle(t('book.menu.template')).setIcon('layout-template').onClick(() => window.setTimeout(() => showTemplates(menu, place), 0)));
+  if (menu.templates) shown.addItem((item) => item.setTitle(t('book.menu.template')).setIcon('layout-template').onClick(() => window.setTimeout(() => showTemplates(menu, place), 0)));
   const { reset, removeArt } = menu;
   if (reset) shown.addItem((item) => item.setTitle(t('book.changes.reset')).setIcon('rotate-ccw').onClick(reset));
   shown.addSeparator();
   shown.addItem((item) => item.setTitle(t('book.pickArt')).setIcon('crop').onClick(menu.pickArt));
+  const { addPart, removePart, remove } = menu;
   if (removeArt) shown.addItem((item) => item.setTitle(t('book.removeArt')).setIcon('trash-2').onClick(removeArt));
+  shown.addSeparator();
+  shown.addItem((item) => item.setTitle(t('book.box.addPart')).setIcon('plus').setDisabled(addPart === null).onClick(() => addPart?.()));
+  if (removePart) shown.addItem((item) => item.setTitle(t('book.box.removePart')).setIcon('minus').onClick(removePart));
+  shown.addItem((item) => item.setTitle(t('book.box.remove')).setIcon('trash-2').onClick(remove));
   shown.showAtPosition(place.position, place.doc);
 }

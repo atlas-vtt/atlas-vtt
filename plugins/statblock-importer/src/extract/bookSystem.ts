@@ -7,7 +7,7 @@ import type { BookStore } from '../store/bookStore';
 import type { CreateMode } from './extractionState';
 
 /**
- * The game system a Book is read for, which the user chooses before it is read: one of Atlas's systems, each kind of
+ * The game system a Book is read for, where the user chose one after it was read: one of Atlas's systems, each kind of
  * statblock read into the template of one of its kinds; one template every statblock is read into (the user's own, or
  * any where Atlas names no systems); or another system, whose kinds are each read into the template that reads most of
  * them and whose Import makes a template named after the Book.
@@ -34,19 +34,6 @@ export function systemChoiceOf(value: unknown): SystemChoice | null {
   if (value.kind === 'system') return isId(value.systemId) ? { kind: 'system', systemId: value.systemId } : null;
   if (value.kind === 'template') return isId(value.templateId) ? { kind: 'template', templateId: value.templateId } : null;
   return value.kind === 'another' ? ANOTHER_SYSTEM : null;
-}
-
-/** What a Book may be read for now: Atlas's systems (`null` from an Atlas that names none) and the templates. */
-export interface SystemOffer {
-  readonly systems: readonly GameSystem[] | null;
-  readonly templates: readonly { readonly id: string }[];
-}
-
-/** Whether `offer` holds `choice`: a system Atlas names, a template there is, or another system, always there. */
-export function offers(offer: SystemOffer, choice: SystemChoice): boolean {
-  if (choice.kind === 'system') return offer.systems?.some((system) => system.id === choice.systemId) ?? false;
-  if (choice.kind === 'template') return offer.templates.some((template) => template.id === choice.templateId);
-  return true;
 }
 
 /** What a Book's templates are worked out from besides its choice. */
@@ -95,54 +82,14 @@ export function openingMode(templateId: string | null): CreateMode {
   return templateId === null ? 'new' : 'extended';
 }
 
-/** Atlas's collections as the default choice looks at them. */
-export interface CollectionsNow {
-  readonly collections: () => readonly CollectionSummary[];
-  readonly defaultCollection: () => string | null;
-}
-
-/** The game system of Atlas's default collection, where an Import puts a Book's tokens unless the user chooses another; `null` for none. */
-export function collectionSystem(library: CollectionsNow | null): string | null {
-  if (!library) return null;
-  try {
-    const id = library.defaultCollection();
-    return library.collections().find((collection) => collection.id === id)?.systemId ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/** What a Book's choice is kept by: the Book's entry, and the choice the next Book is offered first. */
+/** What a Book's choice is kept by: the Book's entry. */
 export interface SystemMemory {
   /** The Book's own choice; `undefined` where it has none. */
   readonly chosen: () => SystemChoice | undefined;
-  /**
-   * The choice offered first, among what `offer` holds: the Book's own, else the system of Atlas's default collection,
-   * else the one the last Book was read for; `undefined` where none of them is offered.
-   */
-  readonly offered: (offer: SystemOffer, library: CollectionsNow | null) => SystemChoice | undefined;
   readonly choose: (choice: SystemChoice) => void;
 }
 
-/** The last Book's choice, as the importer's settings keep it. */
-export interface LastSystem {
-  readonly get: () => SystemChoice | undefined;
-  readonly set: (choice: SystemChoice) => void;
-}
-
-/** The Book's choice as its entry keeps it, offered from the default collection's system or the last Book's where it has none. */
-export function storedSystem(books: Pick<BookStore, 'entry' | 'choose'>, pdf: DraftPdf, last: LastSystem): SystemMemory {
-  const chosen = (): SystemChoice | undefined => books.entry(pdf.sha256)?.system;
-  return {
-    chosen,
-    offered: (offer, library) => {
-      const ofCollection = collectionSystem(library);
-      const candidates = [chosen(), ofCollection === null ? undefined : { kind: 'system', systemId: ofCollection } as const, last.get()];
-      return candidates.find((choice): choice is SystemChoice => choice !== undefined && offers(offer, choice));
-    },
-    choose: (choice) => {
-      void books.choose(pdf, choice);
-      last.set(choice);
-    },
-  };
+/** The Book's choice as its entry keeps it. */
+export function storedSystem(books: Pick<BookStore, 'entry' | 'choose'>, pdf: DraftPdf): SystemMemory {
+  return { chosen: () => books.entry(pdf.sha256)?.system, choose: (choice) => void books.choose(pdf, choice) };
 }

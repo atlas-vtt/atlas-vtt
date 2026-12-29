@@ -20,7 +20,8 @@ export function followEmptyReadings(sessions: Pick<BookSessions, 'subscribe' | '
       let before = job.getStatus().stage;
       followed.set(job, job.subscribe(() => {
         const { stage } = job.getStatus();
-        if (stage?.kind === 'read' && stage.found === 0 && before?.kind === 'reading') tell(job.fileName);
+        // A book read by its own print opens for the user to box its statblocks: that is no end to tell of.
+        if (stage?.kind === 'read' && stage.found === 0 && before?.kind === 'reading' && !job.extraction?.store.getState().schema) tell(job.fileName);
         before = stage;
       }));
     }

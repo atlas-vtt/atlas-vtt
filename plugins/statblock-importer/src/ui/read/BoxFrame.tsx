@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
-import type { Rect } from '../../geometry/rect';
-import { CORNERS, editBox, sameRect, type BoxGrip, type BoxShape } from '../../read/boxEdit';
+import { sameRect, type Rect } from '../../geometry/rect';
+import { CORNERS, editBox, type BoxGrip, type BoxShape } from '../../read/boxEdit';
 import { pointIn, type PagePoint } from '../../read/spreads';
 import { placed, type PageSize } from './placed';
 

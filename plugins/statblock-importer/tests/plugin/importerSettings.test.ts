@@ -53,23 +53,6 @@ describe('the importer\'s settings', () => {
     expect(saved).toEqual([{ ...BASE, openLinksInAtlas: false }]);
   });
 
-  it('keep the game system the last book was read for, another system too, and none where the data file holds none', async () => {
-    for (const raw of [null, {}, { lastSystem: 7 }, { lastSystem: 'builtin:cairn-creature' }, { lastSystem: { kind: 'system', systemId: '' } }]) expect(parseSettings(raw)).not.toHaveProperty('lastSystem');
-    const system = { kind: 'system', systemId: 'builtin:lantern' } as const;
-    expect([parseSettings({ lastSystem: system }).lastSystem, parseSettings({ lastSystem: { kind: 'another' } }).lastSystem]).toEqual([system, { kind: 'another' }]);
-    const saved: unknown[] = [];
-    const settings = new ImporterSettings({ loadData: () => Promise.resolve({}), saveData: async (data) => void saved.push(data) });
-    await settings.load();
-    settings.setLastSystem(system);
-    settings.setLastSystem({ ...system });
-    settings.setLastSystem({ kind: 'template', templateId: 'builtin:cairn-creature' });
-    await saves();
-    expect(saved).toEqual([
-      { ...BASE, lastSystem: system },
-      { ...BASE, lastSystem: { kind: 'template', templateId: 'builtin:cairn-creature' } },
-    ]);
-  });
-
   it('turn pages with the leaf and the sound unless the data file switches either off, and keep each choice', async () => {
     for (const raw of [null, {}, { pageTurnAnimation: 'off', pageTurnSound: 0 }]) expect(parseSettings(raw)).toMatchObject({ pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH });
     expect(parseSettings({ pageTurnAnimation: false, pageTurnSound: false, watch: NO_WATCH })).toMatchObject({ pageTurnAnimation: false, pageTurnSound: false, watch: NO_WATCH });

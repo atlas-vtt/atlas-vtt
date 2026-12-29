@@ -1,27 +1,34 @@
-import type { FieldValue } from '../../atlasModel/statblocks/model/templateTypes';
+import type { FieldValue, StatblockTemplate } from '../../atlasModel/statblocks/model/templateTypes';
 import type { CreateMode } from '../../extract/extractionState';
-import type { Rect } from '../../geometry/rect';
+import { sameRect, type Rect } from '../../geometry/rect';
 import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
 import type { BoxReading } from '../reading/statblockReader';
 import { folderPath } from '../noteNames';
 import { plainDoubt } from '../doubtKind';
 import { seenPdf, type DraftPdf } from '../../book/pdfRecord';
-import { withArt, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type PendingToken, type SavedRecord, type SaveScope } from './bookDraft';
+import { withArt, withoutGoneArt, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type PendingToken, type SavedRecord, type SaveScope } from './bookDraft';
 import { withoutPending, withPending, withPendingBatch } from './pendingTokens';
 import type { Matches } from './existingMatches';
-import { sameValue } from './fieldChanges';
+import { sameValue, withoutKeys } from './fieldChanges';
 import { linkExisting } from './linkExisting';
 import { savedContent } from './saveState';
 import { adoptNotes, movePaths, type VaultNote } from './vaultChanges';
-import { bookIndex, freeId } from './draftOrder';
-import { mergeTeaching, type Pin } from './teachMerge';
+import { freeId } from './draftOrder';
+import type { Place } from './ground';
+import { withBoxed, withoutStatblock, withWork, workedOn, type DraftWork } from './ownWork';
+import type { BookCorrection } from '../../ownSchema/bookCorrection';
+import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
+import { withTypedNumbers } from '../../ownSchema/tokenFields';
+import { tokenLabels } from '../../ownSchema/tokenLabels';
+import { mergeOwn, mergeTeaching, type Pin } from './teachMerge';
 
 /** Every change to a draft, as one action each; `draftReducer` applies them. */
 export type DraftAction =
   | { readonly type: 'toggle'; readonly id: string }
   /** Every statblock of the book ticked, or every one unticked. */
   | { readonly type: 'tickAll'; readonly included: boolean }
-  | { readonly type: 'setField'; readonly id: string; readonly key: string; readonly value: FieldValue }
+  /** `undefined`: the value is cleared. */
+  | { readonly type: 'setField'; readonly id: string; readonly key: string; readonly value: FieldValue | undefined }
   /** Back to the value as read; a key the reader did not fill goes. */
   | { readonly type: 'resetField'; readonly id: string; readonly key: string }
   /** Every value, as Atlas's sheet hands them back after an edit: a key it no longer holds was cleared there and goes. */
@@ -37,14 +44,26 @@ export type DraftAction =
   | { readonly type: 'chooseSystem'; readonly templateId: string | null; readonly createMode: CreateMode }
   /** Whether the chosen template takes a field for every key it lacks. */
   | { readonly type: 'chooseMode'; readonly createMode: Exclude<CreateMode, 'new'> }
-  /** A statblock the reading missed, read from the box the user drew. */
-  | { readonly type: 'addStatblock'; readonly page: number; readonly rect: Rect; readonly reading: BoxReading }
+  /** The user worked on the statblock where no value of the draft tells it (a fix taught): it is ticked, but where they took its tick away. */
+  | { readonly type: 'workedOn'; readonly id: string }
+  /** What is read of the statblock next counts, though the user worked on it as it was. */
+  | { readonly type: 'readAnew'; readonly id: string }
+  /** The user framed statblock `id` as `frame`, one there already or a new one (`newId`), as `withBoxed` says. `drawn`: by a box, which what is read next fits to its statblock. `alone`: its box is read by itself next, and until it is nothing was. */
+  | { readonly type: 'box'; readonly id: string; readonly frame: Place; readonly drawn?: boolean; readonly alone?: boolean }
+  /** The user removed the statblock: no reading brings it back. */
+  | { readonly type: 'removeStatblock'; readonly id: string }
+  /** What the user did as it stood before what they take back, or after it (`BookHistory`); `again`: the book is read again for it next; `sheets`: the templates it was done on. */
+  | { readonly type: 'restore'; readonly work: DraftWork; readonly again: boolean; readonly sheets?: readonly StatblockTemplate[] }
+  /** The draft as it was before a reading was asked for that failed. */
+  | { readonly type: 'putBack'; readonly draft: BookDraft }
   /**
    * The book read again through what the user taught: its statblocks in place of the draft's, the user's work kept, and
-   * with `adopt` the templates of the game system it was set to (`mergeTeaching`); `template`: the one the reading took for the book.
+   * with `adopt` the templates of the game system it was set to (`mergeTeaching`); `template`: the one the reading took for the book;
+   * `schema`: the templates it made of the book instead, read through what was said of its words (`corrections`).
    */
-  | { readonly type: 'teach'; readonly statblocks: readonly ReadStatblock[]; readonly template: string | null; readonly adopt?: boolean; readonly pins?: readonly Pin[] }
-  | { readonly type: 'addToken'; readonly name: string; readonly crop: Crop }
+  | { readonly type: 'teach'; readonly statblocks: readonly ReadStatblock[]; readonly template: string | null; readonly adopt?: boolean; readonly pins?: readonly Pin[]; readonly schema?: BookSchema; readonly corrections?: readonly BookCorrection[] }
+  /** `statblock`: the one, by id, whose name it was given. */
+  | { readonly type: 'addToken'; readonly name: string; readonly crop: Crop; readonly statblock?: string }
   | { readonly type: 'renameToken'; readonly id: string; readonly name: string }
   /** The token's square moved or resized on its page. */
   | { readonly type: 'moveToken'; readonly id: string; readonly rect: Rect }
@@ -52,6 +71,8 @@ export type DraftAction =
   | { readonly type: 'setFolder'; readonly folder: string }
   | { readonly type: 'chooseCollection'; readonly collectionId: string | null }
   | { readonly type: 'chooseScope'; readonly scope: SaveScope }
+  /** Whether a statblock without art gets a token of its initials. */
+  | { readonly type: 'chooseInitials'; readonly on: boolean }
   /** What a save has written and put into Atlas's library so far. */
   | ({ readonly type: 'recordSaved' } & SavedRecord)
   /** A save is about to ask Atlas for `token` (or `tokens`) in `collectionId`, whose token ids were `known` before (`pendingTokens`). */
@@ -62,6 +83,8 @@ export type DraftAction =
   | { readonly type: 'savedAll'; readonly from: BookDraft }
   /** An Import was taken back: the draft records again what it recorded before it, and counts as saved as it did then. */
   | ({ readonly type: 'recordUndone'; readonly savedContent: string | null } & SavedRecord)
+  /** An Undo took back pictures an Import had made, its tokens' too: no statblock has them for its art any more. */
+  | { readonly type: 'artGone'; readonly pictures: readonly string[] }
   /** The PDF as it was just opened: its name and where in the vault it lies may have changed. */
   | { readonly type: 'seen'; readonly pdf: DraftPdf }
   /** The notes saves wrote, as the vault holds them now: what the user changed there is taken in. */
@@ -72,7 +95,7 @@ export type DraftAction =
   | { readonly type: 'link'; readonly matches: Matches; readonly unnamed: string };
 
 /** Actions that are no edit made in the book (what saves record, what the vault says): what the last undo did is still said after them. */
-export const QUIET_ACTIONS: ReadonlySet<DraftAction['type']> = new Set(['recordSaved', 'tokenPending', 'clearPending', 'savedAll', 'recordUndone', 'seen', 'adopt', 'moved']);
+export const QUIET_ACTIONS: ReadonlySet<DraftAction['type']> = new Set(['recordSaved', 'tokenPending', 'clearPending', 'savedAll', 'recordUndone', 'artGone', 'seen', 'adopt', 'moved']);
 
 function withStatblock(draft: BookDraft, id: string, change: (statblock: DraftStatblock) => DraftStatblock): BookDraft {
   let changed = false;
@@ -85,21 +108,24 @@ function withStatblock(draft: BookDraft, id: string, change: (statblock: DraftSt
   return changed ? { ...draft, statblocks } : draft;
 }
 
-function added(draft: BookDraft, page: number, rect: Rect, reading: BoxReading): BookDraft {
-  const statblock: DraftStatblock = {
-    id: freeId('added-', draft.statblocks.map((each) => each.id), 1),
-    page,
-    rect,
-    read: reading.fields,
-    fields: reading.fields,
-    doubts: [plainDoubt('added-by-hand'), ...reading.doubts],
-    ...(reading.regions ? { regions: reading.regions } : {}),
-    included: true,
-    art: null,
-    templateId: null,
-  };
-  const at = bookIndex(draft.statblocks, page, rect);
-  return { ...draft, statblocks: [...draft.statblocks.slice(0, at), statblock, ...draft.statblocks.slice(at)] };
+/** What a box read by itself holds, as a reading of statblock `id`. */
+export function boxStatblock(id: string, { page, rect }: Crop, reading: BoxReading): ReadStatblock {
+  return { id, of: id, page, rect, fields: reading.fields, doubts: [plainDoubt('added-by-hand'), ...reading.doubts], ...(reading.regions ? { regions: reading.regions } : {}) };
+}
+
+/** Ticks the statblock or takes its tick away, which then stays away until the user ticks it. */
+function toggled({ unticked: _away, ticked: _own, ...statblock }: DraftStatblock): DraftStatblock {
+  return statblock.included ? { ...statblock, included: false, unticked: true } : { ...statblock, included: true, ticked: true };
+}
+
+/** Every statblock ticked or none: a tick taken from all is one nobody chose, not one taken away. */
+function allTicked(draft: BookDraft, included: boolean): BookDraft {
+  if (draft.statblocks.every((statblock) => statblock.included === included)) return draft;
+  return { ...draft, statblocks: draft.statblocks.map((statblock) => {
+    if (statblock.included === included) return statblock;
+    const { unticked: _away, ticked: _own, ...rest } = statblock;
+    return { ...rest, included };
+  }) };
 }
 
 /** A new token's id: none a token has, nor one a save still keeps a picture or library token under, which would be taken for the new token's. */
@@ -108,34 +134,39 @@ function newTokenId(draft: BookDraft): string {
   return freeId('t', [...draft.tokens.map((token) => token.id), ...recorded]);
 }
 
-function sameRect(a: Rect, b: Rect): boolean {
-  return a.every((value, index) => value === b[index]);
-}
-
 function movedToken(draft: BookDraft, id: string, rect: Rect): BookDraft {
   const token = draft.tokens.find((each) => each.id === id);
   if (!token || sameRect(token.crop.rect, rect)) return draft;
   return { ...draft, tokens: draft.tokens.map((each) => (each === token ? { ...token, crop: { page: token.crop.page, rect } } : each)) };
 }
 
-function withoutKey(fields: DraftStatblock['fields'], key: string): DraftStatblock['fields'] {
-  return Object.fromEntries(Object.entries(fields).filter(([own]) => own !== key));
+/** The draft with a line in its templates for every number typed for a token, which its statblocks and their notes hold though the Book prints none. */
+function showingNumbers(draft: BookDraft): BookDraft {
+  const { schema, statblocks } = draft;
+  const templates = schema?.templates.map((template) => withTypedNumbers(template, statblocks.flatMap((statblock) => (statblock.templateId === template.id ? [statblock.fields] : [])), tokenLabels()));
+  return !schema || !templates || templates.every((template, at) => template === schema.templates[at]) ? draft : { ...draft, schema: { ...schema, templates } };
 }
 
-/** The draft after `action`; the same object where nothing changed. Pure. */
-export function draftReducer(draft: BookDraft, action: DraftAction): BookDraft {
+/** The draft after `action`; the same object where nothing changed. */
+export const draftReducer = (draft: BookDraft, action: DraftAction): BookDraft => showingNumbers(reduced(draft, action));
+
+function reduced(draft: BookDraft, action: DraftAction): BookDraft {
   switch (action.type) {
     case 'toggle':
-      return withStatblock(draft, action.id, (statblock) => ({ ...statblock, included: !statblock.included }));
+      return withStatblock(draft, action.id, toggled);
     case 'tickAll':
-      return draft.statblocks.every((statblock) => statblock.included === action.included) ? draft : { ...draft, statblocks: draft.statblocks.map((statblock) => (statblock.included === action.included ? statblock : { ...statblock, included: action.included })) };
+      return allTicked(draft, action.included);
     case 'setField':
-      return withStatblock(draft, action.id, (statblock) => (statblock.fields[action.key] === action.value ? statblock : { ...statblock, fields: { ...statblock.fields, [action.key]: action.value } }));
+      return withStatblock(draft, action.id, (statblock) => {
+        const { key, value } = action;
+        if (statblock.fields[key] === value) return statblock;
+        return workedOn({ ...statblock, fields: value === undefined ? withoutKeys(statblock.fields, [key]) : { ...statblock.fields, [key]: value } });
+      });
     case 'setFields':
       return withStatblock(draft, action.id, (statblock) => {
         const keys = new Set([...Object.keys(statblock.fields), ...Object.keys(action.values)]);
         const same = [...keys].every((key) => sameValue(action.values[key], statblock.fields[key]));
-        return same ? statblock : { ...statblock, fields: action.values };
+        return same ? statblock : workedOn({ ...statblock, fields: action.values });
       });
     case 'resetFields':
       return withStatblock(draft, action.id, (statblock) => (statblock.fields === statblock.read ? statblock : { ...statblock, fields: statblock.read }));
@@ -148,10 +179,13 @@ export function draftReducer(draft: BookDraft, action: DraftAction): BookDraft {
     case 'resetField':
       return withStatblock(draft, action.id, (statblock) => {
         const read = statblock.read[action.key];
-        return { ...statblock, fields: read === undefined ? withoutKey(statblock.fields, action.key) : { ...statblock.fields, [action.key]: read } };
+        return { ...statblock, fields: read === undefined ? withoutKeys(statblock.fields, [action.key]) : { ...statblock.fields, [action.key]: read } };
       });
     case 'setArt':
-      return withStatblock(draft, action.id, (statblock) => withArt(statblock, action.art));
+      return withStatblock(draft, action.id, (statblock) => {
+        if (JSON.stringify(statblock.art) === JSON.stringify(action.art) && !statblock.artRemovedInVault) return statblock;
+        return action.art ? workedOn(withArt(statblock, action.art)) : withArt(statblock, null);
+      });
     case 'chooseTemplate':
       return withStatblock(draft, action.id, (statblock) => (statblock.templateId === action.templateId ? statblock : { ...statblock, templateId: action.templateId }));
     case 'chooseSystem': {
@@ -160,14 +194,25 @@ export function draftReducer(draft: BookDraft, action: DraftAction): BookDraft {
     }
     case 'chooseMode':
       return draft.templateId === null || action.createMode === draft.createMode ? draft : { ...draft, createMode: action.createMode };
-    case 'addStatblock':
-      return added(draft, action.page, action.rect, action.reading);
+    case 'workedOn':
+      return withStatblock(draft, action.id, workedOn);
+    case 'readAnew':
+      return withStatblock(draft, action.id, (statblock) => ({ ...statblock, anew: true }));
+    case 'box':
+      return withBoxed(draft, action.id, action.frame, action.drawn === true, action.alone ? [plainDoubt('box-not-read')] : []);
+    case 'removeStatblock':
+      return withoutStatblock(draft, action.id);
+    case 'restore':
+      return withWork(draft, action.work, action.again, action.sheets);
+    case 'putBack':
+      return action.draft;
     case 'teach':
-      return mergeTeaching(draft, action.statblocks, action.template, action.adopt, action.pins);
+      return action.schema ? mergeOwn(draft, action.statblocks, action.schema, action.corrections) : mergeTeaching(draft, action.statblocks, action.template, action.adopt, action.pins);
     case 'addToken':
-      return { ...draft, tokens: [...draft.tokens, { id: newTokenId(draft), name: action.name, crop: action.crop }] };
+      return { ...draft, tokens: [...draft.tokens, { id: newTokenId(draft), name: action.name, crop: action.crop, ...(action.statblock === undefined ? {} : { statblock: action.statblock }) }] };
     case 'renameToken':
-      return { ...draft, tokens: draft.tokens.map((token) => (token.id === action.id ? { ...token, name: action.name } : token)) };
+      // Named otherwise it is a token of its own, or that of the statblock whose name it now bears.
+      return { ...draft, tokens: draft.tokens.map((token) => (token.id === action.id && token.name !== action.name ? { id: token.id, name: action.name, crop: token.crop } : token)) };
     case 'moveToken':
       return movedToken(draft, action.id, action.rect);
     case 'removeToken':
@@ -180,6 +225,10 @@ export function draftReducer(draft: BookDraft, action: DraftAction): BookDraft {
       return action.collectionId === draft.collectionId ? draft : { ...draft, collectionId: action.collectionId };
     case 'chooseScope':
       return action.scope === draft.saveScope ? draft : { ...draft, saveScope: action.scope };
+    case 'chooseInitials': {
+      const { initials: _off, ...rest } = draft;
+      return action.on === (draft.initials !== false) ? draft : action.on ? rest : { ...rest, initials: false };
+    }
     case 'recordSaved':
       return withoutPending({ ...draft, saved: action.saved, library: action.library });
     case 'tokenPending':
@@ -190,6 +239,8 @@ export function draftReducer(draft: BookDraft, action: DraftAction): BookDraft {
       return withoutPending(draft, true);
     case 'recordUndone':
       return { ...draft, saved: action.saved, library: action.library, savedContent: action.savedContent };
+    case 'artGone':
+      return withoutGoneArt(draft, action.pictures);
     case 'savedAll': {
       const content = savedContent(action.from);
       const settled = withoutPending(draft, true);

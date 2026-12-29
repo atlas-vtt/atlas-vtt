@@ -11,10 +11,12 @@ import { FIVE_E_TEMPLATE_ID } from './fiveEValues';
  * Pure, and free of the window's words, so the PDF worker makes Doubts too.
  */
 
-/** A doubt that stands alone: the scan reader's, a box drawn by hand, a box nothing was read in, a box not read on a book with text. */
-export type PlainKind = ScanPlainFlag | 'added-by-hand' | 'box-unread' | 'box-not-read';
+/** A doubt that stands alone: the scan reader's, a box drawn by hand, a box that could not be read, a box with no text in it, a box that may hold two statblocks, one that may end too soon, a page that is a picture and was recognised. */
+export type PlainKind = ScanPlainFlag | 'added-by-hand' | 'box-unread' | 'box-not-read' | 'box-of-two' | 'box-short' | 'page-pictured';
 /** A doubt with a detail after its colon; the text reader's name the field they are about. */
-export type DetailKind = ScanDetailFlag | 'field-check' | 'field-misfit';
+export type DetailKind = ScanDetailFlag | 'field-check' | 'field-misfit' | PrintKind;
+/** The doubts of a Book read by its own print, each about the value its detail names by path: `token-…` about a number a token takes, left open. */
+export type PrintKind = 'print-letters' | 'print-number' | 'print-cut' | 'print-mixed' | 'print-unlike' | 'print-name' | 'print-empty' | 'print-drawn' | 'print-check' | 'token-twice' | 'token-none' | 'token-sign' | 'token-unsure';
 export type AbilityKind = 'ability-doubtful' | 'ability-ambiguous';
 
 export type DoubtKind = PlainKind | DetailKind | AbilityKind | 'other';
@@ -58,6 +60,9 @@ const PLAIN: Readonly<Record<PlainKind, readonly string[]>> = {
   'added-by-hand': NONE,
   'box-unread': NONE,
   'box-not-read': NONE,
+  'box-of-two': NONE,
+  'box-short': NONE,
+  'page-pictured': NONE,
 };
 
 const DETAILED: Readonly<Record<DetailKind, (detail: string) => readonly string[]>> = {
@@ -67,6 +72,19 @@ const DETAILED: Readonly<Record<DetailKind, (detail: string) => readonly string[
   'table-rows': () => ['stats', 'saves'],
   'field-check': (key) => [key],
   'field-misfit': (key) => [key],
+  'print-letters': (path) => [path],
+  'print-number': (path) => [path],
+  'print-cut': (path) => [path],
+  'print-mixed': (path) => [path],
+  'print-unlike': (path) => [path],
+  'print-name': (path) => [path],
+  'print-empty': (path) => [path],
+  'print-drawn': (path) => [path],
+  'print-check': (path) => [path],
+  'token-twice': (key) => [key],
+  'token-none': (key) => [key],
+  'token-sign': (key) => [key],
+  'token-unsure': (key) => [key],
 };
 
 /** Each score doubt's stored suffix. */

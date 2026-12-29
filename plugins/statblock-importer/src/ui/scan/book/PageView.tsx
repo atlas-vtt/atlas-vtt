@@ -5,19 +5,24 @@ import { pointIn, rectFrom, squareFrom, type PagePoint } from '../../../read/spr
 import { BitmapCanvas } from '../../common/BitmapCanvas';
 import { Skeleton } from '../../common/primitives';
 import { useBookSession } from '../../panel/PanelContext';
-import { useExtractionState } from '../useExtraction';
+import { useExtractionState, useOwnPrint } from '../useExtraction';
 import { useBookView, useDraft } from './BookContext';
 import { useFieldHighlight } from './fieldHighlight';
-import { ArtMark, BoxPreview, CropPreview, FieldHighlight, ReadingBox, SquareDim, StatblockBox, TokenBox } from './PageOverlays';
+import { ArtMark, BoxPreview, CropPreview, FieldHighlight, ReadingBox, SquareDim, TokenBox } from './PageOverlays';
+import { StatblockBox } from './StatblockBox';
 import { PointPreview } from './PointPreview';
 import { chipText, pointedWords, withoutLabel, type Pointed } from './pointWords';
 import { regionOf } from '../../../scanJob/fieldRegions';
 import { useTemplateFields } from './useTemplateFields';
 import { useFixActions } from './useFixActions';
 import { usePageWords } from './wordCache';
-import type { Rect } from '../../../geometry/rect';
+import { rectArea, type Rect } from '../../../geometry/rect';
 import { partsOn } from '../../../scanJob/book/statblockParts';
+import { offersOf } from '../../../scanJob/book/offers';
+import { OfferedPlace } from './OfferedPlace';
+import { useStatblocksInView } from './shownStatblock';
 import { TeachOverlay } from './TeachOverlay';
+import { useMarking } from './useMarking';
 import type { PageSlot } from '../../read/SpreadView';
 import { usePageRender } from '../../read/useScanRender';
 
@@ -26,24 +31,13 @@ const POINT_REACH = 1;
 
 const grown = (rect: Rect): Rect => [rect[0] - POINT_REACH, rect[1] - POINT_REACH, rect[2] + POINT_REACH, rect[3] + POINT_REACH];
 
-/** A press that moved less than this, in points of the page, both ways is a click. */
-const CLICK = 3;
-
-/** Whether a question's card stands over a place of the page's view: on an armed page its body lets a press through (`_scan-book.scss`), and the words under it are hidden. */
-function underCard(page: HTMLElement | null, x: number, y: number): boolean {
-  return [...(page?.querySelectorAll('.asi-teach-card') ?? [])].some((card) => {
-    const bounds = card.getBoundingClientRect();
-    return x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
-  });
-}
-
 /**
  * One page of the spread at its size on screen, rendered for it, with what the mode shows over it:
  * the statblocks' boxes (each part of one set in several numbered), their art, the boxes still being
- * read and what teaching the book asks, or the tokens. While a square or a box is to be drawn, a drag
- * on the page draws it (a box's drag begun with Shift is a part); while a value is pointed at, a drag
- * takes the words it touches; while a square is drawn, moved or resized, all of the spread but the
- * square is dimmed.
+ * read, the places the one shown may go on at (`OfferedPlace`) and what teaching the book asks about, or the tokens. While a square or a box is to be drawn, a drag
+ * on the page draws it; while a value is pointed at, a drag takes the words it touches; while a square is drawn, moved or resized, all of the spread but the
+ * square is dimmed. On a book read by its own print a drag over a statblock's words marks them, for the user to say what
+ * they are (`useMarking`).
  */
 export function PageView({ page, width, height, scale, base, deferRenderMs = 0, slotFallback, onEmptyPress }: PageSlot): React.JSX.Element {
   const job = useBookSession();
@@ -52,16 +46,16 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
   const fixes = useFixActions();
   const bitmap = usePageRender(page, scale, base, deferRenderMs, slotFallback)?.bitmap ?? null;
   const box = useRef<HTMLDivElement>(null);
-  /** Whether the press under way began on a question's card. */
-  const onCard = useRef(false);
   const size = job.document.pageSize(page);
   const adding = useExtractionState((state) => state.adding);
   const { tool } = viewer;
   const drawing = tool.kind !== 'browse';
   const drag = tool.kind !== 'browse' && tool.drag?.page === page ? tool.drag : null;
   // A statblock's box and a pointing are as the user draws them; art and tokens are square.
-  const shape = tool.kind === 'box' || tool.kind === 'point' ? rectFrom : squareFrom;
-  const words = usePageWords(wordCache, page, tool.kind === 'point');
+  const shape = tool.kind === 'crop' ? squareFrom : rectFrom;
+  const own = useOwnPrint() && viewer.mode === 'statblocks';
+  const words = usePageWords(wordCache, page, own || tool.kind === 'point' || tool.kind === 'box');
+  const marks = useMarking({ page, size, words, at: (event) => pointAt(event) });
   const pointedStatblock = tool.kind === 'point' ? draft.statblocks.find((each) => each.id === tool.statblockId) ?? null : null;
   const label = useTemplateFields(pointedStatblock).find((field) => tool.kind === 'point' && field.key === tool.key)?.label;
   const pointed = drag && tool.kind === 'point' ? withoutLabel(pointedWords(words ?? [], page, grown(rectFrom(drag.origin, drag.to, size))), page, label) : null;
@@ -73,8 +67,12 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
   const finish = (event: React.PointerEvent): void => {
     if (!drag) return;
     const rect = shape(drag.origin, pointAt(event), size);
+    if (tool.kind === 'mark') {
+      marks.end(rect);
+      return;
+    }
     if (tool.kind === 'point') {
-      point(tool.statblockId, tool.key, pointedWords(words ?? [], page, grown(rect)), rect, onCard.current && rect[2] - rect[0] < CLICK && rect[3] - rect[1] < CLICK);
+      point(tool.statblockId, tool.key, pointedWords(words ?? [], page, grown(rect)), rect);
       return;
     }
     if (rect[2] - rect[0] < LEAST_SIDE || rect[3] - rect[1] < LEAST_SIDE) {
@@ -85,13 +83,12 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
   };
   /**
    * A pointing lets go: the words it took fix the value, or the card asks what they could not settle. A click beside any
-   * word takes none, and neither does a click on a card (`hidden`): only a drag begun there, however short, means the
-   * words under it.
+   * word takes none.
    */
-  const point = (statblockId: string, key: string, taken: Pointed, rect: Rect, hidden: boolean): void => {
+  const point = (statblockId: string, key: string, taken: Pointed, rect: Rect): void => {
     const statblock = draft.statblocks.find((each) => each.id === statblockId);
     const small = rect[2] - rect[0] < LEAST_SIDE && rect[3] - rect[1] < LEAST_SIDE;
-    if (!statblock || hidden || (small && taken.words.length === 0)) {
+    if (!statblock || (small && taken.words.length === 0)) {
       dispatch({ type: 'cancel' });
       return;
     }
@@ -99,12 +96,15 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
     dispatch({ type: 'dragEnd' });
     if (followUp) dispatch({ type: 'card', card: { statblockId, key, followUp } });
   };
-  const parts = viewer.mode === 'statblocks' ? partsOn(draft.statblocks, page) : [];
-  const { edit } = viewer;
+  // The smaller of two frames lies over the larger, so both can be pressed.
+  const parts = viewer.mode === 'statblocks' ? partsOn(draft.statblocks, page).sort((a, b) => rectArea(b.rect) - rectArea(a.rect)) : [];
+  const edit = viewer.edit?.of.kind === 'frame' ? null : viewer.edit;
   const cropping = drag && tool.kind === 'crop' ? squareFrom(drag.origin, drag.to, size) : null;
   const square = cropping ?? (edit?.page === page ? editBox(edit.rect, edit.grip, edit.from, edit.to, size) : null);
   const squareInSpread = (tool.kind === 'crop' && tool.drag !== null) || edit !== null;
   const highlight = useFieldHighlight(page);
+  const { shown } = useStatblocksInView();
+  const offers = shown && viewer.mode === 'statblocks' && (tool.kind === 'browse' || tool.kind === 'mark') ? offersOf(shown, draft.statblocks).filter((offer) => offer.page === page) : [];
   return (
     <div
       ref={box}
@@ -114,30 +114,39 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         if (!drawing) {
+          if (own) marks.press(event);
           if (event.target === event.currentTarget) onEmptyPress(event);
           return;
         }
         event.preventDefault();
-        onCard.current = underCard(box.current, event.clientX, event.clientY);
         event.currentTarget.setPointerCapture(event.pointerId);
-        dispatch({ type: 'dragStart', page, at: pointAt(event), shift: event.shiftKey });
+        dispatch({ type: 'dragStart', page, at: pointAt(event) });
       }}
       onPointerMove={(event) => {
         if (drag) dispatch({ type: 'dragMove', at: pointAt(event) });
+        else marks.move(event);
       }}
-      onPointerUp={finish}
-      onPointerCancel={() => dispatch({ type: 'cancel' })}
+      onPointerUp={(event) => {
+        marks.release();
+        finish(event);
+      }}
+      onPointerCancel={() => {
+        marks.release();
+        dispatch({ type: 'cancel' });
+      }}
     >
       {!bitmap && <Skeleton className="asi-book-page__placeholder" live />}
       <BitmapCanvas bitmap={bitmap} className="asi-book-page__canvas asi-region__canvas" label={t('book.pageLabel', { page: page + 1 })} />
-      {parts.map((part) => <StatblockBox key={`${part.statblock.id}-${part.number ?? 1}`} statblock={part.statblock} rect={part.rect} page={size} main={part.main} part={part.number} />)}
+      {parts.map((part) => <StatblockBox key={`${part.statblock.id}-${part.at}`} part={part} page={size} />)}
+      {shown && offers.map((offer) => <OfferedPlace key={offer.rect.join()} statblockId={shown.id} offer={offer} page={size} />)}
       <FieldHighlight rects={highlight} page={size} />
       {viewer.mode === 'statblocks' && draft.statblocks.flatMap((statblock) => (statblock.art?.kind === 'crop' && statblock.art.crop.page === page ? [<ArtMark key={`art-${statblock.id}`} statblock={statblock} crop={statblock.art.crop} page={size} />] : []))}
       {viewer.mode === 'statblocks' && adding.filter((box) => box.page === page).map((box) => <ReadingBox key={box.key} rect={box.rect} page={size} />)}
       {viewer.mode === 'tokens' && draft.tokens.filter((token) => token.crop.page === page).map((token) => <TokenBox key={token.id} token={token} page={size} />)}
       <TeachOverlay page={page} size={size} />
       {drag && tool.kind === 'box' && <BoxPreview rect={rectFrom(drag.origin, drag.to, size)} page={size} />}
-      {drag && pointed && <PointPreview drag={rectFrom(drag.origin, drag.to, size)} pointed={pointed} text={chip} page={size} />}
+      {drag && pointed && <PointPreview drag={rectFrom(drag.origin, drag.to, size)} words={pointed.words} text={chip} page={size} />}
+      {marks.overlay}
       <SquareDim rect={square} active={squareInSpread} page={size} />
       {cropping && <CropPreview rect={cropping} page={size} />}
     </div>

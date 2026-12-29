@@ -1,34 +1,34 @@
 import type { StoreApi } from 'zustand/vanilla';
 import { bookTag } from './bookTag';
 import type { Atlas } from '../../atlas/atlas';
-import type { NoteVault } from '../noteWriter';
-import { kindTemplatesOf } from '../kindTemplates';
-import { templateFor } from '../scanCreate';
-import { bookStatblocks, type BookTemplate, type BoxUnderWay, type CreateMode, type ExtractionState } from '../../extract/extractionState';
+import { folderIn, type NoteVault } from '../noteWriter';
+import { bookStatblocks, type BoxUnderWay, type CreateMode, type ExtractionState } from '../../extract/extractionState';
 import type { BoxReading } from '../reading/statblockReader';
 import { plainDoubt } from '../doubtKind';
+import type { ReadStatblock } from '../scanJobTypes';
 import type { DraftPdf } from '../../book/pdfRecord';
-import { draftOf, readStatblocks, type BookDraft, type Crop } from './bookDraft';
+import { draftOf, type BookDraft, type Crop } from './bookDraft';
 import type { PlanNames } from './bookPlan';
 import { messageOf, saveBook, type BookSaveInput } from './bookSave';
 import type { Autosave } from '../../store/autosave';
-import { draftReducer, QUIET_ACTIONS, type DraftAction } from './draftReducer';
+import { boxStatblock, draftReducer, QUIET_ACTIONS, type DraftAction } from './draftReducer';
 import { lookExisting } from './existingLookup';
 import { ImportJournal, wroteAnything } from './importJournal';
 import { endedImport, undoImport } from './importUndo';
+import { draftTemplates } from './draftTemplates';
 import type { ExistingAnswer, Matches } from './existingMatches';
-import { leaveOut } from './linkExisting';
+import { leaveOut, withoutGone } from './linkExisting';
+import { readInFrame } from './ownWork';
 import { saveSummary } from './saveSummary';
 import { listLibraryNow } from './libraryTokens';
 import { readNotes } from './vaultNotes';
 
 /**
- * A scan job's book under review: made from the fit card's choice, changed only through the draft's
- * reducer and written to its file a moment after each change, saved as one (its tokens into Atlas's
- * library where Atlas offers it), and taken back. What the user changed in the notes saves wrote is
- * taken back into the draft when asked and before every save. The draft stays after a save, so the
- * book can be opened again to pick more. A book forgotten or closed with its job takes no change
- * after, and a save under way stops before its next file.
+ * A scan job's book under review: made from the fit card's choice, changed only through the draft's reducer and written
+ * to its file a moment after each change, saved as one (its tokens into Atlas's library where Atlas offers it), and
+ * taken back. What the user changed in the notes saves wrote is taken back into the draft when asked and before every
+ * save. The draft stays after a save, so the book can be opened again to pick more. A book forgotten or closed with its
+ * job takes no change after, and a save under way stops before its next file.
  */
 
 export interface ScanBookDeps {
@@ -48,6 +48,10 @@ export interface ScanBookDeps {
   readonly pdf: DraftPdf;
   readonly names: PlanNames;
   readonly pause: () => Promise<void>;
+  /** Hears each action on the Draft before it is done. */
+  readonly edited?: (before: BookDraft, after: BookDraft, action: DraftAction) => void;
+  /** Hears of the files an Undo took back that its Import had made. */
+  readonly notesGone?: (paths: readonly string[]) => Promise<void>;
   /**
    * An Import writes the Draft's tokens alone, whatever scope the Draft keeps, with no template, and takes nothing back
    * from the notes earlier Imports wrote: the book of a build that makes tokens and extracts no statblocks (`TokenWork`).
@@ -63,6 +67,8 @@ interface SaveRun {
 
 export class ScanBook {
   private boxes = 0;
+  /** What boxes read by themselves held, for a statblock framed so again. */
+  private readonly drawn: ReadStatblock[] = [];
   private run: SaveRun | null = null;
   /** A note changed while a save ran: it is read once the save has ended. */
   private readAfterSave = false;
@@ -76,11 +82,11 @@ export class ScanBook {
     return this.deps.store.getState();
   }
 
-  /** Opens the book on what was read, with the template chosen for it and its folder, every statblock ticked. */
+  /** Opens the book on what was read, with the template chosen for it and its folder. */
   open(mode: CreateMode): void {
-    const { statblocks, templateId, folder, templates } = this.state;
+    const { statblocks, templateId, folder, templates, schema } = this.state;
     if (this.closed || !templates) return;
-    const draft = draftOf(this.deps.pdf, statblocks, { templateId, createMode: mode, folder });
+    const draft = draftOf(this.deps.pdf, statblocks, { templateId, createMode: mode, folder }, schema);
     this.deps.store.setState({ draft, step: 'book', saving: { kind: 'idle' }, undone: null, summary: null });
     this.refit();
     this.deps.autosave.schedule(draft);
@@ -91,10 +97,7 @@ export class ScanBook {
     const { draft, templates, fits } = this.state;
     if (!draft || !templates) return;
     try {
-      const { unnamed } = this.deps.names;
-      const template: BookTemplate = templateFor({ statblocks: bookStatblocks(this.state), templates, fits, templateId: draft.templateId, mode: draft.createMode, fileName: this.deps.pdf.fileName, unnamed });
-      const kindTemplates = kindTemplatesOf(readStatblocks(draft), templates, draft.createMode, unnamed, template.made ? [template.template] : []);
-      this.deps.store.setState({ template, kindTemplates });
+      this.deps.store.setState(draftTemplates(draft, bookStatblocks(this.state), templates, fits, this.deps.names.unnamed));
     } catch (error: unknown) {
       // Without a template the book cannot be saved; the book says why.
       this.deps.store.setState({ template: null, saving: { kind: 'failed', message: messageOf(error) } });
@@ -105,31 +108,31 @@ export class ScanBook {
     const { draft } = this.state;
     if (this.closed || !draft) return;
     const next = draftReducer(draft, action);
+    this.deps.edited?.(draft, next, action);
     if (next === draft) return;
     // What the last undo did is said until the book is changed again.
     this.deps.store.setState(this.state.undone && !QUIET_ACTIONS.has(action.type) ? { draft: next, undone: null } : { draft: next });
-    if (action.type === 'chooseSystem' || action.type === 'chooseMode' || action.type === 'chooseTemplate') this.refit();
+    if (action.type === 'chooseSystem' || action.type === 'chooseMode' || action.type === 'chooseTemplate' || next.schema !== draft.schema) this.refit();
     this.deps.autosave.schedule(next);
   }
 
-  /**
-   * Reads a box the user drew on a page as one statblock, shown on its page meanwhile, and adds it to
-   * the book, ticked, in the book's order. A box nothing could be read in is added all the same, for
-   * the user to fill in.
-   */
-  async addStatblock(box: Crop): Promise<void> {
+  /** Reads the box the user drew around statblock `id` as one, shown on its page meanwhile; where nothing could be read it says so. */
+  async readBox(id: string, box: Crop): Promise<void> {
     const underWay: BoxUnderWay = { key: ++this.boxes, ...box };
     this.deps.store.setState((state) => ({ adding: [...state.adding, underWay] }));
-    let reading: BoxReading | null;
-    try {
-      reading = await this.deps.readBox(box);
-    } catch (error: unknown) {
+    const reading = await this.deps.readBox(box).catch((error: unknown): BoxReading => {
       console.error('[Atlas Books] The box could not be read', error);
-      reading = { fields: {}, doubts: [plainDoubt('box-unread')] };
-    } finally {
-      this.deps.store.setState((state) => ({ adding: state.adding.filter((other) => other !== underWay) }));
-    }
-    if (reading) this.edit({ type: 'addStatblock', page: box.page, rect: box.rect, reading });
+      return { fields: {}, doubts: [plainDoubt('box-unread')] };
+    });
+    if (reading) this.drawn.push(boxStatblock(id, box, reading));
+    this.readAgain();
+    this.deps.store.setState((state) => ({ adding: state.adding.filter((other) => other !== underWay) }));
+  }
+
+  /** Lays what was read of a book whose boxes are read one by one over the Draft again, each box as its statblock is framed now. */
+  readAgain(): void {
+    const { draft, statblocks } = this.state;
+    if (draft) this.edit({ type: 'teach', statblocks: [...statblocks, ...readInFrame(draft, this.drawn)], template: draft.templateId });
   }
 
   /** Whether an Import is running, including before its progress card opens. */
@@ -154,9 +157,9 @@ export class ScanBook {
   }
 
   /**
-   * Writes the book; one that could not write everything can be pressed again, and goes on from what
-   * it wrote. Before it writes, it looks for notes and tokens an earlier import made that the draft
-   * does not record, and asks about them (`answer`); `answered` is a save after that answer.
+   * Writes the book; one that could not write everything can be pressed again, and goes on from what it wrote. Before
+   * it writes, it looks for notes and tokens an earlier import made that the draft does not record, and asks about them
+   * (`answer`); `answered` is a save after that answer.
    */
   async save(answered: { readonly leaveOut: Matches } | null = null): Promise<void> {
     const { draft, template, kindTemplates } = this.state;
@@ -189,8 +192,9 @@ export class ScanBook {
     let enteredSave = false;
     try {
       if (!this.deps.tokensOnly) await this.adopt();
+      this.edit({ type: 'setFolder', folder: folderIn(this.deps.vault(), started.folder) });
       const adopted = this.scoped(this.state.draft ?? started);
-      const matches = answered ? [] : await lookExisting(this.deps.vault(), tokens, adopted, this.deps.names);
+      const matches = answered ? [] : await lookExisting(this.deps.vault(), tokens, withoutGone(adopted), this.deps.names);
       if (signal.aborted || matches.length > 0) {
         this.deps.store.setState({ saving: signal.aborted ? { kind: 'idle' } : { kind: 'asking', matches }, undone: null });
         return;
@@ -228,7 +232,7 @@ export class ScanBook {
       const lastImport = wroteAnything(journal) ? await endedImport(vault, journal) : this.state.lastImport;
       this.edit({ type: 'savedAll', from: draft });
       await this.deps.autosave.flush();
-      this.deps.store.setState((state) => ({ saving: { kind: 'idle' }, undone: null, step: 'saved', lastImport, summary: state.draft ? saveSummary(journal.before, state.draft, tokens, result, journal.madeIn) : null }));
+      this.deps.store.setState((state) => ({ saving: { kind: 'idle' }, undone: null, step: 'saved', lastImport, summary: state.draft ? saveSummary(journal.before, state.draft, tokens, result, journal.madeIn, answered?.leaveOut) : null }));
     } catch (error: unknown) {
       this.deps.store.setState({ saving: { kind: 'failed', message: messageOf(error) }, ...this.unfinished() });
       await (enteredSave ? this.kept({ type: 'clearPending' }) : this.deps.autosave.flush());
@@ -253,9 +257,13 @@ export class ScanBook {
       return messageOf(error);
     });
     if (typeof done === 'string') return done;
-    const { record, ...undone } = done;
+    const { record, gone, ...undone } = done;
     this.edit({ type: 'recordUndone', ...record, savedContent: lastImport.before.savedContent });
+    this.edit({ type: 'artGone', pictures: gone });
     this.deps.store.setState({ undone, lastImport: null, step: 'book', summary: null, saving: { kind: 'idle' } });
+    // Once the draft that recorded them is written no more: a written draft says where its notes came from.
+    await this.deps.autosave.flush();
+    await this.deps.notesGone?.(undone.removed);
     return null;
   }
 
@@ -274,10 +282,7 @@ export class ScanBook {
     return this.deps.autosave.flush();
   }
 
-  /**
-   * Forgets the review: it takes no change from now on, a save under way stops before its next file,
-   * and the draft file goes once that save has stopped. The vault stays as it is.
-   */
+  /** Forgets the review: it takes no change from now on, a save under way stops before its next file, then the draft file goes. The vault stays as it is. */
   async forget(): Promise<void> {
     this.closed = true;
     await this.stop();

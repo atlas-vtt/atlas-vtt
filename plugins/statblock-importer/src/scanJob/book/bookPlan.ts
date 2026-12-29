@@ -1,15 +1,18 @@
-import { freeName, MAX_NAME_LENGTH, pathIn, safeNoteName } from '../noteNames';
+import { freeName, MAX_NAME_LENGTH, nameKey, pathIn, safeNoteName } from '../noteNames';
 import { statblockName, type StatblockFields } from '../scanJobTypes';
-import { fileKey, inSaveScope, type BookDraft, type Crop, type DraftArt, type FileOf, type LibraryArt, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
+import { fileKey, inSaveScope, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type FileOf, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
+import type { InitialsArt } from './initialsArt';
+import { drawnTokens, initialsOf, makesInitials, statblockOf } from './statblockTokens';
 
 /**
  * Where a book's save puts everything: a note per statblock the save writes (every ticked one, or
  * only the ticked ones with art) in the folder; its art and each plain token as a token of Atlas's
  * library in the chosen collection, or without one as pictures beside the notes (`art/<note
- * name>.png`, `tokens/<name>.png`), art from the vault staying where it is. A token chosen from the
- * library is used as it is. A file an earlier save wrote keeps its path, so saving again writes no
- * second copy; a new name is free in its folder. A statblock the save leaves out, unticked or
- * not, keeps what earlier saves made of it: no save removes a note. Pure.
+ * name>.png`, `tokens/<name>.png`), art from the vault staying where it is. In the library a statblock without art
+ * gets a token too: the one drawn on the pages for it, else one of its initials. A file an earlier save wrote keeps its path, so saving again writes no
+ * second copy; a new name is free in its folder. No save takes away a note or a token: what earlier
+ * saves made of a statblock left out of this one, taken out of the book or without art now stays. Only a picture beside
+ * a note goes, once the note names another or none. Pure.
  */
 
 export const ART_FOLDER = 'art';
@@ -24,8 +27,8 @@ export interface PlannedPicture {
   readonly crop: Crop;
 }
 
-/** Art a token is made from: anything but a token of the library. */
-export type TokenArt = Exclude<DraftArt, LibraryArt>;
+/** Art a token is made from. */
+export type TokenArt = DraftArt | InitialsArt;
 
 /** A token for Atlas's library: made from its art, named, and linked to its statblock's note. */
 export interface PlannedToken {
@@ -39,19 +42,6 @@ export interface PlannedToken {
   readonly made: TokenMade;
 }
 
-/** A token of the library the user chose as a statblock's art: no token is made, and the note names its picture. */
-export interface PlannedChosenToken {
-  readonly place: 'chosen';
-  readonly of: LibraryToken['of'];
-  readonly tokenId: string;
-  readonly imagePath: string;
-  /** The statblock's name, which a failure is told by. */
-  readonly name: string;
-  /** The note the token is linked to; null: its link stays as it is. */
-  readonly statblockPath: string | null;
-  readonly made: TokenMade;
-}
-
 /** A picture of the vault a note names as its art, where it is. */
 export interface PlannedVaultImage {
   readonly place: 'vault';
@@ -60,7 +50,7 @@ export interface PlannedVaultImage {
 }
 
 /** Where a statblock's art or a plain token goes. */
-export type PlannedArt = PlannedPicture | PlannedToken | PlannedChosenToken | PlannedVaultImage;
+export type PlannedArt = PlannedPicture | PlannedToken | PlannedVaultImage;
 
 export interface PlannedNote {
   readonly id: string;
@@ -69,21 +59,17 @@ export interface PlannedNote {
   readonly fields: StatblockFields;
   /** The library template the note names; `null`: the book's. */
   readonly templateId: string | null;
+  /** The picture it names: its art's, or that of the token drawn for it, which is one of the plan's `tokens`. */
   readonly art: PlannedArt | null;
 }
 
 export interface BookPlan {
   readonly notes: readonly PlannedNote[];
   readonly tokens: readonly PlannedArt[];
-  /** Files an earlier save wrote that the draft no longer asks for. */
+  /** Tokens of statblocks without a picture, whose notes name none. */
+  readonly initials: readonly PlannedToken[];
+  /** Pictures an earlier save wrote beside the notes that no note of this one names any more, or whose token is in the library now. */
   readonly stale: readonly WrittenFile[];
-  /** Statblocks' art tokens an earlier save put into the library that the draft no longer asks for. */
-  readonly staleTokens: readonly LibraryToken[];
-  /**
-   * Tokens the draft no longer asks for that stay in the library, forgotten: a token drawn on the pages and removed from
-   * the book, which is the user's from then on, and a token the user chose from the library.
-   */
-  readonly letGo: readonly LibraryToken[];
 }
 
 /** File names (without extension) already in each folder the save writes to. */
@@ -105,19 +91,15 @@ export function cropKey(crop: Crop): string {
   return `${crop.page}|${crop.rect.map((value) => value.toFixed(2)).join(',')}`;
 }
 
-/** What a piece of art is: the same crop, the same vault file or the same library token. */
-export function artKey(art: DraftArt): string {
+const INITIALS_KEY = 'initials|';
+
+/** What a piece of art is: the same crop, the same vault file or the same initials. */
+export function artKey(art: TokenArt): string {
   switch (art.kind) {
     case 'crop': return cropKey(art.crop);
     case 'vault': return `vault|${art.path}`;
-    case 'library': return `library|${art.tokenId}`;
+    case 'initials': return `${INITIALS_KEY}${art.letters}`;
   }
-}
-
-/** The library token chosen as a statblock's art, linked to its note where it linked none. */
-function chosenToken(of: LibraryToken['of'], art: LibraryArt, name: string, notePath: string): PlannedChosenToken {
-  const statblockPath = art.linksNote ? null : notePath;
-  return { place: 'chosen', of, tokenId: art.tokenId, imagePath: art.imagePath, name, statblockPath, made: { art: artKey(art), name, statblockPath } };
 }
 
 /** What a library token is made from: its art, name and note. */
@@ -132,12 +114,7 @@ function baseName(path: string): string {
 }
 
 function takenSet(names: readonly string[], saved: readonly WrittenFile[], kind: FileOf['kind']): Set<string> {
-  return new Set([...names, ...saved.filter((file) => file.of.kind === kind).map((file) => baseName(file.path))].map((name) => name.toLowerCase()));
-}
-
-/** A token no save takes out of the library once the draft no longer asks for it. */
-function staysInLibrary(token: LibraryToken): boolean {
-  return token.chosen === true || token.of.kind === 'token';
+  return new Set([...names, ...saved.filter((file) => file.of.kind === kind).map((file) => baseName(file.path))].map(nameKey));
 }
 
 /** `collectionId` names the collection of Atlas's library the tokens go into; without one they are pictures. */
@@ -149,47 +126,57 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
   const artFolder = pathIn(draft.folder, ART_FOLDER);
   const tokenFolder = pathIn(draft.folder, TOKEN_FOLDER);
   const planned = new Set<string>();
+  /** A token of the library, whose own art stays as `kept` where the draft gives it none. */
+  const libraryToken = (of: LibraryToken['of'], art: TokenArt, name: string, statblockPath: string | null, into: string, kept?: string): PlannedToken => {
+    planned.add(fileKey(of));
+    // Atlas names the token's picture file after it, and a longer name than a note's is no file name it can write.
+    const token = { art, name: name.slice(0, MAX_NAME_LENGTH).trim(), collectionId: into, statblockPath };
+    return { place: 'library', of, ...token, made: { ...tokenMade(token), ...(kept === undefined ? {} : { art: kept }) } };
+  };
   const art = (of: LibraryToken['of'], source: DraftArt, name: string, statblockPath: string | null, folder: string, used: Set<string>): PlannedArt => {
-    if (source.kind === 'library') {
-      if (collectionId === null || statblockPath === null) return { place: 'vault', of, path: source.imagePath };
-      planned.add(fileKey(of));
-      return chosenToken(of, source, name, statblockPath);
-    }
-    if (collectionId !== null) {
-      planned.add(fileKey(of));
-      // Atlas names the token's picture file after it, and a longer name than a note's is no file name it can write.
-      const token = { art: source, name: name.slice(0, MAX_NAME_LENGTH).trim(), collectionId, statblockPath };
-      return { place: 'library', of, ...token, made: tokenMade(token) };
-    }
+    if (collectionId !== null) return libraryToken(of, source, name, statblockPath, collectionId);
     // A picture an earlier save drew for this statblock is no longer asked for.
     if (source.kind === 'vault') return { place: 'vault', of, path: source.path };
     planned.add(fileKey(of));
     const before = saved.get(fileKey(of));
     return { place: 'file', of, crop: source.crop, path: before?.path ?? pathIn(folder, `${freeName(safeNoteName(name, names.token), used)}.${PICTURE_EXTENSION}`) };
   };
-  // A statblock this save leaves out, unticked or not: what earlier saves made of it is neither written nor removed.
-  const leftAlone = new Set(draft.statblocks.filter((statblock) => !inSaveScope(statblock, draft.saveScope)).flatMap((statblock) => [fileKey({ kind: 'note', id: statblock.id }), fileKey({ kind: 'art', id: statblock.id })]));
-  const notes = draft.statblocks.filter((statblock) => inSaveScope(statblock, draft.saveScope)).map((statblock): PlannedNote => {
-    const of: FileOf = { kind: 'note', id: statblock.id };
-    planned.add(fileKey(of));
-    const name = statblockName(statblock) ?? names.unnamed;
-    const before = saved.get(fileKey(of));
-    const path = before?.path ?? pathIn(draft.folder, `${freeName(safeNoteName(name, names.unnamed), notesTaken)}.md`);
+  const written = draft.statblocks.filter((statblock) => inSaveScope(statblock, draft.saveScope));
+  const nameOf = (statblock: DraftStatblock): string => statblockName(statblock) ?? names.unnamed;
+  const notePaths = new Map(written.map((statblock) => [statblock.id, saved.get(fileKey({ kind: 'note', id: statblock.id }))?.path ?? pathIn(draft.folder, `${freeName(safeNoteName(nameOf(statblock), names.unnamed), notesTaken)}.md`)]));
+  const tokens = new Map(draft.tokens.map((token) => {
+    const statblock = statblockOf(token, draft);
+    const notePath = statblock && (notePaths.get(statblock.id) ?? saved.get(fileKey({ kind: 'note', id: statblock.id }))?.path);
+    // One drawn for a statblock goes by its name, corrected since or not.
+    const name = (token.statblock !== undefined && statblock && statblockName(statblock)) || token.name.trim() || names.token;
+    return [token, art({ kind: 'token', id: token.id }, { kind: 'crop', crop: token.crop }, name, notePath ?? null, tokenFolder, tokensTaken)] as const;
+  }));
+  const drawn = drawnTokens(draft);
+  const notes = written.map((statblock): PlannedNote => {
+    planned.add(fileKey({ kind: 'note', id: statblock.id }));
+    const name = nameOf(statblock);
+    const path = notePaths.get(statblock.id) ?? '';
+    const token = drawn.get(statblock.id);
     // A picture is named after its note, a token after its statblock.
-    const picture = statblock.art ? art({ kind: 'art', id: statblock.id }, statblock.art, collectionId === null ? baseName(path) : name, path, artFolder, artTaken) : null;
+    const picture = statblock.art ? art({ kind: 'art', id: statblock.id }, statblock.art, collectionId === null ? baseName(path) : name, path, artFolder, artTaken) : (token && tokens.get(token)) ?? null;
     return { id: statblock.id, path, name, fields: statblock.fields, templateId: statblock.templateId, art: picture };
   });
-  const tokens = draft.tokens.map((token) => art({ kind: 'token', id: token.id }, { kind: 'crop', crop: token.crop }, token.name.trim() || names.token, null, tokenFolder, tokensTaken));
-  const library = new Set([...notes.map((note) => note.art), ...tokens].flatMap((each) => (each?.place === 'library' || each?.place === 'chosen' ? [fileKey(each.of)] : [])));
-  // The token of a statblock whose picture the user took out of its note in the vault stays: maps may have placed it.
-  const keptTokens = new Set(draft.statblocks.filter((statblock) => statblock.included && statblock.art === null && statblock.artRemovedInVault).map((statblock) => fileKey({ kind: 'art', id: statblock.id })));
-  const unasked = draft.library.filter((token) => !leftAlone.has(fileKey(token.of)) && !library.has(fileKey(token.of)) && !keptTokens.has(fileKey(token.of)));
+  const recorded = new Map(draft.library.map((token) => [fileKey(token.of), token]));
+  const initials = collectionId === null || !makesInitials(draft) ? [] : written.flatMap((statblock): PlannedToken[] => {
+    const of = { kind: 'art', id: statblock.id } as const;
+    const before = recorded.get(fileKey(of));
+    const drawnBefore = before?.made.art.startsWith(INITIALS_KEY) === true;
+    // The token its art made before stays as it is, since maps may have placed it; one an earlier import made keeps its picture.
+    if (statblock.art || drawn.has(statblock.id) || (before && !drawnBefore && !before.linked)) return [];
+    return [libraryToken(of, initialsOf(statblock, nameOf(statblock)), nameOf(statblock), notePaths.get(statblock.id) ?? null, collectionId, before && !drawnBefore ? before.made.art : undefined)];
+  });
+  const library = new Set([...notes.map((note) => note.art), ...tokens.values()].flatMap((each) => (each?.place === 'library' ? [fileKey(each.of)] : [])));
+  // The art of a statblock this save writes is this save's to settle; any other's stays as it is.
+  const settled = new Set(written.map((statblock) => fileKey({ kind: 'art', id: statblock.id })));
   return {
     notes,
-    tokens,
-    stale: draft.saved.filter((file) => file.of.kind !== 'template' && !leftAlone.has(fileKey(file.of)) && (!planned.has(fileKey(file.of)) || library.has(fileKey(file.of)))),
-    // Without a collection the library is not reached: its tokens stay as they are.
-    staleTokens: collectionId === null ? [] : unasked.filter((token) => !staysInLibrary(token)),
-    letGo: collectionId === null ? [] : unasked.filter(staysInLibrary),
+    tokens: [...tokens.values()],
+    initials,
+    stale: draft.saved.filter((file) => library.has(fileKey(file.of)) || (settled.has(fileKey(file.of)) && !planned.has(fileKey(file.of)))),
   };
 }

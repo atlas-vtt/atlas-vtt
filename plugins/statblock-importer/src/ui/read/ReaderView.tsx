@@ -196,6 +196,8 @@ export function ReaderView({ inbox, compact, floating, zen = false, statblocks, 
   const open = useCallback(async (place: BookPlace): Promise<void> => {
     const page = Math.min(Math.max(0, place.page), pageCount - 1);
     dispatch({ type: 'goto', page, pageCount });
+    const [frame] = place.frame ?? [];
+    if (frame) return go({ page, top: frame.rect[1], focus: { type: 'frame', page, parts: place.frame ?? [] } });
     const toPage = await job.reader.page(page).then((data) => data.toPage, () => null);
     const rect = place.rect && toPage ? pageRectOf(place.rect, toPage) : null;
     const top = place.pageTop ?? (rect ? rect[1] : place.top !== null && toPage ? pageHeightOf(0, place.top, toPage) : null);

@@ -14,6 +14,8 @@ import type { BookContext } from './analysisTypes';
 export interface ReadGlyph {
   readonly text: string;
   readonly box: Rect;
+  /** Read from the page's picture, and not certain. */
+  readonly unsure?: true;
 }
 
 /** A raw span: its box, and a glyph per UTF-16 unit of its text; `null` where the book's lines do not read it, or its glyphs and its characters do not pair up. */
@@ -62,7 +64,7 @@ export function pageGlyphs(content: PageContent, context: BookContext, read: Rea
     if (!glyphs) return { bbox: span.bbox, glyphs: null };
     const kept = keptChars(span.text, content.quads, span.charStart, span.size);
     const pieces = remappedPieces(span.text, kept, content.fonts[span.font]?.name ?? '', table, (char) => gids.get(`${index}:${char}`));
-    return { bbox: span.bbox, glyphs: pieces.map((text, at) => ({ text, box: quadBox(content.quads, glyphs[at] ?? 0) })) };
+    return { bbox: span.bbox, glyphs: pieces.map((text, at) => ({ text, box: quadBox(content.quads, glyphs[at] ?? 0), ...(content.unsure?.has(glyphs[at] ?? 0) ? { unsure: true } : {}) })) };
   });
   return { page: content.index, spans };
 }
