@@ -19,6 +19,6 @@ export function useUndoKeys(viewer: ViewerState, dispatch: React.Dispatch<Viewer
     if (!step) return;
     const { place } = step;
     if (place && !shownPages(viewer, pageCount).includes(place.page)) dispatch({ type: 'goto', page: place.page, pageCount });
-    dispatch({ type: 'boxed', id: place?.statblockId ?? viewer.shown });
+    dispatch({ type: 'wentBack', id: place?.statblockId ?? null });
   }), [keys, history, viewer, pageCount, dispatch]);
 }

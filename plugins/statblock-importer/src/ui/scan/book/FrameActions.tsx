@@ -9,16 +9,22 @@ import { WhyButton } from './WhyButton';
 
 /** Below this share of its page's height a frame leaves no room under it: what can be done with it stands inside its lower edge. */
 const LOW = 0.92;
+/** A frame whose middle is nearer to a side of its page than this share of the page's width stands at that side, as one set in columns does. */
+const ASIDE = 0.4;
 
-/** What can be done with the picked statblock, under its frame: add a part it goes on in, crop its art from the page, remove it. `low`: where the frame ends on its page. */
-export function FrameActions({ statblock, name, low }: { statblock: DraftStatblock; name: string; low: number }): React.JSX.Element {
+/**
+ * What can be done with the picked statblock, under its frame: add a part it goes on in, crop its art from the page,
+ * remove it. `low` and `across`: where on its page the frame ends, and where its middle is, each from 0 to 1.
+ */
+export function FrameActions({ statblock, name, low, across }: { statblock: DraftStatblock; name: string; low: number; across: number }): React.JSX.Element {
   const { frames } = useExtraction();
   const teaches = useTeaches();
   const { dispatch } = useBookView();
   const { id } = statblock;
   const [art, remove] = [t('book.pickArt'), t('book.box.remove')];
+  const side = across < ASIDE ? 'left' : across > 1 - ASIDE ? 'right' : undefined;
   return (
-    <div className="asi-book-box__actions" role="group" aria-label={name} data-inside={low > LOW || undefined}>
+    <div className="asi-book-box__actions" role="group" aria-label={name} data-inside={low > LOW || undefined} data-side={side}>
       <WhyButton variant="ghost" size="sm" why={teaches ? null : t('book.box.partLater')} onClick={() => dispatch({ type: 'addBox', partOf: id })}>
         <Plus aria-hidden />{t('book.box.addPart')}
       </WhyButton>

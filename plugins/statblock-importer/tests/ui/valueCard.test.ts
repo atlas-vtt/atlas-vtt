@@ -27,8 +27,8 @@ function book(): BookDraft {
   return { ...draft, statblocks: draft.statblocks.map((statblock) => ({ ...statblock, kind: 'creature' })) };
 }
 
-function teacher(): Record<'fix' | 'fixAll' | 'unfix' | 'resume' | 'seen', ReturnType<typeof vi.fn>> {
-  return { fix: vi.fn(async () => undefined), fixAll: vi.fn(async () => undefined), unfix: vi.fn(async () => undefined), resume: vi.fn(async () => undefined), seen: vi.fn() };
+function teacher(): Record<'fix' | 'edited' | 'fixAll' | 'unfix' | 'resume' | 'seen', ReturnType<typeof vi.fn>> {
+  return { fix: vi.fn(async () => undefined), edited: vi.fn(async () => undefined), fixAll: vi.fn(async () => undefined), unfix: vi.fn(async () => undefined), resume: vi.fn(async () => undefined), seen: vi.fn() };
 }
 
 function teach(state: Partial<TeachState>, view: Partial<TeachView> = {}): { teach: TeachView } {

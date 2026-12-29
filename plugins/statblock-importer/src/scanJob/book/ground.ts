@@ -1,4 +1,4 @@
-import { overlapArea, rectArea, rectWidth } from '../../geometry/rect';
+import { overlapArea, rectArea, rectWidth, type Rect } from '../../geometry/rect';
 import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import { statblockOverlap } from '../../textReader/teach/boxes/recordParts';
 import type { DraftStatblock } from './bookDraft';
@@ -50,15 +50,18 @@ export function sameGround(a: BoxedStatblock, b: BoxedStatblock): boolean {
   return shared > 0 && shared >= SAME_GROUND * Math.min(areaOf(a), areaOf(b));
 }
 
+/** One of the two reaches across at least `SAME_GROUND` of the narrower one's width. */
+function inOneColumn(a: Rect, b: Rect): boolean {
+  return Math.min(a[2], b[2]) - Math.max(a[0], b[0]) >= SAME_GROUND * Math.min(rectWidth(a), rectWidth(b));
+}
+
 /**
  * The two frames start at the same place, as a user draws one: in one column, less than `ROOM` apart, where no other
  * statblock fits between.
  */
 export function startTogether(a: BoxedStatblock, b: BoxedStatblock): boolean {
   const [one, other] = [a.parts[0], b.parts[0]];
-  if (!one || !other || one.page !== other.page) return false;
-  const across = Math.min(one.rect[2], other.rect[2]) - Math.max(one.rect[0], other.rect[0]);
-  return across >= SAME_GROUND * Math.min(rectWidth(one.rect), rectWidth(other.rect)) && Math.abs(one.rect[1] - other.rect[1]) < ROOM;
+  return one !== undefined && other !== undefined && one.page === other.page && inOneColumn(one.rect, other.rect) && Math.abs(one.rect[1] - other.rect[1]) < ROOM;
 }
 
 /**
@@ -68,6 +71,16 @@ export function startTogether(a: BoxedStatblock, b: BoxedStatblock): boolean {
 export function ranOver(was: BoxedStatblock, now: BoxedStatblock): boolean {
   const shared = sharedArea(was, now);
   return shared >= INSIDE * areaOf(now) && shared <= (1 - ANOTHER) * areaOf(was) && !startTogether(was, now);
+}
+
+/**
+ * `over` comes from elsewhere and runs on into the statblock at `under`: that one starts inside it, `ROOM` or more below
+ * where a part of it does, so another creature's name can stand there.
+ */
+export function runsInto(over: BoxedStatblock, under: BoxedStatblock): boolean {
+  const start = under.parts[0];
+  if (!start || startTogether(over, under)) return false;
+  return over.parts.some(({ page, rect }) => page === start.page && inOneColumn(rect, start.rect) && rect[1] < start.rect[1] && start.rect[1] < rect[3]);
 }
 
 /** `now` frames the statblock that stood as `was`: they stand on the same ground, and `now` is none `was` only ran on over. */

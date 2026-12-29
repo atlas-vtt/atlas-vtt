@@ -12,6 +12,11 @@ export function teachBarText(state: TeachState, left: number, ticked: boolean): 
   return state.step > 0 && state.found === null ? t('teach.reading') : checkBarText(left, ticked);
 }
 
+/** Every word the bar may say of checking, one to a line, which it keeps room for; a count of up to two digits, or of as many as are `left`. */
+export function checkBarRoom(left: number): string {
+  return [t('teach.reading'), t('book.toCheck', { count: Math.max(left, 99) }), t('book.allChecked')].join('\n');
+}
+
 /** The bar's word on how many questions are left to check, or that all of what is `ticked` is checked; nothing where nothing is. */
 export function checkBarText(left: number, ticked: boolean): string {
   if (left > 0) return t('book.toCheck', { count: left });

@@ -117,14 +117,22 @@ $part-mark: 18px;
       white-space: nowrap;
     }
 
-    // As wide for any of its words, so nothing beside it moves.
+    // As wide for any of its words, in any language, so nothing beside it moves: they stand in it unseen, one to a line.
     .asi-book-bar__teach {
       flex: none;
-      min-width: 14ch;
       text-align: end;
       color: var(--text-muted);
       font-size: $font-ui-small;
       font-variant-numeric: tabular-nums;
+
+      &::before {
+        content: attr(data-room);
+        display: block;
+        height: 0;
+        overflow: hidden;
+        visibility: hidden;
+        white-space: pre;
+      }
 
       &[data-busy] {
         animation: asi-pulse 700ms ease-in-out infinite alternate;

@@ -23,7 +23,8 @@ export type DraftAction =
   | { readonly type: 'toggle'; readonly id: string }
   /** Every statblock of the book ticked, or every one unticked. */
   | { readonly type: 'tickAll'; readonly included: boolean }
-  | { readonly type: 'setField'; readonly id: string; readonly key: string; readonly value: FieldValue }
+  /** `undefined`: the value is cleared. */
+  | { readonly type: 'setField'; readonly id: string; readonly key: string; readonly value: FieldValue | undefined }
   /** Back to the value as read; a key the reader did not fill goes. */
   | { readonly type: 'resetField'; readonly id: string; readonly key: string }
   /** Every value, as Atlas's sheet hands them back after an edit: a key it no longer holds was cleared there and goes. */
@@ -150,7 +151,11 @@ export function draftReducer(draft: BookDraft, action: DraftAction): BookDraft {
     case 'tickAll':
       return allTicked(draft, action.included);
     case 'setField':
-      return withStatblock(draft, action.id, (statblock) => (statblock.fields[action.key] === action.value ? statblock : withWork({ ...statblock, fields: { ...statblock.fields, [action.key]: action.value } })));
+      return withStatblock(draft, action.id, (statblock) => {
+        const { key, value } = action;
+        if (statblock.fields[key] === value) return statblock;
+        return withWork({ ...statblock, fields: value === undefined ? withoutKey(statblock.fields, key) : { ...statblock.fields, [key]: value } });
+      });
     case 'setFields':
       return withStatblock(draft, action.id, (statblock) => {
         const keys = new Set([...Object.keys(statblock.fields), ...Object.keys(action.values)]);

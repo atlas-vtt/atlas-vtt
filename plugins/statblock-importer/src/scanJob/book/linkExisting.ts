@@ -3,6 +3,7 @@ import { baseProperties, TEMPLATE_KEY, type NoteProperties } from '../noteText';
 import { statblockName } from '../scanJobTypes';
 import { fileKey, withArt, type BookDraft, type DraftStatblock, type LibraryToken, type WrittenFile } from './bookDraft';
 import { artKey } from './bookPlan';
+import { boxesOf } from './ground';
 import type { CollectionToken, FolderNote, Matches } from './existingMatches';
 import { sameProperty } from './noteMerge';
 
@@ -39,7 +40,7 @@ function linkedBase(statblock: DraftStatblock, note: FolderNote, unnamed: string
 }
 
 function linkedNote(statblock: DraftStatblock, note: FolderNote, unnamed: string): WrittenFile {
-  return { of: { kind: 'note', id: statblock.id }, path: note.path, written: LINKED, made: LINKED, image: note.image, base: linkedBase(statblock, note, unnamed) };
+  return { of: { kind: 'note', id: statblock.id }, path: note.path, written: LINKED, made: LINKED, image: note.image, base: linkedBase(statblock, note, unnamed), frame: boxesOf(statblock) };
 }
 
 /** The token as it is now: a save changes only the parts the draft asks otherwise for, so its own picture is never drawn again. */

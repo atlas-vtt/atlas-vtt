@@ -2,7 +2,9 @@ import type { StoreApi } from 'zustand/vanilla';
 import type { ExtractionState } from '../extract/extractionState';
 import type { BookDraft } from '../scanJob/book/bookDraft';
 import { draftReducer, type DraftAction, type DraftMoment } from '../scanJob/book/draftReducer';
+import { statblockAt } from '../scanJob/book/ground';
 import type { ScanBook } from '../scanJob/book/ScanBook';
+import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
 import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
 import type { BookTeacher } from './BookTeacher';
 import { NO_TEACHING, type BookTeaching } from './bookTeaching';
@@ -13,8 +15,9 @@ import { NO_TEACHING, type BookTeaching } from './bookTeaching';
  * the Draft's statblocks and tokens and the teaching as they stood before it, so going back needs no reading: what the
  * teaching had been read into then is in the Draft again.
  *
- * What the program changes is no step but goes into those that are there: a reading of the teaching a step holds, and
- * what the user changed in the vault. A book set to another game system, or whose notes were matched to earlier ones,
+ * What the program changes is no step but goes into those that are there: a reading of the teaching a step holds, what a
+ * box was read as, and what the user changed in the vault. What comes of a step only later goes into every step that
+ * holds it (`late`, `lateTaught`), wherever the user has gone since: taken back, it stays away, and comes with it again. A book set to another game system, or whose notes were matched to earlier ones,
  * begins anew.
  */
 
@@ -79,10 +82,39 @@ export class BookHistory {
     }
   }
 
-  /** The Draft was `before` and is `after` through `action`. */
+  /**
+   * What comes of the user's work after they did it, as an action on the Draft: done to the Draft, which holds that
+   * work now, and in every step where `holds` finds it in what is taught.
+   */
+  late(action: DraftAction, holds: (teaching: BookTeaching) => boolean): void {
+    const { draft } = this.deps.store.getState();
+    if (!draft) return;
+    this.quietly(() => this.deps.book().edit(action));
+    this.amend((moment) => (holds(moment.teaching) ? { ...moment, ...changed(draft, moment, action) } : moment));
+  }
+
+  /** What the user's work teaches, known only after they did it: `change` gives what is taught at each step, the same where the step has no such work. */
+  lateTaught(change: (teaching: BookTeaching, statblocks: DraftMoment['statblocks']) => BookTeaching): void {
+    this.amend((moment) => {
+      const teaching = change(moment.teaching, moment.statblocks);
+      return teaching === moment.teaching ? moment : { ...moment, teaching, read: false };
+    });
+  }
+
+  /** Every step, back and forward, with its moment as `change` gives it. */
+  private amend(change: (moment: Moment) => Moment): void {
+    const into = (step: Step): Step => {
+      const moment = change(step.moment);
+      return moment === step.moment ? step : { ...step, moment };
+    };
+    this.past = this.past.map(into);
+    this.future = this.future.map(into);
+  }
+
+  /** The Draft was `before` and is `after` through `action`, the same where the action is only about what was taken back. */
   drafted(before: BookDraft, after: BookDraft, action: DraftAction): void {
     if (action.type === 'restore') return;
-    if (ANEW.has(action.type) || (action.type === 'teach' && action.adopt)) {
+    if (before !== after && (ANEW.has(action.type) || (action.type === 'teach' && action.adopt))) {
       this.past = [];
       this.future = [];
     } else if (FOLLOWED.has(action.type)) this.follow(before, action);
@@ -137,18 +169,26 @@ export class BookHistory {
 
   private follow(draft: BookDraft, action: DraftAction): void {
     const teaching = action.type === 'teach' ? this.taught()?.teaching ?? null : null;
-    const into = (step: Step): Step => {
-      if (action.type === 'teach' && step.moment.teaching !== teaching) return step;
-      const { removed: _now, ...rest } = draft;
-      const changed = momentOf(draftReducer({ ...rest, ...draftPart(step.moment) }, action));
-      return { ...step, moment: { ...changed, teaching: step.moment.teaching, read: action.type === 'teach' || step.moment.read } };
-    };
-    this.past = this.past.map(into);
-    this.future = this.future.map(into);
+    this.amend((moment) => {
+      if (action.type === 'teach' && moment.teaching !== teaching) return moment;
+      return { ...changed(draft, moment, action), teaching: moment.teaching, read: action.type === 'teach' || moment.read };
+    });
   }
 }
 
 const draftPart = ({ statblocks, tokens, removed }: DraftMoment): DraftMoment => ({ statblocks, tokens, ...(removed ? { removed } : {}) });
+
+/** `moment` after `action`, the rest of the Draft as it is now. */
+function changed({ removed: _now, ...draft }: BookDraft, moment: DraftMoment, action: DraftAction): DraftMoment {
+  return momentOf(draftReducer({ ...draft, ...draftPart(moment) }, action));
+}
+
+/** Where the statblock framed as `about` stands, and which of the Draft's it is. */
+export function framePlace(draft: BookDraft | null, about: BoxedStatblock | null): StepPlace | null {
+  const page = about?.parts[0]?.page;
+  if (!about || page === undefined) return null;
+  return { page, statblockId: statblockAt(draft?.statblocks ?? [], about)?.id ?? null };
+}
 
 /** The statblock or token an action is about; `null` for one about none or many. */
 function placeOf(draft: BookDraft, action: DraftAction): StepPlace | null {

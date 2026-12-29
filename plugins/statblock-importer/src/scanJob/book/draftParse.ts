@@ -59,8 +59,8 @@ function statblockOf(value: unknown): DraftStatblock | null {
   return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), read, fields, doubts, ...(regions ? { regions } : {}), ...accepted, included: value.included, ...own, art, ...removed, templateId, ...kind };
 }
 
-/** The frame of a statblock the user removed. */
-function removedOf(value: unknown): BoxedStatblock | null {
+/** The frame of a statblock the user removed, or an import wrote. */
+function frameOf(value: unknown): BoxedStatblock | null {
   const parts = isPlainRecord(value) ? listOf(value.parts, cropOf) : null;
   return parts && parts.length > 0 ? { parts } : null;
 }
@@ -84,7 +84,8 @@ function writtenOf(value: unknown): WrittenFile | null {
   if (!of) return null;
   const image = value.image === null || isString(value.image) ? { image: value.image } : {};
   const base = fieldsOf(value.base);
-  return { of, path: value.path, written: value.written, made: value.made, ...(isString(value.templateId) ? { templateId: value.templateId } : {}), ...image, ...(base ? { base } : {}) };
+  const frame = frameOf(value.frame);
+  return { of, path: value.path, written: value.written, made: value.made, ...(isString(value.templateId) ? { templateId: value.templateId } : {}), ...image, ...(base ? { base } : {}), ...(frame ? { frame } : {}) };
 }
 
 /** Drafts written before a token's parts were kept hold one fingerprint of them: every part counts as changed, once. */
@@ -143,7 +144,7 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
   const library = listOf(raw.library ?? [], libraryTokenOf);
   const collectionId = raw.collectionId ?? null;
   // Drafts written before a save could leave out statblocks without art, or knew whether it still held, have neither.
-  const removed = Array.isArray(raw.removed) ? listOf(raw.removed, removedOf) : null;
+  const removed = Array.isArray(raw.removed) ? listOf(raw.removed, frameOf) : null;
   const saveScope = SCOPES.find((scope) => scope === raw.saveScope) ?? 'ticked';
   const savedContent = isString(raw.savedContent) ? raw.savedContent : null;
   if (!createMode || !isString(raw.folder) || !(raw.templateId === null || isString(raw.templateId)) || !statblocks || !tokens || !saved || !library || !(collectionId === null || isString(collectionId))) return null;

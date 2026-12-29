@@ -123,12 +123,58 @@ describe('a book read again through what the user taught', () => {
     expect(parseDraft(JSON.stringify(draftFile(after)), SHA)?.statblocks.map((statblock) => statblock.kind)).toEqual(['creature', 'creature']);
   });
 
-  it('takes the piece it found first for the whole it reads there now, one the user worked on before one they did not', () => {
+  it('reads the whole where it found pieces first, and leaves one the user worked on beside it, under its own name', () => {
     const piece: Rect = [40, 300, 290, 400];
     const other: Rect = [40, 60, 290, 290];
     const before = applied(bookWith([read('statblock-0', 2, other, { name: 'Head' }), read('statblock-1', 2, piece, { name: 'Actions', hp: 4 })]), { type: 'setField', id: 'statblock-1', key: 'hp', value: 9 });
     const after = draftReducer(before, teach([read('x', 2, LEFT, { name: 'Moss Lurker', hp: 5 })]));
-    expect(after.statblocks.map((statblock) => [statblock.id, statblock.fields, statblock.included])).toEqual([['statblock-1', { name: 'Moss Lurker', hp: 9 }, true]]);
+    expect(after.statblocks.map((statblock) => [statblock.id, statblock.fields, statblock.included])).toEqual([['statblock-0', { name: 'Moss Lurker', hp: 5 }, false], ['statblock-1', { name: 'Actions', hp: 9 }, true]]);
+  });
+
+  it('gives a statblock the user worked on to the frame that starts where it did, not to a piece of it that is more alike in size', () => {
+    const before = applied(bookWith([read('statblock-0', 2, LEFT, { name: 'Moss Lurker', hp: 4 })]), { type: 'setField', id: 'statblock-0', key: 'hp', value: 9 });
+    const after = draftReducer(before, teach([read('x', 2, [40, 60, 290, 280], { name: 'Moss', hp: 5 }), read('y', 2, [40, 130, 290, 400], { name: 'Actions', hp: 6 })]));
+    expect(after.statblocks.map((statblock) => [statblock.id, statblock.fields.name, statblock.fields.hp])).toEqual([['statblock-0', 'Moss', 9]]);
+  });
+
+  it('gives it to the one that starts where it did of two read under its name, though the other takes up more of its ground', () => {
+    const before = applied(bookWith([read('statblock-0', 2, LEFT, { name: 'Moss Lurker', hp: 4 })]), { type: 'setField', id: 'statblock-0', key: 'hp', value: 9 });
+    const after = draftReducer(before, teach([read('y', 2, [40, 125, 290, 400], { name: 'Moss Lurker', hp: 6 }), read('x', 2, [40, 60, 290, 250], { name: 'Moss Lurker', hp: 5 })]));
+    expect(after.statblocks.map((statblock) => [statblock.id, statblock.rect[1], statblock.fields.hp])).toEqual([['statblock-0', 60, 9]]);
+  });
+
+  describe('where a frame from above runs on over a creature the user edited, gave a picture and imported, but never boxed', () => {
+    const note = { of: { kind: 'note', id: 'statblock-1' }, path: 'Bestiary/Reed Witch.md', written: 'w', made: 'm' } as const;
+    const witch = read('statblock-1', 2, LOW, { name: 'Reed Witch', hp: 30 });
+    const own = (found: readonly ReadStatblock[]): BookDraft => applied({ ...bookWith(found), saved: [note] }, { type: 'setField', id: 'statblock-1', key: 'hp', value: 33 }, { type: 'setArt', id: 'statblock-1', art: { kind: 'vault', path: 'Art/witch.png' } });
+    const OVER: Rect = [40, 60, 290, 700];
+    const both = [read('x', 2, OVER, { name: 'Moss Lurker', hp: 4 })];
+    const seen = (draft: BookDraft): unknown => draft.statblocks.map((statblock) => [statblock.id, statblock.fields.name, statblock.fields.hp, statblock.art !== null, statblock.included]);
+    const WITCH = ['statblock-1', 'Reed Witch', 33, true, true];
+
+    it('leaves her everything, the creature above found under another name before', () => {
+      expect(seen(draftReducer(own([read('statblock-0', 2, [40, 60, 290, 300], { name: 'Actions', hp: 4 }), witch]), teach(both)))).toEqual([['statblock-0', 'Moss Lurker', 4, false, false], WITCH]);
+    });
+
+    it('leaves her everything, the creature above missed before, which stands beside her as another', () => {
+      const once = draftReducer(own([witch]), teach(both));
+      expect(seen(once)).toEqual([['taught-1', 'Moss Lurker', 4, false, false], WITCH]);
+      expect(draftReducer(once, teach(both))).toBe(once);
+    });
+
+    it('leaves her everything, though she takes up nearly all of that frame', () => {
+      const low = read('x', 2, [40, 330, 290, 700], { name: 'Bog Imp', hp: 2 });
+      const tall = applied(own([{ ...witch, rect: [40, 400, 290, 700] }]), teach([low]));
+      expect(seen(tall)).toEqual([['taught-1', 'Bog Imp', 2, false, false], WITCH]);
+    });
+
+    it('leaves her everything when it is a box the user draws around the creature above', () => {
+      const before = own([witch]);
+      const frame = { parts: [{ page: 2, rect: OVER }] };
+      const id = boxedId(before, frame);
+      expect(id).toBe('added-1');
+      expect(seen(applied(before, { type: 'box', id, frame }))).toEqual([['added-1', undefined, undefined, false, true], WITCH]);
+    });
   });
 
   it('leaves the user\'s values with the creature they stood by when a frame that ran on over two is read as two', () => {

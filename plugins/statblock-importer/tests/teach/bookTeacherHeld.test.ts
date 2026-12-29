@@ -28,7 +28,7 @@ function teacherOn(disk: ReturnType<typeof memoryAdapter>, notices: string[]): B
   return new BookTeacher({
     store: createStore<ExtractionState>(() => initialExtractionState('Bestiary.pdf', 'Bestiary')),
     edit: () => undefined,
-    history: { step: (_place, run) => run(), quietly: (run) => run() },
+    history: { step: (_place, run) => run(), quietly: (run) => run(), late: () => undefined, lateTaught: () => undefined },
     sha256: SHA,
     files: storeOn(disk).teachings,
     notify: (message) => notices.push(message),

@@ -121,7 +121,7 @@ describe('saving a book', () => {
     expect(frontmatterOf(elsewhere.files.get('Bestiary/Ogre.md'))).toMatchObject({ 'atlas-template': FIVE_E });
   });
 
-  it('gives a token made after one was taken out a picture of its own, never the one saved for the token taken out', async () => {
+  it('gives a token made after one was taken out a picture of its own, never the one saved for the token taken out, which stays', async () => {
     const vault = memoryVault();
     const WOLF: Crop = { page: 6, rect: [0, 0, 64, 64] };
     const first = await save(vault, book({ type: 'addToken', name: 'Cave bat', crop: BAT }, { type: 'addToken', name: 'Wolf', crop: WOLF }), pictures().draw);
@@ -129,8 +129,8 @@ describe('saving a book', () => {
     expect(swapped.tokens.map((token) => token.id)).not.toContain('t2');
     const second = await save(vault, swapped, pictures().draw);
     expect(second.failed).toBe(0);
-    expect([...vault.pictures.keys()].sort()).toEqual(['Bestiary/tokens/Cave bat.png', 'Bestiary/tokens/Orc.png']);
-    expect([vault.trashed, new TextDecoder().decode(vault.pictures.get('Bestiary/tokens/Orc.png'))]).toEqual([['Bestiary/tokens/Wolf.png'], 'png 1 300 80 400 180']);
+    expect([...vault.pictures.keys()].sort()).toEqual(['Bestiary/tokens/Cave bat.png', 'Bestiary/tokens/Orc.png', 'Bestiary/tokens/Wolf.png']);
+    expect([vault.trashed, new TextDecoder().decode(vault.pictures.get('Bestiary/tokens/Orc.png'))]).toEqual([[], 'png 1 300 80 400 180']);
   });
 
   it('numbers a name the folder has, and names the art after its note', async () => {

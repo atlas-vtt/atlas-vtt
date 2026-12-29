@@ -62,7 +62,7 @@ describe('a note the user changed in the vault, taken back into the book', () =>
     expect(propertiesOf(vault.files.get(ABOLETH)).image).toBe('Atlas/tokens/Aboleth 1.png');
   });
 
-  it('keeps the library token of a statblock whose picture the user took out of the note, which art removed in the book takes out', async () => {
+  it('keeps the library token of a statblock whose picture the user took out, in its note or in the book', async () => {
     const vault = memoryVault();
     const library = tokenLibrary();
     const first = await save(vault, book({ type: 'chooseCollection', collectionId: 'c1' }, WITH_ART), pictures().draw, 'with', library);
@@ -73,7 +73,7 @@ describe('a note the user changed in the vault, taken back into the book', () =>
     expect([second.failed, library.removed, library.updated, second.draft.library.map((token) => token.tokenId)]).toEqual([0, [], [], ['t1']]);
     expect(propertiesOf(vault.files.get(ABOLETH))).not.toHaveProperty('image');
     const inBook = await save(vault, draftReducer(first.draft, { type: 'setArt', id: 'statblock-1', art: null }), pictures().draw, 'with', library);
-    expect([library.removed, inBook.draft.library]).toEqual([[['t1']], []]);
+    expect([library.removed, inBook.draft.library.map((token) => token.tokenId)]).toEqual([[], ['t1']]);
   });
 
   it('takes nothing from a note as a save wrote it, one gone, or one whose properties cannot be read', async () => {

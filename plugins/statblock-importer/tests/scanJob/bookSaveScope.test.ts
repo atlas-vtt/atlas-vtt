@@ -35,8 +35,8 @@ describe('the plan of a save of only the statblocks with art', () => {
       saved: [],
       library: [{ of: { kind: 'art', id: 'statblock-1' }, tokenId: 't1', imagePath: 'Atlas/tokens/Aboleth.png', made: { art: 'a', name: 'Aboleth', statblockPath: 'Bestiary/statblock-1.md' } }],
     });
-    expect(planBook(draft, NO_NAMES, NAMES, 'c1').staleTokens).toEqual([]);
-    expect(planBook(apply(draft, { type: 'toggle', id: 'statblock-1' }), NO_NAMES, NAMES, 'c1').staleTokens).toEqual([]);
+    expect(planBook(draft, NO_NAMES, NAMES, 'c1').letGo).toEqual([]);
+    expect(planBook(apply(draft, { type: 'toggle', id: 'statblock-1' }), NO_NAMES, NAMES, 'c1').letGo).toEqual([]);
   });
 });
 
