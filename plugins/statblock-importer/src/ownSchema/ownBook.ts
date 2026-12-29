@@ -1,3 +1,4 @@
+import { schemaReader } from '../bookSchema/bookSchema';
 import type { Glyph, GlyphsOf } from '../bookSchema/frameWords';
 import { isAlone } from '../bookSchema/corrections/stretchedBlocks';
 import type { FrameCorrection, PrintedPlace } from '../bookSchema/schemaTypes';
@@ -47,8 +48,19 @@ function foundFrames({ laidOut: { lines, detection } }: TeachingBook): BoxedStat
   return detection.records.filter((record) => kinds.has(record.variant)).map((record) => recordStatblock(lines, record));
 }
 
+const cuts = new WeakMap<TeachingBook, { readonly frames: string; readonly read: ReturnType<typeof schemaReader> }>();
+
+/** The Book cut in these frames, kept for the last ones: a word said of it changes no frame. */
+function cutOf(book: TeachingBook, frames: readonly BoxedStatblock[]): ReturnType<typeof schemaReader> {
+  const [key, kept] = [JSON.stringify(frames.map(({ parts, exact }) => [parts, exact])), cuts.get(book)];
+  if (kept?.frames === key) return kept.read;
+  const read = schemaReader(book.laidOut.lines, frames, glyphsOf(book));
+  cuts.set(book, { frames: key, read });
+  return read;
+}
+
 function readFrames(book: TeachingBook, frames: readonly BoxedStatblock[], own: OwnReading, corrections: readonly FrameCorrection[] = []): LayoutRead {
-  const { schema, statblocks } = readBySchema(book.laidOut.lines, frames, glyphsOf(book), own, corrections);
+  const { schema, statblocks } = readBySchema(book.laidOut.lines, frames, glyphsOf(book), own, corrections, cutOf(book, frames));
   const short = (frame: BoxedStatblock): boolean => !frame.exact && isCutShort(book.boxes, frame, frames.filter((other) => other !== frame));
   return { template: null, statblocks: statblocks.map((statblock, at) => (frames[at] && short(frames[at]) ? { ...statblock, doubts: [plainDoubt('box-short'), ...statblock.doubts] } : statblock)), schema };
 }

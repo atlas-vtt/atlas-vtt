@@ -9,7 +9,8 @@ import { withEveryWord } from './everyWord';
 import { flowsOf } from './frameColumns';
 import { wordsIn } from './frameFit';
 import { nameDrafts, namesOf, withoutName } from './frameNames';
-import { frameRows, type GlyphsOf } from './frameWords';
+import type { Draft } from './drafts';
+import { frameRows, type GlyphsOf, type Row } from './frameWords';
 import { withMarks } from './marks';
 import { draftsOf } from './readItems';
 import { recurringIn } from './rowCells';
@@ -42,6 +43,11 @@ export interface SchemaFrame { readonly parts: readonly BoxPart[]; readonly exac
  * read again with them, so taking one back is leaving it out.
  */
 export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf, corrections: readonly FrameCorrection[] = []): SchemaRead {
+  return schemaReader(lines, frames, glyphs)(corrections);
+}
+
+/** The same, the pages cut once for every set of corrections to be read with: nearly all of the work, which no correction changes. */
+export function schemaReader(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf): (corrections: readonly FrameCorrection[]) => SchemaRead {
   const rows = withMarks(wordsIn(lines, frames, glyphs).map(frameRows));
   const known = recurringIn(rows);
   const legends = legendParts(frames, rows);
@@ -51,6 +57,10 @@ export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFr
   const evidence = evidenceOf(bodies);
   const named = nameDrafts(names);
   const read = withoutTails(bodies.map((own) => draftsOf(own, evidence))).map((own, at) => withEveryWord(rows[at] ?? [], [...(named[at] ?? []), ...own]));
+  return (corrections) => readThrough(corrections, rows, read);
+}
+
+function readThrough(corrections: readonly FrameCorrection[], rows: readonly (readonly Row[])[], read: readonly (readonly Draft[])[]): SchemaRead {
   const { drafts, changed } = corrected(read, rows, corrections.filter(isShared));
   const itemsOf = itemReader(drafts);
   const blocks = withDoubts(withParts(drafts.map(itemsOf)));

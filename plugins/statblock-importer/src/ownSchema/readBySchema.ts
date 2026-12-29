@@ -1,5 +1,5 @@
 import type { FieldValue, StatblockTemplate } from '../atlasModel/statblocks/model/templateTypes';
-import { readSchema } from '../bookSchema/bookSchema';
+import { schemaReader } from '../bookSchema/bookSchema';
 import { bookTemplates, type BookTemplates } from '../bookSchema/bookTemplates';
 import type { FrameCorrection, PrintedPlace, SchemaBlock, TokenValues } from '../bookSchema/schemaTypes';
 import { withStretched } from '../bookSchema/stretchedSheets';
@@ -81,8 +81,9 @@ function fieldsOf(written: Readonly<Record<string, FieldValue>>, tokens: TokenVa
   return { ...(name === '' ? {} : { name }), ...tokenNumbers(tokens), ...Object.fromEntries(Object.entries(rest).filter(([key]) => shown.has(key))) };
 }
 
-export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedStatblock[], glyphs: GlyphsOf, own: OwnReading, corrections: readonly FrameCorrection[] = []): OwnRead {
-  const { blocks, stretched, tokens, labelled } = readSchema(lines, frames, glyphs, corrections);
+/** `read`: the frames cut before, for other corrections. */
+export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedStatblock[], glyphs: GlyphsOf, own: OwnReading, corrections: readonly FrameCorrection[] = [], read = schemaReader(lines, frames, glyphs)): OwnRead {
+  const { blocks, stretched, tokens, labelled } = read(corrections);
   const made = madeOf(own, blocks, labelled);
   const of = <T>(kind: number, each: (at: number) => T): T[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [each(at)] : []));
   const templates = made.templates.map((template, kind) => {
