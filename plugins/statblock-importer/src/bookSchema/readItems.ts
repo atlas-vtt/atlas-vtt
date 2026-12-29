@@ -173,6 +173,18 @@ function standsAlone(line: Line, next: Line | undefined, evidence: Evidence): 'h
   return larger || ((evidence.leadLooks.has(look ?? '') || evidence.overLooks.has(look ?? '')) && !/^\p{Ll}/u.test(lineText(next))) ? (evidence.frames === 1 && larger ? 'heading' : 'entry') : null;
 }
 
+/** How many lines from here are one entry's name over its text: set apart from it, and broken off at a comma, a bracket or the edge. */
+function nameLines(lines: readonly Line[], at: number, evidence: Evidence): number {
+  const look = wholeLook(lines[at] as Line);
+  if (look === null || evidence.prose.has(look) || !/^\p{Lu}/u.test(lineText(lines[at] as Line))) return 0;
+  let to = at;
+  const brokenOff = (line: Line): boolean => /[,\u2013-]$/.test(lineText(line)) || (lineText(line).match(/\(/g) ?? []).length > (lineText(line).match(/\)/g) ?? []).length || lines[to + 1]?.wrapped === true;
+  while (to < at + 2 && lines[to + 1] && brokenOff(lines[to] as Line) && wholeLook(lines[to + 1] as Line) === look) to++;
+  const next = lines[to + 1];
+  const text = next?.runs.find((run) => run.to > next.start)?.look;
+  return to > at && text !== undefined && text !== look && evidence.prose.has(text) ? to - at + 1 : 0;
+}
+
 /** Short lines in one look under each other, each opening with a capital: tags, not a sentence ("Normal / 3rd level / Spoiler"). */
 function stacked(lines: readonly Line[], at: number): boolean {
   const look = wholeLook(lines[at] as Line);
@@ -304,6 +316,16 @@ export function draftsOf(flows: readonly Flow[], evidence: Evidence): Draft[] {
       const open = !runsOn || (before !== undefined && endsSentence(lineText(before)) && !line.wrapped);
       const over = at === lines.length - 1 && flows[index + 1]?.kind !== 'rows' && evidence.headings.has(keyOf(lineText(line))) && index + 1 < flows.length;
       const alone = over ? 'heading' : runsOn && !evidence.headings.has(keyOf(lineText(line))) ? null : standsAlone(line, lines[at + 1], evidence);
+      const names = alone ? 0 : nameLines(lines, at, evidence);
+      if (names > 0) {
+        const label = lines.slice(at, at + names).flatMap((each) => each.row.words.slice(each.start));
+        const made: Draft = { kind: 'entry', label, value: [], heading, size: sizeOf(line), look: wholeLook(line) ?? undefined };
+        drafts.push(made);
+        taken = at + names;
+        entries = true;
+        current = made;
+        return;
+      }
       if (alone) {
         const made: Draft = { kind: alone, label: alone === 'entry' ? own : [], value: alone === 'heading' ? own : [], heading, size: sizeOf(line), look: wholeLook(line) ?? undefined };
         drafts.push(made);

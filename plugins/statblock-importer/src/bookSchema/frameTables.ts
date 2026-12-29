@@ -31,6 +31,13 @@ export function gridTableAt(rows: readonly Row[], at: number, cellsOf: (row: Row
   for (const row of rows.slice(at + 1)) {
     const before = rows[at + taken - 1];
     const cells = cellsOf(row, 0.6);
+    const [last, second] = [entries.at(-1), columns[1]?.[0]];
+    // The rest of a name that wraps in its cell, set in under it.
+    if (last && before && second && width === columns.length && row.part === head.part && cells.length === 1 && row.x1 < second.x0 && row.y0 - before.y1 < 0.6 * (row.y1 - row.y0) && (row.x0 > (last.name[0]?.x0 ?? 0) + 0.4 * (row.words[0]?.size ?? 9) || /^[(\p{Ll}]/u.test(text(row.words)))) {
+      entries[entries.length - 1] = { ...last, name: [...last.name, ...row.words] };
+      taken++;
+      continue;
+    }
     if (!before || row.part !== head.part || row.y0 - before.y1 > 1.2 * (row.y1 - row.y0) || cells.length < 2 || cells.length > columns.length + 1 || row.x0 < head.x0 - 1.5 * (head.words[0]?.size ?? 9) || !cells.slice(1).some((cell) => /\d/.test(text(cell)))) break;
     const placed = columns.map((): Word[] => []);
     cells.forEach((cell, index) => {

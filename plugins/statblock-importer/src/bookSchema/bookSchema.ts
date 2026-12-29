@@ -49,7 +49,7 @@ export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFr
   const rows = withoutLetterMarks(wordsIn(lines, frames, glyphs).map(frameRows));
   const known = recurringIn(rows);
   const legends = legendParts(frames);
-  const flows = rows.map((own, at) => legendFlows(own, legends[at] ?? -1) ?? flowsOf(own, known));
+  const flows = rows.map((own, at) => legendFlows(own, legends[at] ?? -1, (rest) => flowsOf(rest, known)) ?? flowsOf(own, known));
   const names = namesOf(flows);
   const bodies = flows.map((own, at) => withoutName(own, names[at] ?? null));
   const evidence = evidenceOf(bodies);

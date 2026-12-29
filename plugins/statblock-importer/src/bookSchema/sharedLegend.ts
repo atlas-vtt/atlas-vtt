@@ -81,14 +81,27 @@ function tableOf(name: readonly Word[], cells: readonly TableCells[], legend: re
   return [{ kind: 'rows', rows: [title], right: title.x1 }, { kind: 'table', cells: filled, row }];
 }
 
-/** The statblock read as a line or a column of the table its shared part labels; null where the two do not fit together. */
-export function legendFlows(rows: readonly Row[], legend: number): Flow[] | null {
-  const [labels, own] = [rows.filter((row) => row.part === legend), rows.filter((row) => row.part !== legend)];
-  const [a, b] = [labels.flatMap((row) => row.words), own.flatMap((row) => row.words)];
+type Way = 'line' | 'column' | null;
+
+/** Whether the part stands under the legend as a line of its table, or beside it as a column. */
+function wayOf(legend: readonly Row[], own: readonly Row[]): Way {
+  const [a, b] = [legend.flatMap((row) => row.words), own.flatMap((row) => row.words)];
   if (a.length === 0 || b.length === 0) return null;
   const [[ax0, ax1], [bx0, bx1], [ay0, ay1], [by0, by1]] = [spanOf(a, 'x0', 'x1'), spanOf(b, 'x0', 'x1'), spanOf(a, 'y0', 'y1'), spanOf(b, 'y0', 'y1')];
   const [across, down] = [Math.min(ax1, bx1) - Math.max(ax0, bx0), Math.min(ay1, by1) - Math.max(ay0, by0)];
-  if (across > 0.5 * Math.min(ax1 - ax0, bx1 - bx0) && down <= 0) return asLine(labels, own);
-  if (down > 0.5 * Math.min(ay1 - ay0, by1 - by0) && across <= 0) return asColumn(labels, own);
+  if (across > 0.5 * Math.min(ax1 - ax0, bx1 - bx0) && down <= 0) return 'line';
+  return down > 0.5 * Math.min(ay1 - ay0, by1 - by0) && across <= 0 ? 'column' : null;
+}
+
+/** The statblock read as a line or a column of the table its shared part labels, its further parts as they stand; null where the two do not fit together. */
+export function legendFlows(rows: readonly Row[], legend: number, read: (rows: readonly Row[]) => Flow[]): Flow[] | null {
+  const labels = rows.filter((row) => row.part === legend);
+  for (const part of new Set(rows.map((row) => row.part))) {
+    if (part === legend) continue;
+    const own = rows.filter((row) => row.part === part);
+    const way = wayOf(labels, own);
+    const flows = way === 'line' ? asLine(labels, own) : way === 'column' ? asColumn(labels, own) : null;
+    if (flows) return [...flows, ...read(rows.filter((row) => row.part !== legend && row.part !== part))];
+  }
   return null;
 }

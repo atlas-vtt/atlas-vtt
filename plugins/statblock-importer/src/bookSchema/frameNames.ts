@@ -136,7 +136,11 @@ export function withoutName(flows: readonly Flow[], name: NameAt | null): Flow[]
     const rows = flow.rows.filter((_, row) => row < name.row || row >= name.row + name.rows);
     const before = rows.filter((row) => row.y0 < (name.name[0]?.y0 ?? 0));
     const beside = [...name.label, ...name.rest];
-    const pieces = [before, beside.length > 0 ? [rowOf(flow.rows[0]?.part ?? 0, beside)] : [], rows.slice(before.length)];
+    const line = beside.length > 0 ? [rowOf(flow.rows[0]?.part ?? 0, beside)] : [];
+    const after = rows.slice(before.length);
+    // What runs on behind the name goes on in the next line.
+    const runsOn = line.length > 0 && name.label.length === 0 && styleOf(name.rest) === styleOf(after[0]?.words ?? []);
+    const pieces = runsOn ? [before, [...line, ...after]] : [before, line, after];
     return pieces.flatMap((each) => (each.length > 0 ? [{ kind: 'rows' as const, rows: each, right: flow.right }] : []));
   });
 }
