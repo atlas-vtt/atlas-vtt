@@ -1,4 +1,4 @@
-import { isWriter, MAX_WRITE_NUMBER, parseTakenWrites, writeStamp, type TakenWrites, type WriteOutcome, type WriteStamp } from './bookTaken.ts';
+import { isWriter, MAX_WRITE_NUMBER, writeStamp, type TakenWrites, type WriteOutcome, type WriteStamp } from './bookTaken.ts';
 import { PLAYER_ID_PATTERN } from './identity.ts';
 import { isRecord } from './shape.ts';
 
@@ -54,13 +54,12 @@ export const holdsWrite = (taken: TakenWrites, { by, n }: StampName): boolean =>
 
 /**
  * A player's list. `rev` changes with everything here, and is 0 where nothing was ever added. `savedAt`: when the
- * saved book beside it was saved. `floor`: the `taken` of the book by which writes were last forgotten: a book
- * that lacks any of it may lack them too, unless it is the saved one itself. `writes`: left out where `have` is `rev`.
+ * saved book beside it was saved, the one book it fits while no table is open: writes are forgotten in the same step
+ * in which a book that holds them is kept. `writes`: left out where `have` is `rev`.
  */
 export interface PlayerList {
   readonly rev: number;
   readonly savedAt: number;
-  readonly floor: TakenWrites;
   readonly writes?: readonly ListedWrite[];
 }
 
@@ -136,7 +135,7 @@ export function inOrder<T extends { readonly seq: number }>(value: unknown, read
 export function parsePlayerList(value: unknown): PlayerList | null {
   if (!isRecord(value) || !isCount(value.rev) || !isCount(value.savedAt)) return null;
   const writes = value.writes === undefined ? undefined : inOrder(value.writes, listedWrite);
-  return writes === null ? null : { rev: value.rev, savedAt: value.savedAt, floor: parseTakenWrites(value.floor), ...(writes !== undefined && { writes }) };
+  return writes === null ? null : { rev: value.rev, savedAt: value.savedAt, ...(writes !== undefined && { writes }) };
 }
 
 function pushedWrites(value: unknown): PushedWrites | null {
