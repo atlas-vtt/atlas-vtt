@@ -9,10 +9,10 @@ import { TESSERA_SPEC } from './pyramid';
 /**
  * How this device builds tesserae, beside `TESSERA_SPEC` (their geometry, which the players' page
  * checks too, so raising that breaks online play across versions). Raising this rebuilds every
- * cached pyramid on this device alone. 1: photos turned by EXIF are decoded without their quarter
- * turn (the coarse levels cached of them before were squeezed).
+ * cached pyramid on this device alone. 2: all JPEG and PNG orientations are applied before cutting
+ * tesserae, including turns and reflections that leave the dimensions unchanged.
  */
-export const TESSERA_BUILD = 1;
+export const TESSERA_BUILD = 2;
 
 export interface PyramidManifest {
   hash: string;
@@ -37,7 +37,7 @@ export function manifestEncoding(format: DerivedFormat): Pick<PyramidManifest, '
   return format === 'webp' ? {} : { encoding: format };
 }
 
-/** The recipe of a pyramid whose tesserae are of `format`, as one string: `2.1` for WebP, `2.1.png` for PNG. */
+/** The recipe of a pyramid whose tesserae are of `format`, as one string: `2.2` for WebP, `2.2.png` for PNG. */
 export function tesseraRecipe(format: DerivedFormat): string {
   return [TESSERA_SPEC, TESSERA_BUILD, ...Object.values(manifestEncoding(format))].join('.');
 }

@@ -25,6 +25,11 @@ export function useStoredArt(app: App | null, { previews, current, update }: Pic
       if (!wanted || !preview || image.naturalWidth === 0 || !keepsStoredArt(preview, defaults)) return;
       update(preview.id, onStoredArt(preview, { width: image.naturalWidth, height: image.naturalHeight }, defaults));
     };
+    image.onerror = () => {
+      // The vault can still list an unreadable whole picture. Show the saved crop and leave the look intact.
+      const preview = current().find((each) => each.storedArt?.url === url);
+      if (wanted && preview) update(preview.id, { storedArt: undefined });
+    };
     image.src = url;
     return () => { wanted = false; };
     // Once per art: a ring chosen or a name typed meanwhile starts nothing anew.
