@@ -28,20 +28,31 @@ float freedAbout(vec2 p, float wide) {
 
 /** How much of \`lamp\` (its height last) the art keeps from the place \`g\` that lies \`ground\` high. */
 float artCast(vec2 g, float ground, vec3 lamp) {
+  vec2 ray = lamp.xy - g;
+  float invH = 1.0 / (lamp.z - ground);
+  vec2 far = g + ray * clamp((HIGH - ground) * invH, 0.0, 0.8);
   if (uMapped.x > 0.5) {
     float span = max(uArtBox.z, uArtBox.w) * 0.8;
     vec2 mid = uArtBox.xy + 0.5 * uArtBox.zw;
-    vec2 far = g + (lamp.xy - g) * clamp((HIGH - ground) / (lamp.z - ground), 0.0, 0.8);
     if (any(lessThan(max(g, far), mid - span)) || any(greaterThan(min(g, far), mid + span))) return 0.0;
+  }
+  // On the ring's top only art freed over the ring casts a shadow; skip rays whose whole segment lies past the arc.
+  if (uHas.x > 0.5 && ground > -0.005 && uArc.z < 0.5 && uArc.y < 359.0) {
+    float dg = dot(g, g), df = dot(far, far);
+    if (dg >= 1e-8 && df >= 1e-8) {
+      float cg = dot(g, vArcDir) * inversesqrt(dg);
+      float cf = dot(far, vArcDir) * inversesqrt(df);
+      if (cg <= vArcCos.y && cf <= vArcCos.y && (g.x * vArcDir.y - g.y * vArcDir.x) * (far.x * vArcDir.y - far.y * vArcDir.x) >= 0.0) return 0.0;
+    }
   }
   float z = uHas.x < 0.5 ? STAND * 0.8 : 0.5 * (LOW + HIGH);
   float rise = 0.0;
   vec2 q = g;
   // Each step goes only a part of the way: on the steep side of a round body the whole of it would swing from side to side.
-  for (int i = 0; i < 4; i++) {
-    q = g + (lamp.xy - g) * clamp((z - ground) / (lamp.z - ground), 0.0, 0.8);
+  for (int i = 0; i < 3; i++) {
+    q = g + ray * clamp((z - ground) * invH, 0.0, 0.8);
     rise = heightAt(q) - ground;
-    z = mix(z, ground + max(rise, 0.01), 0.6);
+    z = mix(z, ground + max(rise, 0.01), 0.68);
   }
   // What lies deeper than the place throws nothing up on it.
   if (rise <= 0.0) return 0.0;
@@ -63,7 +74,8 @@ float ringCast(vec2 g, float ground, vec3 lamp) {
     if (max(length(g - uRim.xy), length(g + way - uRim.xy)) < uRim.z - pad) return 0.0;
   }
   float clear = 1.0;
-  for (int i = 1; i <= 3; i++) {
+  // Top slice first: it lands furthest into the ring and exits on the first read across the shadow's core.
+  for (int i = 3; i >= 1; i--) {
     float up = float(i) / 3.0;
     clear *= 1.0 - ringAlpha(g + way * up, max(SHARPEST - SPREAD * ground * up, wayLen * 0.10));
     if (clear < 0.004) return 1.0;

@@ -45,10 +45,7 @@ void main() {
   float arcRad = radians(uArc.x);
   vArcDir = vec2(sin(arcRad), -cos(arcRad));
   float halfArc = uArc.y * 0.5;
-  vArcCos = vec2(
-    halfArc + ${glsl(LEANS.from)} > 0.0 ? cos(radians(min(halfArc + ${glsl(LEANS.from)}, 180.0))) : 2.0,
-    halfArc + ${glsl(LEANS.to)} < 180.0 ? cos(radians(max(halfArc + ${glsl(LEANS.to)}, 0.0))) : -2.0
-  );
+  vArcCos = vec2(halfArc + ${glsl(LEANS.from)} > 0.0 ? cos(radians(min(halfArc + ${glsl(LEANS.from)}, 180.0))) : 2.0, halfArc + ${glsl(LEANS.to)} < 180.0 ? cos(radians(max(halfArc + ${glsl(LEANS.to)}, 0.0))) : -2.0);
   vEyeDir = normalize(vec3(-vLean, 1.0));
   vSunDir = normalize(vec3(-vSun, 0.92));
   vRingWhole = uHas.x > 0.5 ? textureLod(uRing, vec2(0.5), 12.0) : vec4(1.0);
