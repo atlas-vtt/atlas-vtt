@@ -1,5 +1,5 @@
 import { LAMP_REACH, MAX_LAMPS } from './lamps';
-import { FLOOR, GROUND, LEANS, RELIEF, SQUARE_MARGIN, WALL, WITHIN } from './relief';
+import { ART_GROUND, FLOOR, GROUND, LEANS, RELIEF, WALL, WITHIN } from './relief';
 import { RING_GLSL } from './ringGlsl';
 import { SHADOW_GLSL, SUN_GLSL } from './shadowGlsl';
 import { SHAPE_GLSL } from './shapeGlsl';
@@ -24,6 +24,10 @@ uniform mat3 uWorldTransformMatrix;
 uniform mat3 uTransformMatrix;
 uniform vec3 uEye;
 uniform float uRadius;
+uniform vec4 uBounds;
+uniform vec3 uHas;
+uniform vec3 uArc;
+uniform float uReaching;
 
 const float SEE = ${glsl(RELIEF.see)};
 const float MOST = ${glsl(RELIEF.most)};
@@ -32,28 +36,27 @@ uniform vec4 uLamps[${MAX_LAMPS}];
 uniform vec4 uThrown[${MAX_THROWN}];
 ${SUN_GLSL}
 
-/** How far past the corner of the square on the sides \`out\` a lamp throws the shadow of the highest part drawn near it. */
-vec2 thrown(vec2 corner, vec2 side, vec4 lamp) {
-  float up = ${glsl(RELIEF.high - GROUND)};
-  vec2 from = corner - side * ${glsl(SQUARE_MARGIN)};
-  vec2 far = (from - lamp.xy) * up / max(lamp.z - ${glsl(GROUND)} - up, 0.1);
-  return lamp.w > 0.0 ? clamp(far * side - ${glsl(SQUARE_MARGIN - 0.12)}, 0.0, ${glsl(LAMP_REACH)}) : vec2(0.0);
-}
-
 void main() {
   vec2 from = (uTransformMatrix[2].xy - uEye.xy) * uEye.z;
   mat2 turn = mat2(normalize(uTransformMatrix[0].xy), normalize(uTransformMatrix[1].xy));
   vec2 lean = from * turn * SEE;
   vLean = lean / sqrt(1.0 + dot(lean, lean) / (MOST * MOST));
   vSun = SUN * turn;
-  // The square grows to hold the shadows on the map; aUV says which corner this is.
+  // Expand the tight hull on each side only as far as parallax, soft edges and thrown shadows reach.
   vec2 side = aUV * 2.0 - 1.0;
-  vec2 corner = aPosition / uRadius;
-  vec2 grown = vec2(0.0);
+  vec2 boxCorner = mix(uBounds.xy, uBounds.zw, aUV);
+  bool ringed = uHas.x > 0.5;
+  bool castsArt = !ringed || (uArc.y > 0.0 && uReaching > 0.5);
+  vec2 wallLean = ringed ? max(-${glsl(WALL)} * vLean * side, 0.0) : vec2(0.0);
+  vec2 artLean = (!ringed || uArc.y > 0.0) ? max(max(${glsl(RELIEF.high)} * vLean * side, ${glsl(RELIEF.low)} * vLean * side), 0.0) + 0.02 : vec2(0.0);
+  vec2 grown = max(artLean, wallLean + (ringed ? 0.16 : 0.12));
   for (int i = 0; i < ${MAX_LAMPS}; i++) vLamps[i] = vec4(uLamps[i].xy * turn, uLamps[i].zw);
   for (int i = 0; i < ${MAX_THROWN}; i++) {
     vThrown[i] = vec4(uThrown[i].xy * turn, uThrown[i].zw);
-    grown = max(grown, thrown(corner, side, vThrown[i]));
+    if (vThrown[i].w > 0.0) {
+      if (ringed) grown = max(grown, wallLean + clamp((boxCorner - vThrown[i].xy) * side * (${glsl(-GROUND)} / max(vThrown[i].z, 0.1)), 0.0, ${glsl(LAMP_REACH)}) + 0.16);
+      if (castsArt) grown = max(grown, wallLean + clamp((boxCorner - vThrown[i].xy) * side * (${glsl(RELIEF.high - ART_GROUND)} / max(vThrown[i].z - ${glsl(RELIEF.high)}, 0.1)), 0.0, ${glsl(LAMP_REACH + 0.15)}) + 0.16);
+    }
   }
   vec2 at = aPosition + uRadius * grown * side;
   gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(at, 1.0)).xy, 0.0, 1.0);
@@ -111,14 +114,9 @@ uniform vec4 uTakes[${MAX_THROWN}];
 uniform float uReaching;
 uniform vec4 uColor;
 
-const float LOW = ${glsl(RELIEF.low)};
-const float HIGH = ${glsl(RELIEF.high)};
-const float FLOOR = ${glsl(FLOOR)};
-const float WALL = ${glsl(WALL)};
+const float LOW = ${glsl(RELIEF.low)}, HIGH = ${glsl(RELIEF.high)}, FLOOR = ${glsl(FLOOR)}, WALL = ${glsl(WALL)};
 /** Without a ring the figure stands on the map: its heights begin a little over it. */
-const float STAND = 0.26;
-const float BODY = ${glsl(RELIEF.body)};
-const float GROUND = ${glsl(GROUND)};
+const float STAND = 0.26, BODY = ${glsl(RELIEF.body)}, GROUND = ${glsl(GROUND)};
 const int SLICES = 12;
 const vec2 SOFT = vec2(-0.03, 0.03);
 

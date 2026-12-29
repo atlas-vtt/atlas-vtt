@@ -10,7 +10,7 @@ import { eyeOver } from './eye';
 import { LAMP_REACH } from './lamps';
 import { LampUniforms } from './lampUniforms';
 import { paintedShade, type PaintedAt } from './paintedShade';
-import { FULL_WIDTH, RELIEF, ROUND, SQUARE_MARGIN } from './relief';
+import { FULL_WIDTH, RELIEF, ROUND } from './relief';
 import { shadeOf } from './shadeMaps';
 
 /** The parts of a token that lie at depths of their own, as `layOutLook` places them. */
@@ -50,13 +50,47 @@ function vector(...values: number[]): { value: Float32Array; type: 'vec2<f32>' |
 /** How deep a ring's edges are rounded: seen from aside they draw back by a share of it, and never past where the art under them ends, `under` radii further out. */
 const roundingOf = (under: number): number => Math.min(ROUND, Math.max(0, under) / RELIEF.most);
 
-/** Around everything the token may draw: its square, its ring, and its art where nothing cuts it. */
-function reachOf({ radius, art, ring, over }: DepthParts): LookBox {
-  const boxes = [{ x: -radius, y: -radius, width: radius * 2, height: radius * 2 }, ...(ring ? [ring.box] : []), ...(over || !ring ? [art.box] : [])];
-  const margin = radius * SQUARE_MARGIN;
-  const x = Math.min(...boxes.map((box) => box.x)) - margin;
-  const y = Math.min(...boxes.map((box) => box.y)) - margin;
-  return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) + margin - x, height: Math.max(...boxes.map((box) => box.y + box.height)) + margin - y };
+/** Tight box around the token's drawn parts, before parallax and shadow expansion in the vertex shader. */
+function reachOf({ radius, art, back, ring, over }: DepthParts): LookBox {
+  const boxes = [
+    ...(ring ? [{ x: -radius, y: -radius, width: radius * 2, height: radius * 2 }, ring.box] : []),
+    ...(over || !ring ? [art.box] : []),
+    ...(!ring && back ? [back.box] : []),
+  ];
+  const x = Math.min(...boxes.map((box) => box.x));
+  const y = Math.min(...boxes.map((box) => box.y));
+  return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
+}
+
+/** Octagon enclosing all parts inside `box`, chamfering any corner that neither the circular ring nor rectangular parts reach. */
+function hullOf(parts: DepthParts, box: LookBox): { positions: Float32Array; uvs: Float32Array; indices: Uint32Array } {
+  const { ring, art, back, over } = parts;
+  const [x0, y0, x1, y1] = [box.x, box.y, box.x + box.width, box.y + box.height];
+  const rects = [...(ring && !ring.clear ? [ring.box] : []), ...(over || !ring ? [art.box] : []), ...(!ring && back ? [back.box] : [])];
+  const circle = ring?.clear ? { x: ring.box.x + ring.box.width / 2, y: ring.box.y + ring.box.height / 2, r: Math.max(ring.box.width, ring.box.height) / 2 } : null;
+  const corners: readonly [number, number, number, number][] = [[x0, y0, 0, 0], [x1, y0, 1, 0], [x1, y1, 1, 1], [x0, y1, 0, 1]];
+  const pos: number[] = [];
+  const uv: number[] = [];
+  for (const [cx, cy, u, v] of corners) {
+    const [sx, sy] = [u * 2 - 1, v * 2 - 1];
+    let support = circle ? sx * circle.x + sy * circle.y + Math.SQRT2 * circle.r : -Infinity;
+    for (const r of rects) support = Math.max(support, Math.max(sx * r.x, sx * (r.x + r.width)) + Math.max(sy * r.y, sy * (r.y + r.height)));
+    const cut = Math.max(0, sx * cx + sy * cy - support);
+    if (cut > 1e-3) {
+      // Ordered clockwise around the perimeter.
+      const first = sx * sy > 0 ? [cx, cy - sy * cut] : [cx - sx * cut, cy];
+      const second = sx * sy > 0 ? [cx - sx * cut, cy] : [cx, cy - sy * cut];
+      pos.push(first[0]!, first[1]!, second[0]!, second[1]!);
+      uv.push(u, v, u, v);
+    } else {
+      pos.push(cx, cy);
+      uv.push(u, v);
+    }
+  }
+  const n = pos.length / 2;
+  const indices = new Uint32Array((n - 2) * 3);
+  for (let i = 0; i < n - 2; i++) indices.set([0, i + 1, i + 2], i * 3);
+  return { positions: new Float32Array(pos), uvs: new Float32Array(uv), indices };
 }
 
 /** Whether every picture of `parts` shows the whole of its source: the shader samples the sources themselves. */
@@ -78,10 +112,13 @@ export function depthPart(parts: DepthParts): DrawnPart {
   const light = new LampUniforms(radius);
   const painted = back?.painted && !moves ? paintedShade(back.texture.source, art.texture.source, back.painted) : null;
   const [artShade, ringShade] = [moves ? null : shadeOf(art.texture.source, art.box), ring && !ring.moves ? shadeOf(ring.texture.source, ring.box) : null];
+  const reach = reachOf(parts);
+  const { x, y, width, height } = reach;
   const resources: Record<string, UniformGroup | TextureSource> = {
     light: light.group,
     depth: new UniformGroup({
       uRadius: { value: radius, type: 'f32' },
+      uBounds: vector(x / radius, y / radius, (x + width) / radius, (y + height) / radius),
       uArtBox: scaled(art.box),
       uBackBox: scaled(back?.box ?? none),
       uRingBox: scaled(ring?.box ?? none),
@@ -112,18 +149,12 @@ export function depthPart(parts: DepthParts): DrawnPart {
     uShape: source(shape),
     uSlice: source(over?.picture),
   };
-  const { x, y, width, height } = reachOf(parts);
-  const geometry = new MeshGeometry({
-    positions: new Float32Array([x, y, x + width, y, x + width, y + height, x, y + height]),
-    // Which side of the square a corner is on: the shader moves it out for the shadows of lamps.
-    uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
-    indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
-  });
+  const geometry = new MeshGeometry(hullOf(parts, reach));
   const shader = new Shader({ glProgram: program, resources });
   // The art as its texture, so the blend follows how its source stores alpha.
   const mesh = new Mesh({ geometry, shader, texture: art.texture, label: DEPTH_PART_LABEL, eventMode: 'none' });
   // A filter over the token (its grey when downed) takes in as much as its shadows may ever reach.
-  const far = radius * LAMP_REACH;
+  const far = radius * (LAMP_REACH + 0.45);
   mesh.boundsArea = new Rectangle(x - far, y - far, width + 2 * far, height + 2 * far);
   mesh.onRender = (renderer: Renderer) => {
     const root = mesh.parentRenderGroup?.root;
