@@ -51,10 +51,14 @@ function printedAt(drafts: readonly Draft[], number: Word, marked: readonly Word
   return signedNumberAt(textOf([...before, number, ...behind]), start, withSign);
 }
 
-/** The number with the sign that stands apart before it, as they are shown on the page. */
-function withItsSign(drafts: readonly Draft[], number: Word): Word[] {
-  const sign = wordsAround(drafts, number).before.at(-1);
-  return sign !== undefined && isSign(sign.text) ? [sign, number] : [number];
+/** The words `value` was made of, as they are shown on the page: the number's, the sign that stands apart before it, and what is added to its dice. */
+function wordsTaken(drafts: readonly Draft[], number: Word, value: string | null): Word[] {
+  const { before, behind } = wordsAround(drafts, number);
+  const sign = before.at(-1);
+  const taken = [...(sign !== undefined && isSign(sign.text) ? [sign] : []), number];
+  const missing = (): boolean => value !== null && !textOf(taken).replace(/\s/g, '').includes(value);
+  for (const word of behind) if (missing()) taken.push(word);
+  return missing() ? taken.slice(0, taken.indexOf(number) + 1) : taken;
 }
 
 /** The number among the marked words, or where they have none, as its label, the one they name: the next in what they stand in, else the last before them. */
@@ -134,7 +138,7 @@ function takenAt({ blocks, drafts, read }: Statblocks, frame: number, number: Wo
     return { value: doubt === null ? printed.value : null, label: item.label, property: item.property, doubt: doubt ?? printed.doubt, places: item.places };
   }
   const label = textOf(labelBeside(drafts[frame] ?? [], number).words);
-  return { value: printed.value, label: label === '' ? role : label, property: `${item.property}${LISTED}${role}`, doubt: printed.doubt, places: placesOf(withItsSign(read[frame] ?? [], number)) };
+  return { value: printed.value, label: label === '' ? role : label, property: `${item.property}${LISTED}${role}`, doubt: printed.doubt, places: placesOf(wordsTaken(read[frame] ?? [], number, printed.value)) };
 }
 
 const opensItem = (item: SchemaItem, draft: Draft | undefined, number: Word): boolean => opensAt(item.value) !== null && firstNumber(draft?.value) === number;
