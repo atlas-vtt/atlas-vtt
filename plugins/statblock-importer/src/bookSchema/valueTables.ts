@@ -1,7 +1,7 @@
 import type { Row, Word } from './frameWords';
 import type { TableCells } from './headedTables';
 import { bandOf, beside, withRow, type Band, type Column } from './cellTables';
-import { cellsOf, cellText, TABLE_GAP_EM } from './rowCells';
+import { cellsOf, TABLE_GAP_EM } from './rowCells';
 
 /**
  * Tables without a head, told by a column that holds nothing but bare values: it says nothing without the cells beside
@@ -15,8 +15,9 @@ export interface ValueTable {
   readonly cells: readonly TableCells[];
 }
 
-export const BARE = /^(?:[+\u2212\u2013-]?\d+(?:[/.,]\d+)*[%*+]?|\d*[dDwW]\d+(?:[+\u2212\u2013-]\d+)?|[\u2014\u2013-])$/;
-const bare = (cell: readonly Word[]): boolean => cell.length === 1 && BARE.test(cellText(cell));
+export const BARE = /^(?:[+\u2212\u2013-]?\d+(?:[/.,+\u2212\u2013-]\d+)*[%*+]?|\d*[dDwW]\d+(?:[+\u2212\u2013-]\d+)?|[\u2014\u2013-])$/;
+/** "42", "42 %", "6 (12)": a number with its short unit or another number in brackets behind it. */
+const bare = ([first, second, ...more]: readonly Word[]): boolean => first !== undefined && BARE.test(first.text) && more.length === 0 && (second === undefined || /^(?:%|\p{L}{1,2}\.?|\([+\u2212\u2013-]?\d+\))$/u.test(second.text));
 
 interface Line { rows: Row[]; top: number; bottom: number }
 
@@ -26,7 +27,7 @@ function linesOver(rows: readonly Row[]): Line[] {
   for (const row of rows) {
     const inset = (row.y1 - row.y0) / 6;
     const last = lines.at(-1);
-    if (last && beside(row, last.top, last.bottom)) {
+    if (last && (beside(row, last.top, last.bottom) || (row.words.length > 0 && wrapsUnder(row, last.bottom + inset) && cellsOf(row, TABLE_GAP_EM).length === 1))) {
       last.rows.push(row);
       last.bottom = Math.max(last.bottom, row.y1 - inset);
     } else lines.push({ rows: [row], top: row.y0 + inset, bottom: row.y1 - inset });
@@ -55,12 +56,15 @@ function cellsIn(bands: readonly Band[], valued: readonly boolean[]): TableCells
     const lines = bands.map((band) => valued.flatMap((_, at) => (at % 2 === 0 ? [each(band[at] ?? [], band[at + 1] ?? [])] : [])));
     return inOrder(lines).filter(({ label, value }) => label.length + value.length > 0);
   };
-  if (inTurn(false)) return valued.length >= 4 ? pairs((label, value) => ({ label, value, sure: true })) : null;
+  if (inTurn(false)) return pairs((label, value) => ({ label, value, sure: true }));
   if (inTurn(true)) return pairs(mirrored);
   // A value that follows other words has its label among them.
   if (valued[0] !== false || valued[1] !== true || valued.length < 3) return null;
   return bands.map(([label = [], ...rest]) => ({ label, value: rest.flat(), sure: true }));
 }
+
+/** The rest of a name that takes two lines of its cell. */
+const wrapsUnder = (row: Row, bottom: number): boolean => /^[\p{Ll}(]/u.test(row.words[0]?.text ?? '') && row.y0 - bottom < 0.3 * (row.y1 - row.y0);
 
 /** The rows from `at` that keep the columns the first of them has. */
 function reach(rows: readonly Row[], at: number): { to: number; columns: Column[] } | null {
@@ -74,7 +78,7 @@ function reach(rows: readonly Row[], at: number): { to: number; columns: Column[
     if (!row || row.part !== first.part || row.y0 - bottom > 1.5 * (row.y1 - row.y0)) break;
     const wider = withRow(columns, row);
     // A line alone under the table is its own, unless it stands beside one of the table's.
-    if (wider.length < columns.length || (cellsOf(row, TABLE_GAP_EM).length < 2 && !beside(row, first.y0, bottom - (row.y1 - row.y0) / 6) && !(rows[next + 1] && beside(row, rows[next + 1]?.y0 ?? 0, rows[next + 1]?.y1 ?? 0)))) break;
+    if (wider.length < columns.length || (cellsOf(row, TABLE_GAP_EM).length < 2 && !wrapsUnder(row, bottom) && !beside(row, first.y0, bottom - (row.y1 - row.y0) / 6) && !(rows[next + 1] && beside(row, rows[next + 1]?.y0 ?? 0, rows[next + 1]?.y1 ?? 0)))) break;
     columns = wider;
     to = next;
     bottom = Math.max(bottom, row.y1);
@@ -96,7 +100,7 @@ function tableAt(rows: readonly Row[], start: number): ValueTable | null {
     return own.length >= 2 && own.filter(bare).length >= 0.8 * own.length;
   });
   const whole = bands.filter((band) => band.every((cell) => cell.length > 0)).length;
-  if (!valued.includes(true) || !valued.includes(false) || whole < Math.max(2, 0.7 * bands.length) || (valued.length === 2 && whole < 3)) return null;
+  if (!valued.includes(true) || !valued.includes(false) || whole < Math.max(2, 0.6 * bands.length) || (valued.length === 2 && whole < 3)) return null;
   const cells = cellsIn(bands, valued);
   return cells && cells.every(({ label }) => label.length > 0) ? { at, rows: found.to + 1 - at, cells } : null;
 }

@@ -82,7 +82,9 @@ function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels, pl
   const placed = (): string => `text:${anchor}:${nth++}`;
   return given.map((read, index): SchemaItem => {
     // A name with nothing after it is a line of its own.
-    const draft: Draft = read.kind === 'entry' && read.value.length === 0 ? { ...read, kind: 'text', label: [], value: read.label } : read;
+    // Nor is a number a name for anything: such a pair is a line of numbers.
+    const nameless = (read.kind === 'entry' || read.kind === 'value') && read.typed === undefined && read.label.length > 0 && !/[\p{L}%#]/u.test(textOf(read.label));
+    const draft: Draft = nameless || (read.kind === 'entry' && read.value.length === 0) ? { kind: 'text', label: [], value: [...read.label, ...read.value], heading: read.heading, ...(read.sure ? { sure: true } : {}) } : read;
     if (draft.kind === 'name') return nameItem(draft);
     const printed = draft.label.length > 0 ? clean(textOf(draft.label)).replace(/\s*[.:]$/, '') : null;
     const label = draft.typed ?? printed;

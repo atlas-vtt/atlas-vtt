@@ -70,6 +70,8 @@ function runInName(lines: readonly HeadLine[], chosen: HeadLine, heads: Readonly
   const at = words.findIndex((word, index) => index > 0 && index <= 9 && (word.text.endsWith(':') || /^[\u2013\u2014-]$/.test(word.text)) && depthAfter(words.slice(0, index + 1)) <= 0);
   const [name, rest] = [words.slice(0, at + 1), words.slice(at + 1)];
   if (at < 1 || rest.length === 0) return null;
+  // "HP: 20, AC: 1" opens with a value, not with a name.
+  if (/^[+\u2212\u2013-]?\d+[,;.]?$/.test(rest[0]?.text ?? '') && textOf(name).endsWith(':')) return null;
   const place = { flow: chosen.flow, row: chosen.row, rows };
   const prefix = textOf(name).endsWith(':') ? heads.get(`${beforeColon(textOf(words))}:`) ?? 0 : 0;
   if (prefix >= 2) return { ...place, label: name, name: rest, rest: [] };

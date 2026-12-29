@@ -2,13 +2,13 @@ import type { Evidence } from './bookEvidence';
 import type { Draft } from './drafts';
 import type { Flow } from './frameColumns';
 import type { GridTable } from './frameTables';
-import type { Word } from './frameWords';
+import { rowOf, type Word } from './frameWords';
 import type { TableCells } from './headedTables';
 import { colonLead } from './lineLabels';
 import { leadsOf, type Lead } from './lineLeads';
-import { goesOn, hangs, inSentence, nameLines, stacked, standsAlone } from './lineRoles';
+import { goesOn, hangs, inBracket, inSentence, nameLines, stacked, standsAlone } from './lineRoles';
 import { endsSentence, firstLook, keyOf, lineText, linesOf, lookOf, stringsOf, textOf, wholeLook, type Line } from './printedLines';
-import { pairsAlong } from './gridSides';
+import { numbersAlong, pairsAlong } from './gridSides';
 import { statString, type StringPart } from './statStrings';
 import { isPairList } from './valueParts';
 
@@ -35,7 +35,7 @@ function gridDrafts(table: GridTable, heading: string | null): Draft[] {
 /** Labels with their values, cell by cell. */
 function tableDrafts(cells: readonly TableCells[]): Draft[] {
   const table = cells.map((cell) => keyOf(textOf(cell.label))).join(' ');
-  return cells.map((cell) => ({ kind: 'value', label: [...cell.label], value: [...cell.value], heading: null, table, unsure: !cell.sure }));
+  return cells.map((cell) => (cell.label.length === 0 ? { kind: 'text', label: [], value: [...cell.value], heading: null } : { kind: 'value', label: [...cell.label], value: [...cell.value], heading: null, table, unsure: !cell.sure }));
 }
 
 const wordsOf = (line: Line): Word[] => line.row.words.slice(line.start);
@@ -71,13 +71,23 @@ class FlowReader {
       this.current.value.push(...wordsOf(line));
       return 1;
     }
+    if (this.current && before && inBracket(line, this.current)) return this.closeBracket(line, this.current);
     const runsOn = before !== undefined && this.current !== null && !line.bullet && goesOn(line, before, this.current, this.evidence) && !stacked(this.lines, at);
     return this.takePairs(line, runsOn) || this.takeString(line, runsOn) || this.takeAlone(line, at, runsOn) || this.takeNames(at) || this.takeLeads(line, before, runsOn);
   }
 
+  /** The words up to the closing bracket are the item's; what stands behind it on the line is read as a line that runs on. */
+  private closeBracket(line: Line, current: Draft): number {
+    const words = wordsOf(line);
+    const end = words.findIndex((word) => word.text.includes(')')) + 1 || words.length;
+    current.value.push(...words.slice(0, end));
+    const [rest] = end < words.length ? linesOf([rowOf(line.row.part, words.slice(end))]) : [];
+    return rest ? this.takeLeads({ ...rest, first: false }, line, true) : 1;
+  }
+
   /** A line of nothing but labels closed with a colon, each with one value. */
   private takePairs(line: Line, runsOn: boolean): number {
-    const pairs = runsOn && this.current?.kind === 'entry' ? null : pairsAlong(wordsOf(line));
+    const pairs = runsOn && this.current?.kind === 'entry' ? null : pairsAlong(wordsOf(line)) ?? numbersAlong(wordsOf(line));
     if (!pairs) return 0;
     for (const { label, value } of pairs) this.add({ kind: 'value', label, value, heading: null });
     return 1;

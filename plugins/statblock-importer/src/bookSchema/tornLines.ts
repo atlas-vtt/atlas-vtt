@@ -38,8 +38,16 @@ export function brokenSentences(sides: Sides): number {
   }).length;
 }
 
+const isNumbered = (words: readonly Word[]): boolean => words.length >= 2 && words.length <= 5 && /^\p{Lu}/u.test(words[0]?.text ?? '') && BARE.test(words.at(-1)?.text ?? '');
+
+/** Names with their number down the left and beside each what it does ("Claws +8 | close, damage 6"): the lines of a table without a head. Two lists of such names are columns. */
+function namesWithNumbers(sides: Sides): boolean {
+  const own = sides.filter(([left]) => left.length > 0);
+  return own.length >= 2 && own.every(([left, right]) => isNumbered(left) && /\p{L}/u.test(textOf(right))) && !own.every(([, right]) => isNumbered(right));
+}
+
 /** Whether the rows are better read as they stand on the page than side by side. */
 export function readsAcross(rows: readonly Row[], middle: number): boolean {
   const sides = rows.map((row) => [row.words.filter((word) => word.x0 < middle), row.words.filter((word) => word.x0 >= middle)] as const);
-  return tornNumbers(sides) > Math.max(1, 2 * brokenSentences(sides));
+  return namesWithNumbers(sides) || tornNumbers(sides) > Math.max(1, 2 * brokenSentences(sides));
 }

@@ -57,3 +57,44 @@ describe('a table whose cells take several lines', () => {
     expect(read(row(names, 0), [12, at(500, plain('20'))], [22, at(488, plain('(running)'))], row(values, 26), [30, at(500, plain('70'))])).toEqual([...values.map((value, column) => `${names[column] ?? ''}|${value}`), 'Pace|20 (running) 70']);
   });
 });
+
+describe('what a line and the next say', () => {
+  it('is one text inside a bracket, whatever names stand in it', () => {
+    expect(read([0, at(50, bold('Change.')), at(90, plain('Another shape (Climb 4, Swim 3, Guard 4,'))], [12, at(50, plain('Leap 6, Hide 6), then back at dawn'))], [24, at(50, bold('Leap.')), at(80, plain('Far and high over any wall there is.'))]))
+      .toEqual(['Change|Another shape (Climb 4, Swim 3, Guard 4, Leap 6, Hide 6), then back at dawn', 'Leap|Far and high over any wall there is.']);
+  });
+
+  it('ends with the value where a sentence begins under it', () => {
+    expect(read([0, at(50, bold('Cost:')), at(80, plain('4'))], [11, at(50, plain('You draw the warmth out of all that stand near.'))])).toEqual(['Cost|4', 'You draw the warmth out of all that stand near.']);
+  });
+
+  it('is one value where it is set in under it', () => {
+    expect(read([0, at(50, bold('Drive:')), at(120, plain('Main drive 4,'))], [12, at(120, plain('Jump (long)'))], [26, at(50, bold('Hull:')), at(120, plain('Light'))])).toEqual(['Drive|Main drive 4, Jump (long)', 'Hull|Light']);
+  });
+
+  it('is a name with its number three times over, and no list of one', () => {
+    expect(read([0, at(50, plain('HD 3 AC 12 Move 120 (60) swim'))])).toEqual(['HD|3', 'AC|12', 'Move|120 (60) swim']);
+  });
+});
+
+describe('rows that say more read across than down', () => {
+  it('are names with their number, and beside each what it does', () => {
+    expect(read([0, at(50, plain('Claws +8')), at(200, plain('Close, damage 6'))], [14, at(50, plain('Scythe +12')), at(200, plain('Close, damage 12'))], [28, at(50, plain('Howl +4')), at(200, plain('Far, all who hear it flee'))]).join(' ').replace(/\|/g, ' '))
+      .toBe('Claws +8 Close, damage 6 Scythe +12 Close, damage 12 Howl +4 Far, all who hear it flee');
+  });
+});
+
+describe('numbers that count up beside a text', () => {
+  it('stand before the lines nearest to them, at the middle of an entry', () => {
+    expect(read([0, at(80, plain('A brawl breaks out in the yard and'))], [6, at(50, plain('1'))], [12, at(80, plain('all of you are in it.'))], [36, at(80, plain('Nobody can say who began it, or'))], [42, at(50, plain('2'))], [48, at(80, plain('what it was about.'))], [72, at(80, plain('The hound is gone and so is the'))], [78, at(50, plain('3'))], [84, at(80, plain('supper you left out.'))]))
+      .toEqual(['1 A brawl breaks out in the yard and all of you are in it.', '2 Nobody can say who began it, or what it was about.', '3 The hound is gone and so is the supper you left out.']);
+  });
+});
+
+describe('names each with several numbers', () => {
+  it('keep their own, whatever head stands over the numbers', () => {
+    const row = (y: number, ...texts: readonly string[]): readonly [number, ...Set['runs']] => [y, ...texts.map((text, column) => at(50 + column * 30, plain(text)))];
+    expect(read([0, ...['MOD', 'SAVE', 'MOD', 'SAVE'].map((text, column) => at([110, 140, 230, 260][column] ?? 0, plain(text, { size: 6 })))], row(12, 'STR', '8', '-1', '-1', 'DEX', '15', '+2', '+2'), row(26, 'CON', '11', '+0', '+0', 'INT', '3', '-4', '-4')).slice(-4))
+      .toEqual(['STR|8 -1 -1', 'DEX|15 +2 +2', 'CON|11 +0 +0', 'INT|3 -4 -4']);
+  });
+});

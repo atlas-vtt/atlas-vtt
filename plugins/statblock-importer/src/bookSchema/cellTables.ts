@@ -1,6 +1,7 @@
 import type { Row, Word } from './frameWords';
 import type { GridTable } from './frameTables';
 import type { TableCells } from './headedTables';
+import { lookOf } from './printedLines';
 import { cellsOf, cellText, labelLike, placedUnder, spanOf, TABLE_GAP_EM } from './rowCells';
 
 /**
@@ -99,6 +100,10 @@ export interface CellTable { readonly at: number; readonly rows: number; readonl
 function columnsRead(bands: readonly Band[]): TableCells[] | null {
   const [head, ...body] = bands;
   if (!head || body.length < 3 || head.length < 3 || !head.every((cell) => cell.length > 0 && !/\d/.test(cellText(cell)))) return null;
+  // A line set as the names are begins another table.
+  const looks = bands.map((band) => new Set(band.flatMap((cell) => cell.slice(0, 1).map(lookOf))));
+  const named = [...(looks[0] ?? [])];
+  if (named.length === 1 && !looks[1]?.has(named[0] ?? '') && looks.slice(2).some((own) => own.size === 1 && own.has(named[0] ?? ''))) return null;
   const across = alike(body);
   const down = alike(head.map((_, column) => body.map((band) => band[column] ?? [])));
   if (across < 0.4 || across < 1.5 * down || body.some((band) => band.filter((cell) => cell.length > 0).length < 0.75 * head.length)) return null;

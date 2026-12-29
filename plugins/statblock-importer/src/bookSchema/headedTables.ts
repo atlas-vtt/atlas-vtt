@@ -96,7 +96,8 @@ function widestColumn(labels: readonly (readonly Word[])[]): number {
  * to the next: a table, whatever its names look like ("100%  75%", "Avg Hit" over "Points").
  */
 export function recurringTable(rows: readonly Row[], at: number, known: Recurring): HeadedTable | null {
-  const recurs = (row: Row): boolean => known.rows.has(recurringKey(row.words));
+  // A line of numbers that comes back is no head: all of them happen to be as fast.
+  const recurs = (row: Row): boolean => known.rows.has(recurringKey(row.words)) && !cellsOf(row, TABLE_GAP_EM).some((cell) => /^[+\u2212\u2013-]?\d+$/.test(cellText(cell)));
   const heads = run(rows, at, recurs);
   const labels = stackedCells(rows.slice(at, at + heads), TABLE_GAP_EM);
   const [first, over] = [rows[at + heads], rows[at + heads - 1]];
@@ -107,7 +108,9 @@ export function recurringTable(rows: readonly Row[], at: number, known: Recurrin
   const lines = rows.slice(at + heads, at + heads + run(rows, at + heads, (row, before) => !recurs(row) && (!before || row.y0 < before.y1 - 1 || narrow(row))));
   // Several full lines under one head are entries of a list, each with its name.
   const full = lines.filter((row) => cellsOf(row, TABLE_GAP_EM).length >= 0.75 * labels.length).length;
-  if (lines.length === 0 || full > 1) return null;
+  const after = rows[at + heads + lines.length];
+  const goesOn = after !== undefined && near(after, rows[at + heads + lines.length - 1] ?? over) && rowUnder(labels, after) !== null;
+  if (lines.length === 0 || full > 1 || goesOn) return null;
   const values = placedUnder(labels, stackedCells(lines, TABLE_GAP_EM));
   if (values.filter((value) => value.length > 0).length < 0.75 * labels.length) return null;
   return { cells: paired(labels, values, true), rows: heads + lines.length };

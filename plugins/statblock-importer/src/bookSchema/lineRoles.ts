@@ -3,6 +3,7 @@ import type { Draft } from './drafts';
 import { nameable, styledRuns, VALUE_END, VALUE_START } from './lineLabels';
 import { endsSentence, firstLook, keyOf, lineText, sizeOf, textOf, wholeLook, type Line } from './printedLines';
 import { isPairList } from './valueParts';
+import { BARE } from './valueTables';
 
 /** What a whole line is: a heading, a name over its text, one of a stack of tags, or more of the line above. */
 
@@ -70,6 +71,9 @@ export function hangs({ row, gap }: Line, { label, value }: Draft): boolean {
   return Math.abs(own.x0 - first.x0) < 0.3 * own.size && first.x0 - name.x0 > own.size;
 }
 
+/** A label with a number and no more ("TN: 12"): a line of words under it is another thing. */
+const isBareValue = (draft: Draft): boolean => (draft.kind === 'value' || /:$/.test(textOf(draft.label))) && draft.value.length === 1 && BARE.test(draft.value[0]?.text ?? '');
+
 /** Whether the line is more of what the line before it says. */
 export function goesOn(line: Line, before: Line, current: Draft, evidence: Evidence): boolean {
   const [text, above, look] = [lineText(line), lineText(before), wholeLook(line)];
@@ -79,10 +83,21 @@ export function goesOn(line: Line, before: Line, current: Draft, evidence: Evide
   // "*A shield gives \u2026" under "kite shield*": a footnote belongs to no value.
   if (/^[*\u2020\u2021\u00a7]\p{L}/u.test(text)) return false;
   if (isPairList(text) && isPairList(above)) return !line.apart;
+  if (isBareValue(current) && /^[\p{Lu}\d]/u.test(text) && line.row.words.length >= 5) return false;
   if (saidItAll(current) && /^\p{Lu}/u.test(text)) return false;
   if (small || /[,;(\u2013+-]$/.test(above) || openBrackets(above) > 0) return true;
   if (line.gap > 0.6 && line.gap > before.gap + 0.25) return false;
+  // A sentence under a line that had room for its first word begins something of its own.
+  if (!line.wrapped && current.kind === 'value' && /^\p{Lu}/u.test(text) && line.row.words.length >= 6 && !isPairList(text)) return false;
   return line.wrapped || (line.gap <= 0.35 && current.kind !== 'text' && !endsSentence(above));
+}
+
+/** The item above opened a bracket that this line closes, or goes on in: nothing begins inside one. */
+export function inBracket(line: Line, { label, value }: Draft): boolean {
+  const said = textOf([...label, ...value]);
+  const open = openBrackets(said);
+  if (open < 1 || line.bullet || line.gap > 0.6 || said.length - said.lastIndexOf('(') > 400) return false;
+  return (lineText(line).includes(')') || /[,\p{L}-]$/u.test(said));
 }
 
 /** The item above is running text broken off in a sentence, not a short value. */

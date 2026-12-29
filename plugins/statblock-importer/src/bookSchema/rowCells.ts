@@ -27,7 +27,7 @@ export function cellsOf(row: Row, gap = GAP_EM): Word[][] {
 export const cellsIn = (words: readonly Word[]): Word[][] => (words.length === 0 ? [] : cellsOf({ part: 0, words, x0: 0, x1: 0, y0: 0, y1: 0 }));
 
 export const cellText = (words: readonly Word[]): string => words.map((word) => word.text).join(' ');
-export const labelLike = (words: readonly Word[]): boolean => words.length <= 3 && /^\p{L}[\p{L}.&/#'\u2019 -]*:?$/u.test(cellText(words));
+export const labelLike = (words: readonly Word[]): boolean => words.length <= 3 && /^\p{L}[\p{L}.&/#'\u2019 -]*[*\u2020\u2021]?:?$/u.test(cellText(words));
 export const valueLike = (words: readonly Word[]): boolean => words.length <= 5 && /^[+\-\u2212\u2013(]?\s?(\d|[\u2014\u2013-]$)/u.test(cellText(words));
 
 /** From the left edge of the leftmost word to the right edge of the rightmost. */

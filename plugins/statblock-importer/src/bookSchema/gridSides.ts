@@ -19,7 +19,8 @@ export function pairsAbreast(sides: readonly Sides[]): boolean {
   return sides.length >= 2 && pairs >= 0.9 * sides.length;
 }
 
-const VALUE = /^[+\u2212\u2013-]?\d[\d/+.,%*d]*$|^[\u2014\u2013-]$/;
+/** One short value: a number, a dash, or a code of a few letters ("CT: no"). */
+const VALUE = /^[+\u2212\u2013-]?\d[\d/+.,%*d]*$|^[\u2014\u2013-]$|^\p{L}{1,3}$/u;
 
 /** "KEN: 8  AGI: 5  WIT: 7": the labels and values of a line that holds nothing else, or null. */
 export function pairsAlong(words: Side): { readonly label: Word[]; readonly value: Word[] }[] | null {
@@ -33,7 +34,23 @@ export function pairsAlong(words: Side): { readonly label: Word[]; readonly valu
     } else if (/^\p{L}[\p{L}.'\u2019-]*:?$/u.test(word.text) && label.length < 4) label.push(word);
     else return null;
   }
-  return pairs.length >= 2 && label.length === 0 ? pairs : null;
+  return pairs.length >= 2 && label.length === 0 && pairs.some(({ value }) => /\d/.test(value[0]?.text ?? '')) ? pairs : null;
+}
+
+/** "HD 3 AC 12 Move 120' (60') swim": three names or more, each with its number and what is said of it in small letters or brackets, or null. */
+export function numbersAlong(words: Side): { readonly label: Word[]; readonly value: Word[] }[] | null {
+  const pairs: { label: Word[]; value: Word[] }[] = [];
+  let label: Word[] = [];
+  for (const word of words) {
+    const last = pairs.at(-1);
+    if (/^\p{Lu}[\p{L}.'\u2019-]*$/u.test(word.text) && label.length < 3) label.push(word);
+    else if (label.length > 0 && /^[+\u2212\u2013-]?\d[\d/+d]*['\u2019"\u201d%]?$/.test(word.text)) {
+      pairs.push({ label, value: [word] });
+      label = [];
+    } else if (last && label.length === 0 && last.value.length < 4 && /^\([^()]*\)$|^\p{Ll}{1,5}\.?$/u.test(word.text)) last.value.push(word);
+    else return null;
+  }
+  return pairs.length >= 3 && label.length === 0 ? pairs : null;
 }
 
 const closed = (label: Side): boolean => label.at(-1)?.text.endsWith(':') === true;

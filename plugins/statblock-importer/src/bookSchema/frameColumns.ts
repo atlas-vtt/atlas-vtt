@@ -1,3 +1,4 @@
+import { numberedListIn } from './numberedLists';
 import { readsAcross } from './tornLines';
 import { columnTableIn, headedTableIn, type CellTable } from './cellTables';
 import { valueTableIn } from './valueTables';
@@ -112,7 +113,7 @@ export function flowsOf(rows: readonly Row[], known: Recurring, edge?: number): 
   const read = (from: number, to?: number): Flow[] => flowsOf(rows.slice(from, to), known, right);
   const cut = ({ at, rows: count, flow }: Found): Flow[] => [...read(0, at), flow, ...read(at + count)];
   // A head of many names is no accident; one of a few is a table where nothing surer is.
-  const wide = shapedIn(rows, groupStripsIn(rows) ?? headedTableIn(rows, 9) ?? columnTableIn(rows));
+  const wide = shapedIn(rows, groupStripsIn(rows) ?? numberedListIn(rows) ?? headedTableIn(rows, 9) ?? columnTableIn(rows));
   const table = wide ?? tableIn(rows, known) ?? shapedIn(rows, headedTableIn(rows, 4));
   if (table) return cut(table);
   if (rows.length === 1) return [{ kind: 'rows', rows, right }];
