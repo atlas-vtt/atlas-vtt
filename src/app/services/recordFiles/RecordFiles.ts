@@ -1,5 +1,6 @@
 import { TAbstractFile, TFile, type App, type EventRef } from 'obsidian';
 import { processKept } from '../../plugin/cutWrites';
+import { ensureFolder } from '../../plugin/vaultFolders';
 import { isWithin, type RecordLayout, type StoredRecord } from './recordLayout';
 import { SecondLooks } from './SecondLooks';
 import { parentPath } from '../../utils/pathUtils';
@@ -205,7 +206,7 @@ export class RecordFiles<Stored extends StoredRecord> {
       path = this.layout.recordPathIn(this.layout.freeNamedPath(entry.record?.name, (candidate) => this.isTaken(candidate)));
       this.files.set(path, entry);
     }
-    await this.ensureFolder(parentPath(path));
+    await ensureFolder(this.app, parentPath(path));
     await vault.create(path, entry.text);
   }
 
@@ -214,17 +215,11 @@ export class RecordFiles<Stored extends StoredRecord> {
     const id = entry?.record?.id;
     if (!entry || id === undefined) return;
     if (this.app.vault.getFileByPath(path)) return this.writeChange(id, change);
-    await this.ensureFolder(parentPath(path));
+    await ensureFolder(this.app, parentPath(path));
     await this.app.vault.create(path, entry.text);
   }
 
-  private async ensureFolder(folder: string): Promise<void> {
-    if (folder === '' || this.app.vault.getFolderByPath(folder)) return;
-    await this.ensureFolder(parentPath(folder));
-    await this.app.vault.createFolder(folder).catch(() => undefined);
-  }
-
-  private async writeChange(id: string, change: (stored: Stored) => Stored): Promise<void> {
+  private async writeChange(id: string, change: (stored: Stored) => Stored, isSecondTry = false): Promise<void> {
     const path = this.pathOf(id);
     const file = path ? this.app.vault.getFileByPath(path) : null;
     if (!path || !file) return;
@@ -237,7 +232,8 @@ export class RecordFiles<Stored extends StoredRecord> {
       written = onDisk?.id === id ? this.layout.text(change(onDisk)) : text;
       return written;
     });
-    if (!isReadable) return this.lookAgain(path); // Left alone as it was; memory keeps its record until then.
+    // Left alone as it was: the edit, which memory holds, waits for the file to come back.
+    if (!isReadable) return isSecondTry ? this.lookAgain(path) : this.secondLooks.wait().then(() => this.writeChange(id, change, true));
     // An edit taken in meanwhile is written after this one; memory holds it already.
     const last = (this.unwritten.get(id) ?? 0) <= 1;
     if (last && this.files.get(path)?.text !== written) {
@@ -288,6 +284,7 @@ export class RecordFiles<Stored extends StoredRecord> {
   }
 
   private async read(path: string, text: () => Promise<string>, isSecondLook = false): Promise<void> {
+    this.secondLooks.drop(path);
     const version = this.bump(path);
     const read = await text().catch((error: unknown) => {
       console.error(`[Atlas] Could not read the ${this.layout.kind} ${path}:`, error);
@@ -306,12 +303,12 @@ export class RecordFiles<Stored extends StoredRecord> {
   }
 
   private lookAgain(path: string): void {
-    const version = this.versions.get(path);
-    const look = (): Promise<void> => this.read(path, () => this.app.vault.adapter.read(path), true);
-    this.secondLooks.later(() => { if (this.versions.get(path) === version) void look(); });
+    this.secondLooks.later(path, () => { void this.read(path, () => this.app.vault.adapter.read(path), true); });
   }
 
   private deleted(path: string): void {
+    this.secondLooks.forget(path);
+    if (this.layout.isRecordPath(path)) this.bump(path);
     const gone = [...this.files.keys()].filter((known) => isWithin(known, path));
     for (const known of gone) {
       this.bump(known);
@@ -324,6 +321,7 @@ export class RecordFiles<Stored extends StoredRecord> {
   private renamed(file: TAbstractFile, oldPath: string): void {
     const moved = [...this.files.keys()].filter((known) => isWithin(known, oldPath));
     for (const known of moved) this.move(known, file.path + known.slice(oldPath.length));
+    this.secondLooks.drop(oldPath);
     const arrived = file instanceof TFile ? [file] : this.app.vault.getFiles().filter((child) => isWithin(child.path, file.path));
     for (const child of arrived) if (!this.files.has(child.path)) this.written(child);
   }
@@ -334,6 +332,7 @@ export class RecordFiles<Stored extends StoredRecord> {
     this.bump(from);
     this.files.delete(from);
     if (this.layout.isRecordPath(to)) this.files.set(to, entry);
+    if (this.secondLooks.drop(from) && this.files.has(to)) this.lookAgain(to);
     this.changed();
   }
 

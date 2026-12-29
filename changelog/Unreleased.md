@@ -4,7 +4,7 @@
 
 ## Fixed
 
-- **Campaigns** — A crash or power cut while Atlas saves no longer makes a campaign disappear from your list.
-- **Maps** — A crash or power cut while Atlas saves no longer leaves a map empty.
+- **Campaigns** — A crash while Atlas saves no longer makes a campaign disappear from your list.
+- **Maps** — A crash while Atlas saves no longer leaves a map empty.
 - **Campaign files** — Atlas now tells you when it cannot read a file of a campaign.
 - **Vault check** — Atlas no longer mistakes a campaign's file for a missing scene or encounter.

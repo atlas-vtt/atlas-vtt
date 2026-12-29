@@ -367,17 +367,61 @@ describe('a campaign file that cannot be used', () => {
     expect(names(service)).toEqual(['Wildemount']);
   });
 
-  it('as an edit is written is left as it is, and the campaign stays while the file comes back', async () => {
-    const { campaigns, files, service } = vault({ [PATH]: TEXT });
+  it('as an edit is written takes the edit once it is back', async () => {
+    const { campaigns, files, service, emit } = vault({ [PATH]: TEXT });
     await campaigns.load();
     files.set(PATH, '');
     service.update('c1', { description: 'Dwendal' });
-    await campaigns.flush();
+    await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS / 2);
     expect(files.get(PATH)).toBe('');
-    expect(names(service)).toEqual(['Wildemount']);
     files.set(PATH, TEXT);
+    emit('modify', new TFile(PATH));
     await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS);
-    expect(names(service)).toEqual(['Wildemount']);
+    expect(service.get('c1')?.description).toBe('Dwendal');
+    expect(JSON.parse(files.get(PATH)!)).toMatchObject({ name: 'Wildemount', description: 'Dwendal' });
+    expect(showNotice).not.toHaveBeenCalled();
+  });
+
+  it('as an edit is written and stays so is told, and never written over', async () => {
+    const { campaigns, files, service } = vault({ [PATH]: TEXT });
+    await campaigns.load();
+    files.set(PATH, '<<<<<<< mine');
+    service.update('c1', { description: 'Dwendal' });
+    await vi.advanceTimersByTimeAsync(3 * SECOND_LOOK_MS);
+    expect(files.get(PATH)).toBe('<<<<<<< mine');
+    expect(names(service)).toEqual([]);
+    expect(showNotice).toHaveBeenCalledTimes(1);
+  });
+
+  it('is looked for where its folder went, and not at all once it is deleted or Atlas is gone', async () => {
+    const renamed = vault({ [PATH]: TEXT });
+    await renamed.campaigns.load();
+    renamed.files.set(PATH, '');
+    renamed.emit('modify', new TFile(PATH));
+    await vi.advanceTimersByTimeAsync(0);
+    const moved = `${FOLDER}/Exandria/campaign.json`;
+    renamed.files.delete(PATH);
+    renamed.files.set(moved, '');
+    renamed.emit('rename', new TFolder(`${FOLDER}/Exandria`), `${FOLDER}/Wildemount`);
+    await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS);
+    expect(names(renamed.service)).toEqual([]);
+    expect(vi.mocked(showNotice).mock.calls).toEqual([[expect.stringContaining(moved), 0]]);
+
+    // Another campaign made where one was deleted is told of again.
+    renamed.emit('delete', new TFolder(`${FOLDER}/Exandria`));
+    renamed.emit('create', new TFile(moved));
+    await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS);
+    expect(showNotice).toHaveBeenCalledTimes(2);
+
+    vi.mocked(showNotice).mockClear();
+    const deleted = vault({ [PATH]: '' });
+    await deleted.campaigns.load();
+    deleted.files.delete(PATH);
+    deleted.emit('delete', new TFolder(`${FOLDER}/Wildemount`));
+    const gone = vault({ [PATH]: '' });
+    await gone.campaigns.load();
+    CampaignFiles.release(gone.app);
+    await vi.advanceTimersByTimeAsync(2 * SECOND_LOOK_MS);
     expect(showNotice).not.toHaveBeenCalled();
   });
 });
