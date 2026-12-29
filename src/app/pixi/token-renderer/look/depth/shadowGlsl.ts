@@ -39,7 +39,7 @@ float artCast(vec2 g, float ground, vec3 lamp) {
   }
   // What lies deeper than the place throws nothing up on it.
   if (rise <= 0.0) return 0.0;
-  float wide = SHARPEST + SPREAD * (z - ground);
+  float wide = max(SHARPEST + SPREAD * (z - ground), ground > -0.005 ? 0.016 : 0.0);
   float there = artAlpha(q, wide);
   if (there < 0.003) return 0.0;
   // Art the ring cuts off is not there to cast anything, and art within it lies too deep to shade its top.

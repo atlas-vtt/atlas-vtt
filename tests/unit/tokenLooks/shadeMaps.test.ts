@@ -39,18 +39,25 @@ describe('the shadows a token throws', () => {
     return thrownBy(light, lamps.map(({ x, y }) => [x, y, 2] as const), level);
   };
 
-  it('are one for each light, or one for all as dark as they are together', () => {
+  it('are one for each light, or one for all, nearly as dark as they are together where they fall one way', () => {
     const lamps = [lamp(-3, 0, 0.5), lamp(0, 3, 0.3)];
     const own = thrown('fine', ...lamps);
     expect(own).toHaveLength(3);
     for (const level of ['medium', 'coarse'] as const) {
       const [one, ...more] = thrown(level, ...lamps);
       expect(more).toHaveLength(0);
-      for (const channel of [0, 1, 2]) expect(one!.takes[channel]).toBeCloseTo(own.reduce((sum, { takes }) => sum + takes[channel]!, 0));
+      const all = own.reduce((sum, { takes }) => sum + takes[0], 0);
+      expect(one!.takes[0]).toBeLessThanOrEqual(all);
+      expect(one!.takes[0]).toBeGreaterThan(0.8 * all);
       // It falls between the two, nearer to the stronger lamp's way.
       expect(one!.x).toBeLessThan(0);
       expect(Math.abs(one!.x)).toBeGreaterThan(Math.abs(one!.y));
     }
+  });
+
+  it('are less dark as one where the lights stand on opposite sides', () => {
+    const dark = (x: number): number => thrown('medium', lamp(-3, 0, 0.5), lamp(x, 0, 0.5))[0]!.takes[0];
+    expect(dark(3)).toBeLessThan(0.7 * dark(-3));
   });
 
   it('move without a jump as one light comes in over another', () => {

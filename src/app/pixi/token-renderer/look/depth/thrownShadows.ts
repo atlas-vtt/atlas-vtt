@@ -15,6 +15,9 @@ const SUN = { away: 20, height: 46 } as const;
 /** How much of a lamp's hue its shadow takes away with its light. */
 const HUED = 0.35;
 
+/** How dark the one shadow of lights is that come from opposite sides, by what they would take together. */
+const APART = 0.55;
+
 /** A shadow a token throws: the light it is of, from the token's middle in radii, and how much of each colour it takes where it is full. */
 export interface Thrown {
   readonly x: number;
@@ -23,25 +26,30 @@ export interface Thrown {
   readonly takes: readonly [number, number, number];
 }
 
-/** All of `thrown` as one: falling the way they do on the whole, as dark as all together. A single one falls as evenly as many do, or it would jump as a second comes in. */
+/** All of `thrown` as one: falling the way they do on the whole, as dark as all together where they fall one way. A single one falls as evenly as many do, or it would jump as a second comes in. */
 function asOne(thrown: readonly Thrown[]): Thrown[] {
   if (thrown.length === 0) return [];
-  let [x, y, whole] = [0, 0, 0];
+  let [x, y, whole, ways] = [0, 0, 0, 0];
   const takes: [number, number, number] = [0, 0, 0];
   for (const shadow of thrown) {
     const strength = shadow.takes[0] + shadow.takes[1] + shadow.takes[2];
     x += (shadow.x / shadow.height) * strength;
     y += (shadow.y / shadow.height) * strength;
+    ways += (Math.hypot(shadow.x, shadow.y) / shadow.height) * strength;
     whole += strength;
     shadow.takes.forEach((take, i) => { takes[i]! += take; });
   }
-  return [{ x: (x / whole) * SUN.height, y: (y / whole) * SUN.height, height: SUN.height, takes }];
+  // Lights from opposite sides reach into each other's shade: what is dark for all of them is less.
+  const agreed = (Math.hypot(x, y) + 0.05 * whole) / (ways + 0.05 * whole);
+  const dark = APART + (1 - APART) * agreed;
+  return [{ x: (x / whole) * SUN.height, y: (y / whole) * SUN.height, height: SUN.height, takes: [takes[0] * dark, takes[1] * dark, takes[2] * dark] }];
 }
 
 /** The shadows a token throws in `light`, whose lamps burn at `places`; one alone unless `level` gives every light its own. */
 export function thrownBy(light: TokenLight, places: readonly (readonly [x: number, y: number, height: number])[], level: TokenShadows): Thrown[] {
   const thrown: Thrown[] = [];
-  const dark = SHADE.sun * light.sun;
+  // Beside lamps the rest is light from everywhere more than a sun: its shadow would point at a torch on its far side.
+  const dark = SHADE.sun * light.sun ** 2;
   if (dark > 0) thrown.push({ x: -SUN_FALL[0] * SUN.away, y: -SUN_FALL[1] * SUN.away, height: SUN.height, takes: [dark, dark, dark] });
   light.lamps.forEach(({ share, colour: [r, g, b] }, i) => {
     const [x, y, height] = places[i]!;

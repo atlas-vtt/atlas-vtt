@@ -20,9 +20,9 @@ export const FLOOR = -0.21;
 export const RELIEF = { low: -0.1, high: 0.36, body: 0.42, see: 0.62, most: 0.6 } as const;
 /**
  * Art that stays within its ring: how high its thickest part rises in the middle, and from where on, by the ring's inner
- * edge, it comes down to the ring's top. An opening narrower than `wide` leaves it less height, by as much, or it would fold.
+ * edge, it comes down to a little under the ring's top (`rim`), where the ring shades it. An opening narrower than `wide` leaves it less height, by as much, or it would fold.
  */
-export const WITHIN = { high: 0.27, from: 0.1, wide: 0.7 } as const;
+export const WITHIN = { high: 0.27, from: 0.1, wide: 0.7, rim: -0.03 } as const;
 /** Art this wide in radii is as thick as `RELIEF` says; smaller art is thinner by as much, so it is never steeper. */
 export const FULL_WIDTH = 2.2;
 /** How far past the token's parts the square it is drawn in reaches, in radii: for the lean at the view's edge and soft shadows. */

@@ -86,6 +86,14 @@ describe('how far a figure stands out', () => {
     expect(Math.max(...bodyHeights(drawn(SIDE, () => [210, 255]), SIDE, SIDE))).toBe(0);
   });
 
+  it('lets a painted scene without a clear figure rise toward its middle', () => {
+    // Stripes to the very rim: nothing says what the figure is.
+    const heights = bodyHeights(drawn(SIDE, (x) => [Math.floor(x / 8) % 2 ? 20 : 235, 255]), SIDE, SIDE);
+    expect(height(heights, 32, 32)).toBeGreaterThan(120);
+    expect(height(heights, 32, 8)).toBeLessThan(height(heights, 32, 32) - 40);
+    expect(height(heights, 0, 0)).toBeLessThan(height(heights, 32, 32) / 2);
+  });
+
   it('never rises faster than the parallax can follow without folding the art', () => {
     const heights = bodyHeights(drawn(SIDE, (x) => [120, x > 20 ? 255 : 0]), SIDE, SIDE);
     let steepest = 0;
@@ -100,11 +108,11 @@ describe('how far a figure stands out', () => {
     // Within its ring the figure takes all of the rise by its thickness, wherever its edge lies, and comes down toward the rim.
     const edge = (steepest * SIDE) / FULL_WIDTH;
     for (const rim of [0.05, 0.2, 0.5, 0.7, 0.82]) {
-      const high = WITHIN.high * Math.min(1, rim / WITHIN.wide);
+      const [high, low] = [WITHIN.high, WITHIN.rim].map((value) => value * Math.min(1, rim / WITHIN.wide)) as [number, number];
       for (let at = 0; at <= 1; at += 0.01) {
         const t = Math.max(0, (at - WITHIN.from) / (1 - WITHIN.from));
-        const falls = (high * 6 * t * (1 - t)) / (1 - WITHIN.from) / rim;
-        const rises = edge * (high * (1 - t * t * (3 - 2 * t)) - RELIEF.low);
+        const falls = ((high - low) * 6 * t * (1 - t)) / (1 - WITHIN.from) / rim;
+        const rises = edge * (high + (low - high) * t * t * (3 - 2 * t) - RELIEF.low);
         // The two add up only where the figure is half its height or less, its edge being steepest there; on top of it only the first is left.
         expect(Math.max(0.5 * falls + rises, falls) * RELIEF.most, `${rim}, ${at}`).toBeLessThan(0.8);
       }

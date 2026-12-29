@@ -18,6 +18,9 @@ const smoothstep = (from: number, to: number, value: number): number => {
   return t * t * (3 - 2 * t);
 };
 
+/** How high a painted scene without a clear figure rises in its middle. */
+const DOME = 0.6;
+
 /** Alpha below this is clear, whatever the figure is made of. */
 const CLEAR = 0.06;
 
@@ -99,11 +102,16 @@ function smooth(field: Float32Array, width: number, height: number): Float32Arra
   return out;
 }
 
-/** How far the picture stands out, a byte a cell. A painted scene whose rim says little of what is its figure stays nearly flat. */
+/** How far the picture stands out, a byte a cell. A painted scene whose rim says little of what is its figure rises gently toward its middle. */
 export function bodyHeights(rgba: Uint8ClampedArray, width: number, height: number): Uint8Array {
   const { mask, painted } = outline(rgba, width * height);
   const figure = painted ? subject(rgba, width, height) : { mask, sure: 1 };
   const body = smooth(inflate(figure.mask, width, height), width, height);
   const strength = lerp(0.35, 1, figure.sure);
-  return Uint8Array.from(body, (value) => Math.round(clamp(value * strength, 0, 1) * 255));
+  // Most such pictures are portraits: what is in their middle stands nearer than their corners.
+  const dome = (i: number): number => {
+    const [x, y] = [((i % width) + 0.5) / width - 0.5, (Math.floor(i / width) + 0.5) / height - 0.5];
+    return DOME * (1 - figure.sure) * Math.max(0, 1 - 4 * (x * x + y * y));
+  };
+  return Uint8Array.from(body, (value, i) => Math.round(clamp(Math.max(value * strength, dome(i)), 0, 1) * 255));
 }

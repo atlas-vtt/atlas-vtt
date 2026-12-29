@@ -152,7 +152,7 @@ float heightAt(vec2 p) {
   float body = bodyAt(p);
   if (uHas.x < 0.5) return STAND * (0.35 + body);
   // Art that stays within its ring rises freely in the middle, and no higher than the ring's top where the ring cuts it.
-  if (uArc.y == 0.0) return mix(LOW, mix(${glsl(WITHIN.high)} * min(1.0, uRim.z / ${glsl(WITHIN.wide)}), 0.0, smoothstep(${glsl(WITHIN.from)}, 1.0, length(p - uRim.xy) / uRim.z)), body);
+  if (uArc.y == 0.0) return mix(LOW, min(1.0, uRim.z / ${glsl(WITHIN.wide)}) * mix(${glsl(WITHIN.high)}, ${glsl(WITHIN.rim)}, smoothstep(${glsl(WITHIN.from)}, 1.0, length(p - uRim.xy) / uRim.z)), body);
   float middle = 0.25 + 0.5 * uArc.y / 360.0;
   float lean = mix(middle, 1.0 - past(p, ${glsl(LEANS.from)}, ${glsl(LEANS.to)}), smoothstep(0.1, 0.95, length(p)));
   return mix(LOW, HIGH, (1.0 - BODY) * lean + BODY * body);
@@ -219,10 +219,14 @@ void main() {
   if (!open && above * art.a < 0.996) {
     ring = ringAt(vAt);
     ring.rgb *= uRingTint;
-    if (ring.a > 0.0 && uArc.y > 0.0 && uReaching > 0.5) {
-      // A ring is dark enough by itself to swallow a shadow as faint as paper shows it.
-      vec3 left = lightLeft(vAt, 0.0, vec2(0.0, 1.0));
-      ring.rgb *= left * sqrt(left);
+    if (ring.a > 0.0 && uArc.y > 0.0) {
+      if (uReaching > 0.5) {
+        // A ring is dark enough by itself to swallow a shadow as faint as paper shows it.
+        vec3 left = lightLeft(vAt, 0.0, vec2(0.0, 1.0));
+        ring.rgb = inShade(ring.rgb, left * mix(vec3(1.0), sqrt(left), 0.6));
+      } else {
+        ring.rgb *= 1.0 - 0.4 * freed(vAt) * artAlpha(vAt, 0.03);
+      }
     }
   }
 

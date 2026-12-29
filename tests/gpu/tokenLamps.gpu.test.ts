@@ -119,7 +119,7 @@ describe('a token in the light of lamps', () => {
     const [fine, coarse] = [lit('fine'), lit('coarse')];
     // On the ring, by the ring's own brightness a little further along it, and on the white map.
     expect(darkest(fine, 88)).toBeLessThan(light(fine(82, -34)) - 50);
-    expect(darkest(fine, 124)).toBeLessThan(225);
+    expect(darkest(fine, 124)).toBeLessThan(235);
     expect(darkest(coarse, 124)).toBeGreaterThan(darkest(fine, 124) + 12);
     // The setting holds by day too, for whoever has no lighting.
     const day = (level: TokenShadows): Pixels => { shadeTokens(view.tokens, level); lightTokens(view.tokens, null); return view.at(400, 400); };

@@ -48,7 +48,8 @@ export function shadeMaps(rgba: ArrayLike<number>, side: number, across: number)
   if (scratch?.[0].length !== side * side) scratch = [new Float32Array(side * side), new Float32Array(side * side)];
   const [field, other] = scratch;
   const out = new Uint8Array(side * side * 4);
-  for (let i = 0; i < field.length; i++) field[i] = rgba[i * 4 + 3]!;
+  // What one can see through, smoke or a glow, throws less of a shadow still than it covers.
+  for (let i = 0; i < field.length; i++) field[i] = rgba[i * 4 + 3]! ** 2 / 255;
   let had = 0;
   for (let level = 0; level < 4; level++) {
     const sigma = SHADE_WIDTHS.least * SHADE_WIDTHS.step ** level * across;
