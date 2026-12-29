@@ -9,7 +9,7 @@ import { t } from '../i18n';
 import { TOP_ARC } from '../tokenLooks/overArc';
 import { AdjustOpening } from './AdjustOpening';
 import { AdjustOver } from './AdjustOver';
-import { ArtRow, BackgroundRow, ColourRow } from './LookOptions';
+import { ArtRow, BackgroundRow, ColourRow, DepthRow } from './LookOptions';
 import { ringMenuEntries } from './ringMenu';
 import { ringMatches, shared, shownRingId, type PanelChange, type PanelPart, type PanelValue } from './ringPanelModel';
 import { RingTileMenu, type OpenTileMenu } from './RingTileMenu';
@@ -202,6 +202,7 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', whol
             }}
           />
           <ArtRow value={shared(values, 'over')} onChange={onChange} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} off={noRing} onAdjust={arcOnCards ? undefined : () => setAdjusting('over')} />
+          <DepthRow value={shared(values, 'depth')} onChange={onChange} off={noToken} />
         </div>
       )}
       {dropHint}

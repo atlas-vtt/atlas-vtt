@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { lookParts } from '../../../src/app/online/gm/looks/sharedLook';
+import { parseLookTable } from '../../../src/app/online/protocol/looks';
+import { bodyHeights } from '../../../src/app/pixi/token-renderer/look/depth/bodyHeights';
+import { FULL_WIDTH, RELIEF } from '../../../src/app/pixi/token-renderer/look/depth/depthShader';
+import { lookWith } from '../../../src/app/ringPanel/ringPanelModel';
+import { readTokenLook } from '../../../src/app/tokenLooks/readLook';
+import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
+
+const depthOf = (placed: { depth?: boolean }, library: { depth?: boolean } | null): boolean =>
+  resolveShownLook({ look: placed }, library && { look: library }, null, () => null).depth;
+
+describe('a token\'s depth', () => {
+  it('is its library token\'s until the placed one says otherwise', () => {
+    expect(depthOf({}, null)).toBe(false);
+    expect(depthOf({}, { depth: true })).toBe(true);
+    expect(depthOf({ depth: false }, { depth: true })).toBe(false);
+    expect(depthOf({ depth: true }, {})).toBe(true);
+  });
+
+  it('is stored flat only where the library token would bring it', () => {
+    expect(lookWith(undefined, { depth: true })).toEqual({ depth: true });
+    expect(lookWith({ depth: true }, { depth: false })).toBeUndefined();
+    expect(lookWith({ depth: true }, { depth: false }, { depth: true })).toEqual({ depth: false });
+  });
+
+  it('is left out of a stored look that says it wrongly', () => {
+    expect(readTokenLook({ ring: null, depth: 'much' })).toEqual({ ring: null });
+    const kept = { ring: null, depth: false };
+    expect(readTokenLook(kept)).toBe(kept);
+  });
+
+  it('reaches players, for whom a flat look is told as before', () => {
+    const shown = resolveShownLook({ look: { depth: true } }, null, null, () => null);
+    const parts = lookParts(shown, () => null);
+    expect(parts).toEqual({ ring: null, rest: { depth: true } });
+    expect(lookParts({ ...shown, depth: false }, () => null)).toBe('plain');
+    const read = (depth: unknown): unknown => parseLookTable({ looks: { '0123456789ab': { ring: null, depth } } }).looks;
+    expect(read(true)).toEqual({ '0123456789ab': { ring: null, depth: true } });
+    expect(read('much')).toEqual({});
+  });
+});
+
+/** A picture of `side` cells whose alpha and grey `at` gives. */
+function drawn(side: number, at: (x: number, y: number) => readonly [grey: number, alpha: number]): Uint8ClampedArray {
+  const rgba = new Uint8ClampedArray(side * side * 4);
+  for (let i = 0; i < side * side; i++) {
+    const [grey, alpha] = at(i % side, Math.floor(i / side));
+    rgba.set([grey, grey, grey, alpha], i * 4);
+  }
+  return rgba;
+}
+
+describe('how far a figure stands out', () => {
+  const SIDE = 64;
+  const height = (heights: Uint8Array, x: number, y: number): number => heights[y * SIDE + x]!;
+
+  it('rises from its edge to its thickest part, and a thin limb stays lower than the body', () => {
+    // A disc of radius 16 with an arm 4 cells thick reaching right.
+    const heights = bodyHeights(drawn(SIDE, (x, y) => [120, Math.hypot(x - 24, y - 32) < 16 || (x > 24 && x < 60 && Math.abs(y - 32) < 2) ? 255 : 0]), SIDE, SIDE);
+    expect(height(heights, 24, 32)).toBeGreaterThan(200);
+    expect(height(heights, 24, 32)).toBeGreaterThan(height(heights, 36, 32));
+    expect(height(heights, 52, 32)).toBeLessThan(height(heights, 24, 32) / 2);
+    expect(height(heights, 24, 4)).toBe(0);
+  });
+
+  it('stays high where the picture\'s edge cuts the figure off', () => {
+    const heights = bodyHeights(drawn(SIDE, (x, y) => [120, Math.abs(x - 32) < 12 && y > 20 ? 255 : 0]), SIDE, SIDE);
+    expect(height(heights, 32, 63)).toBeGreaterThan(200);
+  });
+
+  it('takes the figure of a painted scene from what differs from its rim, and is flat where nothing does', () => {
+    const scene = bodyHeights(drawn(SIDE, (x, y) => [Math.hypot(x - 32, y - 32) < 14 ? 30 : 210, 255]), SIDE, SIDE);
+    expect(height(scene, 32, 32)).toBeGreaterThan(200);
+    expect(height(scene, 6, 6)).toBe(0);
+    expect(Math.max(...bodyHeights(drawn(SIDE, () => [210, 255]), SIDE, SIDE))).toBe(0);
+  });
+
+  it('never rises faster than the parallax can follow without folding the art', () => {
+    const heights = bodyHeights(drawn(SIDE, (x) => [120, x > 20 ? 255 : 0]), SIDE, SIDE);
+    let steepest = 0;
+    for (let x = 1; x < SIDE; x++) steepest = Math.max(steepest, Math.abs(height(heights, x, 32) - height(heights, x - 1, 32)) / 255);
+    const range = RELIEF.high - RELIEF.low;
+    // Heights a radius, across the figure's edge and across the way out to the overflow (a smoothstep over 0.85 radii, from 0.375 at the least).
+    const body = (steepest * SIDE * RELIEF.body * range) / FULL_WIDTH;
+    const lean = (1 - RELIEF.body) * range * 0.625 * (1.5 / 0.85);
+    // The corner of a 21:9 view lies 2.5 half heights from its middle.
+    const shift = (RELIEF.see * 2.5) / (1 + RELIEF.settle * 2.5);
+    expect((body + lean) * shift).toBeLessThan(0.85);
+  });
+});

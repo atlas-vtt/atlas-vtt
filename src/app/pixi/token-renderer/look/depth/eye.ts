@@ -1,0 +1,47 @@
+import { Matrix, UniformGroup, type Container, type Renderer } from 'pixi.js';
+
+/** `uEye`: where the view looks straight down, in the coordinates of the tokens' render group, and one over half its shorter side there. */
+export interface Eye {
+  readonly group: UniformGroup;
+  /** Reads the view `renderer` is about to draw. */
+  look(renderer: Renderer): void;
+}
+
+const placed = new Matrix();
+
+/** How `root` lies in the picture being drawn: PIXI works its own matrices out only after `onRender`. */
+function placeOf(root: Container): Matrix {
+  placed.identity();
+  for (let at: Container | null = root; at; at = at.parent) {
+    at.updateLocalTransform();
+    placed.prepend(at.localTransform);
+  }
+  return placed;
+}
+
+const eyes = new WeakMap<Container, Eye>();
+
+/**
+ * The eye over the tokens of `root`'s render group, one for all of them: a pan writes three numbers once, not something
+ * for every token, and each picture of the view (the GM's, the player window's) has them of its own frame.
+ */
+export function eyeOver(root: Container): Eye {
+  const known = eyes.get(root);
+  if (known) return known;
+  const group = new UniformGroup({ uEye: { value: new Float32Array(3), type: 'vec3<f32>' } });
+  const eye: Eye = {
+    group,
+    look: (renderer) => {
+      const [width, height] = renderer.renderTarget.rootRenderTarget.size;
+      const place = placeOf(root);
+      const { x, y } = place.applyInverse({ x: width / 2, y: height / 2 });
+      const reach = (Math.hypot(place.a, place.b) * 2) / Math.min(width, height);
+      const value = group.uniforms.uEye;
+      if (value[0] === Math.fround(x) && value[1] === Math.fround(y) && value[2] === Math.fround(reach)) return;
+      value.set([x, y, reach]);
+      group.update();
+    },
+  };
+  eyes.set(root, eye);
+  return eye;
+}
