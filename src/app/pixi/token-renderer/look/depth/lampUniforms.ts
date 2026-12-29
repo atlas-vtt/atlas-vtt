@@ -2,7 +2,7 @@ import { Matrix, UniformGroup, type Container } from 'pixi.js';
 import type { FlickerSample } from '../../../lighting/lightFlicker';
 import { Reaches } from './lampReach';
 import { DAYLIGHT, LAMP_HEIGHT, LAMP_RISE, lightOn, MAX_LAMPS, type Lamp, type SceneLights, type TokenLight } from './lamps';
-import { lightingOver, shadowsOver } from './sceneLights';
+import { sceneOver } from './sceneLights';
 import { MAX_THROWN, thrownBy } from './thrownShadows';
 import type { TokenShadows } from '../../../../lighting/lightingQuality';
 
@@ -58,11 +58,12 @@ export class LampUniforms {
 
   /** Reads the light on `view`, the token's own, for the picture about to be drawn. */
   follow(view: Container): void {
-    const over = lightingOver(view);
-    const level = shadowsOver(view);
+    const over = sceneOver(view);
+    if (!over) return;
+    const { level } = over;
     const redone = level !== this.level;
     this.level = level;
-    if (!over) {
+    if (!over.lit || !over.scene) {
       if (this.lights || redone) this.show(DAYLIGHT, null);
       this.lights = null;
       return;

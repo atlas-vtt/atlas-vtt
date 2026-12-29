@@ -74,3 +74,22 @@ export function lightingOver(container: Container): { scene: Container; lit: Lit
   }
   return null;
 }
+
+/** Lighting and shadow quality over `container` in one walk; null when `container` or an ancestor is hidden or culled. */
+export function sceneOver(container: Container): { scene: Container | null; lit: LitScene | null; level: TokenShadows } | null {
+  let scene: Container | null = null;
+  let foundLit: LitScene | null = null;
+  let level: TokenShadows | undefined;
+  for (let at: Container | null = container; at; at = at.parent) {
+    if (!at.visible || !at.renderable || at.alpha <= 0) return null;
+    if (!foundLit) {
+      const entry = lit.get(at);
+      if (entry) {
+        scene = at;
+        foundLit = entry;
+      }
+    }
+    level ??= shadows.get(at);
+  }
+  return { scene, lit: foundLit, level: level ?? 'fine' };
+}

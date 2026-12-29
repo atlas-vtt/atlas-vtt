@@ -322,4 +322,22 @@ describe('a token in the light of lamps', () => {
     shine(lamp(210));
     expect(worked.mock.calls.length).toBe(once + 2);
   });
+
+  it('skips lighting work while culled or hidden and catches up when shown again', async () => {
+    const group = await view.token('culled', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
+    const worked = vi.mocked(lightOn);
+    shine(lamp(-260));
+    worked.mockClear();
+    group.renderable = false;
+    shine(lamp(260));
+    expect(worked).not.toHaveBeenCalled();
+    group.renderable = true;
+    group.visible = false;
+    shine(lamp(300));
+    expect(worked).not.toHaveBeenCalled();
+    group.visible = true;
+    const pixel = view.at(400, 400);
+    expect(worked).toHaveBeenCalledTimes(1);
+    expect(light(pixel(-32, 0))).toBeLessThan(light(pixel(32, 0)) - 60);
+  });
 });
