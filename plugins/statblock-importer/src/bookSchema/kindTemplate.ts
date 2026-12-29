@@ -3,6 +3,7 @@ import { TEMPLATE_FORMAT, TEMPLATE_VERSION, type EntryShape, type FieldMeaning, 
 import { headerRow, nameField, portraitField } from '../atlasModel/statblocks/presets/presetParts';
 import { blockFor, fieldTypeOf } from '../scanJob/templateDraft';
 import { tableProperty } from './placedUnits';
+import { commonOrder } from './commonOrder';
 import type { Home, PropertyPlan } from './propertyPlan';
 import type { TokenRole } from './schemaTypes';
 import type { ScoreTable } from './scoreTables';
@@ -29,8 +30,10 @@ const meaningOf = (role: TokenRole | null): Pick<TemplateField, 'meaning'> => {
 /** The columns of a printed table of entries ("Weapon  %  Damage"), as the parts each entry shows before its text. */
 function entryShape(home: Home & { kind: 'slot' }): EntryShape | undefined {
   const table = tableOver(home);
-  const parts = home.units.flatMap((unit) => unit.items).filter((item) => table !== null && item.table === table).flatMap((item) => item.parts);
-  const extras = [...new Map(parts.map((part) => [cellKey(part.label ?? ''), { key: cellKey(part.label ?? ''), label: part.label ?? '', type: 'text' as const }])).values()];
+  const lines = home.units.flatMap((unit) => unit.items).filter((item) => table !== null && item.table === table).map((item) => item.parts.map((part) => part.label ?? ''));
+  // As most lines print them, whichever statblock has a column the others lack.
+  const names = new Map(commonOrder(lines).map((label) => [cellKey(label), label]));
+  const extras = [...names].map(([key, label]) => ({ key, label, type: 'text' as const }));
   return extras.length > 0 ? { extras } : undefined;
 }
 

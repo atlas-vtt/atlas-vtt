@@ -1,4 +1,5 @@
 import { conventionalSlots } from '../scanJob/builtInScores';
+import { commonOrder } from './commonOrder';
 import type { SchemaBlock, SchemaItem } from './schemaTypes';
 
 /** Printed tables whose cells are numbers ("STR 18 +4"), as one field of scores with a column for each number beside the score. */
@@ -26,8 +27,9 @@ export function scoreTables(blocks: readonly SchemaBlock[], labels: ReadonlyMap<
   const items = blocks.flatMap((block) => block.items);
   const cells = Map.groupBy(items.filter((item) => item.kind === 'value' && item.table !== undefined), (item) => item.table ?? '');
   const out = new Map<string, ScoreTable>();
-  for (const [id, own] of cells) {
-    const properties = [...new Set(own.map((item) => item.property))];
+  // The table most cells stand in comes first, and its cells as most statblocks print them, whichever was read first.
+  for (const [id, own] of [...cells].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1))) {
+    const properties = commonOrder(blocks.map((block) => block.items.filter((item) => item.kind === 'value' && item.table === id).map((item) => item.property)));
     const numbers = own.map((item) => scoreNumbers(item.value));
     if (properties.length < 3 || properties.some((property) => out.has(property)) || numbers.some((each) => each === null)) continue;
     const columns = Math.max(...numbers.map((each) => each?.length ?? 0));

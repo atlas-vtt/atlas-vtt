@@ -45,7 +45,7 @@ function runsOf(words: readonly Word[]): Run[] {
     const last = runs.at(-1);
     const before = words[at - 1];
     const look = /^[\p{P}\p{S}]+$/u.test(word.text) && !/^[\u2013\u2014-]$/.test(word.text) && last ? last.look : lookOf(word);
-    // "Flurry of Claws": the small words between small capitals are set smaller still.
+    // "Hail of Stones": the small words between small capitals are set smaller still.
     const between = before !== undefined && /^\p{Ll}{1,3}$/u.test((before.size < word.size ? before : word).text);
     const sized = before && !between && Math.max(before.size, word.size) > 1.3 * Math.min(before.size, word.size) && /[\p{L}\p{N}]/u.test(word.text);
     if (last && last.look === look && !sized && !MARK.test(word.text) && !(before && MARK.test(before.text))) last.to = at + 1;

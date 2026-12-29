@@ -39,7 +39,9 @@ export function namedTable(rows: readonly Row[], at: number): HeadedTable | null
   const goesOn = next !== undefined && cellsOf(next, TABLE_GAP_EM).length >= 0.75 * labels.length;
   // One line of numbers, or the scores and their modifiers; three lines are a list whose first column counts.
   const lines = rows.slice(at + 1, at + 4).filter((row) => row.part === above.part && rowUnder(labels, row)?.every(valueLike) === true).length;
-  if (lines === 3) return null;
+  // Two lines of modifiers are two entries as well: a score has one.
+  const signed = (row: Row | undefined): boolean => row !== undefined && cellsOf(row, TABLE_GAP_EM).filter((cell) => /^[+\u2212\u2013-]\d/.test(cellText(cell))).length > 0.5 * labels.length;
+  if (lines === 3 || (lines === 2 && signed(below) && signed(next))) return null;
   if (cells.length === labels.length && cells.every(valueLike)) return { cells: paired(labels, cells, true), rows: 2 };
   const under = goesOn ? null : standUnder(labels, cells);
   if (under) return { cells: paired(labels, under, true), rows: 2 };
@@ -107,7 +109,7 @@ function widestColumn(labels: readonly (readonly Word[])[]): number {
  */
 export function recurringTable(rows: readonly Row[], at: number, known: Recurring): HeadedTable | null {
   // A line of numbers that comes back is no head: all of them happen to be as fast.
-  const recurs = (row: Row): boolean => known.rows.has(recurringKey(row.words)) && !cellsOf(row, TABLE_GAP_EM).some((cell) => /^[+\u2212\u2013-]?\d+$/.test(cellText(cell)));
+  const recurs = (row: Row): boolean => known.rows.has(recurringKey(row.words)) && !cellsOf(row, TABLE_GAP_EM).some((cell) => /^\(?[+\u2212\u2013-]?\d*[dDwW]?\d+(?:[+\u2212\u2013-]\d+)?\)?$/.test(cellText(cell)));
   const heads = run(rows, at, recurs);
   const labels = stackedCells(rows.slice(at, at + heads), TABLE_GAP_EM);
   const [first, over] = [rows[at + heads], rows[at + heads - 1]];
