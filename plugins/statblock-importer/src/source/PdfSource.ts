@@ -28,6 +28,8 @@ export interface PdfSource {
   renderPageGray(index: number, width: number): GrayImage;
   /** The page's whole text layer, hidden text included, as lines of words in page points. */
   layerLines(index: number): LayerLine[];
+  /** The page shows no text of its own to read it by: it is one picture, or next to nothing is written on it. */
+  lacksText(index: number): boolean;
   /** What the book's reader draws over the page: its text with a box per character, its links, its matrix from user space. */
   readerPage(index: number, extractText?: boolean): ReaderPage;
   /** The labels the PDF gives its pages, one per page; `null` where it gives none. */

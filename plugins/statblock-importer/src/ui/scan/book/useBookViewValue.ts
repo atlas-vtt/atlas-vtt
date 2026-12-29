@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useEffect, useMemo } from 'react';
 import { useBookSession, usePanel } from '../../panel/PanelContext';
-import { useBookWork, useTeaches } from '../useExtraction';
+import { useBookWork, useExtractionState, useTeaches } from '../useExtraction';
 import { ArtSources } from './artSources';
 import type { BookView } from './BookContext';
 import { bookArtMaker } from './useBookArt';
@@ -23,9 +23,13 @@ export function useBookViewValue(viewer: ViewerState, dispatch: React.Dispatch<V
   const tool = viewer.tool;
   const art = useMemo(() => new ArtSources(bookArtMaker(app, session.document)), [app, session]);
   useEffect(() => () => art.dispose(), [art]);
-  // A scanned Book is taught from its recognised lines, so a value is pointed at in those once every page is recognised.
+  // A pictured page is read from its recognised lines, so a value is pointed at in those: read anew once there are more of them.
   const recognised = useTeaches() && work.recognition !== null;
-  const words = useMemo(() => new WordCache((page) => (recognised ? Promise.resolve(work.recognition?.lines(page) ?? []) : session.document.pageText(page))), [session, work, recognised]);
+  const pictured = useExtractionState((state) => state.pictured);
+  const words = useMemo(() => new WordCache((page) => {
+    const lines = recognised || pictured.includes(page) ? work.recognisedLines(page) : null;
+    return lines ? Promise.resolve(lines) : session.document.pageText(page);
+  }), [session, work, recognised, pictured]);
 
   const escapes = viewer.picked || viewer.boxed || viewer.edit !== null || tool.kind === 'box' || tool.kind === 'point' || viewer.card !== null || viewer.mark !== null || tool.kind === 'mark' || (tool.kind === 'crop' && (tool.drag !== null || tool.for.kind === 'art'));
   useEffect(() => (escapes ? keys.useEscape(() => {

@@ -41,9 +41,11 @@ export type WorkerRequest =
   | ({ readonly method: 'read-text' } & TextBookRequest)
   /**
    * What `teaching` taught of the book, on the lines its last reading by text laid out (laid out again first, step by
-   * step, where the worker holds none).
+   * step, where the worker holds none, or holds them without the pages recognised since).
    */
   | ({ readonly method: 'teach-text'; readonly teaching: TeachingStep } & TextBookRequest)
+  /** Which of these zero-based pages show no text to read them by (`PdfSource.lacksText`). */
+  | { readonly method: 'pages-without-text'; readonly pages: readonly number[] }
   /** A scanned page's text layer, hidden text included, as lines of words in page points. */
   | { readonly method: 'scan-layer'; readonly page: number }
   /** What the book's reader draws over a page. */
@@ -103,6 +105,7 @@ export interface WorkerResults {
   'render-pictures': ArrayBuffer[];
   'read-text': TextBookReading;
   'teach-text': TeachReply;
+  'pages-without-text': number[];
   'scan-layer': LayerLine[];
   'scan-gray': GrayImage;
   'reader-page': ReaderPage;

@@ -17,9 +17,8 @@ import type { ReadStatblock } from '../scanJobTypes';
  */
 
 /**
- * Which Statblock reader read a Book, at which version. A Book with text that the scan reader read
- * names the version of the text reader that knew no layout of it and handed it on, since a later
- * text reader may read that Book itself.
+ * Which Statblock reader read a Book, at which version. A Book with text was handed on to the scan reader before, where
+ * its text held no statblock, and its kept reading then names the text reader's version too.
  */
 export type ReaderStamp =
   | { readonly reader: 'text'; readonly version: number }
@@ -90,7 +89,7 @@ export interface TextStatblockReader {
   /**
    * Reads the book in one go, keeping no checkpoint, into the templates `only` names; `null` where the rules find no
    * statblock in its text. Stopping (`signal`) resolves with nothing read. `ocr`: the pages our recogniser read, whose
-   * text stands in for the PDF's own. `own`: a Book no profile knows is read by what it prints, whatever the templates.
+   * text stands in for the PDF's own on those pages. `own`: a Book no profile knows is read by what it prints, whatever the templates.
    */
   read(pages: ReaderPages, signal: AbortSignal, progress: Pick<ReaderProgress, 'onPage'>, only: ReadInto, ocr?: OcrTextJson | null, own?: OwnReading | null): Promise<ReadingOutcome | null>;
   /** One step of teaching the Book: what `teaching` taught, and the statblocks found read through it into `only`, as `read` reads them. */

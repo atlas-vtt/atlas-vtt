@@ -105,15 +105,15 @@ describe('a reading that found nothing', () => {
     expect([logs.text.reads, logs.scan.reads]).toEqual([1, 0]);
   });
 
-  it('stays as it is where the book\'s own reader made it, or the scan reader the text reader of the same version handed it to, as stamped now or before', async () => {
-    for (const stamp of [{ reader: 'text', version: 1 }, { reader: 'scan', version: 1, textVersion: 1 }, { reader: 'text', version: 1001 }]) {
+  it('stays as it is where the book\'s own reader made it, as stamped now or before', async () => {
+    for (const stamp of [{ reader: 'text', version: 1 }, { reader: 'text', version: 1001 }]) {
       const { state, logs } = await reopened(stamp);
       expect([state.step, state.phase.kind, logs.text.reads, logs.scan.reads], JSON.stringify(stamp)).toEqual(['reading', 'read', 0, 0]);
     }
   });
 
-  it('is read again where a text reader of another version handed the book on', async () => {
-    const { state, read, logs } = await reopened({ reader: 'scan', version: 1, textVersion: 0 });
+  it('is read again by its text where a text reader of before handed the book on to the scan reader', async () => {
+    const { state, read, logs } = await reopened({ reader: 'scan', version: 1, textVersion: 1 });
     expect(state.phase.kind).toBe('idle');
     expect((await read())?.reader).toEqual({ reader: 'text', version: 1 });
     expect([logs.text.reads, logs.scan.reads]).toEqual([1, 0]);
@@ -145,12 +145,12 @@ describe('a reading stopped partway', () => {
     expect((await again.readings.read(SHA))?.progress).toEqual({ kind: 'complete' });
   });
 
-  it('kept by the text reader of before on a book with text, goes on with the scan reader from where it stopped, and ends stamped as that scan reader\'s', async () => {
+  it('of a book with text, by the scan reader it was handed on to before, begins again with the text reader', async () => {
     const stopped: KeptReading = { ...COMPLETE, statblocks: BOOK.slice(0, 2), skippedPages: [], progress: { kind: 'partial', checkpoint: { nextPage: 4, boxes: [], vocabulary: [], widths: [] } } };
-    const { read, logs, resumesAt } = await reopened({ reader: 'text', version: 1001 }, stopped);
-    expect(resumesAt).toBe(5);
-    expect((await read())?.reader).toEqual({ reader: 'scan', version: 1, textVersion: 1 });
-    expect([logs.text.reads, logs.scan.pages]).toEqual([0, [4, 5, 6, 7]]);
+    const { state, read, logs, resumesAt } = await reopened({ reader: 'text', version: 1001 }, stopped);
+    expect([state.phase.kind, resumesAt]).toEqual(['idle', null]);
+    expect((await read())?.reader).toEqual({ reader: 'text', version: 1 });
+    expect([logs.text.reads, logs.scan.reads]).toEqual([1, 0]);
   });
 
   it('names one page when stopped, the one it reads on from, on its card and in the library alike', async () => {

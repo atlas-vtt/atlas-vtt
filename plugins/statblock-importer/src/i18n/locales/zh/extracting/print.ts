@@ -9,6 +9,7 @@ export const print = {
   'print.doubt.empty': '旁边没有数值。',
   'print.doubt.check': '请与页面核对。',
   'print.doubt.two': '此选框中可能有两张数据卡。请分别框选。',
+  'print.doubt.pictured': '本页是图片，请检查识别出的内容。',
   'print.doubt.tokenTwice': '页面上对应的数字不止一个。',
   'print.doubt.tokenNone': '页面上没有对应的单个数字。',
   'print.doubt.tokenUnsure': '这个数字不确定。',

@@ -276,7 +276,7 @@ export function includedCount(draft: BookDraft): number {
   return draft.statblocks.filter((statblock) => statblock.included).length;
 }
 
-/** Whether a save under `scope` writes the statblock. */
-export function inSaveScope(statblock: Pick<DraftStatblock, 'included' | 'art'>, scope: SaveScope): boolean {
-  return scope !== 'tokens' && statblock.included && (scope === 'ticked' || statblock.art !== null);
+/** Whether a save under `scope` writes the statblock: one that holds nothing yet, as a box without text does, is no note. */
+export function inSaveScope(statblock: Pick<DraftStatblock, 'included' | 'art' | 'fields'>, scope: SaveScope): boolean {
+  return scope !== 'tokens' && statblock.included && Object.keys(statblock.fields).length > 0 && (scope === 'ticked' || statblock.art !== null);
 }

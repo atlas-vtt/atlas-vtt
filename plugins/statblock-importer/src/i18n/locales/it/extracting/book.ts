@@ -32,7 +32,7 @@ export const book = {
   'book.boxReading': 'Lettura…',
   'book.flag.addedByHand': 'Aggiunto a mano: verifica ogni valore.',
   'book.flag.boxUnread': 'Impossibile leggere nulla in questo riquadro.',
-  'book.flag.boxNotRead': 'I riquadri tracciati su questo libro non vengono letti: compila i suoi valori.',
+  'book.flag.boxNotRead': 'Nessun testo trovato in questo riquadro. Potrebbe essere un\'immagine.',
   'book.strip.label': 'Statblock in queste pagine',
   'book.strip.empty': 'Nessuno statblock in queste pagine.',
   'book.strip.resize': 'Trascina per ridimensionare',

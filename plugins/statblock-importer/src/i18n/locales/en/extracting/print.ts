@@ -10,6 +10,7 @@ export const print = {
   'print.doubt.empty': 'No value stands beside it.',
   'print.doubt.check': 'Compare it with the page.',
   'print.doubt.two': 'There may be two statblocks in this box. Draw a box around each.',
+  'print.doubt.pictured': 'This page is a picture: check what was read from it.',
   'print.doubt.tokenTwice': 'The page has more than one number for this.',
   'print.doubt.tokenNone': 'The page has no single number for this.',
   'print.doubt.tokenUnsure': 'This number is not certain.',

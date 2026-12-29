@@ -20,7 +20,7 @@ export interface OwnReading {
   /** What an earlier reading of the Book kept. */
   readonly schema: BookSchema | null;
   readonly labels: TokenLabels;
-  /** Some of the Book's pages are pictures: where its text holds no statblock, the scan reader looks at them. */
+  /** The Book is a scan throughout: where nothing is found in its recognised text, it keeps the scan reader's reading. */
   readonly pictured: boolean;
 }
 

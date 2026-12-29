@@ -33,7 +33,7 @@ export const book: Translation = {
   'book.boxReading': 'Чтение…',
   'book.flag.addedByHand': 'Добавлено вручную — проверьте все значения.',
   'book.flag.boxUnread': 'В этой рамке ничего не удалось прочитать.',
-  'book.flag.boxNotRead': 'Рамки, нарисованные в этой книге, не считываются — заполните значения вручную.',
+  'book.flag.boxNotRead': 'В этой рамке нет текста. Возможно, это изображение.',
   'book.strip.label': 'Статблоки на этих страницах',
   'book.strip.empty': 'На этих страницах нет статблоков.',
   'book.strip.resize': 'Потяните, чтобы изменить размер',

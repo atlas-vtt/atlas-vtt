@@ -49,7 +49,7 @@ function readFrames(book: TeachingBook, frames: readonly BoxedStatblock[], own: 
   return { template: null, statblocks: [...statblocks], schema };
 }
 
-/** The Book's first reading, of no statblock where detection finds none; `null` where the scan reader is to look at its pictured pages. */
+/** The Book's first reading, of no statblock where detection finds none; `null` for a scanned Book then, whose reading is the scan reader's. */
 export function readOwnBook(book: TeachingBook, own: OwnReading): LayoutRead | null {
   const frames = foundFrames(book);
   return frames.length > 0 || !own.pictured ? readFrames(book, frames, own) : null;

@@ -146,6 +146,8 @@ export interface ExtractionState {
   readonly teach: TeachView;
   /** How far our recogniser got with a scanned Book's pages, which teaching it reads. */
   readonly recognition: RecognitionState;
+  /** The zero-based pages of a Book with text that are pictures, whose words our recogniser read. */
+  readonly pictured: readonly number[];
 }
 
 /** The statblocks the book's template holds: the draft's as read, or the reading's before there is one. */
@@ -174,5 +176,6 @@ export function initialExtractionState(fileName: string, fallbackFolder: string)
     lastImport: null,
     teach: { state: IDLE_TEACHING, fixes: [], corrections: [], result: null },
     recognition: { kind: 'idle' },
+    pictured: [],
   };
 }

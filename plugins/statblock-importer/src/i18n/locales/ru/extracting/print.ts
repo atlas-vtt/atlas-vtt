@@ -9,6 +9,7 @@ export const print = {
   'print.doubt.empty': 'Рядом нет значения.',
   'print.doubt.check': 'Сверьте со страницей.',
   'print.doubt.two': 'В этой рамке, возможно, два статблока. Обведите каждый своей рамкой.',
+  'print.doubt.pictured': 'Эта страница — изображение. Проверьте, что с неё прочитано.',
   'print.doubt.tokenTwice': 'На странице для этого несколько чисел.',
   'print.doubt.tokenNone': 'На странице для этого нет одного числа.',
   'print.doubt.tokenUnsure': 'Это число не точно.',

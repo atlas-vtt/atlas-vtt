@@ -32,7 +32,7 @@ export const book = {
   'book.boxReading': 'Lecture…',
   'book.flag.addedByHand': 'Ajoutée à la main : vérifiez chaque valeur.',
   'book.flag.boxUnread': 'Rien n\'a pu être lu dans ce cadre.',
-  'book.flag.boxNotRead': 'Les cadres tracés sur ce livre ne sont pas lus : saisissez ses valeurs.',
+  'book.flag.boxNotRead': 'Aucun texte trouvé dans ce cadre. C\'est peut-être une image.',
   'book.strip.label': 'Fiches sur ces pages',
   'book.strip.empty': 'Aucune fiche sur ces pages.',
   'book.strip.resize': 'Faites glisser pour redimensionner',

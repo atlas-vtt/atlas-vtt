@@ -32,7 +32,7 @@ export const book: Translation = {
   'book.boxReading': '正在读取…',
   'book.flag.addedByHand': '手动添加：请核对每一项数值。',
   'book.flag.boxUnread': '此选框中未能读取到任何内容。',
-  'book.flag.boxNotRead': '本书上绘制的选框不会自动读取：请手动填写数值。',
+  'book.flag.boxNotRead': '此选框中没有找到文字，可能是图片。',
   'book.strip.label': '当前页上的数据卡',
   'book.strip.empty': '这几页上没有数据卡。',
   'book.strip.resize': '拖动调整大小',

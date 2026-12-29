@@ -32,7 +32,7 @@ export const book = {
   'book.boxReading': 'Lendo…',
   'book.flag.addedByHand': 'Adicionada manualmente: confira cada valor.',
   'book.flag.boxUnread': 'Não foi possível ler nada nesta caixa.',
-  'book.flag.boxNotRead': 'Caixas desenhadas neste livro não são lidas: preencha os valores dela.',
+  'book.flag.boxNotRead': 'Nenhum texto encontrado nesta caixa. Talvez seja uma imagem.',
   'book.strip.label': 'Fichas nestas páginas',
   'book.strip.empty': 'Nenhuma ficha nestas páginas.',
   'book.strip.resize': 'Arraste para redimensionar',

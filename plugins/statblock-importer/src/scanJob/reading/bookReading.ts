@@ -60,8 +60,10 @@ export class BookReading {
 
   constructor(private readonly deps: BookReadingDeps) {
     this.now = deps.now ?? Date.now;
-    const kept = deps.kept && standsWith(deps.kept, deps.reader.stamps) ? deps.kept : null;
-    const checkpoint = kept ? resumableWith(kept, deps.reader.partial.reader) : null;
+    const { stamps, partial } = deps.reader;
+    // A reading stopped by a reader this Book is no longer read by begins again.
+    const kept = deps.kept && (partial !== null || deps.kept.progress.kind === 'complete') && standsWith(deps.kept, stamps) ? deps.kept : null;
+    const checkpoint = kept && partial ? resumableWith(kept, partial.reader) : null;
     this.kept = kept;
     this.bookTemplate = kept?.template ?? null;
     this.by = kept?.reader.reader ?? null;
@@ -172,8 +174,10 @@ export class BookReading {
   }
 
   private keepPartial({ checkpoint, statblocks, skipped }: ReadSoFar): Promise<void> {
+    const { partial } = this.deps.reader;
+    if (!partial) return Promise.resolve();
     const taken = checkpoint();
-    return this.keep({ ...this.deps.reader.partial, statblocks, skippedPages: skipped.filter((page) => page < taken.nextPage).sort((a, b) => a - b), progress: { kind: 'partial', checkpoint: taken } });
+    return this.keep({ ...partial, statblocks, skippedPages: skipped.filter((page) => page < taken.nextPage).sort((a, b) => a - b), progress: { kind: 'partial', checkpoint: taken } });
   }
 
   private async keep(reading: Omit<KeptReading, 'version' | 'pdf'>): Promise<void> {

@@ -33,7 +33,7 @@ export const book = {
   'book.boxReading': 'Reading…',
   'book.flag.addedByHand': 'Added by hand: check every value.',
   'book.flag.boxUnread': 'Nothing could be read in this box.',
-  'book.flag.boxNotRead': 'Boxes drawn on this book are not read: fill in its values.',
+  'book.flag.boxNotRead': 'No text was found in this box. It may be a picture.',
   'book.strip.label': 'Statblocks on these pages',
   'book.strip.empty': 'No statblock on these pages.',
   'book.strip.resize': 'Drag to resize',
