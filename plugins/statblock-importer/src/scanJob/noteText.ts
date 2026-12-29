@@ -7,7 +7,8 @@ import type { StatblockFields } from './scanJobTypes';
 
 /**
  * A statblock note as Atlas reads it: flat frontmatter with the statblock marker, the template's
- * id, the name, the picture and then the values under their keys, and an empty body. Empty values
+ * id, the name, the picture and then the values under their keys, and a body that is empty but for a picture of the
+ * printed statblock. Empty values
  * are left out, so their fields prompt in Atlas; a list keeps its places (a score that was not read
  * stays empty).
  */
@@ -20,9 +21,9 @@ export const IMAGE_KEY = 'image';
 /** A note's properties without its picture, as a save writes them: what saves compare, key by key, with what a note holds. */
 export type NoteProperties = Readonly<Record<string, FieldValue>>;
 
-/** A list without the items that say nothing, unless its places carry meaning (numbers by slot). */
+/** A list without the items that say nothing, unless its places carry meaning (numbers by slot, one of them unread). */
 function tidied(value: FieldValue): FieldValue {
-  if (!Array.isArray(value) || value.some((item) => typeof item === 'number')) return value;
+  if (!Array.isArray(value) || value.some((item) => typeof item === 'number' || item === null)) return value;
   return value.filter((item) => !isEmptyValue(item));
 }
 
@@ -37,8 +38,9 @@ export function noteProperties(fields: StatblockFields, name: string, templateId
   return properties;
 }
 
-export function noteText(fields: StatblockFields, name: string, templateId: string, image: string | null = null): string {
-  return `---\n${stringifyYaml(noteProperties(fields, name, templateId, image))}---\n`;
+/** `print`: the vault path of the picture of the printed statblock. */
+export function noteText(fields: StatblockFields, name: string, templateId: string, image: string | null = null, print: string | null = null): string {
+  return `---\n${stringifyYaml(noteProperties(fields, name, templateId, image))}---\n${print === null ? '' : `![[${print}]]\n`}`;
 }
 
 /** The properties a save writes into a note of these values, without the picture. */

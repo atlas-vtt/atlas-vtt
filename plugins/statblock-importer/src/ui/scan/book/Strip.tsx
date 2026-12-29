@@ -22,6 +22,7 @@ export function Strip(): React.JSX.Element {
   const pageCount = usePageCount();
   const template = useExtractionState((state) => state.template);
   const kinds = useExtractionState((state) => state.kindTemplates);
+  const nothingYet = useExtractionState((state) => state.draft?.schema !== undefined && state.draft.statblocks.length === 0);
   const inView = shownPages(viewer, pageCount);
   const { shown: statblock } = useStatblocksInView();
   const first = statblock !== null && statblock.id !== viewer.shown ? statblock.id : null;
@@ -40,7 +41,7 @@ export function Strip(): React.JSX.Element {
   return (
     <aside className="asi-book-strip" aria-label={t('book.strip.label')}>
       <div key={`${inView.join(',')}|${statblock?.id ?? ''}`} className="asi-book-strip__scroller">
-        {statblock === null && <p className="asi-muted asi-book-strip__empty">{t('book.strip.empty')}</p>}
+        {statblock === null && <p className="asi-muted asi-book-strip__empty">{t(nothingYet ? 'print.boxFirst' : 'book.strip.empty')}</p>}
         {(!template || reading) && statblock !== null && (
           <SkeletonGroup label={t(template ? 'book.boxReading' : 'scan.fit.loading')} className="asi-book-card" data-included>
             <Skeleton shape="text" width="60%" />

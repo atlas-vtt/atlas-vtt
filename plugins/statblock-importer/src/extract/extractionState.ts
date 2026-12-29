@@ -9,6 +9,8 @@ import type { BookSchema } from '../ownSchema/bookSchemaRecord';
 import type { FitTemplate, TemplateFit } from '../scanJob/templateFit';
 import { IDLE_TEACHING, type TeachState } from '../teach/teachMachine';
 import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
+import type { BookCorrection } from '../ownSchema/bookCorrection';
+import type { CorrectionResult } from '../ownSchema/correctionResult';
 import type { FixResult } from '../teach/fixResult';
 import type { RecognitionState } from '../scanJob/recognition/bookRecognition';
 
@@ -41,11 +43,13 @@ export interface BoxUnderWay extends Crop {
   readonly key: number;
 }
 
-/** Where teaching a Book with text stands, the fixes taught and what the last one did. */
+/** Where teaching a Book with text stands, the fixes and corrections taught and what the last one did. */
 export interface TeachView {
   readonly state: TeachState;
   readonly fixes: readonly FieldFix[];
-  readonly result: FixResult | null;
+  /** What the user said of words on the page of a Book read by its own print. */
+  readonly corrections: readonly BookCorrection[];
+  readonly result: FixResult | CorrectionResult | null;
 }
 
 /** What a finished import made or changed; what earlier imports made and it left as it was is not counted. */
@@ -168,7 +172,7 @@ export function initialExtractionState(fileName: string, fallbackFolder: string)
     summary: null,
     undone: null,
     lastImport: null,
-    teach: { state: IDLE_TEACHING, fixes: [], result: null },
+    teach: { state: IDLE_TEACHING, fixes: [], corrections: [], result: null },
     recognition: { kind: 'idle' },
   };
 }

@@ -29,7 +29,7 @@ export function BookView({ viewer, dispatch, onUndo }: { viewer: ViewerState; di
   const pageCount = usePageCount();
   useEffect(() => keys.use((step) => dispatch({ type: 'step', step, pageCount })), [keys, dispatch, pageCount]);
 
-  const armed = tool.kind === 'browse' ? null : tool.kind === 'box' ? `box:${tool.partOf ?? ''}` : tool.kind === 'point' ? `point:${tool.statblockId}:${tool.key}` : tool.for.kind === 'token' ? 'token' : `art:${tool.for.statblockId}`;
+  const armed = tool.kind === 'browse' || tool.kind === 'mark' ? null : tool.kind === 'box' ? `box:${tool.partOf ?? ''}` : tool.kind === 'point' ? `point:${tool.statblockId}:${tool.key}` : tool.for.kind === 'token' ? 'token' : `art:${tool.for.statblockId}`;
   useTeaching();
   useUndoKeys(viewer, dispatch, keys);
   useTurnDrawn(viewer.turn, dispatch);

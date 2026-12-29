@@ -1,4 +1,4 @@
-import type { Rect } from '../geometry/rect';
+import { overlapArea, type Rect } from '../geometry/rect';
 import { isPlainRecord } from '../atlasModel/statblocks/values/fieldValueOf';
 import type { FieldPlaces } from '../scan/fiveE/fieldPlaces';
 import type { StatblockFields } from './scanJobTypes';
@@ -45,6 +45,19 @@ export function regionOf(statblock: Regioned, key: string, page = statblock.page
   const dot = key.indexOf('.');
   const entries = Object.entries(regions).flatMap(([path, rects]) => (path.startsWith(`${key}.`) ? rects : []));
   return regions[key] ?? (dot > 0 ? regions[key.slice(0, dot)] : undefined) ?? (entries.length > 0 ? entries : null);
+}
+
+/** Where one line of the sheet was read on `page`: the value `key` names, and nothing for a list named whole. */
+export function placesAt(statblock: Regioned, key: string, page: number): readonly Rect[] | null {
+  return (page === statblock.page ? statblock.regions : statblock.regionsBeyond?.[page])?.[key] ?? null;
+}
+
+/** The path of the value whose words `rects` on `page` cover most of; `null` where they stand in none. */
+export function pathAt(statblock: Regioned, page: number, rects: readonly Rect[]): string | null {
+  const regions = (page === statblock.page ? statblock.regions : statblock.regionsBeyond?.[page]) ?? {};
+  const shared = (own: readonly Rect[]): number => own.reduce((sum, one) => sum + rects.reduce((all, other) => all + overlapArea(one, other), 0), 0);
+  const [best] = Object.entries(regions).map(([path, own]) => [path, shared(own)] as const).filter(([, area]) => area > 0).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length);
+  return best?.[0] ?? null;
 }
 
 function isRect(value: unknown): value is Rect {

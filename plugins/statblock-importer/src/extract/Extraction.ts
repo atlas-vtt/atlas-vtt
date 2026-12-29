@@ -5,6 +5,7 @@ import type { PdfDocument } from '../book/pdfDocument';
 import { readStatblocks, type BookDraft, type DraftPdf } from '../scanJob/book/bookDraft';
 import { watchNotes } from '../scanJob/book/noteWatch';
 import { vaultPicture } from '../scanJob/book/pictures';
+import { printPicture } from '../scanJob/book/printPicture';
 import { messageOf } from '../scanJob/book/bookSave';
 import { ScanBook } from '../scanJob/book/ScanBook';
 import { DrawnBoxes } from './drawnBoxes';
@@ -99,6 +100,7 @@ export class Extraction {
       store: this.state,
       vault: () => obsidianNoteVault(app),
       picture: (crop, side) => document.picture(crop.page, crop.rect, side),
+      print: (parts) => printPicture((page, rect, scale) => document.regionImage(page, rect, scale), parts),
       withPictureHelpers: (pages, use) => (document.withPictureHelpers ? document.withPictureHelpers(pages, use) : use()),
       vaultPicture: (path) => vaultPicture(obsidianNoteVault(app), path),
       edited: (before, after, action) => this.history.drafted(before, after, action),
@@ -204,12 +206,6 @@ export class Extraction {
   /** A Book its text reader read is read again for another game system, its boxes and changed values kept. */
   get readsAgain(): boolean {
     return this.teacher !== null && this.readByText;
-  }
-
-  /** The Book is read by what it prints: no profile knows it, and the vault's templates have no part in it. */
-  get ownPrint(): boolean {
-    const { draft, schema } = this.state.getState();
-    return (draft ? draft.schema : schema) !== undefined && (draft?.schema ?? schema) !== null;
   }
 
   /** How the Book is read where no profile knows it; `null` for a scanned Book whose teaching goes over the scan reader's reading. */

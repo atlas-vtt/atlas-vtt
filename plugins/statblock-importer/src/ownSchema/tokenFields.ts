@@ -1,4 +1,5 @@
 import type { FieldMeaning, FieldValue, StatblockTemplate, TemplateBlock, TemplateField } from '../atlasModel/statblocks/model/templateTypes';
+import { flattenReadingOrder } from '../atlasModel/statblocks/model/treeQueries';
 import type { TokenRole, TokenValues } from '../bookSchema/schemaTypes';
 import type { KeptKeys } from '../bookSchema/templateKeys';
 import { fieldTypeOf } from '../scanJob/templateDraft';
@@ -64,16 +65,16 @@ const BESIDE: Readonly<Record<Exclude<NumberedRole, 'hit-points'>, string>> = { 
 /** The template with the token's fields, for the roles its statblocks print (`tokens`, one per statblock); `keys` name the printed line that says the size. */
 export function withTokenFields(template: StatblockTemplate, tokens: readonly TokenValues[], keys: KeptKeys, labels: TokenLabels): StatblockTemplate {
   const printed = TOKEN_FIELDS.filter(({ role }) => tokens.some((each) => each[role] !== undefined));
-  const [name, image, ...rest] = template.fields;
-  const [header, ...blocks] = template.layout.blocks;
-  if (!name || !image || !header) return template;
   const own = printed.map(({ role, key, meaning }): TemplateField => ({ key, label: labels[role], type: fieldTypeOf(tokens.flatMap((each) => tokenNumbers(each)[key] ?? [])), meaning }));
   const size = keys[tokens.flatMap((each) => each.size?.property ?? [])[0] ?? ''];
-  const sized = rest.map((field): TemplateField => (field.key === size && field.type === 'text' ? { ...field, meaning: 'size' } : field));
+  const sized = template.fields.map((field): TemplateField => (field.key === size && field.type === 'text' ? { ...field, meaning: 'size' } : field));
   // Atlas draws the hit points in its header; the others stand under it.
   const beside = printed.flatMap(({ role, key }): TemplateBlock[] => (role === 'hit-points' ? [] : [{ id: BESIDE[role], type: 'stat', field: key, look: 'run-in' }]));
   const line: TemplateBlock[] = beside.length > 0 ? [{ id: TOKEN_LINE, type: 'row', blocks: beside }] : [];
-  return { ...template, fields: [name, image, ...own, ...sized], layout: { ...template.layout, blocks: [header, ...line, ...blocks] } };
+  const named = sized.filter((field) => field.key === 'name' || field.key === 'image');
+  const { blocks } = template.layout;
+  const under = blocks.findIndex((block) => flattenReadingOrder([block]).some((part) => part.type === 'title')) + 1;
+  return { ...template, fields: [...named, ...own, ...sized.filter((field) => !named.includes(field))], layout: { ...template.layout, blocks: [...blocks.slice(0, under), ...line, ...blocks.slice(under)] } };
 }
 
 /** The parts of a card's header Atlas offers that this Book has no line for: they would ask to be filled in. */

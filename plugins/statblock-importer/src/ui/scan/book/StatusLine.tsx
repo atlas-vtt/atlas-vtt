@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatList, t } from '../../../i18n';
 import { nextStatblock } from '../../../scanJob/book/nextStatblock';
+import { roleOfKey } from '../../../ownSchema/tokenFields';
 import { statblockAt } from '../../../scanJob/book/ground';
 import { statblockName } from '../../../scanJob/scanJobTypes';
 import type { FixResult } from '../../../teach/fixResult';
@@ -11,7 +12,10 @@ import { useBookWork, useExtractionState, useTeaches } from '../useExtraction';
 import { useBookView, useDraft } from './BookContext';
 import { fixLine, teachLine } from './teachTexts';
 import { useChecks } from './useChecks';
+import { CorrectionLine, TokenPointLine } from './CorrectionLine';
 import { armedValue } from './subject';
+import { TOKEN_LABELS } from './TokenLine';
+import { useOwnActions } from './useFixActions';
 import { useSubject } from './useSubject';
 import { useTemplateFields } from './useTemplateFields';
 import type { ViewerState } from './viewerState';
@@ -116,6 +120,9 @@ export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Eleme
   const resting = useExtractionState((state) => state.step === 'saved');
   const armed = armedValue(useSubject(viewer));
   const pointing = useLabel(armed?.statblockId ?? null, armed?.key ?? '');
+  const own = useOwnActions();
+  const shown = draft.statblocks.find((each) => each.id === (armed?.statblockId ?? viewer.shown));
+  const role = shown && armed ? roleOfKey(armed.key) : null;
   const { items } = useChecks();
   const teaching = teaches ? teachLine(teach.state, items.length, draft.statblocks.some((statblock) => statblock.included)) : null;
   let text: string | null = null;
@@ -132,7 +139,8 @@ export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Eleme
   else if (saving.kind === 'partial') [text, alert] = [t('book.savePartial', { count: saving.failed.length, files: named(saving.failed.map((file) => file.path)) }), true];
   else if (viewer.mode === 'tokens') text = undone ? tokensUndone(undone) : resting ? null : t('book.tokenHint');
   else if (teaches && teach.state.phase.kind === 'reading' && teach.state.step > 0 && teach.result === null) text = t('teach.reading');
-  else if (teach.result) return <FixLine result={teach.result} />;
+  else if (own && role && shown) return <TokenPointLine field={t(TOKEN_LABELS[role])} name={(shown && statblockName(shown)) ?? t('scan.unnamed')} onNone={() => own.said(shown, { kind: 'role', role, at: null })} />;
+  else if (teach.result) return 'correction' in teach.result ? <CorrectionLine result={teach.result} /> : <FixLine result={teach.result} />;
   else if (viewer.fixedHere) return <FixedHereLine statblockId={viewer.fixedHere.statblockId} keyName={viewer.fixedHere.key} />;
   else if (armed) text = t('fix.pointHint', { field: pointing });
   else if (teaching) [text, alert] = [teaching.text, teaching.alert];
@@ -145,6 +153,7 @@ export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Eleme
     parts.push(...failedFiles(undone));
     text = parts.join(' ');
   }
+  if (!text && own && viewer.picked && viewer.mark === null && viewer.tool.kind === 'browse' && !resting) text = t('mark.hint');
   if (!text) return null;
   return <p className="asi-book-status" role={alert ? 'alert' : 'status'} data-alert={alert || undefined}>{text}</p>;
 }

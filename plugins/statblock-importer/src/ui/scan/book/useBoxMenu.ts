@@ -4,7 +4,7 @@ import { markOf, shownDoubts } from '../../../scanJob/book/doubts';
 import { changedKeys } from '../../../scanJob/book/fieldChanges';
 import { doubtText } from '../../../scanJob/doubt';
 import { useAtlas } from '../../panel/PanelContext';
-import { useExtraction, useExtractionState, useTeaches } from '../useExtraction';
+import { useExtraction, useExtractionState, useOwnPrint, useTeaches } from '../useExtraction';
 import { useBookView } from './BookContext';
 import { openBoxMenu, templateChoices } from './boxMenu';
 
@@ -14,6 +14,7 @@ export function useBoxMenu(statblock: DraftStatblock, at: number): (event: React
   const sheet = useAtlas()?.sheet ?? null;
   const { dispatch } = useBookView();
   const teaches = useTeaches();
+  const own = useOwnPrint();
   const book = useExtractionState((state) => state.template);
   const templates = useExtractionState((state) => state.templates);
   return (event) => {
@@ -23,7 +24,7 @@ export function useBoxMenu(statblock: DraftStatblock, at: number): (event: React
     const doubts = shownDoubts(statblock).filter((doubt) => markOf(doubt) === null || !sheet);
     openBoxMenu(event, {
       doubts: doubts.map(doubtText),
-      templates: templateChoices(book?.template.name ?? '', bookId, templates ?? [], statblock.templateId),
+      templates: own ? null : templateChoices(book?.template.name ?? '', bookId, templates ?? [], statblock.templateId),
       templateId: statblock.templateId,
       chooseTemplate: (templateId) => extraction.book.edit({ type: 'chooseTemplate', id, templateId }),
       addPart: teaches ? () => dispatch({ type: 'addBox', partOf: id }) : null,

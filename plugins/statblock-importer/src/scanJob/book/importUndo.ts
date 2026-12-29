@@ -42,7 +42,7 @@ export function undoPreview(undo: ImportUndo, saved: readonly WrittenFile[]): Un
   const made = undo.files.filter((file) => file.before === null && kinds.get(file.path) !== 'template');
   return {
     notes: made.filter((file) => kinds.get(file.path) === 'note').length,
-    pictures: made.filter((file) => kinds.get(file.path) === 'art' || kinds.get(file.path) === 'token').length,
+    pictures: made.filter((file) => ['art', 'token', 'print'].includes(kinds.get(file.path) ?? '')).length,
     restored: undo.files.filter((file) => file.before !== null).length,
     tokens: undo.made.length,
     changedTokens: [...undo.changed].filter(([id, change]) => Object.keys(change).length > 0 && !undo.made.includes(id)).length,

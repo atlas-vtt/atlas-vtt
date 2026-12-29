@@ -42,7 +42,7 @@ function book(): BookDraft {
 }
 
 function teach(state: Partial<TeachState>): { teach: TeachView } {
-  return { teach: { state: { phase: { kind: 'settled' }, step: 1, found: 3, toCheck: 3, fixes: [], ...state }, fixes: [], result: null } };
+  return { teach: { state: { phase: { kind: 'settled' }, step: 1, found: 3, toCheck: 3, fixes: [], ...state }, fixes: [], corrections: [], result: null } };
 }
 
 /** The learner asks about Ogre's speed, which nothing read; it counts three fields of the kind as unsure. */

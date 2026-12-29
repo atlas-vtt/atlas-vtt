@@ -101,7 +101,7 @@ describe('the strip beside a book', () => {
     const seen = vi.fn();
     const fix = { statblock: { parts: [{ page: 2, rect: [36, 72, 300, 400] as const }] }, key: 'speed', value: { kind: 'region', words: [] } } as const;
     const result = { fix, reach: 'kind', changed: ['statblock-2', 'statblock-1'], kept: [], differ: [], unseen: ['statblock-1'] } as const;
-    view = renderInBook(React.createElement(Strip), draft, atlas.library, { template: bookTemplate(draft), teach: { state: { phase: { kind: 'settled' }, step: 2, found: 3, toCheck: 0, fixes: [] }, fixes: [], result } }, 1, {}, { teacher: { seen }, teaches: true });
+    view = renderInBook(React.createElement(Strip), draft, atlas.library, { template: bookTemplate(draft), teach: { state: { phase: { kind: 'settled' }, step: 2, found: 3, toCheck: 0, fixes: [] }, fixes: [], corrections: [], result } }, 1, {}, { teacher: { seen }, teaches: true });
     expect(atlas.last()?.marks?.speed).toEqual({ text: 'Changed by your fix', tone: 'changed' });
     expect(atlas.last()?.marks?.cha).toBeUndefined();
     expect(valueMarks({ speed: { text: 'Speed is doubtful.' } }, 'speed', 'Changed by your fix')).toEqual({ speed: { text: 'Speed is doubtful. Changed by your fix' } });

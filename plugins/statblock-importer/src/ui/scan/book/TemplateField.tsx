@@ -13,7 +13,7 @@ const MODE_HINT: Readonly<Record<ChosenMode, MessageKey>> = { extended: 'book.sa
 /**
  * The templates the notes name, in the import options: where the chosen template or one of the book's other kinds'
  * lacks fields, whether a copy of each takes them (the default) or they are left out; for another system, the
- * template the import makes from the book.
+ * template the import makes from the book. Nothing for a book read by its own print, whose templates are its own.
  */
 export function TemplateField(): React.JSX.Element | null {
   const extraction = useExtraction();
@@ -22,7 +22,7 @@ export function TemplateField(): React.JSX.Element | null {
   const templates = useExtractionState((state) => state.templates);
   const fits = useExtractionState((state) => state.fits);
   const kinds = useExtractionState((state) => state.kindTemplates);
-  const question = templates ? templateQuestion(draft, templates, fits, kinds) : null;
+  const question = templates && !draft.schema ? templateQuestion(draft, templates, fits, kinds) : null;
   if (!question) return null;
   if (question.kind === 'made') {
     return <p className="asi-help">{question.like === null ? t('book.saveDialog.made') : t('book.saveDialog.madeLike', { template: question.like })}</p>;

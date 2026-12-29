@@ -3,6 +3,7 @@ import type { ExtractionState } from '../extract/extractionState';
 import type { BookDraft } from '../scanJob/book/bookDraft';
 import { draftReducer, type DraftAction, type DraftMoment } from '../scanJob/book/draftReducer';
 import type { ScanBook } from '../scanJob/book/ScanBook';
+import type { BookCorrection } from '../ownSchema/bookCorrection';
 import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
 import type { BookTeacher } from './BookTeacher';
 import { NO_TEACHING, type BookTeaching } from './bookTeaching';
@@ -89,10 +90,10 @@ export class BookHistory {
     else if (this.joined === 0 && !sameMoment(momentOf(before), momentOf(after))) this.record(placeOf(before, action), before);
   }
 
-  /** The step made last is the one that made `fix`. */
-  endsWith(fix: FieldFix): boolean {
+  /** The step made last is the one that taught `made`. */
+  endsWith(made: FieldFix | BookCorrection): boolean {
     const last = this.past.at(-1);
-    const holds = (teaching: BookTeaching | undefined): boolean => teaching?.fixes?.includes(fix) === true;
+    const holds = (teaching: BookTeaching | undefined): boolean => [...(teaching?.fixes ?? []), ...(teaching?.corrections ?? [])].includes(made);
     return last !== undefined && holds(this.taught()?.teaching) && !holds(last.moment.teaching);
   }
 

@@ -63,7 +63,7 @@ export function StatblockBox({ part, page }: { part: StatblockPart; page: PageSi
       onPointerLeave={() => dispatch({ type: 'hover', id: null })}
       onContextMenu={openMenu}
     >
-      <button type="button" className="asi-book-box__pick" aria-pressed={shown} aria-label={name} onClick={() => dispatch({ type: 'select', id })} />
+      <button type="button" className="asi-book-box__pick" data-statblock={id} aria-pressed={shown} aria-label={name} onClick={() => dispatch({ type: 'select', id })} />
       {main && (
         <button type="button" className="asi-book-box__tick" aria-pressed={statblock.included} aria-label={t('book.box.keep', { name })} onClick={() => work.book.edit({ type: 'toggle', id })}>
           {statblock.included && <Check aria-hidden />}

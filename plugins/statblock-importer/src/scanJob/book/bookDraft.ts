@@ -93,7 +93,9 @@ export type FileOf =
   | { readonly kind: 'template'; readonly for?: string }
   | { readonly kind: 'note'; readonly id: string }
   | { readonly kind: 'art'; readonly id: string }
-  | { readonly kind: 'token'; readonly id: string };
+  | { readonly kind: 'token'; readonly id: string }
+  /** The picture of the printed statblock in its note's body. */
+  | { readonly kind: 'print'; readonly id: string };
 
 export interface WrittenFile {
   readonly of: FileOf;
@@ -194,6 +196,8 @@ export interface BookDraft extends SavedRecord {
   readonly pending?: PendingTokens;
   /** The templates made of the Book itself and the keys its notes use, where it is read by its own print: each statblock names its own of them. */
   readonly schema?: BookSchema;
+  /** The notes of a book read by its own print get no picture of the printed statblock; absent: they do. */
+  readonly noPrints?: true;
 }
 
 export interface DraftChoice {

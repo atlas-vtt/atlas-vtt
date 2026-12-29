@@ -34,10 +34,10 @@ function barIsNarrow(anchor: HTMLElement): boolean {
 }
 
 /**
- * The book bar's menu: the game system the book is read for, the fixes taught it, and what a narrow bar takes out of its row: the bookmark
+ * The book bar's menu: the game system the book is read for, where it is read for one, the fixes taught it, and what a narrow bar takes out of its row: the bookmark
  * of the page in view and the bookmarks to turn to, one page or two, the zoom, and Select all and Deselect all.
  */
-export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: readonly TickAll[]; onSystem: () => void; onFixes?: (() => void) | null }): React.JSX.Element {
+export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: readonly TickAll[]; onSystem: (() => void) | null; onFixes?: (() => void) | null }): React.JSX.Element {
   const job = useBookSession();
   const choices = useViewChoices();
   const draft = useDraft();
@@ -46,12 +46,14 @@ export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: readonly 
   const bookmarks = useStore(job.reader.store, (record) => record.bookmarks);
   const bookmarkNames = useStore(job.reader.store, (record) => record.bookmarkNames);
   const fixCount = listedFixes(useExtractionState((state) => state.teach.fixes)).length;
+  const corrections = useExtractionState((state) => state.teach.corrections).length;
   const [menuOpen, setMenuOpen] = useState(false);
 
   const openMenu = (anchor: HTMLElement): void => {
     const menu = new Menu();
-    menu.addItem((item) => item.setTitle(t('book.system.menu')).onClick(onSystem));
-    if (onFixes && fixCount > 0) menu.addItem((item) => item.setTitle(t('fix.list', { count: fixCount })).onClick(onFixes));
+    if (onSystem) menu.addItem((item) => item.setTitle(t('book.system.menu')).onClick(onSystem));
+    const made = draft.schema ? corrections : fixCount;
+    if (onFixes && made > 0) menu.addItem((item) => item.setTitle(t('fix.list', { count: made })).onClick(onFixes));
     const show = (): void => {
       setMenuOpen(true);
       menu.onHide(() => setMenuOpen(false));

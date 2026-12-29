@@ -1,7 +1,7 @@
-import type { FieldValue } from '../atlasModel/statblocks/model/templateTypes';
+import type { FieldValue, StatblockTemplate } from '../atlasModel/statblocks/model/templateTypes';
 import { readSchema } from '../bookSchema/bookSchema';
 import { bookTemplates, type BookTemplates } from '../bookSchema/bookTemplates';
-import type { FrameCorrection, PrintedPlace, TokenValues } from '../bookSchema/schemaTypes';
+import type { FrameCorrection, PrintedPlace, SchemaBlock, TokenValues } from '../bookSchema/schemaTypes';
 import type { SchemaStatblock } from '../bookSchema/writeStatblock';
 import type { BookLine } from '../detect/detectTypes';
 import type { GlyphsOf } from '../bookSchema/frameWords';
@@ -11,7 +11,7 @@ import { wholePoints, type FieldRegions } from '../scanJob/fieldRegions';
 import type { ReadStatblock } from '../scanJob/scanJobTypes';
 import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
 import type { BookSchema, OwnReading } from './bookSchemaRecord';
-import { withoutDoubles } from './doubledFrames';
+import { writtenAlike } from './doubledFrames';
 import { openTokens, printDoubts } from './printDoubts';
 import { withSigns } from './scoreSigns';
 import { steadyRandom, withStableIds } from './stableTemplates';
@@ -28,11 +28,24 @@ export interface OwnRead {
   readonly statblocks: readonly ReadStatblock[];
 }
 
-/** The templates and values, no printed line under a key Atlas has a use of its own for. */
-function madeOf(own: OwnReading, blocks: Parameters<typeof bookTemplates>[1]): BookTemplates {
-  const made = bookTemplates(own.name, blocks, own.schema?.keys ?? {}, steadyRandom());
-  const keys = printedKeys(made.keys);
-  return keys === made.keys ? made : bookTemplates(own.name, blocks, keys, steadyRandom());
+/** The templates and values of the statblocks, frames of two apart (`writtenAlike`); no printed line stands under a key Atlas has a use of its own for. */
+function madeOf(own: OwnReading, blocks: readonly SchemaBlock[]): BookTemplates {
+  const templates: StatblockTemplate[] = [];
+  const statblocks: BookTemplates['statblocks'][number][] = [];
+  let keys = own.schema?.keys ?? {};
+  for (const members of writtenAlike(blocks)) {
+    const alike = members.flatMap((at) => blocks[at] ?? []);
+    const first = bookTemplates(own.name, alike, keys, steadyRandom());
+    const moved = printedKeys(first.keys);
+    const made = moved === first.keys ? first : bookTemplates(own.name, alike, moved, steadyRandom());
+    members.forEach((at, index) => {
+      const statblock = made.statblocks[index];
+      if (statblock) statblocks[at] = { ...statblock, template: statblock.template + templates.length };
+    });
+    templates.push(...made.templates);
+    keys = made.keys;
+  }
+  return { templates, statblocks, keys };
 }
 
 /** Where the values stand on the statblock's first page, and on each further one. */
@@ -64,8 +77,7 @@ function fieldsOf(written: Readonly<Record<string, FieldValue>>, tokens: TokenVa
 }
 
 export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedStatblock[], glyphs: GlyphsOf, own: OwnReading, corrections: readonly FrameCorrection[] = []): OwnRead {
-  const { blocks: found, tokens } = readSchema(lines, frames, glyphs, corrections);
-  const blocks = withoutDoubles(found);
+  const { blocks, tokens } = readSchema(lines, frames, glyphs, corrections);
   const made = madeOf(own, blocks);
   const tokensOf = (kind: number): TokenValues[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [tokens[at] ?? {}] : []));
   const templates = withStableIds(own.name, made.templates.map((template, kind) => withTokenFields(template, tokensOf(kind), made.keys, own.labels)), own.schema?.templates ?? []);

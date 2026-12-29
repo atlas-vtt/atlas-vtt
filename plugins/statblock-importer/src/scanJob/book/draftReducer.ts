@@ -64,6 +64,8 @@ export type DraftAction =
   | { readonly type: 'setFolder'; readonly folder: string }
   | { readonly type: 'chooseCollection'; readonly collectionId: string | null }
   | { readonly type: 'chooseScope'; readonly scope: SaveScope }
+  /** Whether a new note gets a picture of the printed statblock. */
+  | { readonly type: 'choosePrints'; readonly prints: boolean }
   /** What a save has written and put into Atlas's library so far. */
   | ({ readonly type: 'recordSaved' } & SavedRecord)
   /** A save is about to ask Atlas for `token` (or `tokens`) in `collectionId`, whose token ids were `known` before (`pendingTokens`). */
@@ -212,6 +214,10 @@ export function draftReducer(draft: BookDraft, action: DraftAction): BookDraft {
       return action.collectionId === draft.collectionId ? draft : { ...draft, collectionId: action.collectionId };
     case 'chooseScope':
       return action.scope === draft.saveScope ? draft : { ...draft, saveScope: action.scope };
+    case 'choosePrints': {
+      const { noPrints: _off, ...rest } = draft;
+      return action.prints === !draft.noPrints ? draft : action.prints ? rest : { ...rest, noPrints: true };
+    }
     case 'recordSaved':
       return withoutPending({ ...draft, saved: action.saved, library: action.library });
     case 'tokenPending':

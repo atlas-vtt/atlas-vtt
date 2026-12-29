@@ -1,39 +1,24 @@
-import { listOf } from '../bookSchema/propertyPlan';
-import type { SchemaBlock, SchemaItem } from '../bookSchema/schemaTypes';
+import type { SchemaBlock } from '../bookSchema/schemaTypes';
 
 /**
- * A frame that runs over two statblocks prints most labels twice. A label some statblock prints twice becomes a line of a
- * list in every statblock of its kind, so one such frame would take the whole Book its fields: in it, what stands there a
- * second time is a line of a list, and the others keep theirs. Pure.
+ * A frame that runs over two statblocks prints most labels twice. What one statblock of a kind prints twice is no field of
+ * that kind, so one such frame would take the whole Book its fields: it gets a template of its own, until it is framed
+ * right. Pure.
  */
 
 /** A frame of two holds at least this many labels twice, and this share of its own. */
 const LEAST_TWICE = 3;
 const SHARE_TWICE = 0.5;
 
-const labelled = (item: SchemaItem): boolean => item.kind === 'value' && item.label !== null;
-
-function repeats(block: SchemaBlock): ReadonlySet<SchemaItem> {
-  const seen = new Set<string>();
-  return new Set(block.items.filter((item) => {
-    if (!labelled(item)) return false;
-    const again = seen.has(item.property);
-    seen.add(item.property);
-    return again;
-  }));
+function isDoubled(block: SchemaBlock): boolean {
+  const counts = new Map<string, number>();
+  for (const item of block.items) if (item.kind === 'value' && item.label !== null) counts.set(item.property, (counts.get(item.property) ?? 0) + 1);
+  const twice = [...counts.values()].filter((count) => count > 1).length;
+  return twice >= LEAST_TWICE && twice >= SHARE_TWICE * counts.size;
 }
 
-function isDoubled(block: SchemaBlock, again: ReadonlySet<SchemaItem>): boolean {
-  const twice = new Set([...again].map((item) => item.property)).size;
-  return twice >= LEAST_TWICE && twice >= SHARE_TWICE * new Set(block.items.filter(labelled).map((item) => item.property)).size;
-}
-
-const asLine = ({ table: _table, ...item }: SchemaItem): SchemaItem => ({ ...item, kind: 'entry', property: listOf(item) });
-
-/** The statblocks with the frames of two, where they are the fewer, holding their second labels as lines. */
-export function withoutDoubles(blocks: readonly SchemaBlock[]): SchemaBlock[] {
-  const again = blocks.map(repeats);
-  const doubled = blocks.map((block, at) => isDoubled(block, again[at] ?? new Set()));
-  if (2 * doubled.filter(Boolean).length > blocks.length) return [...blocks];
-  return blocks.map((block, at) => (doubled[at] ? { items: block.items.map((item) => (again[at]?.has(item) ? asLine(item) : item)) } : block));
+/** The indexes of the statblocks to be written alike: all of them, or the frames of two apart, where they are the fewer. */
+export function writtenAlike(blocks: readonly SchemaBlock[]): readonly (readonly number[])[] {
+  const [doubled, single] = [blocks.flatMap((block, at) => (isDoubled(block) ? [at] : [])), blocks.flatMap((block, at) => (isDoubled(block) ? [] : [at]))];
+  return doubled.length === 0 || doubled.length >= single.length ? [[...blocks.keys()]] : [single, doubled];
 }

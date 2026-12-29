@@ -9,8 +9,9 @@ import type { StatblockFields } from '../../../scanJob/scanJobTypes';
 import type { BookWork } from '../../../book/bookWork';
 import type { FieldFix, FixValue } from '../../../textReader/teach/fixes/fixTypes';
 import { typedRead, typedValue } from '../../../textReader/teach/fixes/fixedValues';
-import { useBookWork, useTeaches } from '../useExtraction';
+import { useBookWork, useOwnPrint, useTeaches } from '../useExtraction';
 import { useBookView } from './BookContext';
+import { ownActions, type OwnActions } from './ownActions';
 import { insideStatblock, onlyPlace, withoutLabel, type Pointed } from './pointWords';
 import { templateFields } from './useTemplateFields';
 import type { FollowUp } from './viewerState';
@@ -66,11 +67,21 @@ function fieldOf(work: BookWork, statblock: DraftStatblock, key: string): Templa
   return templateFields(statblock, template, kindTemplates).find((field) => field.key === key);
 }
 
+/** What the user does to the values of a Book read by its own print; `null` for any other. */
+export function useOwnActions(): OwnActions | null {
+  const work = useBookWork();
+  const { dispatch } = useBookView();
+  const own = useOwnPrint();
+  return useMemo(() => (own ? ownActions(work, dispatch) : null), [work, dispatch, own]);
+}
+
 export function useFixActions(): FixActions {
   const work = useBookWork();
   const { words, dispatch } = useBookView();
   const teaches = useTeaches();
+  const own = useOwnActions();
   return useMemo((): FixActions => {
+    if (own) return own;
     const teacher = teaches ? work.teacher : null;
     const fix = (statblock: DraftStatblock, key: string, value: FixValue): FieldFix => ({ statblock: boxesOf(statblock), key, value });
     const edit = (action: DraftAction): void => work.book.edit(action);
@@ -160,5 +171,5 @@ export function useFixActions(): FixActions {
       },
     };
     return actions;
-  }, [work, teaches, words, dispatch]);
+  }, [work, teaches, words, dispatch, own]);
 }

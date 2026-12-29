@@ -66,7 +66,7 @@ export function BookBar({ onOptions, onSystem, onFixes, onUndo }: { onOptions: (
       <BookFind statblocks={names} />
       <BookmarkButtons statblocks={names} />
       <ViewButtons />
-      <BookBarMore tickAll={tickAll} onSystem={onSystem} onFixes={teaches ? onFixes ?? null : null} />
+      <BookBarMore tickAll={tickAll} onSystem={draft.schema ? null : onSystem} onFixes={teaches ? onFixes ?? null : null} />
       <div className="asi-book-bar__actions">
         <Button
           type="button"
