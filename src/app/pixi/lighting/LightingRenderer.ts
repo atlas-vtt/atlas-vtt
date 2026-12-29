@@ -413,7 +413,7 @@ export class LightingRenderer implements SceneLightingView {
     const gmSpots = gmSight === model.sight ? spots : this.gmSpots.update(model, state, this.deps.measurement, this.deps.rules, gmSight);
     this.albedo = this.deps.albedo();
     this.engine.update({ ...base, albedo: this.albedo, spots: gmSpots, ...(gmSight !== model.sight && { playerSight: model.sight, playerSpots: spots }), ...sceneLook(state.lighting) });
-    lightTokens(this.deps.viewport, { lights: base.lights, ambient: state.lighting.ambient, ambientColor: state.lighting.ambientColor, zones: base.zones }, this.engine);
+    lightTokens(this.deps.viewport, { lights: base.lights, walls: base.walls, ambient: state.lighting.ambient, ambientColor: state.lighting.ambientColor, zones: base.zones }, this.engine);
     this.levelsBelow?.update(state, bounds, { sight: model.sight, gmSight });
     if (this.levelsBelow?.failed()) this.engine.fail(new Error('The lighting of a level below stopped'));
     requestRender(this.deps.app);

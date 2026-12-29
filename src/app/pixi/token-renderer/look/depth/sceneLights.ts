@@ -7,6 +7,8 @@ import type { SceneLights } from './lamps';
 export interface LightPicture {
   /** How each flame burns in the picture being drawn, by its light's key; null while all burn steadily. */
   flames(): ReadonlyMap<string, FlickerSample> | null;
+  /** The lights it shows, by their keys, the same set while they stay; null for all: what a map does not show, a token must not tell of. */
+  shownLights(): ReadonlySet<string> | null;
   /** World pixels a texel of its light map is wide. */
   readonly texel: number;
 }
@@ -19,7 +21,7 @@ export interface LitScene {
 }
 
 const lit = new WeakMap<Container, LitScene>();
-const STEADY: LightPicture = Object.freeze({ flames: () => null, texel: 1 });
+const STEADY: LightPicture = Object.freeze({ flames: () => null, shownLights: () => null, texel: 1 });
 
 type Zones = SceneLights['zones'];
 const sameZones = (a: Zones = [], b: Zones = []): boolean => a === b || (a.length === b.length
@@ -37,7 +39,7 @@ export function lightTokens(scene: Container, lights: SceneLights | null, pictur
   const { texel } = picture;
   const known = lit.get(scene);
   const before = known?.lights;
-  const same = before && known.texel === texel && known.picture === picture && before.ambient === lights.ambient && before.ambientColor === lights.ambientColor && sameZones(before.zones, lights.zones) && sameLights(before.lights, lights.lights);
+  const same = before && known.texel === texel && known.picture === picture && before.walls === lights.walls && before.ambient === lights.ambient && before.ambientColor === lights.ambientColor && sameZones(before.zones, lights.zones) && sameLights(before.lights, lights.lights);
   if (!same) lit.set(scene, { lights, texel, picture });
 }
 

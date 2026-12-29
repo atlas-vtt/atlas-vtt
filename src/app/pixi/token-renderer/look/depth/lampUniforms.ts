@@ -39,6 +39,7 @@ export class LampUniforms {
   private readonly reaches = new Reaches();
   private light: TokenLight = DAYLIGHT;
   private lights: SceneLights | null = null;
+  private shown: ReadonlySet<string> | null = null;
   private flames: ReadonlyMap<string, FlickerSample> | null = null;
   private x = NaN;
   private y = NaN;
@@ -58,10 +59,12 @@ export class LampUniforms {
     const { tx, ty, a, b } = placeIn(over.scene, view);
     const reach = this.radius * Math.hypot(a, b);
     const burn = picture.flames();
-    const same = lights === this.lights && tx === this.x && ty === this.y && reach === this.reach;
+    const shown = picture.shownLights();
+    const same = lights === this.lights && shown === this.shown && tx === this.x && ty === this.y && reach === this.reach;
     if (same && (burn === this.flames || this.light.lamps.length === 0)) return;
-    [this.lights, this.x, this.y, this.reach] = [lights, tx, ty, reach];
-    this.show(same ? this.light : lightOn(lights, { x: tx, y: ty }, reach, texel, this.reaches), burn);
+    [this.lights, this.shown, this.x, this.y, this.reach] = [lights, shown, tx, ty, reach];
+    const seen = shown ? { ...lights, lights: lights.lights.filter(({ key, darkness }) => darkness || shown.has(key)) } : lights;
+    this.show(same ? this.light : lightOn(seen, { x: tx, y: ty }, reach, texel, this.reaches), burn);
   }
 
   private show(light: TokenLight, flames: ReadonlyMap<string, FlickerSample> | null): void {

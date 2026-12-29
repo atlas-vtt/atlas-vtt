@@ -7,7 +7,7 @@ import { paintedShade, type PaintedShade } from '../../src/app/pixi/token-render
 import { lightTokens } from '../../src/app/pixi/token-renderer/look/depth/sceneLights';
 import type { ShownLook } from '../../src/app/tokenLooks/shownLook';
 import { depthLook, DepthView, isRed, type Pixels, type Rgb } from '../helpers/depthView';
-import { picture } from '../helpers/lookFixtures';
+import { ownRing, picture } from '../helpers/lookFixtures';
 
 /** The light of a scene's lamps on tokens drawn with depth, read as pixels. */
 vi.mock('../../src/app/pixi/token-renderer/look/depth/lamps', { spy: true });
@@ -97,6 +97,47 @@ describe('a token in the light of lamps', () => {
     for (const dx of [104, 112, 120, 128]) expect(light(far(dx, 0)), `${dx}`).toBeLessThan(130);
   });
 
+  it('tells nothing of a lamp the light map does not show', async () => {
+    await view.token('walled', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
+    const day = view.at(400, 400);
+    let shown: ReadonlySet<string> = new Set();
+    lightTokens(view.tokens, { lights: [lamp(-260)], ambient: 0 }, { flames: () => null, shownLights: () => shown, texel: 1 });
+    const dark = view.at(400, 400);
+    for (const dx of [-60, -32, 0, 32, 60]) expect(dark(dx, 0)).toEqual(day(dx, 0));
+    shown = new Set(['lamp']);
+    expect(light(view.at(400, 400)(32, 0))).toBeLessThan(light(day(32, 0)) - 60);
+  });
+
+  it('ends no shadow at the square it is drawn in', async () => {
+    paint('wide.png', (context) => { context.fillStyle = '#00ff00'; context.fillRect(0, 104, 256, 48); });
+    await view.token('wide', depthLook({ background: WHITE, art: { ...art('wide.png'), scale: 1.5 } }), (pixel) => isRed(pixel(0, -85)) && pixel(130, 0)[1] > 200);
+    for (const x of [0, -60, -300]) {
+      const pixel = shine(lamp(x));
+      const along = Array.from({ length: 220 }, (_, i) => light(pixel(152 + i, 0)));
+      expect(Math.max(...along.slice(1).map((value, i) => Math.abs(value - along[i]!))), `${x}`).toBeLessThan(40);
+      expect(along.at(-1)).toBe(255);
+    }
+  });
+
+  it('casts the shadow of art in every part of an opening that is no circle', async () => {
+    const wide = (context: CanvasRenderingContext2D): void => {
+      context.fillStyle = '#ff0000';
+      context.fillRect(0, 0, 256, 256);
+      context.clearRect(26, 84, 204, 88);
+    };
+    const mask = (context: CanvasRenderingContext2D): void => { context.fillStyle = '#ffffff'; context.fillRect(26, 84, 204, 88); };
+    paint('box.png', wide);
+    paint('mask.png', mask);
+    paint('dots.png', (context) => { context.fillStyle = '#808080'; for (const x of [128, 200]) { context.beginPath(); context.arc(x, 128, 12, 0, Math.PI * 2); context.fill(); } });
+    const ring = ownRing('box.png', { opening: { x: 0, y: 0, radius: 88 / 256 }, shape: { kind: 'vault', path: 'mask.png' } });
+    await view.token('box', depthLook({ ring, over: null, background: WHITE, art: { ...art('dots.png'), scale: 1 } }), (pixel) => isRed(pixel(0, -60)) && light(pixel(0, 0)) < 160 && light(pixel(56, 0)) < 160);
+    const pixel = shine(lamp(0, -300));
+    // Below each dot, away from the lamp.
+    expect(light(pixel(0, 15))).toBeLessThan(150);
+    expect(light(pixel(56, 15))).toBeLessThan(150);
+    expect(light(pixel(28, 15))).toBeGreaterThan(200);
+  });
+
   it('gives back the paper a painted shadow darkened, and shades it by the lamp instead', async () => {
     const paper = (strength: number) => (context: CanvasRenderingContext2D): void => {
       context.fillStyle = '#d0ccc0';
@@ -144,7 +185,7 @@ describe('a token in the light of lamps', () => {
   it('moves with the flame of a lamp', async () => {
     await view.token('flame', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
     const burn: { now: ReadonlyMap<string, FlickerSample> | null } = { now: null };
-    lightTokens(view.tokens, { lights: [lamp(-260)], ambient: 0 }, { flames: () => burn.now, texel: 1 });
+    lightTokens(view.tokens, { lights: [lamp(-260)], ambient: 0 }, { flames: () => burn.now, shownLights: () => null, texel: 1 });
     const shade = (): number[] => {
       const pixel = view.at(400, 400);
       return Array.from({ length: 30 }, (_, i) => light(pixel(30 + i, 12)));

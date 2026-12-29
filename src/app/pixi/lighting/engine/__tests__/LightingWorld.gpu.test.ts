@@ -5,6 +5,7 @@ import { LightingWorld } from '../LightingWorld';
 import { GpuPacer } from '../GpuPacer';
 import { LIGHTING_QUALITY, type TracedQuality } from '../../../../lighting/lightingQuality';
 import type { DrawnLight } from '../LightMap';
+import type { WallSegment } from '../../../../types/wallTypes';
 import type { EngineLight } from '../types';
 import { createTestRenderer, readFloats } from './gpuTestUtils';
 import { ANIMATION_SLOT_MS } from '../../../utils/animationFrames';
@@ -74,6 +75,17 @@ describe('LightingWorld.animate', () => {
     world.update([], [{ ...torch, animation: 'none' }], null);
     world.animate(START + 10 * FLICKER_INTERVAL_MS);
     expect(world.flames).toBeNull();
+  });
+
+  it('names the lights its map shows: not one walls leave no room for', async () => {
+    const { world } = await setup();
+    const before = world.shown;
+    expect([...before]).toEqual(['torch']);
+    world.animate(START + 5 * FLICKER_INTERVAL_MS);
+    expect(world.shown).toBe(before);
+    const side = (id: string, x: number): WallSegment => ({ id, kind: 'wall', type: 'solid', p1: { x, y: 100 }, p2: { x, y: 500 } });
+    world.update([side('a', 298), side('b', 302)], [torch], null);
+    expect([...world.shown]).toEqual([]);
   });
 
   it('flickers the brightness and the bright radius of a light, never where it ends', async () => {

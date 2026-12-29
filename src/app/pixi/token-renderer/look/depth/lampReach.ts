@@ -1,8 +1,7 @@
 import { lightGiven } from '../../../../lighting/lightGiven';
 import type { Point } from '../../../../types/visionTypes';
-import { clamp } from '../../../../utils/math';
+import { clamp, lerp } from '../../../../utils/math';
 import { inBox, polygonBox } from '../../../../vision/polygonBounds';
-import { pointInPolygon } from '../../../../vision/visibility';
 import { sameLight } from '../../../lighting/engine/SceneMaps';
 import type { EngineLight } from '../../../lighting/engine/types';
 
@@ -14,18 +13,19 @@ export const eased = (value: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** How far `p` is from `outline`, and whether it lies inside. */
-export function outlineFrom(p: Point, outline: readonly Point[]): { distance: number; inside: boolean } {
-  let distance = Infinity;
-  let inside = false;
+/** The point of `outline` nearest to `p`, how far it is, and whether `p` lies inside. */
+export function outlineFrom(p: Point, outline: readonly Point[]): { point: Point; distance: number; inside: boolean } {
+  let [x, y, distance, inside] = [p.x, p.y, Infinity, false];
   for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
     const [a, b] = [outline[j]!, outline[i]!];
     const [dx, dy] = [b.x - a.x, b.y - a.y];
     const along = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-    distance = Math.min(distance, Math.hypot(a.x + dx * along - p.x, a.y + dy * along - p.y));
+    const [nx, ny] = [a.x + dx * along, a.y + dy * along];
+    const away = Math.hypot(nx - p.x, ny - p.y);
+    if (away < distance) [x, y, distance] = [nx, ny, away];
     if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
   }
-  return { distance, inside };
+  return { point: { x, y }, distance, inside };
 }
 
 /** A light as it reaches a token. */
@@ -40,15 +40,19 @@ export interface Reach {
 
 /**
  * The shore of what glows as it shines on a token: from the middle of all of it the token has a clear line to, near parts
- * counting most, so the light turns with the token and never flips from one shore to another; and the share of it all that is.
+ * counting most, so the light turns with the token and never flips from one shore to another; and the share of it all that
+ * is. A part comes in with how far the token is past the wall that hides it.
  */
 function shoreOver(parts: NonNullable<EngineLight['parts']>, at: Point, radius: number): { from: Point; share: number } {
   let [x, y, seen, all] = [0, 0, 0, 0];
   for (const { origin, polygon } of parts) {
     const weight = 1 / ((origin.x - at.x) ** 2 + (origin.y - at.y) ** 2 + (EDGE * radius) ** 2) ** 2;
     all += weight;
-    if (!inBox(at, polygonBox(polygon)) || !pointInPolygon(at, polygon)) continue;
-    [x, y, seen] = [x + origin.x * weight, y + origin.y * weight, seen + weight];
+    if (!inBox(at, polygonBox(polygon))) continue;
+    const { inside, distance } = outlineFrom(at, polygon);
+    if (!inside) continue;
+    const counted = weight * eased(distance / (EDGE * radius));
+    [x, y, seen] = [x + origin.x * counted, y + origin.y * counted, seen + counted];
   }
   return seen > 0 ? { from: { x: x / seen, y: y / seen }, share: seen / all } : { from: at, share: 0 };
 }
@@ -60,9 +64,12 @@ export function reachOn(light: EngineLight, at: Point, radius: number, texel: nu
   const given = lightGiven(light, at, texel);
   if (given <= 0) return null;
   if (!light.surface) return { given, within: eased((light.area && light.area.length > 2 ? outlineFrom(at, light.area).distance : light.dim - away) / (EDGE * radius)), from: light };
-  if (!light.parts || outlineFrom(at, light.surface).inside) return { given, within: 1, from: at };
+  const shore = outlineFrom(at, light.surface);
+  if (!light.parts || shore.inside) return { given, within: 1, from: at };
   const { from, share } = shoreOver(light.parts, at, radius);
-  return { given, within: Math.min(1, 2 * share), from };
+  // On the shore it shines from below the token already, as it does further in.
+  const off = eased(shore.distance / (2 * EDGE * radius));
+  return { given, within: Math.min(1, 2 * share), from: { x: lerp(at.x, from.x, off), y: lerp(at.y, from.y, off) } };
 }
 
 /** How the lights reach one token, kept while it and they stay: a torch carried through a scene asks nothing of the others, and lava takes about a millisecond to ask. */

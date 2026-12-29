@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { wall } from '../../helpers/fallbackPictureScenes';
+import type { WallSegment } from '../../../src/app/types/wallTypes';
 import type { EngineLight } from '../../../src/app/pixi/lighting/engine/types';
 import { areaParts } from '../../../src/app/vision/areaReach';
 import { Reaches } from '../../../src/app/pixi/token-renderer/look/depth/lampReach';
@@ -123,6 +125,28 @@ describe('the light that shapes a token', () => {
     // The left arm stands behind a wall: nothing of it shines here.
     const [lamp] = on([glowing(arms, (o) => (o.x < 0 ? box(-420, -420, -150, 420) : circle(o.x, o.y, 300)))], -60, -100).lamps;
     expect(lamp!.x).toBeGreaterThan(4);
+  });
+
+  it('comes from what glows without a jump on its shore, and past the end of a wall before it', () => {
+    const surface = box(200, -300, 800, 300);
+    const walls = [wall('w', { x: 100, y: 0 }, { x: 100, y: -900 })];
+    const lava = (behind: readonly WallSegment[]): EngineLight => torch(500, 0, { dim: 300, bright: 100, surface, area: surface, parts: areaParts(surface, 300, behind, { spacing: 20, clearance: 0 }) });
+    const open = lava([]);
+    expect(widestStep((x) => on([open], x / 4, 0), 4 * 150, 4 * 250)).toBeLessThan(0.05);
+    const hidden = lava(walls);
+    expect(widestStep((y) => lightOn({ lights: [hidden], ambient: 0.05 }, { x: 60, y: y / 4 }, R), -4 * 120, 4 * 200)).toBeLessThan(0.05);
+    expect(shares(on([hidden], 60, 150))).toBeGreaterThan(0.5);
+    expect(on([hidden], 60, -200)).toBe(DAYLIGHT);
+  });
+
+  it('takes no light of a zone behind a wall', () => {
+    const zones = [{ polygon: box(20, -300, 500, 300), ambient: 1, soft: 40 }];
+    const walls = [wall('w', { x: 20, y: -300 }, { x: 20, y: 300 })];
+    const lights = [torch(-200, 0)];
+    const alone = shares(on(lights, 0, 0));
+    expect(shares(on(lights, 0, 0, { zones }))).toBeLessThan(alone - 0.1);
+    // The nearest of the zone lies on the wall itself: a little past it nothing is seen of it.
+    expect(shares(on(lights, 0, 0, { zones: [{ ...zones[0]!, polygon: box(24, -300, 500, 300) }], walls }))).toBeCloseTo(alone, 6);
   });
 
   it('is little changed by a lamp that hardly reaches it', () => {

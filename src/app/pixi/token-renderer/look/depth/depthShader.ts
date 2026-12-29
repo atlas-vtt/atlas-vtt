@@ -1,4 +1,5 @@
 import { LAMP_REACH, MAX_LAMPS } from './lamps';
+import { RING_GLSL } from './ringGlsl';
 import { SHADOW_GLSL, SUN_GLSL } from './shadowGlsl';
 import { SHAPE_GLSL } from './shapeGlsl';
 
@@ -20,6 +21,8 @@ export const FLOOR = -0.21;
 export const RELIEF = { low: -0.1, high: 0.36, body: 0.42, see: 0.62, most: 0.6 } as const;
 /** Art this wide in radii is as thick as `RELIEF` says; smaller art is thinner by as much, so it is never steeper. */
 export const FULL_WIDTH = 2.2;
+/** How far past the token's parts the square it is drawn in reaches, in radii: for the lean at the view's edge and soft shadows. */
+export const SQUARE_MARGIN = 0.45;
 
 const glsl = (value: number): string => value.toFixed(4);
 
@@ -50,10 +53,12 @@ const float MOST = ${glsl(RELIEF.most)};
 uniform vec4 uLamps[${MAX_LAMPS}];
 ${SUN_GLSL}
 
-/** How far past the token a lamp's shadow falls on the map, toward the side away from it. */
-vec2 shadowOf(vec4 lamp) {
-  float away = length(lamp.xy);
-  return lamp.w > 0.0 && away > 1e-3 ? -lamp.xy / away * min(${glsl(LAMP_REACH)}, 0.62 * away) : vec2(0.0);
+/** How far past the corner of the square on the sides \`out\` a lamp throws the shadow of the highest part drawn near it. */
+vec2 thrown(vec2 corner, vec2 side, vec4 lamp) {
+  float up = ${glsl(RELIEF.high + WALL)};
+  vec2 from = corner - side * ${glsl(SQUARE_MARGIN)};
+  vec2 far = (from - lamp.xy) * up / max(lamp.z + ${glsl(WALL)} - up, 0.1);
+  return lamp.w > 0.0 ? clamp(far * side - ${glsl(SQUARE_MARGIN - 0.12)}, 0.0, ${glsl(LAMP_REACH)}) : vec2(0.0);
 }
 
 void main() {
@@ -63,13 +68,14 @@ void main() {
   vLean = lean / sqrt(1.0 + dot(lean, lean) / (MOST * MOST));
   vSun = SUN * turn;
   // The square grows to hold the shadows on the map; aUV says which corner this is.
-  vec4 grown = vec4(0.0);
+  vec2 side = aUV * 2.0 - 1.0;
+  vec2 corner = aPosition / uRadius;
+  vec2 grown = vec2(0.0);
   for (int i = 0; i < ${MAX_LAMPS}; i++) {
     vLamps[i] = vec4(uLamps[i].xy * turn, uLamps[i].zw);
-    vec2 shadow = shadowOf(vLamps[i]);
-    grown = vec4(min(grown.xy, shadow), max(grown.zw, shadow));
+    grown = max(grown, thrown(corner, side, vLamps[i]));
   }
-  vec2 at = aPosition + uRadius * mix(grown.xy, grown.zw, aUV);
+  vec2 at = aPosition + uRadius * grown * side;
   gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(at, 1.0)).xy, 0.0, 1.0);
   vAt = at / uRadius;
 }`;
@@ -169,6 +175,19 @@ float freed(vec2 p) {
   return 1.0 - past(p, -3.0, 0.0);
 }
 
+/** The places a blur reads around a point, turned off the axes so the texels of the copy it reads never line up with them. */
+const vec2 AROUND[4] = vec2[4](vec2(0.62, 0.26), vec2(-0.26, 0.62), vec2(-0.62, -0.26), vec2(0.26, -0.62));
+
+/** How far p lies in what cuts the art and the background, 0 to 1 over \`soft\` radii either side of its edge. */
+float openAt(vec2 p, float soft) {
+  if (uOpening.z > 0.0) return 1.0 - smoothstep(-soft, soft, length(p - uOpening.xy) - uOpening.z);
+  vec2 uv = within(uShapeBox, p);
+  if (soft <= pixel) return textureGrad(uShape, uv, dx / uShapeBox.zw, dy / uShapeBox.zw).a * inside(uv, pixel / uShapeBox.zw);
+  float sum = 0.0;
+  for (int i = 0; i < 4; i++) sum += textureLod(uShape, uv + AROUND[i] * soft / uShapeBox.zw, 0.0).a * inside(uv + AROUND[i] * soft / uShapeBox.zw, pixel / uShapeBox.zw);
+  return 0.25 * sum;
+}
+
 ${SHAPE_GLSL}
 ${SHADOW_GLSL}
 /** How much of the art at p, seen here, lies over the ring: further in there is no ring for it to lie over. A painted mask is meant as painted. */
@@ -177,49 +196,7 @@ float slice(vec2 p) {
   return freed(p) * (uArc.z > 1.5 ? 1.0 : smoothstep(0.80, 0.92, length(vAt - uRim.xy) / uMeets));
 }
 
-/** The ring as it stands at p, slices of it down from its top making its wall in its own colour without its grain. */
-vec4 ringAt(vec2 p) {
-  vec2 rx = dx / uRingBox.zw;
-  vec2 ry = dy / uRingBox.zw;
-  vec2 edge = pixel / uRingBox.zw;
-  vec2 at = within(uRingBox, p);
-  vec4 ring = textureGrad(uRing, at, rx, ry) * inside(at, edge);
-  bool lamps = vLamps[0].w + vLamps[1].w + vLamps[2].w > 0.0;
-  if (lamps && ring.a > 0.0) {
-    // The rounded edges of its top, where its blurred outline falls off, catch a lamp on the side that faces it.
-    vec2 e = vec2(0.03, 0.0);
-    float l = uLod.y + 1.5;
-    vec2 off = vec2(softAlpha(uRing, uRingBox, p - e.xy, l) - softAlpha(uRing, uRingBox, p + e.xy, l), softAlpha(uRing, uRingBox, p - e.yx, l) - softAlpha(uRing, uRingBox, p + e.yx, l));
-    float much = min(length(off), 1.0);
-    if (much > 0.001) ring.rgb = min(ring.rgb * (1.0 + 1.1 * much * lampsOn(off / length(off), p)), vec3(ring.a));
-  }
-  // The side of its top nearer to a lamp is lighter.
-  float side = 0.0;
-  for (int i = 0; i < ${MAX_LAMPS}; i++) side += vLamps[i].w * dot(fallOf(vLamps[i].xyz, p), p) * smoothstep(0.1, 0.9, length(vLamps[i].xy));
-  ring.rgb = min(ring.rgb * (1.0 - 0.2 * side), vec3(ring.a));
-  // A wall thinner than a pixel comes in with its width, so a pan never makes it appear at once.
-  float shown = smoothstep(0.0, 1.0, length(vLean) * WALL / pixel);
-  if (ring.a > 0.996 || shown <= 0.0) return ring;
-  vec4 tone = textureLod(uRing, within(uRingBox, p + 0.5 * WALL * vLean), uLod.y + 3.0);
-  // Seen past the middle the way the light falls, a token shows the walls that face the light: outer ones face away from its middle, inner ones toward it.
-  vec3 light = vec3(clamp(1.0 + 0.9 * dot(vLean, vSun), 0.6, 1.4) * uSunShare + 0.65 * (1.0 - uSunShare));
-  if (lamps) {
-    vec2 from = p - uRim.xy;
-    float far = max(length(from), 1e-4);
-    // A wall seen past the middle of the ring's width is its outer one.
-    light += 1.1 * lampsOn(from / far * (far > 0.5 * (uRim.z + 1.0) ? 1.0 : -1.0), p);
-  }
-  vec3 wall = min(tone.rgb / max(tone.a, 0.05) * light, 1.0);
-  for (int i = 1; i <= SLICES; i++) {
-    float down = float(i) / float(SLICES);
-    at = within(uRingBox, p + down * WALL * vLean);
-    // Slices lie in one another's shade, not on top of one another: a ring one can see through keeps its clearness.
-    float more = max(0.0, textureGrad(uRing, at, rx, ry).a * inside(at, edge) * shown - ring.a);
-    ring += vec4(wall * mix(0.72, 0.34, down), 1.0) * more;
-  }
-  return ring;
-}
-
+${RING_GLSL}
 void main() {
   dx = dFdx(vAt);
   dy = dFdy(vAt);
@@ -240,9 +217,7 @@ void main() {
     art.rgb = clamp(art.rgb + lit, vec3(0.0), vec3(art.a));
   }
 
-  float hole = uOpening.z > 0.0
-    ? 1.0 - smoothstep(-pixel, pixel, length(vAt - uOpening.xy) - uOpening.z)
-    : texture(uShape, within(uShapeBox, vAt)).a * inside(within(uShapeBox, vAt), pixel / uShapeBox.zw);
+  float hole = openAt(vAt, pixel);
 
   bool ringed = uHas.x > 0.5;
   bool open = !ringed || length(vAt - uRim.xy) < uClear;
@@ -268,7 +243,7 @@ void main() {
         back.rgb *= min(1.0, uHas.z * 1.02 / max(dot(back.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-3));
       }
       // Close under the art and in the corner of the wall hardly any light comes.
-      float corner = ringed ? smoothstep(0.90, 1.12, length(deep - uRim.xy) / uRim.z) : 0.0;
+      float corner = !ringed ? 0.0 : uOpening.z > 0.0 ? smoothstep(0.90, 1.12, length(deep - uRim.xy) / uRim.z) : 1.0 - openAt(deep, 0.1);
       back.rgb *= lightLeft(deep, ringed ? FLOOR : -WALL, vec2(1.0)) * (1.0 - 0.14 * artAlpha(deep, 0.05)) * (1.0 - 0.22 * corner);
     }
     float dark = 0.0;

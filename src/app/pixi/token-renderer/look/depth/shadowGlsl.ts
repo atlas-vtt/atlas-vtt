@@ -34,7 +34,7 @@ float artCast(vec2 g, float ground, vec3 lamp) {
   float there = artAlpha(q, SHARPEST + SPREAD * (z - ground));
   if (there < 0.003) return 0.0;
   // Art the ring cuts off is not there to cast anything.
-  float kept = uHas.x < 0.5 ? 1.0 : max(freed(q), 1.0 - smoothstep(0.94, 1.06, length(q - uRim.xy) / uRim.z));
+  float kept = uHas.x < 0.5 ? 1.0 : max(freed(q), uOpening.z > 0.0 ? 1.0 - smoothstep(0.94, 1.06, length(q - uRim.xy) / uRim.z) : openAt(q, 0.05));
   return there * kept * smoothstep(0.0, 0.04, rise);
 }
 

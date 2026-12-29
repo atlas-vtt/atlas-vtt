@@ -203,6 +203,11 @@ export class LightingEngine {
     return this.world && 'flames' in this.world ? this.world.flames : null;
   }
 
+  /** The lights the light map shows, by their keys; null where it shows all there are. */
+  shownLights(): ReadonlySet<string> | null {
+    return this.world && 'shown' in this.world ? this.world.shown : null;
+  }
+
   /** World pixels a texel of the light map is wide. */
   get texel(): number {
     return this.world && 'texel' in this.world ? this.world.texel : 1;

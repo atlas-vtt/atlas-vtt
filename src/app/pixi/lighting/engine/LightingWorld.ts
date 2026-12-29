@@ -53,6 +53,8 @@ export class LightingWorld {
   private readonly flicker = new LightFlicker();
   /** How the flames burn in the light map as it is drawn, by their light's key; null while all are drawn steady. */
   flames: ReadonlyMap<string, FlickerSample> | null = null;
+  /** The lights the light map shows, by their keys: one that is walled in all around has no picture. The same set while they stay. */
+  shown: ReadonlySet<string> = new Set();
   private walls: readonly WallSegment[] | null = null;
   private lights: readonly EngineLight[] = [];
   private albedo: Texture | null = null;
@@ -338,6 +340,7 @@ export class LightingWorld {
     }
     this.lightMap.draw([...drawn.values()]);
     this.flames = flames.size > 0 ? flames : null;
+    if (drawn.size !== this.shown.size || [...drawn.keys()].some((key) => !this.shown.has(key))) this.shown = new Set(drawn.keys());
     return drawn;
   }
 }

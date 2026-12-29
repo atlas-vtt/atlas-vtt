@@ -200,7 +200,7 @@ export class BelowLevel {
       sightRadius: (state.grid?.size ?? DEFAULT_CELL_SIZE) * 0.5, cellSize: state.grid?.size ?? DEFAULT_CELL_SIZE,
       ...sceneLook(this.deps.unexploredColour ? { ...state.lighting, unexploredColor: this.deps.unexploredColour() } : state.lighting),
     });
-    lightTokens(this.stage.world, { lights: model.lights, ambient: state.lighting.ambient, ambientColor: state.lighting.ambientColor, zones: model.zones }, this.engine);
+    lightTokens(this.stage.world, { lights: model.lights, walls: model.walls, ambient: state.lighting.ambient, ambientColor: state.lighting.ambientColor, zones: model.zones }, this.engine);
     return { lighting: state.lighting, zones: model.ambient.zones ?? NO_ZONES, bounds, sight: player, tokens: mapTokens(everyLevelObjects(state)) };
   }
 

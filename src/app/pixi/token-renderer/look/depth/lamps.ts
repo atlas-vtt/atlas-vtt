@@ -1,6 +1,8 @@
 import { linearColor } from '../../../../lighting/srgb';
 import { DEFAULT_AMBIENT_COLOR } from '../../../../lighting/sceneLightingOptions';
 import type { Point } from '../../../../types/visionTypes';
+import type { WallSegment } from '../../../../types/wallTypes';
+import { lightLineClear } from '../../../../lighting/lightLineClear';
 import { lerp } from '../../../../utils/math';
 import type { EngineLight, EngineZone } from '../../../lighting/engine/types';
 import { EDGE, eased, outlineFrom, Reaches } from './lampReach';
@@ -14,6 +16,8 @@ export interface SceneLights {
   readonly ambient: number;
   readonly ambientColor?: string | undefined;
   readonly zones?: readonly EngineZone[] | undefined;
+  /** The walls its zones' soft edges end at. */
+  readonly walls?: readonly WallSegment[] | undefined;
 }
 
 /** A light that shapes a token: where it stands from the token's middle in token radii, along the map, and its share of the light there. */
@@ -67,13 +71,13 @@ function hue([r, g, b]: readonly [number, number, number]): [number, number, num
   return [(r / most) ** (1 / 2.2), (g / most) ** (1 / 2.2), (b / most) ** (1 / 2.2)];
 }
 
-/** The light that is at `at` without any lamp: the scene's, and in a zone its own, over the soft edge it has outside. */
-function ambientOn({ ambient, ambientColor = DEFAULT_AMBIENT_COLOR, zones = [] }: SceneLights, at: Point, radius: number): number {
+/** The light that is at `at` without any lamp: the scene's, and in a zone its own, over the soft edge it has outside where no wall is. */
+function ambientOn({ ambient, ambientColor = DEFAULT_AMBIENT_COLOR, zones = [], walls = [] }: SceneLights, at: Point, radius: number): number {
   let level = luminance(linearColor(ambientColor, ambient));
   for (const zone of zones) {
-    const { distance, inside } = outlineFrom(at, zone.polygon);
+    const { distance, inside, point } = outlineFrom(at, zone.polygon);
     const share = inside ? 1 : 1 - eased(distance / Math.max(zone.soft, EDGE * radius));
-    if (share > 0) level = lerp(level, luminance(linearColor(zone.ambientColor ?? ambientColor, zone.ambient)), share);
+    if (share > 0 && (inside || lightLineClear(walls, at, point))) level = lerp(level, luminance(linearColor(zone.ambientColor ?? ambientColor, zone.ambient)), share);
   }
   return level;
 }

@@ -11,9 +11,6 @@ const float LAMP = 2.0;
 /** The light and dark of the art, blurred by \`soft\` steps of its smaller copies, and never finer than the screen shows it. */
 float toneAt(vec2 uv, float soft) { return dot(textureLod(uArt, uv, uLod.x + max(soft, log2(pixel * 128.0))), vec4(0.24, 0.40, 0.11, 0.25)); }
 
-/** The places a blur reads around a point, turned off the axes so the texels of the copy it reads never line up with them. */
-const vec2 AROUND[4] = vec2[4](vec2(0.62, 0.26), vec2(-0.26, 0.62), vec2(-0.62, -0.26), vec2(0.26, -0.62));
-
 /** A picture's alpha blurred about wide radii, by five reads of a smaller copy, whose texels then never show. */
 float blurAlpha(sampler2D picture, vec4 box, vec2 p, float lod, float wide) {
   float level = lod + log2(max(wide * 90.0, 1.0));

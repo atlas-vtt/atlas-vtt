@@ -5,7 +5,7 @@ import type { Placed } from '../composedPictures';
 import { wholeSource } from '../cutMesh';
 import type { DrawnPart } from '../lookParts';
 import { bodyOf } from './bodyTexture';
-import { DEPTH_FRAGMENT, DEPTH_VERTEX, FULL_WIDTH } from './depthShader';
+import { DEPTH_FRAGMENT, DEPTH_VERTEX, FULL_WIDTH, SQUARE_MARGIN } from './depthShader';
 import { eyeOver } from './eye';
 import { LAMP_REACH } from './lamps';
 import { LampUniforms } from './lampUniforms';
@@ -30,8 +30,6 @@ export interface DepthParts {
 }
 
 export const DEPTH_PART_LABEL = 'tokenDepth';
-/** How far past the token its shadows and what the view's edge shifts can reach, in radii. */
-const MARGIN = 0.45;
 /** How much of a clear opening its ring's wall never reaches into, however the token is seen. */
 const CLEAR_SHARE = 0.84;
 /** Texels a radius the shader's blur levels are counted from (`uLod`). */
@@ -50,7 +48,7 @@ function vector(...values: number[]): { value: Float32Array; type: 'vec2<f32>' |
 /** Around everything the token may draw: its square, its ring, and its art where nothing cuts it. */
 function reachOf({ radius, art, ring, over }: DepthParts): LookBox {
   const boxes = [{ x: -radius, y: -radius, width: radius * 2, height: radius * 2 }, ...(ring ? [ring.box] : []), ...(over || !ring ? [art.box] : [])];
-  const margin = radius * MARGIN;
+  const margin = radius * SQUARE_MARGIN;
   const x = Math.min(...boxes.map((box) => box.x)) - margin;
   const y = Math.min(...boxes.map((box) => box.y)) - margin;
   return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) + margin - x, height: Math.max(...boxes.map((box) => box.y + box.height)) + margin - y };
