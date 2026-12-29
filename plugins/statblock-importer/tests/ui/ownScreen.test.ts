@@ -68,7 +68,10 @@ describe('the screen of a book read by its own print', () => {
     const book = beastBook(BEASTS.map((beast) => ({ ...beast, bite: `${beast.bite} Haste ${beast.speed.slice(0, 1)}.` })));
     const screen = await opened(book);
     expect(numbers(screen)[2]).toBe('');
-    await screen.press(screen.button('Point at it on the page: Initiative'));
+    // Three such buttons stand under each other: each goes by its number's name, not by the tooltip they share.
+    const point = screen.button('Point at it on the page: Initiative');
+    expect(point.getAttribute('aria-labelledby')).toBeNull();
+    await screen.press(point);
     expect(status(screen)).toContain('Click the Initiative of Marsh Hound on the page.');
     const [x0, y0, x1, y1] = wordsAt(book, 3, '40');
     await screen.drag(0, [x0 + 2, y0, x1 - 2, y1]);

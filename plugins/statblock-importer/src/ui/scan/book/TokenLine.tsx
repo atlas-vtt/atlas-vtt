@@ -69,7 +69,7 @@ function TokenRow({ statblock, role, field, actions }: { statblock: DraftStatblo
           </LabelTooltip>
         )}
       </span>
-      <LabelTooltip label={point}>
+      <LabelTooltip label={point} describe>
         <Button type="button" variant="ghost" size="icon" className="asi-number-row__point" aria-label={`${point}: ${label}`} aria-pressed={armed} onClick={() => dispatch(armed ? { type: 'cancel' } : { type: 'point', statblockId: statblock.id, key: field, turn: piece?.page ?? statblock.page })}>
           <Crosshair aria-hidden />
         </Button>

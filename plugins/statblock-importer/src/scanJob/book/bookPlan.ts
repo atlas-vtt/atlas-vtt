@@ -1,6 +1,6 @@
 import { freeName, MAX_NAME_LENGTH, pathIn, safeNoteName } from '../noteNames';
 import { statblockName, type StatblockFields } from '../scanJobTypes';
-import { boxesOf } from './ground';
+import { printedParts } from './printedParts';
 import { fileKey, inSaveScope, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type FileOf, type LibraryArt, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
 
 /**
@@ -167,7 +167,7 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
     if (!draft.schema || (draft.noPrints && !before)) return {};
     planned.add(fileKey(of));
     // Notes are named each their own, and so are their pictures.
-    return { print: { of, path: before?.path ?? pathIn(pathIn(draft.folder, PRINT_FOLDER), `${baseName(notePath)}.${PRINT_EXTENSION}`), parts: boxesOf(statblock).parts } };
+    return { print: { of, path: before?.path ?? pathIn(pathIn(draft.folder, PRINT_FOLDER), `${baseName(notePath)}.${PRINT_EXTENSION}`), parts: printedParts(statblock) } };
   };
   const art = (of: LibraryToken['of'], source: DraftArt, name: string, statblockPath: string | null, folder: string, used: Set<string>): PlannedArt => {
     if (source.kind === 'library') {

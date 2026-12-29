@@ -3,7 +3,7 @@ import { FileText, Maximize2 } from 'lucide-react';
 import { rectWidth } from '../../../geometry/rect';
 import { t } from '../../../i18n';
 import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
-import { boxesOf } from '../../../scanJob/book/ground';
+import { printedParts } from '../../../scanJob/book/printedParts';
 import { statblockName } from '../../../scanJob/scanJobTypes';
 import { Dialog } from '../../common/Dialog';
 import { PrintPiece } from './PrintPiece';
@@ -13,7 +13,7 @@ const ENLARGED = 2.4;
 const DIALOG_WIDTH = 860;
 
 function Parts({ statblock, widthOf }: { statblock: DraftStatblock; widthOf: (points: number) => number }): React.JSX.Element {
-  return <>{boxesOf(statblock).parts.map((part, at) => <PrintPiece key={`${part.page}-${at}`} page={part.page} rect={part.rect} width={widthOf(rectWidth(part.rect))} label={t('book.pageLabel', { page: part.page + 1 })} />)}</>;
+  return <>{printedParts(statblock).map((part, at) => <PrintPiece key={`${part.page}-${at}`} page={part.page} rect={part.rect} width={widthOf(rectWidth(part.rect))} label={t('book.pageLabel', { page: part.page + 1 })} />)}</>;
 }
 
 /** The statblock as the book prints it, every part of it in reading order, under the sheet it was read into; a click enlarges it. */
@@ -30,7 +30,7 @@ export function PrintedStatblock({ statblock }: { statblock: DraftStatblock }): 
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const widest = Math.max(1, ...boxesOf(statblock).parts.map((part) => rectWidth(part.rect)));
+  const widest = Math.max(1, ...printedParts(statblock).map((part) => rectWidth(part.rect)));
   return (
     <section className="asi-print" aria-label={t('print.title')}>
       <h4 className="asi-print__title">{t('print.title')}</h4>
