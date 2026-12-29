@@ -203,6 +203,7 @@ function LiveTable({ block, shown, look, host }: EditableTableProps & { host: Ta
         />
       );
     },
+    derived: host.beside,
     cellClass: (at, edges) => [sameCell(at, active) && 'is-typing', ...selectionClasses(selected, at, grid, shown.header, edges)].filter(Boolean).join(' ') || undefined,
     holdBands: active !== null,
     rowHandle: look === 'grid' && room.rows ? (row) => <TableHandle axis="row" index={row} selected={isSelected('row', row)} onPress={press} /> : undefined,

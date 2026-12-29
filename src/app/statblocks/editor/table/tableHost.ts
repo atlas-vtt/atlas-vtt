@@ -4,6 +4,8 @@
  * how the keys walk its cells. The walking is pure.
  */
 
+import type { ReactNode } from 'react';
+import type { DerivedRow } from '../../render/values/shownTable';
 import { HEADER_ROW, type CellAt, type TableGrid } from '../../model/tableGrid';
 
 /** What the surface lets the table change. Cells are always typed. */
@@ -26,6 +28,8 @@ export interface TableHost {
   room: TableRoom;
   /** The cell being typed, if any. */
   active: CellAt | null;
+  /** A cell of a worked-out row whose values are written (a save of its own beside the score): typed in its place; without it the row is only shown. */
+  beside?: ((row: DerivedRow, col: number, content: ReactNode) => ReactNode) | undefined;
   /** Starts typing a cell. */
   open: (at: CellAt) => void;
   /** Ends typing; `refocus` gives focus back to the block (Escape). */
