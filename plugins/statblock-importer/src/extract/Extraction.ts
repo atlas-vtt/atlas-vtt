@@ -3,7 +3,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { AtlasSource } from '../atlas/atlas';
 import type { PdfDocument } from '../book/pdfDocument';
 import { readStatblocks, type BookDraft, type DraftPdf } from '../scanJob/book/bookDraft';
-import { heldOf } from '../scanJob/book/ownWork';
+import { heldOf, worked } from '../scanJob/book/ownWork';
 import { watchNotes } from '../scanJob/book/noteWatch';
 import { vaultPicture } from '../scanJob/book/pictures';
 import { messageOf } from '../scanJob/book/bookSave';
@@ -201,9 +201,11 @@ export class Extraction {
     return this.teacher !== null && this.readByText;
   }
 
-  /** How the Book is read where no profile knows it; `null` for a scanned Book whose teaching goes over the scan reader's reading. */
+  /** How the Book is read where no profile knows it; `null` for a scanned Book whose teaching goes over the scan reader's reading, and for one the user worked on when it was read into the vault's templates. */
   private get own(): ReturnType<typeof ownReadingOf> | null {
-    return this.teachesOverScan ? null : ownReadingOf(this.deps, this.state.getState().draft);
+    const { draft, teach } = this.state.getState();
+    const before = draft !== null && !draft.schema && (teach.fixes.length > 0 || draft.saved.length > 0 || draft.statblocks.some((statblock) => statblock.included || worked(statblock, draft)));
+    return this.teachesOverScan || before ? null : ownReadingOf(this.deps, draft);
   }
 
   /** Something reads or writes with the PDF: the Reading, a drawn box, an Import. */
