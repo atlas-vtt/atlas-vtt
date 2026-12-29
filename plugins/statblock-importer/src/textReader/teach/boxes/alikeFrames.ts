@@ -5,7 +5,7 @@ import { kindWords, namingWords, openingWord, setAlike, settingOf } from './alik
 import { linesInside } from './boxedRecords';
 import type { BoxBook, BoxedStatblock, BoxPart } from './boxTypes';
 import { pageLines } from './pageLines';
-import { partsOfLines } from './recordParts';
+import { partsOfLines, sameGround } from './recordParts';
 
 /**
  * The statblocks of a Book made as one the user boxed is. A book sets its creatures' names in one face
@@ -250,7 +250,12 @@ export function alikeFrames(book: BoxBook, boxed: readonly BoxedStatblock[], tak
       if (score > (best.get(place.index)?.score ?? 0)) best.set(place.index, { parts: partsOfLines(reading.lines), score, first: place, words: reading.found, short: reading.lines.length < PIECE * kind.length, settings: kind.settings });
     }
   }
-  return [...best].sort(([a], [b]) => a - b).map(([, frame]) => frame);
+  // Two places on one ground are one statblock: the one that prints more of the words is its name's, a line under it starts the other.
+  const kept: AlikeFrame[] = [];
+  for (const frame of [...best.values()].sort((a, b) => b.words.size - a.words.size || a.parts.length - b.parts.length || a.first.index - b.first.index)) {
+    if (!kept.some((other) => sameGround(other, frame))) kept.push(frame);
+  }
+  return kept.sort((a, b) => a.first.index - b.first.index);
 }
 
 /** A frame with this many times the lines runs on over what follows. */

@@ -43,6 +43,8 @@ import { unseenStatblocks } from './unseenStatblocks';
 
 /** A drawn statblock is the record that shares at least this much of their ground. */
 const SEED_OVERLAP = 0.25;
+/** A frame that prints this much of what the boxed one does is offered whatever the user said of others. */
+const TOLD = 0.8;
 /** Detection's record is what the user boxed when the two share this much of their ground, or when it goes on with it where the box stopped short. */
 const AGREES = 0.7;
 /** A kind that reads as no taught one is offered this much less sure than detection is of its records. */
@@ -164,10 +166,14 @@ function find(book: BoxBook, drawnBoxes: readonly BoxedStatblock[], answers: rea
     const shape = shapes[index];
     return shape !== undefined && (statblockOverlap(own, shape) >= AGREES || (sameGround(own, shape) && goesOn(book, own, shape)));
   });
-  const sure = new Set([...agreed.map(([index]) => records[index]?.variant)].filter((variant) => [...seeds.keys()].every((index) => records[index]?.variant !== variant || agreed.some(([other]) => other === index))));
+  const kindsAgreed = agreed.map(([index]) => records[index]?.variant);
+  const sure = new Set(kindsAgreed.filter((variant) => 2 * kindsAgreed.filter((kind) => kind === variant).length >= boxed.filter((record) => record.variant === variant).length));
   const known = new Set([...seeds].flatMap(([index, own]) => (sure.has(records[index]?.variant) ? [own] : [])));
   const passedOver = new Set(records.flatMap((record) => (passed.has(record.variant) ? record.nameLines : [])));
-  const made = alikeFrames(book, confirmed.filter((own) => !known.has(own)), boxedLines).filter((frame) => !passedOver.has(frame.first.index) && !rejected.some((no) => sameGround(no, frame)));
+  const places = alikeFrames(book, confirmed.filter((own) => !known.has(own)), boxedLines);
+  // A no tells how much of the boxed one's print is not enough: what holds no more is none either.
+  const none = Math.min(TOLD, Math.max(0, ...places.flatMap((frame) => (rejected.some((no) => sameGround(no, frame)) ? [frame.score] : []))));
+  const made = places.filter((frame) => (none === 0 || frame.score > none) && !passedOver.has(frame.first.index) && !rejected.some((no) => sameGround(no, frame)));
   const framedRight = new Set<BoxedStatblock>([...offered].flatMap(([index, candidate]) => (sure.has(records[index]?.variant) || (sure.size > 0 && close.has(records[index]?.variant ?? '')) ? [candidate] : [])));
   const others = [...[...offered].flatMap(([index, candidate]) => (seeds.has(index) ? [] : [candidate])), ...alike];
   const starts = new Set(made.map((frame) => frame.first));
