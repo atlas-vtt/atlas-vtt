@@ -3,13 +3,11 @@ import { readSchema, type SchemaRead } from '../../../src/bookSchema/bookSchema'
 import { bookTemplates } from '../../../src/bookSchema/bookTemplates';
 import type { SchemaBlock, TokenValues } from '../../../src/bookSchema/schemaTypes';
 import type { BoxPart } from '../../../src/textReader/teach/boxes/boxTypes';
-import type { UnknownStatblock } from '../unknownTruth';
 import { BLOCK_CONTROLS, WRITTEN_CONTROLS } from './controls';
 import { inventedIn, judge, type Judged } from './judge';
-import { printedLines, type KeptBook, type KeptFrame } from './keptBooks';
+import { printedLines, targetsOf, type KeptBook, type KeptFrame, type ScoredBook, type Target } from './keptBooks';
 import { lossOf, tight } from './measure';
 import { CHECKED_ROLES, ROLE_KEYS, tokenVerdict, type TokenRead, type TokenVerdict } from './tokenTruth';
-import { atomsOf } from './truthAtoms';
 import { cellsOf, sheetWords, type WrittenStatblock } from './written';
 
 /** What a reader writes for the statblocks of a book, and how much of it is right. */
@@ -116,8 +114,8 @@ function fromToday(book: KeptBook, frames: readonly KeptFrame[]): Written[] {
 }
 
 /** What a reader writes into the frames given: `schema`, `single` (each statblock alone), `today`, or a control. */
-export function writtenBy(reader: string, book: KeptBook, frames: readonly Frame[]): Written[] {
-  if (reader === 'today') return fromToday(book, frames as readonly KeptFrame[]);
+export function writtenBy(reader: string, book: ScoredBook, frames: readonly Frame[]): Written[] {
+  if (reader === 'today') return fromToday(book as KeptBook, frames as readonly KeptFrame[]);
   const control = BLOCK_CONTROLS[reader];
   if (control) return fromBlocks(frames.map((frame) => control(printedLines(book.raw, frame.parts))), null);
   if (reader === 'single') return frames.flatMap((frame) => fromRead(readSchema(book.lines, [frame], book.glyphs)));
@@ -129,8 +127,8 @@ export function writtenBy(reader: string, book: KeptBook, frames: readonly Frame
 function countAtoms(score: BookScore, results: readonly Judged[]): void {
   for (const { atom, verdict, silent, falseDoubt } of results) {
     const right = verdict === 'right';
-    const digits = atom.values.every((value) => /\d/.test(value));
-    const signs = atom.values.every((value) => /[+\u2212\u2013-]\s?\d/.test(value));
+    const digits = atom.values.length > 0 && atom.values.every((value) => /\d/.test(value));
+    const signs = atom.values.length > 0 && atom.values.every((value) => /[+\u2212\u2013-]\s?\d/.test(value));
     score.atoms++;
     if (right) score.right++;
     if (silent) score.silent++;
@@ -142,29 +140,25 @@ function countAtoms(score: BookScore, results: readonly Judged[]): void {
   }
 }
 
-function noteWrong(score: BookScore, truth: UnknownStatblock, results: readonly Judged[]): void {
+function noteWrong(score: BookScore, truth: Target, results: readonly Judged[]): void {
   for (const { atom, verdict, silent, shown, falseDoubt } of results) {
     if (verdict === 'right' && !falseDoubt) continue;
-    const want = `${atom.own ? `${atom.own}: ` : ''}${atom.values[0] ?? ''}`.slice(0, 100);
+    const want = `${atom.own ? `${atom.own}: ` : ''}${atom.values[0] ?? atom.brief?.first ?? ''}`.slice(0, 100);
     score.notes.push([score.hash, truth.id, atom.key, falseDoubt ? 'DOUBTED' : silent ? 'SILENT' : verdict, want, shown.slice(0, 140)].join('\t'));
   }
 }
 
 /** Today's reader names a value by its template's key, so its label is right by definition where the key is. */
-function labelsFor(book: KeptBook, written: readonly (Written | undefined)[]): KeptBook['labels'] {
-  const today = written.some((each) => each?.statblock.template.id === book.template?.id);
-  return today ? Object.fromEntries(Object.keys(book.labels).map((key) => [key, [key]])) : book.labels;
-}
+export const todaysTargets = (book: KeptBook): ReturnType<typeof targetsOf> => targetsOf(book.truths, book.template, Object.fromEntries(Object.keys(book.labels).map((key) => [key, [key]])));
 
-/** `written[at]` answers `truths[at]`; a truth with none has every value wrong. */
-export function scoreBook(book: KeptBook, frames: readonly (Frame | undefined)[], written: readonly (Written | undefined)[]): BookScore {
+/** `written[at]` answers `targets[at]`; one with none has every value wrong. */
+export function scoreBook(book: ScoredBook, frames: readonly (Frame | undefined)[], written: readonly (Written | undefined)[], targets = book.targets): BookScore {
   const score = emptyScore(book.hash);
   const keysOfTruth = new Map<string, Map<string, number>>();
-  const labels = labelsFor(book, written);
-  book.truths.forEach((truth, at) => {
+  targets.forEach((truth, at) => {
     const own = written[at];
     const cells = own ? cellsOf(own.statblock) : [];
-    const results = judge(atomsOf(truth, book.template, labels), cells);
+    const results = judge(truth.atoms, cells);
     countAtoms(score, results);
     noteWrong(score, truth, results);
     const byKey = Map.groupBy(results, (result) => result.atom.key.split('.')[0] ?? '');
@@ -177,10 +171,10 @@ export function scoreBook(book: KeptBook, frames: readonly (Frame | undefined)[]
       keysOfTruth.set(key, seen.set(held, (seen.get(held) ?? 0) + 1));
     }
     for (const role of CHECKED_ROLES) {
-      const verdict = tokenVerdict(role, truth, own?.tokens ?? {});
+      const verdict = tokenVerdict(role, truth.tokens, own?.tokens ?? {});
       const counts = score.tokens[role];
       if (counts) counts[verdict]++;
-      if (verdict !== 'right' && verdict !== 'none') score.notes.push([book.hash, truth.id, `TOKEN ${role}`, verdict, ROLE_KEYS[role].map((key) => truth.fields[key] ?? truth.anyOf[key]).find((each) => each !== undefined) as string, own?.tokens[role]?.value ?? ''].join('\t'));
+      if (verdict !== 'right' && verdict !== 'none') score.notes.push([book.hash, truth.id, `TOKEN ${role}`, verdict, truth.tokens[role]?.[0] ?? '', own?.tokens[role]?.value ?? ''].join('\t'));
     }
     score.cells += cells.length;
     score.doubted += cells.filter((cell) => cell.doubted).length;
@@ -199,3 +193,13 @@ export function scoreBook(book: KeptBook, frames: readonly (Frame | undefined)[]
   score.sameKey = [...keysOfTruth.values()].reduce((sum, seen) => sum + Math.max(...seen.values()), 0);
   return score;
 }
+
+const percent = (part: number, whole: number, width = 6): string => (whole === 0 ? '-' : ((100 * part) / whole).toFixed(1)).padStart(width);
+
+/** One line of the printed table. */
+export function scoreRow(label: string, score: BookScore): string {
+  const token = Object.values(score.tokens).map((each) => `${String(each.right).padStart(4)}/${each.empty}/${each.doubted}/${each.silent}`).join(' ');
+  return `${label.padEnd(12)}${percent(100 * shareRight(score), 100)} ${percent(score.right, score.atoms)} |${percent(score.silent, score.atoms)} ${String(score.silent).padStart(4)} |${percent(score.falseDoubts, score.right)}${percent(score.doubted, score.cells)} | ${token.padEnd(44)} |${percent(score.lost, score.printed)}${percent(score.kept, score.neighbours)} ${String(score.invented).padStart(5)} |${percent(score.sameKey, score.keys)} |${percent(score.digitsRight, score.digits)}${percent(score.signsRight, score.signs)} ${score.ms.toFixed(0).padStart(5)}`;
+}
+
+export const SCORE_HEAD = `${''.padEnd(12)} right  atoms | silent     n | false  items | hit points   armour   initiative (ok/empty/doubt/silent) | lost%  order  inv. | same key | digits signs    ms`;

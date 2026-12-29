@@ -62,11 +62,20 @@ function inLine(value: string, cell: WrittenCell): boolean {
   return ` ${text.replace(/[,;()]/g, ' ').replace(/\s+/g, ' ')} `.includes(` ${wanted.replace(/[,;()]/g, ' ').replace(/\s+/g, ' ')} `);
 }
 
+/** A long text known by its first and last words and their count. */
+function sameBrief(brief: NonNullable<Atom['brief']>, read: string): boolean {
+  const said = tight(read);
+  const words = read.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+  return said.startsWith(tight(brief.first)) && said.endsWith(tight(brief.last)) && Math.abs(words - brief.words) <= Math.max(1, 0.04 * brief.words);
+}
+
+const matches = (atom: Atom, text: string): boolean => (atom.brief ? sameBrief(atom.brief, text) : atom.values.some((value) => sameWritten(value, text)));
+
 /** The piece of the cell that shows the value; one that answered already does not answer again. */
 function shows(atom: Atom, cell: WrittenCell, taken: ReadonlySet<string>): string | null {
   const named = atom.kind === 'pair' ? `${atom.own ?? ''}=` : '';
   const said = (texts: readonly string[]): string | null => {
-    const found = texts.find((text) => !taken.has(named + tight(text)) && atom.values.some((value) => sameWritten(value, text)));
+    const found = texts.find((text) => !taken.has(named + tight(text)) && matches(atom, text));
     return found === undefined ? null : named + tight(found);
   };
   if (atom.kind === 'name') return said([cell.value, ...piecesOf(cell.value)]);
@@ -110,7 +119,7 @@ function judgeOne(atom: Atom, cells: readonly WrittenCell[], taken: Map<WrittenC
   }
   const named = cells.find((cell) => namedFor(atom, cell));
   const other = atom.kind === 'entry' || atom.kind === 'pair' || atom.kind === 'score' ? undefined : cells.find((cell) => cell.label !== '' && answer(cell) !== null);
-  const spelled = atom.values.map((value) => tight(atom.own === null ? value : `${atom.own}${value}`)).filter((value) => value.length >= 4);
+  const spelled = (atom.brief ? [atom.brief.first] : atom.values).map((value) => tight(atom.own === null ? value : `${atom.own}${value}`)).filter((value) => value.length >= 4);
   const holder = cells.find((cell) => spelled.some((value) => tight(`${cell.own ?? ''}${cell.value}`).includes(value)));
   const shown = named ?? other ?? holder;
   return { atom, verdict: other ? 'mislabelled' : holder ? 'inside' : 'missing', key: null, silent: shown !== undefined && !shown.doubted && (shown !== holder || shown.label !== ''), falseDoubt: false, shown: shown ? showing(shown) : '' };
@@ -133,7 +142,7 @@ export function judge(truth: readonly (readonly (readonly Atom[])[])[], written:
     for (const [cell, pieces] of best?.own ?? []) taken.set(cell, pieces);
     out[at] = best?.results ?? [];
   }
-  return out.flat();
+  return out.flat().filter((result) => result.verdict === 'right' || result.atom.doubtful !== true);
 }
 
 const wordsOf = (text: string): string[] => plain(text).split(/[\s\u2022|]+/).map((word) => word.replace(/^[^\p{L}\p{N}+-]+|[^\p{L}\p{N}]+$/gu, '')).filter((word) => /[\p{L}\p{N}]/u.test(word));

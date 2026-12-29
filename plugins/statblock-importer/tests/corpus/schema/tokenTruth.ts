@@ -25,14 +25,24 @@ export function numberIn(text: string): string | null {
   return /[+-]?\d*d?\d+/i.exec(plain(text))?.[0]?.replace(/^\+/, '') ?? null;
 }
 
+/** The accepted printed values of each role; none where the book prints nothing for it. */
+export type TokenWanted = Readonly<Partial<Record<TokenRole, readonly string[]>>>;
+
+export function tokensWanted(truth: UnknownStatblock): TokenWanted {
+  return Object.fromEntries(CHECKED_ROLES.flatMap((role) => {
+    const key = ROLE_KEYS[role].find((each) => each in truth.fields || each in truth.anyOf);
+    return key === undefined ? [] : [[role, accepted(truth, key).map(String)]];
+  }));
+}
+
 /** `none`: nothing to give and nothing given, because the book prints no number there; a value there is as wrong as another number. */
-export function tokenVerdict(role: TokenRole, truth: UnknownStatblock, read: TokenRead): TokenVerdict {
-  const key = ROLE_KEYS[role].find((each) => each in truth.fields || each in truth.anyOf);
+export function tokenVerdict(role: TokenRole, wanted: TokenWanted, read: TokenRead): TokenVerdict {
+  const values = wanted[role];
+  if (!values) return 'none';
   const given = read[role];
   const value = given?.value ?? null;
-  if (key === undefined) return 'none';
-  const wanted = accepted(truth, key).map((each) => numberIn(String(each)));
-  if (value === null) return wanted.every((each) => each === null) ? 'none' : 'empty';
-  if (wanted.some((each) => each !== null && each === numberIn(value))) return 'right';
+  const numbers = values.map(numberIn);
+  if (value === null) return numbers.every((each) => each === null) ? 'none' : 'empty';
+  if (numbers.some((each) => each !== null && each === numberIn(value))) return 'right';
   return given?.doubted ? 'doubted' : 'silent';
 }

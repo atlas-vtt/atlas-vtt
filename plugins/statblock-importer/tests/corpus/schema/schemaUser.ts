@@ -3,10 +3,10 @@ import type { FrameCorrection, PrintedPlace, SchemaBlock, SchemaCorrection } fro
 import type { UnknownStatblock } from '../unknownTruth';
 import { fromRead, type Frame, type Written } from './bookScore';
 import { judge, sameWritten, type Judged } from './judge';
-import { printedWords, type KeptBook, type PrintedWord } from './keptBooks';
+import { printedWords, targetsOf, type KeptBook, type PrintedWord } from './keptBooks';
 import { sameLabel, tight } from './measure';
-import { CHECKED_ROLES, numberIn, ROLE_KEYS, tokenVerdict } from './tokenTruth';
-import { atomsOf, type Atom } from './truthAtoms';
+import { CHECKED_ROLES, numberIn, ROLE_KEYS, tokensWanted, tokenVerdict } from './tokenTruth';
+import type { Atom } from './truthAtoms';
 import { cellsOf } from './written';
 
 /**
@@ -91,7 +91,7 @@ function complaint(atom: Atom, block: SchemaBlock, words: readonly PrintedWord[]
 
 function tokenComplaint(truth: UnknownStatblock, seen: Seen, words: readonly PrintedWord[]): { correction: SchemaCorrection; from: number; id: string } | null {
   for (const role of CHECKED_ROLES) {
-    const verdict = tokenVerdict(role, truth, seen.tokens);
+    const verdict = tokenVerdict(role, tokensWanted(truth), seen.tokens);
     const key = ROLE_KEYS[role].find((each) => each in truth.fields || each in truth.anyOf);
     if (!key || verdict === 'right' || verdict === 'none') continue;
     const [value] = truth.anyOf[key] ?? [truth.fields[key]];
@@ -109,7 +109,8 @@ function look(book: KeptBook, frames: readonly Frame[], corrections: readonly Fr
   const written = fromRead(read);
   // Where the book prints no label, the word the user typed is as right as none.
   const labels = Object.fromEntries(Object.entries(book.labels).map(([key, own]) => [key, (own ?? [null]).includes(null) ? [...(own ?? [null]), key.replace(/_/g, ' ')] : own]));
-  return { read, seen: book.truths.map((truth, at) => ({ results: judge(atomsOf(truth, book.template, labels), written[at] ? cellsOf(written[at].statblock) : []), tokens: written[at]?.tokens ?? {} })) };
+  const targets = targetsOf(book.truths, book.template, labels);
+  return { read, seen: book.truths.map((_, at) => ({ results: judge(targets[at]?.atoms ?? [], written[at] ? cellsOf(written[at].statblock) : []), tokens: written[at]?.tokens ?? {} })) };
 }
 
 const idOf = (frame: number, atom: Atom): string => `${frame} ${atom.key} ${atom.own ?? ''} ${atom.values[0] ?? ''}`.slice(0, 120);
@@ -149,7 +150,7 @@ export function correctedSession(book: KeptBook, frames: readonly Frame[], most:
     ({ seen, read } = look(book, frames, corrections));
     const after = rightIn(seen);
     const broken = [...before].filter((id) => !after.has(id));
-    const token = said.id.includes('token ') ? tokenVerdict(said.id.split('token ')[1] as 'armour', book.truths[said.frame] as UnknownStatblock, seen[said.frame]?.tokens ?? {}) === 'right' : null;
+    const token = said.id.includes('token ') ? tokenVerdict(said.id.split('token ')[1] as 'armour', tokensWanted(book.truths[said.frame] as UnknownStatblock), seen[said.frame]?.tokens ?? {}) === 'right' : null;
     steps.push({ correction: `${said.correction.kind} @${said.id}`, carried: Math.max(0, (read.changed.at(-1)?.length ?? 0) - 1), right: after.size, mended: [...after].filter((id) => !before.has(id)).length, broken, obeyed: token ?? after.has(said.id) });
   }
   return { atoms, start, steps, corrections, blocks: read.blocks };

@@ -6,13 +6,14 @@ import type { BookLine } from '../../../src/detect/detectTypes';
 import type { BoxPart } from '../../../src/textReader/teach/boxes/boxTypes';
 import { templateOf } from '../unknownScore';
 import { unknownBooks, wanted, type UnknownBook, type UnknownStatblock } from '../unknownTruth';
-import type { PrintedLabels } from './truthAtoms';
+import { tokensWanted, type TokenWanted } from './tokenTruth';
+import { atomsOf, type Atom, type PrintedLabels } from './truthAtoms';
 
 /** The books as `schemaDump` kept them, with their truth, its patches and the labels each book prints (`ATLAS_SCHEMA_DIR`). */
 
 export interface KeptFrame { readonly parts: readonly BoxPart[]; readonly fields: Record<string, unknown>; readonly doubts: readonly string[] }
-interface RawSpan { text: string; bbox: number[]; size: number; invisible: boolean; xs: [number, number][] }
-interface Cache {
+export interface RawSpan { text: string; bbox: number[]; size: number; invisible: boolean; xs: [number, number][] }
+export interface Cache {
   readonly lines: BookLine[];
   readonly frames: Record<string, KeptFrame[]>;
   readonly oracle: KeptFrame[];
@@ -21,18 +22,37 @@ interface Cache {
   readonly truth?: { template: string; statblocks: UnknownStatblock[] };
 }
 
-export interface KeptBook {
+/** One statblock as the scoring needs it, whatever its truth's format. */
+export interface Target {
+  readonly id: string;
+  readonly parts: readonly BoxPart[];
+  readonly extras: readonly BoxPart[];
+  readonly atoms: readonly (readonly (readonly Atom[])[])[];
+  readonly tokens: TokenWanted;
+}
+
+/** A book as readers read it and as it is scored. */
+export interface ScoredBook {
   readonly hash: string;
-  readonly book: UnknownBook;
   readonly lines: readonly BookLine[];
   readonly glyphs: GlyphsOf;
+  readonly targets: readonly Target[];
+  readonly raw: Cache['raw'];
+}
+
+export interface KeptBook extends ScoredBook {
+  readonly book: UnknownBook;
   readonly truths: readonly UnknownStatblock[];
   readonly template: StatblockTemplate | null;
   readonly labels: PrintedLabels;
   /** Today's readings: with each statblock's true frame, and at the frames found after so many boxes. */
   readonly today: readonly KeptFrame[];
   readonly found: Readonly<Record<string, readonly KeptFrame[]>>;
-  readonly raw: Cache['raw'];
+}
+
+/** The targets of a book's truths, a value's printed labels being those given for its key. */
+export function targetsOf(truths: readonly UnknownStatblock[], template: StatblockTemplate | null, labels: PrintedLabels): Target[] {
+  return truths.map((truth) => ({ id: truth.id, parts: truth.parts, extras: truth.extras, atoms: atomsOf(truth, template, labels), tokens: tokensWanted(truth) }));
 }
 
 const BASE = process.env.ATLAS_SCHEMA_DIR ?? '';
@@ -56,10 +76,12 @@ export function keptBook(hash: string): KeptBook {
   const patches = json<Record<string, Record<string, Patch>>>('truth-patches.json');
   const labels = json<Record<string, PrintedLabels | string>>(process.env.ATLAS_SCHEMA_LABELS ?? 'labels.json');
   const own = labels[hash];
+  const truths = wanted(book).map((truth) => patched(truth, patches[hash]?.[truth.id]));
+  const template = templateOf(book.template);
+  const printed = typeof own === 'string' ? labels[own] as PrintedLabels : own ?? {};
   return {
     hash, book, lines: cache.lines, glyphs: (page, span) => cache.glyphs[page]?.[span] ?? null,
-    truths: wanted(book).map((truth) => patched(truth, patches[hash]?.[truth.id])),
-    template: templateOf(book.template), labels: typeof own === 'string' ? labels[own] as PrintedLabels : own ?? {},
+    truths, template, labels: printed, targets: targetsOf(truths, template, printed),
     today: cache.oracle, found: cache.frames, raw: cache.raw,
   };
 }
