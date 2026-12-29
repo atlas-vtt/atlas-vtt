@@ -38,7 +38,7 @@ export const labelLike = (words: readonly Word[]): boolean => words.length <= 3 
 const valueLike = (words: readonly Word[]): boolean => words.length <= 5 && /^[+\-\u2212\u2013(]?\s?(\d|[\u2014\u2013-]$)/u.test(textOf(words));
 
 /** What comes back word for word in other statblocks: rows of names (the heads of their tables), what lines begin with before a gap (their labels), and any row of three cells or more. */
-export interface Recurring { readonly heads: ReadonlySet<string>; readonly cells: ReadonlySet<string>; readonly rows: ReadonlySet<string> }
+export interface Recurring { readonly cells: ReadonlySet<string>; readonly rows: ReadonlySet<string> }
 
 const headKey = (row: Row): string => textOf(row.words).toLowerCase();
 
@@ -52,7 +52,6 @@ export function recurringIn(frames: readonly (readonly Row[])[]): Recurring {
     return new Set([...seen].filter(([, count]) => count >= least).map(([key]) => key));
   };
   return {
-    heads: often((rows) => rows.filter((row) => cellsOf(row, 0.5).length >= 3 && cellsOf(row, 0.5).every(labelLike)).map(headKey)),
     rows: often((rows) => rows.filter((row) => cellsOf(row, 0.5).length >= 3).map(headKey)),
     cells: often((rows) => rows.flatMap((row) => cellsOf(row).slice(0, 1)).filter((cell) => cell.length <= 5 && /\p{L}{2}/u.test(textOf(cell)) && !/\d/.test(textOf(cell))).map(cellKey)),
   };
@@ -82,10 +81,6 @@ function tableAt(rows: readonly Row[], at: number, known: Recurring): TableCells
   if (labels.length < 3 || !labels.every(labelLike)) return null;
   const cells = cellsOf(below, 0.5);
   if (cells.length === labels.length && cells.every(valueLike)) return labels.map((label, index) => ({ label, value: cells[index] ?? [], sure: true }));
-  if (known.heads.has(headKey(above)) && labels.length >= 4 && cells.length >= 0.75 * labels.length && !(next && cellsOf(next, 0.5).length >= 0.75 * labels.length)) {
-    const values = placedUnder(labels, cells);
-    return labels.map((label, index) => ({ label, value: values[index] ?? [], sure: true }));
-  }
   // As many cells as names, each under its own, half of them with a number: a table, though no other statblock confirms its head.
   if (labels.length >= 4 && cells.length === labels.length && cells.filter((cell) => /\d|^[\u2013\u2014-]$/.test(textOf(cell))).length >= 0.5 * cells.length && cells.every((cell, index) => apart(labels[index] ?? [], cell) < 2 * (cell[0]?.size ?? 9)) && !(next && cellsOf(next, 0.5).length >= 0.75 * labels.length)) {
     return labels.map((label, index) => ({ label, value: cells[index] ?? [], sure: true }));

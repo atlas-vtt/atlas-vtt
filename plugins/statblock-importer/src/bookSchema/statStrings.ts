@@ -17,29 +17,24 @@ export interface StringPart {
 const VALUE = /^[+\-\u2212\u2013]?(\d|d\d)/i;
 const BLANK = /^([\u2013\u2014-]|n\/a|none|nil|as)\b/i;
 
-const WIDE_EM = 1.5;
-
 /** The words cut at the commas and semicolons outside brackets. */
 function pieces(words: readonly Word[]): [number, number][] {
   // "AC 13. Saves Int +6, Wis +3. HP 44": where stops part labelled values, a comma stays inside one.
   const stopped = cutAt(words, STOP);
   if (stopped.filter(([from, to]) => /^\p{Lu}[\p{L} ]* [+\u2212\u2013-]?\d/u.test(textOf(words.slice(from, to)))).length >= 2) return stopped;
-  const marked = cutAt(words, MARK);
-  // A wide space parts what a comma else would, in a line that has commas too.
-  return marked.length >= 3 ? cutAt(words, MARK, true) : marked;
+  return cutAt(words, MARK);
 }
 
 const STOP = /[;.]$/;
 const MARK = /[,;.]$/;
 
-function cutAt(words: readonly Word[], marks: RegExp, spaces = false): [number, number][] {
+function cutAt(words: readonly Word[], marks: RegExp): [number, number][] {
   const out: [number, number][] = [];
   let depth = 0;
   let from = 0;
   words.forEach((word, at) => {
     for (const char of word.text) depth = Math.max(0, depth + (char === '(' || char === '[' ? 1 : char === ')' || char === ']' ? -1 : 0));
-    const apart = spaces && (words[at + 1]?.x0 ?? 0) - word.x1 > WIDE_EM * word.size && words[at + 1]?.line === word.line;
-    if (depth === 0 && (apart || (marks.test(word.text) && !/^\p{L}{1,3}\.$/u.test(word.text)))) {
+    if (depth === 0 && marks.test(word.text) && !/^\p{L}{1,3}\.$/u.test(word.text)) {
       out.push([from, at + 1]);
       from = at + 1;
     }
@@ -118,20 +113,12 @@ export function pieceOpeners(frames: readonly (readonly (readonly Word[])[])[]):
   return new Set([...seen].filter(([, { frames: own, next }]) => own.size >= least && next.size >= Math.min(3, own.size)).map(([key]) => key));
 }
 
-/** "Saves Dex +2, Con +4": the first piece is a label and one of its list, and the others are more of the list. */
-function listUnder(words: readonly Word[], [first, ...others]: readonly StringPart[]): boolean {
-  if (!first?.label || others.length === 0) return false;
-  const rest = textOf(words.slice(first.label[1], first.to));
-  return /^\p{L}+ [+\u2212\u2013-]?\d+%?,?$/u.test(rest) && others.every((part) => /^\p{L}[\p{L} ]* [+\u2212\u2013-]?\d+%?[,.;]?$/u.test(textOf(words.slice(part.from, part.to))));
-}
-
 /** The parts of a stat string, or null where the words are none: three labelled numbers or more (two going on from the line above), one of them hit points, hit dice or armour, or most of them labels the other statblocks' strings have. */
 export function statString(words: readonly Word[], goesOn: boolean, openers: ReadonlySet<string> = new Set(), fresh = false): StringPart[] | null {
   const found = pieces(words).map((piece) => partOf(words, piece, openers));
   // "AC 16 with a shield, else 14": beside labels with a capital, a word without one is a part of the value.
   const small = (part: StringPart): boolean => part.label !== null && /^\p{Ll}/u.test(words[part.label[0]]?.text ?? '');
   const parts = (found[0]?.label && !small(found[0]) ? joinedTo(found, small) : found).flatMap((part) => behindColon(words, part));
-  if (listUnder(words, parts)) return null;
   const nameOf = (label: readonly [number, number]): string => bare(textOf(words.slice(...label)).replace(/\([^)]*\)/g, ' '));
   const labels = parts.flatMap((part) => (part.label ? [nameOf(part.label)] : []));
   if (goesOn) return labels.length >= 1 ? parts : null;

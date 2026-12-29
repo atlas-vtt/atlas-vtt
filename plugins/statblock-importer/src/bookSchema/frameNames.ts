@@ -45,11 +45,6 @@ const smallCapital = (word: Word, first: Word | undefined): boolean => first !==
 /** Where the statblock goes on in the line of its name; the line's length where it does not. */
 function endOfName(words: readonly Word[], size: number, common: ReadonlySet<string>): number {
   const first = words[0];
-  // "Old Tom, level 8, health 50".
-  const string = words.findIndex((word, at) => at > 0 && words[at - 1]?.text.endsWith(',') === true && /^\p{L}/u.test(word.text) && /^\d/.test(words[at + 1]?.text ?? ''));
-  const prose = words.findIndex((word, at) => at > 0 && first !== undefined && words.length - at >= 4 && (word.bold !== first.bold || word.face !== first.face) && /[\p{L}\u2013-]/u.test(word.text) && !word.text.startsWith('('));
-  const cuts = [string, prose].filter((at) => at > 0);
-  if (cuts.length > 0) return Math.min(...cuts);
   const other = words.findIndex((word, at) => at > 0 && ((common.has(keyOf(word.text)) && (word.size !== first?.size || word.bold !== first.bold)) || (word.size < 0.8 * size && /[\p{L}\d]/u.test(word.text) && !smallCapital(word, first)) || word.x0 - (words[at - 1]?.x1 ?? 0) > 2.5 * size));
   return other > 0 ? other : words.length;
 }
@@ -71,9 +66,6 @@ function runInName(lines: readonly HeadLine[], chosen: HeadLine, heads: Readonly
     words = [...words, ...next.words];
     rows++;
   }
-  // "Old Tom (This cat sleeps …": a bracket that does not close holds the statblock.
-  const opened = words.findIndex((word, index) => index > 0 && word.text.startsWith('('));
-  if (depthAfter(words) > 0 && opened > 0) return { flow: chosen.flow, row: chosen.row, rows: 1, label: [], name: chosen.words.slice(0, opened), rest: chosen.words.slice(opened) };
   const at = words.findIndex((word, index) => index > 0 && index <= 9 && (word.text.endsWith(':') || /^[\u2013\u2014-]$/.test(word.text)) && depthAfter(words.slice(0, index + 1)) <= 0);
   const [name, rest] = [words.slice(0, at + 1), words.slice(at + 1)];
   if (at < 1 || rest.length === 0) return null;

@@ -131,13 +131,6 @@ function leadsOf(line: Line, evidence: Evidence, open: boolean, inEntry: boolean
   // The last run of a line in the labels' look, after a value: a value with no label of its own ("No armor").
   const last = line.runs.at(-1);
   if (last && !inEntry && last.from > line.start && evidence.leadLooks.has(last.look) && nameable(last.text) && VALUE_END.test(words[last.from - 1]?.text ?? '') && !leads.some((lead) => lead.from >= last.from)) leads.push({ from: last.from, to: last.to, closed: false, common: false });
-  // "No armor" before "Knife d4" in one run: a value that needs no number, then a name that has one.
-  for (const [index, lead] of leads.entries()) for (let count = 2; count <= 3; count++) {
-    if (lead.from + count < lead.to && evidence.phrases.has(keyOf(textOf(words.slice(lead.from, lead.from + count)))) && (/^\p{Lu}/u.test(words[lead.from + count]?.text ?? '') || words[lead.from + count - 1]?.text.endsWith(','))) {
-      leads.splice(index, 1, { from: lead.from, to: lead.from, closed: false, common: false }, { ...lead, from: lead.from + count });
-      break;
-    }
-  }
   // A wide gap after a value ends it: the next box of a sheet.
   if (!inEntry) for (let at = line.start + 2; at < words.length; at++) {
     const lead = leads.findLast((each) => each.from < at);
@@ -202,7 +195,7 @@ function stacked(lines: readonly Line[], at: number): boolean {
 
 function goesOn(line: Line, before: Line, current: Draft, evidence: Evidence): boolean {
   const whole = wholeLook(line);
-  if (whole !== null && !evidence.prose.has(whole) && before.runs.at(-1)?.look !== whole && !/^\p{Ll}/u.test(lineText(line)) && !evidence.phrases.has(keyOf(lineText(before)))) return false;
+  if (whole !== null && !evidence.prose.has(whole) && before.runs.at(-1)?.look !== whole && !/^\p{Ll}/u.test(lineText(line))) return false;
   if (whole !== null && !evidence.prose.has(whole) && before.runs.at(-1)?.look !== whole && evidence.headings.has(keyOf(lineText(line)))) return false;
   const text = lineText(line);
   const above = lineText(before);
@@ -211,9 +204,6 @@ function goesOn(line: Line, before: Line, current: Draft, evidence: Evidence): b
   if (isPairList(text) && isPairList(above)) return !line.apart;
   // "Rusty knife d4" says all it has to; a sentence under it is another matter.
   if (current.kind === 'entry' && current.value.length <= 2 && VALUE_START.test(textOf(current.value)) && !/[.:]$/.test(textOf(current.label)) && /^\p{Lu}/u.test(text)) return false;
-  // A line set in under the value above it, clear of the labels, goes on with that value.
-  const [head, value, lead] = [current.label[0], current.value[0], line.row.words[line.start]];
-  if (head && value && lead && value.line !== lead.line && lead.x0 > head.x0 + lead.size && Math.abs(lead.x0 - value.x0) < 0.4 * lead.size) return true;
   if (/^\p{Ll}/u.test(text) || /[,;(\u2013+-]$/.test(above) || (above.match(/\(/g) ?? []).length > (above.match(/\)/g) ?? []).length) return true;
   if (line.gap > 0.6 && line.gap > before.gap + 0.25) return false;
   return line.wrapped || (line.gap <= 0.35 && current.kind !== 'text' && !endsSentence(above));
@@ -352,8 +342,7 @@ export function draftsOf(flows: readonly Flow[], evidence: Evidence): Draft[] {
       leads.forEach((lead, index) => {
         const value = words.slice(lead.to, leads[index + 1]?.from ?? words.length);
         const label = words.slice(lead.from, lead.to);
-        const label_ = lead.look !== undefined && evidence.labelLooks.has(lead.look) && !lead.closed && !lead.cut && lead.to > lead.from;
-        const entry = (!lead.common && !label_) || (entries && lead.closed) || /\.$/.test(textOf(words.slice(lead.from, lead.to)));
+        const entry = !lead.common || (entries && lead.closed) || /\.$/.test(textOf(words.slice(lead.from, lead.to)));
         const bare = lead.to > lead.from && value.length === 0 && index === leads.length - 1 && lead.to === words.length && !lead.common;
         current = bare ? { kind: 'text', label: [], value: [...label], heading, size: sizeOf(line) } : { kind: entry ? 'entry' : 'value', label: [...label], value: [...value], heading, size: sizeOf(line), look: lead.look };
         if (lead.to === lead.from) current = { kind: 'text', label: [], value: [...value], heading, size: sizeOf(line) };

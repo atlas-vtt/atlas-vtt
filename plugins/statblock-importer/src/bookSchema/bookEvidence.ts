@@ -44,12 +44,8 @@ export interface Evidence {
   readonly prose: ReadonlySet<string>;
   /** Looks that stand alone over text in another look: the names of entries set as small headings. */
   readonly overLooks: ReadonlySet<string>;
-  /** Words that stand for a value with no number after them, before a name that has one ("No armor" before "Knife d4"). */
-  readonly phrases: ReadonlySet<string>;
   /** The look of the running text. */
   readonly body: string;
-  /** Looks only labels are set in: what they set apart is a label even where one statblock alone has it. */
-  readonly labelLooks: ReadonlySet<string>;
   /** Looks that open lines and hardly ever stand inside one. */
   readonly openLooks: ReadonlySet<string>;
   /** Looks entries' names are set in, closed with a full stop or colon. */
@@ -207,33 +203,6 @@ function proseLooks(lines: readonly Line[]): Set<string> {
   return new Set([...words].filter(([, { all, long }]) => all >= 0.05 * total && long >= 0.6 * all).map(([look]) => look));
 }
 
-function phrasesOf(lines: readonly (readonly Line[])[], prose: ReadonlySet<string>): Set<string> {
-  const seen = new Map<string, { frames: Set<number>; next: Set<string> }>();
-  lines.forEach((own, frame) => {
-    for (const line of own) for (const run of line.runs) {
-      if (prose.has(run.look)) continue;
-      const words = line.row.words.slice(run.from, run.to);
-      for (let count = 2; count <= Math.min(3, words.length); count++) {
-        const after = words[count]?.text ?? '';
-        if (words.slice(0, count).some((word) => /\d/.test(word.text)) || (after !== '' && !/^\p{Lu}/u.test(after) && !words[count - 1]?.text.endsWith(','))) continue;
-        const key = keyOf(textOf(words.slice(0, count)));
-        const each = seen.get(key) ?? { frames: new Set(), next: new Set() };
-        each.frames.add(frame);
-        each.next.add(after);
-        seen.set(key, each);
-      }
-    }
-  });
-  return new Set([...seen].filter(([, { frames, next }]) => frames.size >= 3 && next.size >= 3).map(([key]) => key));
-}
-
-/** How many lines set apart from the text come back in the other statblocks over plain text: headings that do the work of labels. */
-function recurringHeads(lines: readonly (readonly Line[])[], prose: ReadonlySet<string>, least: number): number {
-  const seen = new Map<string, number>();
-  for (const own of lines) for (const key of new Set(own.filter((line) => line.runs.every((run) => !prose.has(run.look)) && line.row.words.length <= 6).map((line) => keyOf(lineText(line))))) seen.set(key, (seen.get(key) ?? 0) + 1);
-  return [...seen.values()].filter((count) => count >= least).length;
-}
-
 /** Lines that go on with each other in one look, as a string of values wraps: up to a full stop, a gap or other print. */
 export function stringsOf(lines: readonly Line[]): Line[][] {
   const lookAt = (line: Line, end: 'first' | 'last'): string | undefined => (end === 'first' ? line.runs.find((run) => run.to > line.start) : line.runs.at(-1))?.look;
@@ -299,7 +268,7 @@ export function evidenceOf(frames: readonly (readonly Flow[])[]): Evidence {
     }
   });
   // Where labels have a look of their own, the words its sentences open with are no labels.
-  const styledLabels = [...looks].flatMap(([look, { open }]) => (prose.has(look) ? [] : [...new Set(open)].filter((key) => (seen.get(key)?.size ?? 0) >= Math.max(2, 0.3 * frames.length)))).length + recurringHeads(lines, prose, Math.max(2, 0.6 * frames.length));
+  const styledLabels = [...looks].flatMap(([look, { open }]) => (prose.has(look) ? [] : [...new Set(open)].filter((key) => (seen.get(key)?.size ?? 0) >= Math.max(2, 0.3 * frames.length)))).length;
   for (const [key, count] of openings(lines)) if (!seen.has(key) && styledLabels < 3) seen.set(key, new Set(Array.from({ length: count }, (_, at) => at)));
   // The line under the name says another thing from one statblock to the next ("Medium Humanoid", "Large Dragon"): a value, however often one of them comes back.
   const under = lines.flatMap((own) => (own[0] ? [keyOf(lineText(own[0]))] : []));
@@ -313,12 +282,10 @@ export function evidenceOf(frames: readonly (readonly Flow[])[]): Evidence {
     prose,
     overLooks: new Set([...over].filter(([, count]) => count >= Math.max(2, 0.3 * frames.length)).map(([look]) => look)),
     openers: pieceOpeners(lines.map((own) => stringsOf(own).map((string) => string.flatMap((line) => line.row.words.slice(line.start))))),
-    phrases: phrasesOf(lines, prose),
     support,
     common: new Set([...support].filter(([, count]) => count >= least).map(([key]) => key)),
     // The text's own look sets labels only where most of what stands in it before another look comes back (plain labels over large numbers).
     leadLooks: new Set([...looks].filter(([look, { opens, all, keys }]) => opens >= 0.25 * all && (look !== body || keys.filter((key) => (support.get(key) ?? 0) >= least).length >= 0.6 * keys.length)).map(([look]) => look)),
-    labelLooks: new Set([...looks].filter(([look, { open }]) => look !== body && open.length >= 3 && open.filter((key) => (support.get(key) ?? 0) >= least).length >= 0.7 * open.length).map(([look]) => look)),
     openLooks: new Set([...looks].filter(([look, { opens, all }]) => look !== body && opens >= 0.7 * all).map(([look]) => look)),
     entryLooks: new Set([...looks].filter(([look, { closed }]) => look !== body && closed >= Math.max(2, 0.3 * frames.length)).map(([look]) => look)),
     headingLooks: new Set([...aloneIn].filter(([, keys]) => keys.filter((key) => (alone.get(key)?.size ?? 0) >= 2).length >= 0.5 * keys.length).map(([look]) => look)),
