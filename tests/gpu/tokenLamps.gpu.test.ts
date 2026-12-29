@@ -59,7 +59,7 @@ afterEach(() => {
 
 describe('a token in the light of lamps', () => {
   it('is lit from where a lamp stands, in its colour, and as by day again without', async () => {
-    await view.token('lit', depthLook({ over: null, background: WHITE, art: art('disc.png') }), discIn);
+    await view.deepToken('lit', depthLook({ over: null, background: WHITE, art: art('disc.png') }), discIn);
     const day = view.at(400, 400);
     const [fromLeft, fromRight] = [shine(lamp(-300)), shine(lamp(300))];
     expect(fromLeft(-38, 0)[0]).toBeGreaterThan(fromLeft(38, 0)[0] + 30);
@@ -72,7 +72,7 @@ describe('a token in the light of lamps', () => {
   });
 
   it('throws its shadow away from the lamp, all the way round, and longer from a lower lamp', async () => {
-    await view.token('dot', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
+    await view.deepToken('dot', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
     const around = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)] as const);
     for (const [x, y] of around) {
       const pixel = shine(lamp(x * 260, y * 260));
@@ -85,7 +85,7 @@ describe('a token in the light of lamps', () => {
   });
 
   it('has a shadow of each lamp, which takes only that lamp\'s light away', async () => {
-    await view.token('two', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
+    await view.deepToken('two', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
     const pixel = shine(lamp(-260, 0, { key: 'red', color: [1, 0.05, 0.05] }), lamp(260, 0, { key: 'blue', color: [0.05, 0.05, 1] }));
     const [left, right] = [pixel(-32, 0), pixel(32, 0)];
     // The right lies in the red lamp's shade and keeps the blue lamp's light.
@@ -94,13 +94,13 @@ describe('a token in the light of lamps', () => {
   });
 
   it('throws shadows on the map past its ring, on the far side only', async () => {
-    await view.token('ringed', depthLook({ background: WHITE }), (pixel) => isRed(pixel(0, -85)));
+    await view.deepToken('ringed', depthLook({ background: WHITE }), (pixel) => isRed(pixel(0, -85)));
     const pixel = shine(lamp(0, -500));
     expect(light(pixel(0, 106))).toBeLessThan(200);
     expect(light(pixel(0, -112))).toBeGreaterThan(light(pixel(0, 106)) + 30);
     // The ringless figure's reaches further than the square it is drawn in by day.
     view.empty();
-    await view.token('figure', depthLook({ ring: null, background: null, over: null, art: { ...art('disc.png'), scale: 2.1 } }), (p) => light(p(0, 0)) < 160 && light(p(0, 60)) < 160);
+    await view.deepToken('figure', depthLook({ ring: null, background: null, over: null, art: { ...art('disc.png'), scale: 2.1 } }), (p) => light(p(0, 0)) < 160 && light(p(0, 60)) < 160);
     const far = shine(lamp(-700));
     const out = [102, 108, 114, 120, 126].map((dx) => light(far(dx, 0)));
     expect(out[1]).toBeLessThan(150);
@@ -113,7 +113,7 @@ describe('a token in the light of lamps', () => {
     paint('blade.png', (context) => { context.fillStyle = '#00ff00'; context.fillRect(20, 126, 236, 5); });
     paint('pale.png', (context) => { context.strokeStyle = '#ffffff'; context.lineWidth = 38; context.beginPath(); context.arc(128, 128, 109, 0, Math.PI * 2); context.stroke(); });
     const ring = ownRing('pale.png', { opening: { x: 0, y: 0, radius: 0.7 } });
-    await view.token('blade', depthLook({ ring, background: WHITE, art: { ...art('blade.png'), scale: 1.4 } }), (pixel) => pixel(120, 0)[1] > pixel(120, 0)[0] + 60);
+    await view.deepToken('blade', depthLook({ ring, background: WHITE, art: { ...art('blade.png'), scale: 1.4 } }), (pixel) => pixel(120, 0)[1] > pixel(120, 0)[0] + 60);
     const lit = (level: TokenShadows): Pixels => { shadeTokens(view.tokens, level); return shine(lamp(0, -400)); };
     const darkest = (pixel: Pixels, dx: number): number => Math.min(...Array.from({ length: 30 }, (_, i) => pixel(dx, 7 + i)).filter(([r, g]) => g < r + 20).map(light));
     const [fine, coarse] = [lit('fine'), lit('coarse')];
@@ -127,7 +127,7 @@ describe('a token in the light of lamps', () => {
   });
 
   it('has one shadow of all lamps together unless each may have its own', async () => {
-    await view.token('one', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
+    await view.deepToken('one', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
     const both = (level: TokenShadows): Pixels => { shadeTokens(view.tokens, level); return shine(lamp(-260, 0, { key: 'a' }), lamp(260, 0, { key: 'b' })); };
     const [fine, medium] = [both('fine'), both('medium')];
     // Two lamps on either side: a shadow on each, or one right under the dot.
@@ -139,7 +139,7 @@ describe('a token in the light of lamps', () => {
     const expected = view.at(650, 400);
     flat.visible = false;
     const look = depthLook({ depth: true });
-    await view.token('deep', look, (pixel) => isRed(pixel(0, -85)));
+    await view.deepToken('deep', look, (pixel) => isRed(pixel(0, -85)));
     // Lit and unlit at Off: identical to the flat drawing, with no parallax or 3D shadow.
     shadeTokens(view.tokens, 'off');
     expect(look.depth).toBe(true);
@@ -156,7 +156,7 @@ describe('a token in the light of lamps', () => {
   });
 
   it('tells nothing of a lamp the light map does not show', async () => {
-    await view.token('walled', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
+    await view.deepToken('walled', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
     const day = view.at(400, 400);
     let shown: ReadonlySet<string> = new Set();
     lightTokens(view.tokens, { lights: [lamp(-260)], ambient: 0 }, { flames: () => null, shownLights: () => shown, texel: 1 });
@@ -167,7 +167,7 @@ describe('a token in the light of lamps', () => {
   });
 
   it('throws a shadow to one side of a light it carries itself, and none all round it', async () => {
-    await view.token('carrier', depthLook({ background: WHITE }), (pixel) => isRed(pixel(0, -85)));
+    await view.deepToken('carrier', depthLook({ background: WHITE }), (pixel) => isRed(pixel(0, -85)));
     const pixel = shine(lamp(0));
     // How much of the light is gone on the map, 4 to 24 points past the ring, a quarter turn wide around `angle`.
     const shade = (angle: number): number => {
@@ -183,7 +183,7 @@ describe('a token in the light of lamps', () => {
 
   it('ends no shadow at the square it is drawn in', async () => {
     paint('wide.png', (context) => { context.fillStyle = '#00ff00'; context.fillRect(0, 104, 256, 48); });
-    await view.token('wide', depthLook({ background: WHITE, art: { ...art('wide.png'), scale: 1.5 } }), (pixel) => isRed(pixel(0, -85)) && pixel(130, 0)[1] > 200);
+    await view.deepToken('wide', depthLook({ background: WHITE, art: { ...art('wide.png'), scale: 1.5 } }), (pixel) => isRed(pixel(0, -85)) && pixel(130, 0)[1] > 200);
     for (const x of [0, -60, -300]) {
       const pixel = shine(lamp(x));
       const along = Array.from({ length: 220 }, (_, i) => light(pixel(152 + i, 0)));
@@ -203,7 +203,7 @@ describe('a token in the light of lamps', () => {
     paint('mask.png', mask);
     paint('dots.png', (context) => { context.fillStyle = '#808080'; for (const x of [128, 200]) { context.beginPath(); context.arc(x, 128, 12, 0, Math.PI * 2); context.fill(); } });
     const ring = ownRing('box.png', { opening: { x: 0, y: 0, radius: 88 / 256 }, shape: { kind: 'vault', path: 'mask.png' } });
-    await view.token('box', depthLook({ ring, over: null, background: WHITE, art: { ...art('dots.png'), scale: 1 } }), (pixel) => isRed(pixel(0, -60)) && light(pixel(0, 0)) < 160 && light(pixel(56, 0)) < 160);
+    await view.deepToken('box', depthLook({ ring, over: null, background: WHITE, art: { ...art('dots.png'), scale: 1 } }), (pixel) => isRed(pixel(0, -60)) && light(pixel(0, 0)) < 160 && light(pixel(56, 0)) < 160);
     const pixel = shine(lamp(0, -300));
     // Below each dot, away from the lamp.
     expect(light(pixel(0, 13))).toBeLessThan(170);
@@ -381,7 +381,7 @@ describe('a token in the light of lamps', () => {
   });
 
   it('moves with the flame of a lamp', async () => {
-    await view.token('flame', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
+    await view.deepToken('flame', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
     const burn: { now: ReadonlyMap<string, FlickerSample> | null } = { now: null };
     lightTokens(view.tokens, { lights: [lamp(-260)], ambient: 0 }, { flames: () => burn.now, shownLights: () => null, texel: 1 });
     const shade = (): number[] => {
@@ -399,7 +399,7 @@ describe('a token in the light of lamps', () => {
   });
 
   it('works its light out only when its own place or the lights changed', async () => {
-    await view.token('still', depthLook(), (pixel) => isRed(pixel(0, -85)));
+    await view.deepToken('still', depthLook(), (pixel) => isRed(pixel(0, -85)));
     const worked = vi.mocked(lightOn);
     worked.mockClear();
     shine(lamp(200));
@@ -417,7 +417,7 @@ describe('a token in the light of lamps', () => {
   });
 
   it('skips lighting work while culled or hidden and catches up when shown again', async () => {
-    const group = await view.token('culled', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
+    const group = await view.deepToken('culled', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
     const worked = vi.mocked(lightOn);
     shine(lamp(-260));
     worked.mockClear();

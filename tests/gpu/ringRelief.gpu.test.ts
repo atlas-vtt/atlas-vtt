@@ -119,6 +119,21 @@ describe('a ring that brings no form', () => {
     }
   });
 
+  it('shows its own picture from the start, flat until its form is read, and no other ring', async () => {
+    const source = holdPicture(plain('#2040ff'));
+    await source.settled;
+    view.looks.files.set('own.png', plain('#2040ff'));
+    const seen: boolean[] = [];
+    const ring = ownRing('own.png', { opening: { x: 0, y: 0, radius: 0.76 } });
+    await view.token('own', depthLook({ ring, over: null, background: { kind: 'colour', colour: '#ffffff' }, art: { picture: { kind: 'vault', path: 'dot.png' }, scale: 1, x: 0, y: 0 } }), (pixel) => {
+      const [red, , blue] = pixel(0, 87);
+      seen.push(blue > red + 100);
+      return seen.length > 3;
+    });
+    expect(seen).not.toContain(false);
+    source.release();
+  });
+
   it('gives a white ring no grey of its own by daylight', async () => {
     await wearOwn({}, '#ffffff');
     expect(band(view.at(400, 400), 90, 84, 92)).toBeGreaterThan(250);

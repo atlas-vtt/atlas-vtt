@@ -52,7 +52,9 @@ vec3 relit(vec3 ring, float alpha, vec2 q, vec2 uv) {
   const vec3 WEIGHTS = vec3(0.2126, 0.7152, 0.0722);
   float wholeLum = max(dot(vRingWhole.rgb, WEIGHTS), 1e-3);
   float bright = dot(lit, WEIGHTS);
-  float ink = 1.0 - smoothstep(0.1, 0.3, dot(ring, WEIGHTS) / max(alpha, 0.01));
+  // A gem's deep blue is dark as well, and no ink.
+  float hued = max(max(ring.r, ring.g), ring.b) - min(min(ring.r, ring.g), ring.b);
+  float ink = (1.0 - smoothstep(0.1, 0.3, dot(ring, WEIGHTS) / max(alpha, 0.01))) * (1.0 - smoothstep(0.1, 0.25, hued / max(alpha, 0.01)));
   lit = mix(lit, vRingWhole.rgb * bright / wholeLum, 0.8 * ink * smoothstep(1.1, 2.6, much));
   // Its light places are worn smooth and shine most, its cracks not at all.
   float smoothness = smoothstep(0.35, 1.7, dot(ring, WEIGHTS) / painted / max(wholeLum * alpha / max(vRingWhole.a, 0.01), 1e-3));

@@ -16,6 +16,8 @@ import { eased } from './lightEdge';
 export const FORM_SIDE = 256;
 /** How far the body leans at its outlines, 1 for upright, and by how much of its band's width that is rounded. */
 const BODY = { lean: 0.68, round: 0.26 } as const;
+/** From how much of the ring's own alpha on a place has a form, and has it wholly: glass is not as clear everywhere. */
+const SOLID = { from: 0.45, to: 0.7 } as const;
 /** How much alpha changes a cell where an outline is soft (`from`), and where it is crisp (`to`). */
 const CRISP = { from: 0.05, to: 0.2 } as const;
 /** How the dark of a small place counts as depth: how strongly, how wide a place counts as small (cells), and how far it leans at most. */
@@ -154,7 +156,7 @@ export function ringForm(rgba: ArrayLike<number>, width: number, height: number,
     area += cover[i]!;
   }
   // Flames and a glow round the ring have no form: only what lies on its solid part or right at its edge has one.
-  const formed = cover.map((value) => (value > 0.95 ? 1 : 0));
+  const formed = cover.map((value) => eased((value - SOLID.from) / (SOLID.to - SOLID.from)));
   blur(formed, scratch, width, height, 1.3);
   const sigma = Math.max(1.5, BODY.round * bandOf(area, opening));
   // A ring fills its picture, and what is blurred past the picture's end comes back in part.

@@ -80,6 +80,13 @@ describe('the form read from a ring\'s picture', () => {
     }
   });
 
+  it('keeps its form where glass is clearer on one side', () => {
+    const rgba = ring(() => 0.6);
+    for (let i = 0; i < SIDE * SIDE; i++) rgba[i * 4 + 3] = rgba[i * 4 + 3]! && 255 * (0.42 + (0.22 * (i % SIDE)) / SIDE);
+    const at = formOf(rgba);
+    for (const angle of [0, 90, 180, 270]) expect(at(angle, 0.97).out, `at ${angle}`).toBeGreaterThan(0.3);
+  });
+
   it('takes no painted pattern and no grain for light', () => {
     const rand = seededRandom(3);
     const checks = formOf(ring((angle) => (Math.floor((angle / Math.PI) * 9) % 2 === 0 ? 0.9 : 0.3)));

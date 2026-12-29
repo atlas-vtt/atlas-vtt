@@ -19,6 +19,9 @@ const GLOSS = 0.17;
 /** Openings are told apart by this much of the ring's half width: a form hardly changes with one, and moving one while editing a ring asks for many. */
 const OPENING_STEP = 0.1;
 
+/** How long drawing tokens anew may take before the browser gets a turn. */
+const SLICE_MS = 8;
+
 /** A form asked for: undefined until it is read, null where the picture's pixels cannot be, and who hears of it. */
 interface Asked {
   relief: RingRelief | null | undefined;
@@ -45,6 +48,24 @@ function read(picture: TextureSource, opening: number, moves: boolean): RingReli
   } catch {
     // A picture whose pixels the page may not read.
     return null;
+  }
+}
+
+/** Tells all who wait that a form is here, with a turn for the browser as often as they took long: many tokens may wear one ring. */
+async function tell(waiting: Set<() => void>): Promise<void> {
+  let began = performance.now();
+  for (const hear of waiting) {
+    waiting.delete(hear);
+    if (performance.now() - began > SLICE_MS) {
+      await turn();
+      began = performance.now();
+    }
+    try {
+      hear();
+    } catch (error) {
+      // One token that cannot be drawn keeps no other from its ring.
+      console.error('[Token looks] A token could not be drawn with the form of its ring:', error);
+    }
   }
 }
 
@@ -86,11 +107,10 @@ export function ringReliefOf(ring: ShownRing, picture: PictureHold, holdOwn: (ur
   }
   const next: Asked = { relief: undefined, waiting: new Set([arrived]) };
   forms.set(key, next);
-  line = line.then(turn).then(() => {
+  line = line.then(turn).then(async () => {
     if (known.get(source) !== forms) return;
     next.relief = read(source, opening, moves);
-    for (const hear of next.waiting) hear();
-    next.waiting.clear();
+    await tell(next.waiting);
   });
   return undefined;
 }
