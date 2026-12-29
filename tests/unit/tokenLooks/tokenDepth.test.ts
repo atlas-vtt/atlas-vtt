@@ -3,6 +3,7 @@ import { lookParts } from '../../../src/app/online/gm/looks/sharedLook';
 import { parseLookTable } from '../../../src/app/online/protocol/looks';
 import { bodyHeights } from '../../../src/app/pixi/token-renderer/look/depth/bodyHeights';
 import { FULL_WIDTH, LEANS, RELIEF, WALL } from '../../../src/app/pixi/token-renderer/look/depth/depthShader';
+import { LAMP_HEIGHT, LAMP_REACH, LAMP_RISE } from '../../../src/app/pixi/token-renderer/look/depth/lamps';
 import { lookWith } from '../../../src/app/ringPanel/ringPanelModel';
 import { readTokenLook } from '../../../src/app/tokenLooks/readLook';
 import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
@@ -95,5 +96,12 @@ describe('how far a figure stands out', () => {
     expect(-RELIEF.low).toBeLessThanOrEqual(WALL);
     // Below this the shader's few steps close in on one place of the art, whatever the view's shape.
     expect((body + lean) * RELIEF.most).toBeLessThan(0.65);
+  });
+});
+
+describe('the shadows of a token', () => {
+  it('end within the square it is drawn in, however far the lamp', () => {
+    const highest = RELIEF.high + WALL;
+    for (const away of [0, 1, 3, 10, 100, 1000]) expect((away * highest) / (LAMP_HEIGHT + LAMP_RISE * away + WALL)).toBeLessThan(LAMP_REACH);
   });
 });

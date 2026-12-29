@@ -1,4 +1,4 @@
-import { LAMP_REACH, MAX_LAMPS, SUN_FALL } from './lamps';
+import { MAX_LAMPS, SUN_FALL } from './lamps';
 
 const glsl = (value: number): string => value.toFixed(4);
 
@@ -18,9 +18,6 @@ const float SHARPEST = 0.018;
 /** The light from nowhere as a lamp so far that its light falls the same everywhere. */
 vec3 sunOver(vec2 g) { return vec3(g - vSun * 20.0, 46.0); }
 
-/** How far a shadow has come by the place it falls on: it gives out before the token's own square ends (\`LAMP_REACH\`). */
-float given(vec2 way) { return 1.0 - smoothstep(${glsl(LAMP_REACH * 0.45)}, ${glsl(LAMP_REACH)}, length(way)); }
-
 /** How much of \`lamp\` (its height last) the art keeps from the place \`g\` that lies \`ground\` high. */
 float artCast(vec2 g, float ground, vec3 lamp) {
   float z = uHas.x < 0.5 ? STAND * 0.8 : 0.5 * (LOW + HIGH);
@@ -38,7 +35,7 @@ float artCast(vec2 g, float ground, vec3 lamp) {
   if (there < 0.003) return 0.0;
   // Art the ring cuts off is not there to cast anything.
   float kept = uHas.x < 0.5 ? 1.0 : max(freed(q), 1.0 - smoothstep(0.94, 1.06, length(q - uRim.xy) / uRim.z));
-  return there * kept * smoothstep(0.0, 0.04, rise) * given(g - q);
+  return there * kept * smoothstep(0.0, 0.04, rise);
 }
 
 /** The same of the ring, whose wall stands on the map: slices of it up to its top throw one shadow, each as wide as leaves no gap to the next. */
@@ -50,7 +47,7 @@ float ringCast(vec2 g, float ground, vec3 lamp) {
     float up = float(i) / 3.0;
     clear *= 1.0 - blurAlpha(uRing, uRingBox, g + way * up, uLod.y, max(SHARPEST - SPREAD * ground * up, length(way) * 0.16));
   }
-  return (1.0 - clear) * given(way);
+  return 1.0 - clear;
 }
 
 float shaded(vec2 g, float ground, vec3 lamp, vec2 by) {

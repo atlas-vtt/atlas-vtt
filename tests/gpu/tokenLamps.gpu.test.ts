@@ -92,7 +92,9 @@ describe('a token in the light of lamps', () => {
     // The ringless figure's reaches further than the square it is drawn in by day.
     view.empty();
     await view.token('figure', depthLook({ ring: null, background: null, over: null, art: { ...art('disc.png'), scale: 2.1 } }), (p) => light(p(0, 0)) < 160 && light(p(0, 60)) < 160);
-    expect(light(shine(lamp(-700))(112, 0))).toBeLessThan(235);
+    const far = shine(lamp(-700));
+    // As dark in its middle as toward its end.
+    for (const dx of [104, 112, 120, 128]) expect(light(far(dx, 0)), `${dx}`).toBeLessThan(130);
   });
 
   it('gives back the paper a painted shadow darkened, and shades it by the lamp instead', async () => {
