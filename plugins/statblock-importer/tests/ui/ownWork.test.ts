@@ -177,6 +177,26 @@ describe('going back', () => {
     }
   });
 
+  it('shows where each step was made, on the page it was made on, with the statblock it was done to, and lets go of the book after', async () => {
+    const screen = await taughtScreen();
+    await boxed(screen, 'dragon');
+    await screen.press(screen.button('Keep Gloom Owl'));
+    await screen.change(() => screen.extraction.book.edit({ type: 'addToken', name: 'Imp', crop: { page: 5, rect: [40, 40, 100, 100] } }));
+    await screen.press(screen.button('Next pages'));
+    await screen.press(screen.button('Next pages'));
+    await screen.press(screen.button('Next pages'));
+    const seen = (): unknown => [screen.viewer().page, screen.sheet()];
+    const undone = async (): Promise<unknown> => {
+      expect(await screen.key('z', { ctrl: true })).toBe(true);
+      return seen();
+    };
+    // The token's page has the moth beside it, which is no statblock the step was about.
+    expect(await undone()).toEqual([5, 'Lamp Moth']);
+    expect(screen.viewer().picked).toBe(false);
+    expect(await undone()).toEqual([1, 'Gloom Owl']);
+    expect([await screen.key('Escape'), await screen.key('Escape')]).toEqual([true, false]);
+  });
+
   it('changes nothing and is no step where an edge is pressed and let go where it was', async () => {
     const screen = await taughtScreen();
     await boxed(screen, 'dragon');

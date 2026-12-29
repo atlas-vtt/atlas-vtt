@@ -113,6 +113,8 @@ export type ViewerAction =
   | { readonly type: 'addBox'; readonly partOf?: string }
   /** A box was drawn, moved or taken away: the tool is off, and the strip shows the statblock it frames where there is one. */
   | { readonly type: 'boxed'; readonly id: string | null }
+  /** A step was taken back or made again: the tool and what is held are off, and the strip shows the statblock it was about; `null` for none, which shows what it showed. */
+  | { readonly type: 'wentBack'; readonly id: string | null }
   /**
    * The user armed the page to point at the words of value `key` of a statblock; its region lit. `turn`: the page the view
    * turns to, the statblock's, as `goto` does.
@@ -205,6 +207,10 @@ export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerS
     case 'boxed': {
       const done: ViewerState = { ...state, tool: restingTool(state.mode), edit: null };
       return { ...(action.id === null ? { ...done, picked: false } : showing(done, action.id, true)), boxed: true };
+    }
+    case 'wentBack': {
+      const done: ViewerState = { ...state, tool: restingTool(state.mode), edit: null, boxed: false };
+      return action.id === null ? done : showing(done, action.id, true);
     }
     case 'select':
       return { ...showing(state, action.id, true), boxed: false };
