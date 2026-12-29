@@ -9,9 +9,10 @@ const heights = (data: Uint8Array, width: number, height: number): BufferImageSo
 /** The heights of `art`'s picture; null where it cannot be read. */
 function read(art: TextureSource): BufferImageSource | null {
   const picture: unknown = art.resource;
-  const { width: fit, height } = fitWithin({ width: art.pixelWidth, height: art.pixelHeight }, BODY_SIDE, BODY_SIDE);
+  const fit = fitWithin({ width: art.pixelWidth, height: art.pixelHeight }, BODY_SIDE, BODY_SIDE);
   // WebGL reads rows of whole four bytes: heights in any other width do not upload.
-  const width = Math.ceil(fit / 4) * 4;
+  const width = Math.ceil(fit.width / 4) * 4;
+  const height = Math.max(4, fit.height);
   const drawn = picture && !ArrayBuffer.isView(picture) ? textureCanvas(width, height) : null;
   if (!drawn) return null;
   const { context } = drawn;

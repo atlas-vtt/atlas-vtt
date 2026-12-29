@@ -14,6 +14,11 @@ const placed = new Matrix();
 function placeOf(root: Container): Matrix {
   placed.identity();
   for (let at: Container | null = root; at; at = at.parent) {
+    // What is being drawn stands without a parent meanwhile, where the picture wants it: a thumbnail's lies elsewhere than on the screen.
+    if (!at.parent && at.renderGroup) {
+      placed.prepend(at.renderGroup.localTransform);
+      break;
+    }
     at.updateLocalTransform();
     placed.prepend(at.localTransform);
   }

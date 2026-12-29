@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { lookParts } from '../../../src/app/online/gm/looks/sharedLook';
 import { parseLookTable } from '../../../src/app/online/protocol/looks';
 import { bodyHeights } from '../../../src/app/pixi/token-renderer/look/depth/bodyHeights';
-import { FULL_WIDTH, RELIEF } from '../../../src/app/pixi/token-renderer/look/depth/depthShader';
+import { FULL_WIDTH, LEANS, RELIEF, WALL } from '../../../src/app/pixi/token-renderer/look/depth/depthShader';
 import { lookWith } from '../../../src/app/ringPanel/ringPanelModel';
 import { readTokenLook } from '../../../src/app/tokenLooks/readLook';
 import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
@@ -89,9 +89,10 @@ describe('how far a figure stands out', () => {
     let steepest = 0;
     for (let x = 1; x < SIDE; x++) steepest = Math.max(steepest, Math.abs(height(heights, x, 32) - height(heights, x - 1, 32)) / 255);
     const range = RELIEF.high - RELIEF.low;
-    // Heights a radius, across the figure's edge and across the way out to the overflow (a smoothstep over 0.85 radii, from 0.375 at the least).
+    // Heights a radius: across the figure's edge, and round the token across an end of its slice, steepest at 0.8 radii (0.92 of the lean).
     const body = (steepest * SIDE * RELIEF.body * range) / FULL_WIDTH;
-    const lean = (1 - RELIEF.body) * range * 0.625 * (1.5 / 0.85);
+    const lean = ((1 - RELIEF.body) * range * 1.5 * 0.92) / (((LEANS.to - LEANS.from) * Math.PI) / 180) / 0.8;
+    expect(-RELIEF.low).toBeLessThanOrEqual(WALL);
     // Below this the shader's few steps close in on one place of the art, whatever the view's shape.
     expect((body + lean) * RELIEF.most).toBeLessThan(0.65);
   });

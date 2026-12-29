@@ -4,6 +4,7 @@ import { composedPictureCount } from '../../src/app/pixi/token-renderer/look/com
 import { seenFromAbove } from '../../src/app/pixi/token-renderer/look/depth/eye';
 import { LOOK_BEHIND_LABEL } from '../../src/app/pixi/token-renderer/look/lookParts';
 import { depthLook as look, DepthView, isBlue, isGreen, isRed, redRing, type Pixels } from '../helpers/depthView';
+import { IRON_RING_ID, shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 import { ownRing, picture } from '../helpers/lookFixtures';
 
 /** A token drawn with depth, read as pixels. */
@@ -205,5 +206,53 @@ describe('a token drawn with depth', () => {
       expect(isGreen(view.at(400, 400)(-100, 0))).toBe(false);
       view.empty();
     }
+  });
+
+  it('lights the walls that face the light, from the top left', async () => {
+    await view.token('walled', look({ over: null }), hasRing);
+    /** The brightest of the wall seen beyond the inner edge of the ring, `side` of the middle. */
+    const lit = (pixel: Pixels, side: 1 | -1): number => Math.max(...[1, 2, 3].map((d) => pixel(side * (69 - d) * 0.71, side * (69 - d) * 0.71)[0]));
+    // Down to the right one sees the wall that faces up to the left, and the other way round.
+    expect(lit(view.at(650, 650), 1)).toBeGreaterThan(lit(view.at(150, 150), -1) + 10);
+  });
+
+  it('never opens a gap between its art and the foot of the ring', async () => {
+    view.looks.files.set('sheet.png', picture(256, 256, (context) => {
+      context.fillStyle = '#00ff00';
+      context.fillRect(0, 0, 256, 256);
+    }));
+    // No whole picture: its own art, which ends a little under the ring's inner edge.
+    view.looks.files.set('bar.png', view.looks.files.get('sheet.png')!);
+    await view.token('sheet', look({ background: null, over: null, art: { picture: { kind: 'vault', path: 'bar.png' }, scale: 0.74, x: 0, y: 0 } }), (pixel) => hasRing(pixel) && isGreen(pixel(0, 40)));
+    const pixel = view.at(1500, 400, { width: 1600 });
+    for (let dx = -72; dx <= 72; dx++) expect(Math.min(...pixel(dx, 0)), `the map shows at ${dx}`).toBeLessThan(120);
+  });
+
+  it('lies in a thumbnail of the scene as the thumbnail shows it, wherever the view is', async () => {
+    await view.token('deep', look(), hasRing);
+    const seen = [[0, 0], [3000, 0]].map(([x, y]) => {
+      const texture = view.thumbnail(x!, y!);
+      const { pixels, width } = view.renderer.extract.pixels({ target: texture });
+      texture.destroy(true);
+      return Array.from({ length: 190 }, (_, dx) => (400 * width + 400 + dx) * 4).filter((o) => isGreen([pixels[o]!, pixels[o + 1]!, pixels[o + 2]!])).length;
+    });
+    expect(seen[0]).toBeGreaterThan(50);
+    expect(seen[1]).toBe(seen[0]);
+  });
+
+  it('shades an empty opening without a step', async () => {
+    await view.token('empty', look({ ring: shownBuiltInRing(IRON_RING_ID)!, background: null, over: null, art: { picture: { kind: 'vault', path: 'bar.png' }, scale: 0.5, x: 0, y: 0 } }), (pixel) => pixel(0, -85)[0] < 200);
+    const pixel = view.at(400, 400);
+    // Up to just before the ring's inner edge, 67 points below the middle: its shadow alone.
+    const across = Array.from({ length: 20 }, (_, i) => pixel(0, 40 + i)[0]);
+    expect(across.at(-1)).toBeLessThan(across[0]! - 5);
+    for (let i = 1; i < across.length; i++) expect(Math.abs(across[i]! - across[i - 1]!)).toBeLessThanOrEqual(4);
+  });
+
+  it('keeps the colour of art that rises over the ring all the way out', async () => {
+    await view.token('risen', look(), hasRing);
+    const pixel = view.at(600, 400);
+    const along = Array.from({ length: 60 }, (_, i) => pixel(40 + i, 0)[1]);
+    expect(Math.min(...along)).toBeGreaterThan(Math.max(...along) - 25);
   });
 });

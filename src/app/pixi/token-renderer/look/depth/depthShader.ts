@@ -4,19 +4,24 @@
  * overflows. Lengths are in token radii around the token's centre; a height of 0 is the ring's top.
  */
 
+/** How high a ring stands. Art sinks no deeper (`RELIEF.low`), or a gap would open between it and the foot of the wall. */
+export const WALL = 0.1;
 /**
  * Heights in token radii: the art runs from `low` to `high`, `body` of that by how thick the figure is and the rest by
  * how far it leans out toward its overflow. `see` is how far a height of one shifts half the view's shorter side away
  * from its middle, `most` the shift it nears further out. Steeper art or a longer shift would fold or tear it.
  */
-export const RELIEF = { low: -0.2, high: 0.34, body: 0.38, see: 0.62, most: 0.6 } as const;
+export const RELIEF = { low: -0.1, high: 0.36, body: 0.42, see: 0.62, most: 0.6 } as const;
 /** Art this wide in radii is as thick as `RELIEF` says; smaller art is thinner by as much, so it is never steeper. */
 export const FULL_WIDTH = 2.2;
 
 const glsl = (value: number): string => value.toFixed(4);
 
-/** Where the art's slice over the ring begins and is whole, by the radius of the ring's inner edge. */
-export const RISES = { from: 0.5, to: 0.72 } as const;
+/**
+ * How far past the ends of its slice the art still leans out, in degrees (below 0: within the slice): by the ends it has
+ * come down to about the ring, so where the ring closes over it nothing stands high and stops at a line.
+ */
+export const LEANS = { from: -32, to: 18 } as const;
 
 export const DEPTH_VERTEX = `#version 300 es
 precision highp float;
@@ -86,13 +91,13 @@ uniform vec4 uColor;
 const float LOW = ${glsl(RELIEF.low)};
 const float HIGH = ${glsl(RELIEF.high)};
 const float FLOOR = -0.21;
-const float WALL = 0.10;
+const float WALL = ${glsl(WALL)};
 /** Without a ring the figure stands on the map: its heights begin a little over it. */
 const float STAND = 0.26;
 const float BODY = ${glsl(RELIEF.body)};
 /** The shade of the ring's rim in its opening: warm, so what lies there keeps its colour. */
 const vec3 SHADE = vec3(0.30, 0.34, 0.36);
-const int SLICES = 8;
+const int SLICES = 12;
 const vec2 SOFT = vec2(-0.03, 0.03);
 
 vec4 over(vec4 top, vec4 under) { return top + under * (1.0 - top.a); }
@@ -106,12 +111,18 @@ float softAlpha(sampler2D picture, vec4 box, vec2 p, float lod) {
   return textureLod(picture, uv, lod).a * e.x * e.y;
 }
 
-/** The light and dark of the art, a little blurred. */
-float toneAt(vec2 uv) { return dot(textureLod(uArt, uv, uLod.x + 1.0), vec4(0.24, 0.40, 0.11, 0.25)); }
+/** How the pixel lies on the token: set first of all, as no derivative may be taken in a branch. */
+vec2 dx;
+vec2 dy;
+float pixel;
+
+/** The light and dark of the art, a little blurred, and never finer than the screen shows it. */
+float toneAt(vec2 uv) { return dot(textureLod(uArt, uv, uLod.x + max(1.0, log2(pixel * 128.0))), vec4(0.24, 0.40, 0.11, 0.25)); }
 
 /** How far around the token p lies from the slice's middle: 0 in it, 1 well past its ends. */
 float past(vec2 p, float inner, float outer) {
-  if (uArc.y >= 359.0) return 0.0;
+  // The very middle lies in no direction.
+  if (uArc.y >= 359.0 || dot(p, p) < 1e-8) return 0.0;
   float away = abs(mod(degrees(atan(p.x, -p.y)) - uArc.x + 540.0, 360.0) - 180.0) - uArc.y * 0.5;
   return smoothstep(inner, outer, away);
 }
@@ -122,20 +133,23 @@ float heightAt(vec2 p) {
   float body = bodyAt(p);
   if (uHas.x < 0.5) return STAND * (0.35 + body);
   float middle = 0.25 + 0.5 * uArc.y / 360.0;
-  float lean = uArc.y > 0.0 ? mix(middle, 1.0 - past(p, -12.0, 50.0), smoothstep(0.1, 0.95, length(p))) : 0.0;
+  float lean = uArc.y > 0.0 ? mix(middle, 1.0 - past(p, ${glsl(LEANS.from)}, ${glsl(LEANS.to)}), smoothstep(0.1, 0.95, length(p))) : 0.0;
   return mix(LOW, HIGH, (1.0 - BODY) * lean + BODY * body);
 }
 
-/** How much of the art at p may lie over the ring. */
-float slice(vec2 p) {
+/** Whether the art at p comes over the ring where it meets it. */
+float freed(vec2 p) {
   if (uHas.x < 0.5) return 1.0;
   if (uArc.y == 0.0) return 0.0;
-  if (uArc.z > 0.5) return texture(uSlice, clamp(within(uArtBox, p), 0.0, 1.0)).a;
-  return (1.0 - past(p, -3.0, 0.0)) * smoothstep(${glsl(RISES.from)}, ${glsl(RISES.to)}, length(p - uRim.xy) / uRim.z);
+  if (uArc.z > 0.5) return textureGrad(uSlice, clamp(within(uArtBox, p), 0.0, 1.0), dx / uArtBox.zw, dy / uArtBox.zw).a;
+  return 1.0 - past(p, -3.0, 0.0);
 }
 
+/** How much of the art at p, seen here, lies over the ring. Further in there is no ring for it to lie over. */
+float slice(vec2 p) { return uHas.x < 0.5 ? 1.0 : smoothstep(0.80, 0.92, length(vAt - uRim.xy) / uRim.z) * freed(p); }
+
 /** The ring as it stands at p, slices of it down from its top making its wall in its own colour without its grain. */
-vec4 ringAt(vec2 p, vec2 dx, vec2 dy, float pixel) {
+vec4 ringAt(vec2 p) {
   vec2 rx = dx / uRingBox.zw;
   vec2 ry = dy / uRingBox.zw;
   vec2 edge = pixel / uRingBox.zw;
@@ -145,8 +159,8 @@ vec4 ringAt(vec2 p, vec2 dx, vec2 dy, float pixel) {
   float shown = smoothstep(0.0, 1.0, length(vLean) * WALL / pixel);
   if (ring.a > 0.996 || shown <= 0.0) return ring;
   vec4 tone = textureLod(uRing, within(uRingBox, p + 0.5 * WALL * vLean), uLod.y + 3.0);
-  // The side that faces the light is the brighter one.
-  vec3 side = tone.rgb / max(tone.a, 0.05) * (1.0 - 0.9 * dot(vLean, vFall));
+  // Seen past the middle the way the light falls, a token shows the walls that face the light.
+  vec3 side = min(tone.rgb / max(tone.a, 0.05) * clamp(1.0 + 0.9 * dot(vLean, vFall), 0.6, 1.4), 1.0);
   for (int i = 1; i <= SLICES; i++) {
     float down = float(i) / float(SLICES);
     at = within(uRingBox, p + down * WALL * vLean);
@@ -158,9 +172,9 @@ vec4 ringAt(vec2 p, vec2 dx, vec2 dy, float pixel) {
 }
 
 void main() {
-  vec2 dx = dFdx(vAt);
-  vec2 dy = dFdy(vAt);
-  float pixel = max(length(dx), length(dy));
+  dx = dFdx(vAt);
+  dy = dFdy(vAt);
+  pixel = max(length(dx), length(dy));
 
   // The place of the sheet this pixel sees: p = at - height(p) lean. The heights are smooth enough (RELIEF) that this always closes in on one.
   vec2 p = vAt - heightAt(vAt) * vLean;
@@ -185,7 +199,7 @@ void main() {
   bool open = !ringed || length(vAt - uRim.xy) < uClear;
   vec4 ring = vec4(0.0);
   if (!open) {
-    ring = ringAt(vAt, dx, dy, pixel);
+    ring = ringAt(vAt);
     ring.rgb *= uRingTint;
     vec2 near = vAt - vFall * 0.085;
     if (ring.a > 0.0) ring.rgb *= 1.0 - 0.5 * softAlpha(uArt, uArtBox, near, uLod.x + 3.2) * slice(near);
@@ -201,8 +215,10 @@ void main() {
       back.rgb *= 1.0 - uHas.z * softAlpha(uArt, uArtBox, deep - vFall * 0.10, uLod.x + 3.6);
       if (ringed) back.rgb *= 1.0 - SHADE * smoothstep(0.86, 1.14, length(deep - uRim.xy - vFall * 0.09) / uRim.z);
     }
-    float ringShade = open ? 0.0 : softAlpha(uRing, uRingBox, vAt + WALL * vLean - vFall * 0.07, uLod.y + 4.5);
-    vec2 far = vAt - vFall * (ringed ? 0.20 : 0.10);
+    // The map lies as deep as the ring is high.
+    vec2 ground = vAt + (ringed ? WALL : 0.0) * vLean;
+    float ringShade = ringed ? softAlpha(uRing, uRingBox, ground - vFall * 0.07, uLod.y + 4.5) : 0.0;
+    vec2 far = ground - vFall * (ringed ? 0.20 : 0.10);
     float artShade = softAlpha(uArt, uArtBox, far, uLod.x + 4.2);
     if (artShade > 0.0) artShade *= slice(far);
     below = over(back * hole, vec4(0.0, 0.0, 0.0, 0.5 * max(ringShade, artShade * 0.8)));
@@ -215,6 +231,8 @@ void main() {
 
   // Two whole pictures, the art under the ring and the art over it, and the slice says how much of each: laid over each other they would double the art's soft edges.
   vec4 sunk = art * hole;
-  sunk.rgb *= 1.0 - 0.30 * smoothstep(0.84, 1.08, length(p - uRim.xy - vFall * 0.05) / uRim.z);
+  // The rim shades what stays under it.
+  float free = freed(p);
+  sunk.rgb *= 1.0 - (1.0 - free) * 0.30 * smoothstep(0.84, 1.08, length(p - uRim.xy - vFall * 0.05) / uRim.z);
   finalColor = mix(over(ring, over(sunk, below)), over(art, over(ring, below)), slice(p)) * uColor;
 }`;

@@ -1,4 +1,4 @@
-import { CanvasSource, Container, RenderTexture, Texture, WebGLRenderer } from 'pixi.js';
+import { CanvasSource, Container, Rectangle, RenderTexture, Texture, WebGLRenderer } from 'pixi.js';
 import { expect, vi } from 'vitest';
 import type { GridSystem } from '../../src/app/grid/GridSystem';
 import { SpriteFactory } from '../../src/app/pixi/token-renderer/SpriteFactory';
@@ -104,5 +104,11 @@ export class DepthView {
       const o = (Math.round((y + dy) * resolution) * across + Math.round((x + dx) * resolution)) * 4;
       return [pixels[o]!, pixels[o + 1]!, pixels[o + 2]!];
     };
+  }
+
+  /** A thumbnail of the 800 points around the tokens' middle, as a scene's is made, while the view stands at (`x`, `y`). */
+  thumbnail(x: number, y: number): Texture {
+    this.viewport.position.set(x, y);
+    return this.renderer.generateTexture({ target: this.viewport, frame: new Rectangle(-400, -400, 800, 800), resolution: 1 });
   }
 }

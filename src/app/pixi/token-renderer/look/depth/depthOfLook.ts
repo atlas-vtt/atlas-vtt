@@ -1,23 +1,23 @@
 import type { LookLayout } from '../../../../tokenLooks/lookLayout';
 import { scaledBox, type DrawnPart } from '../lookParts';
+import { withSmallerCopies } from '../LookMotion';
 import { backgroundFill, overFill, ringFill, type PartInputs } from '../partFills';
 import { depthPart, showsDepth, type DepthParts } from './depthPart';
-import { RISES } from './depthShader';
 
 /** How dark the art's shade is on what lies behind it: a picture (a vellum) mostly has one painted on it, a colour none. */
 const SHADE = { picture: 0.1, plain: 0.24 } as const;
 
 type OverPart = Extract<LookLayout['parts'][number], { part: 'over' }>;
 
-/** Where the art comes over a ring whose inner edge is `inner` from the middle; a painted mask says no direction, so its art leans out all round. */
-function overOf(laid: OverPart, inner: number, at: PartInputs): DepthParts['over'] {
+/** Where the art comes over the ring; a painted mask says no direction, so its art leans out all round. */
+function overOf(laid: OverPart, at: PartInputs): DepthParts['over'] {
   if (laid.cut === 'mask') {
     const picture = overFill(at, 'mask', laid.box);
     return picture && { at: 0, width: 360, picture };
   }
   const { arc } = laid.cut;
-  // The slice begins further in than on a flat token: the ring's wall and the shift of the art both reach into the opening.
-  const cut = { arc, none: inner * RISES.from, full: inner * RISES.to };
+  // From the middle on: how near the ring the art may lie over it goes by where it is seen, which only the shader knows.
+  const cut = { arc, none: 0, full: Math.max(laid.box.width, laid.box.height) * 1e-3 };
   return { at: arc.at, width: arc.width, picture: arc.erasures?.length ? overFill(at, cut, laid.box) : null };
 }
 
@@ -32,6 +32,8 @@ function partsOf(layout: LookLayout, at: PartInputs, moves: boolean): DepthParts
   // An opening closed to a point shows no art, which only the flat drawing knows.
   if (artPart.clip && 'radius' in artPart.clip && artPart.clip.radius <= 0) return null;
 
+  // Its shadows are blurred by its smaller copies, which art that moves comes without.
+  withSmallerCopies(art);
   const ringBox = laid('ring')?.box;
   const box = ringBox && scaledBox(ringBox, at.ringScale);
   const half = box ? box.width / 2 : 0;
@@ -53,7 +55,7 @@ function partsOf(layout: LookLayout, at: PartInputs, moves: boolean): DepthParts
     ring,
     clip: artPart.clip,
     shape,
-    over: overPart && ring ? overOf(overPart, ring.rim.radius, at) : null,
+    over: overPart && ring ? overOf(overPart, at) : null,
   };
 }
 
