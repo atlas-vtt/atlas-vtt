@@ -1,6 +1,4 @@
-import { textOf } from '../printedLines';
 import type { Row, Word } from '../frameWords';
-import { openingNumber } from '../numberText';
 import type { Draft } from '../drafts';
 import type { FrameCorrection, SchemaCorrection } from '../schemaTypes';
 import { printedBy } from './asPrinted';
@@ -22,7 +20,7 @@ export interface Corrected {
 interface Step { readonly own: (drafts: readonly Draft[]) => Draft[]; readonly carry: (before: readonly Draft[]) => Carry }
 
 function stepOf(correction: SchemaCorrection, drafts: readonly Draft[], rows: readonly Row[]): Step | null {
-  if (correction.kind === 'typed' || !correction.at) return null;
+  if (correction.kind === 'role') return null;
   const { at } = correction;
   const words = markedBy(drafts, at);
   const [first] = words;
@@ -30,8 +28,6 @@ function stepOf(correction: SchemaCorrection, drafts: readonly Draft[], rows: re
   const valued = (marked: MarkedValue): Step => ({ own: (own) => valuedBy(own, marked, true), carry: (before) => carryValue(before, marked) });
   switch (correction.kind) {
     case 'printed': return { own: (own) => printedBy(own, rows, at), carry: () => () => null };
-    // The number a token takes is a value of its own; where a value opens with it, or it stands in a line as printed, nothing is cut anew.
-    case 'role': return drafts.some((draft) => wordsOf(draft).includes(first) && (draft.printed === true || opensWith(draft, words))) ? null : valued({ value: words, label: labelBeside(drafts, words) });
     case 'name': return { own: (own) => namedBy(own, words), carry: (before) => carryName(before, words) };
     case 'entry': return { own: (own) => enteredBy(own, words, true), carry: (before) => carryEntry(before, words) };
     case 'joined': return { own: (own) => joinedBy(cutAt(own, words), new Set(words), true), carry: (before) => carryJoined(before, new Set(words)) };
@@ -41,26 +37,6 @@ function stepOf(correction: SchemaCorrection, drafts: readonly Draft[], rows: re
       return valued({ value: words.filter((word) => !said.includes(word)), label: said, ...(typeof label === 'string' ? { typed: label } : {}) });
     }
   }
-}
-
-/** The number a token would take from the draft is the one meant: it is among these words, or they have none, as its label. */
-function opensWith(draft: Draft, words: readonly Word[]): boolean {
-  const isNumber = (word: Word): boolean => /\d/.test(word.text);
-  const number = draft.value.find(isNumber);
-  return openingNumber(textOf(draft.value)) !== null && number !== undefined && (words.includes(number) || !words.some(isNumber));
-}
-
-/** The words on the value's line that name it: those before it back to the last number or mark, else those behind it ("6 HP"). */
-function labelBeside(drafts: readonly Draft[], value: readonly Word[]): Word[] {
-  const line = drafts.flatMap(wordsOf).filter((word) => word.page === value[0]?.page && word.line === value[0].line);
-  const [from, to] = [line.indexOf(value[0] as Word), line.indexOf(value.at(-1) as Word)];
-  const letters = (words: readonly Word[]): number => {
-    const end = words.findIndex((word) => !/^\p{L}\D*$/u.test(word.text) || /[,;.]$/.test(word.text));
-    return end < 0 ? words.length : end;
-  };
-  const before = line.slice(0, from).reverse();
-  const named = before.slice(0, letters(before)).reverse();
-  return named.length > 0 ? named : line.slice(to + 1, to + 1 + letters(line.slice(to + 1)));
 }
 
 /** Marked words inside a draft that is not theirs alone stand by themselves first, so only they are joined. */
@@ -76,10 +52,10 @@ function cutAt(drafts: readonly Draft[], words: readonly Word[]): Draft[] {
 /** `rows` are the statblocks' lines as printed. */
 export function corrected(given: readonly (readonly Draft[])[], rows: readonly (readonly Row[])[], corrections: readonly FrameCorrection[]): Corrected {
   const drafts = given.map((own) => [...own]);
-  // Words the user has spoken of are not touched by what was said of another statblock.
+  // Words the user has spoken of are not touched by what was said of another statblock; a number pointed at for a token stays where it is, however its line is cut.
   const spoken = new Map<number, Set<Word>>();
   for (const { frame, correction } of corrections) {
-    if (correction.kind === 'typed' || !correction.at) continue;
+    if (correction.kind === 'role') continue;
     const own = given[frame] ?? [];
     const label = correction.kind === 'value' && typeof correction.label !== 'string' ? markedBy(own, correction.label) : [];
     spoken.set(frame, new Set([...(spoken.get(frame) ?? []), ...markedBy(own, correction.at), ...label]));

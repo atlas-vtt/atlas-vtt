@@ -3,7 +3,7 @@ import type { BoxPart } from '../textReader/teach/boxes/boxTypes';
 import { evidenceOf } from './bookEvidence';
 import { corrected } from './corrections/applyCorrections';
 import { withPrinted } from './corrections/printedFrames';
-import { chosenRoles, withTyped } from './corrections/saidValues';
+import { pointedNumbers } from './corrections/pointedNumbers';
 import { withDoubts } from './doubts';
 import { withEveryWord } from './everyWord';
 import { flowsOf } from './frameColumns';
@@ -53,9 +53,9 @@ export function schemaReader(lines: readonly BookLine[], frames: readonly Schema
   const read = withoutTails(bodies.map((own) => draftsOf(own, evidence))).map((own, at) => withEveryWord(rows[at] ?? [], [...(named[at] ?? []), ...own]));
   const said = (own: readonly FrameCorrection[]): SchemaRead => {
     const { drafts, changed } = corrected(read, rows, own);
-    const blocks = withDoubts(withParts(withTyped(kindItems(drafts), own)));
-    const { choices, changed: changedRoles } = chosenRoles(blocks, own);
-    return { blocks, tokens: tokensOf(blocks, choices), changed: changed.map((each, at) => (changedRoles[at] ?? []).concat(each)) };
+    const blocks = withDoubts(withParts(kindItems(drafts)));
+    const { roles, rest, changed: changedRoles } = pointedNumbers(own, { blocks, drafts, read });
+    return { blocks, tokens: tokensOf(rest, roles), changed: changed.map((each, at) => (changedRoles[at] ?? []).concat(each)) };
   };
   return (corrections) => withPrinted(corrections, said);
 }

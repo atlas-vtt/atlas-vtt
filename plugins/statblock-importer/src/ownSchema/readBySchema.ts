@@ -1,7 +1,7 @@
 import type { FieldValue, StatblockTemplate } from '../atlasModel/statblocks/model/templateTypes';
-import { schemaReader, type SchemaRead } from '../bookSchema/bookSchema';
+import { readSchema } from '../bookSchema/bookSchema';
 import { bookTemplates, type BookTemplates } from '../bookSchema/bookTemplates';
-import type { FrameCorrection, PrintedPlace, SchemaBlock, TokenRole, TokenValues } from '../bookSchema/schemaTypes';
+import type { FrameCorrection, PrintedPlace, SchemaBlock, TokenValues } from '../bookSchema/schemaTypes';
 import type { SchemaStatblock } from '../bookSchema/writeStatblock';
 import type { BookLine } from '../detect/detectTypes';
 import type { GlyphsOf } from '../bookSchema/frameWords';
@@ -61,28 +61,6 @@ function regionsOf(places: Readonly<Record<string, readonly PrintedPlace[]>>, fi
   return { ...(regions ? { regions } : {}), ...(Object.keys(beyond).length > 0 ? { regionsBeyond: beyond } : {}) };
 }
 
-/**
- * The Book read through what the user said, a token's numbers by their last word on each. Two layouts of a book name their
- * hit points each their own way: a statblock that word finds nothing in, or that they spoke of itself before, has its
- * number by the words before it, down to its label.
- */
-function readSaid(corrections: readonly FrameCorrection[], read: (corrections: readonly FrameCorrection[]) => SchemaRead): SchemaRead {
-  const said = read(corrections);
-  const last = new Map(corrections.flatMap((each) => (each.correction.kind === 'role' ? [[each.correction.role, each] as const] : [])));
-  const roles = [...last].filter(([, { correction }]) => correction.kind === 'role' && correction.at !== null);
-  if (roles.length === 0) return said;
-  const spoken = corrections.flatMap(({ correction }) => (correction.kind === 'role' ? [correction.role] : []));
-  const twice = [...last.keys()].filter((role) => spoken.indexOf(role) < spoken.lastIndexOf(role));
-  // A role spoken of once is so in every reading but the last, which has none: its words are cut alike.
-  const earlier = corrections.filter((each) => each.correction.kind !== 'role' || last.get(each.correction.role) !== each || (twice.length > 0 && !twice.includes(each.correction.role)));
-  const before = readSaid(earlier, read).tokens;
-  const spokenOf = (role: TokenRole, at: number): boolean => earlier.some(({ frame, correction }) => frame === at && correction.kind === 'role' && correction.role === role);
-  return { ...said, tokens: said.tokens.map((own, at) => ({ ...own, ...Object.fromEntries(roles.flatMap(([role, { frame }]) => {
-    const was = before[at]?.[role];
-    return was && ((own[role]?.value ?? null) === null || (frame !== at && was.value !== null && spokenOf(role, at))) ? [[role, was]] : [];
-  })) })) };
-}
-
 /** The printed value each of the token's numbers was read from, by path. */
 function sourcesOf(tokens: TokenValues, { places }: SchemaStatblock): Record<string, string> {
   const at = (own: readonly PrintedPlace[]): string => JSON.stringify(own);
@@ -101,7 +79,7 @@ function fieldsOf(written: Readonly<Record<string, FieldValue>>, tokens: TokenVa
 }
 
 export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedStatblock[], glyphs: GlyphsOf, own: OwnReading, corrections: readonly FrameCorrection[] = []): OwnRead {
-  const { blocks, tokens } = readSaid(corrections, schemaReader(lines, frames, glyphs));
+  const { blocks, tokens } = readSchema(lines, frames, glyphs, corrections);
   const made = madeOf(own, blocks, tokens);
   const tokensOf = (kind: number): TokenValues[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [tokens[at] ?? {}] : []));
   const valuesOf = (kind: number): Readonly<Record<string, FieldValue>>[] => made.statblocks.flatMap((statblock) => (statblock.template === kind ? [statblock.fields] : []));

@@ -74,8 +74,6 @@ export type SchemaCorrection =
   /** These words stand as the page prints them, line by line; said of this statblock alone. */
   | { readonly kind: 'printed'; readonly at: PrintedPlace }
   /** What the token takes for the role; null where the book prints none. */
-  | { readonly kind: 'role'; readonly role: TokenRole; readonly at: PrintedPlace | null }
-  /** A value typed for this statblock alone, never carried to another. */
-  | { readonly kind: 'typed'; readonly property: string; readonly text: string };
+  | { readonly kind: 'role'; readonly role: TokenRole; readonly at: PrintedPlace | null };
 
 export interface FrameCorrection { readonly frame: number; readonly correction: SchemaCorrection }

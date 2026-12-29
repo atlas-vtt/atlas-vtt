@@ -1,7 +1,7 @@
 import type { FieldValue } from '../../../atlasModel/statblocks/model/templateTypes';
 import { isEmptyValue } from '../../../atlasModel/statblocks/values/emptyValue';
 import type { BookWork } from '../../../book/bookWork';
-import { oneNumber } from '../../../bookSchema/numberText';
+import { oneNumber, openingNumber } from '../../../bookSchema/numberText';
 import type { PrintedPlace } from '../../../bookSchema/schemaTypes';
 import { overlapArea } from '../../../geometry/rect';
 import type { Said } from '../../../ownSchema/bookCorrection';
@@ -37,8 +37,10 @@ export function withTokenNumbers(statblock: Pick<DraftStatblock, 'fields' | 'tok
     if (path === undefined || !sameValue(values[key], statblock.fields[key])) continue;
     const [was, now] = [valueAt(statblock.fields, path), valueAt(values, path)];
     if (sameValue(was, now)) continue;
-    const printed = typeof now === 'object' && now !== null && 'desc' in now ? now.desc : now;
-    const number = oneNumber(textOf(printed));
+    const [before, printed] = [was, now].map((value) => textOf(typeof value === 'object' && value !== null && 'desc' in value ? value.desc : value));
+    // The line may hold other numbers behind the token's own.
+    if (openingNumber(before ?? '') === openingNumber(printed ?? '')) continue;
+    const number = oneNumber(printed ?? '');
     if (number === null) delete next[key];
     else next[key] = tokenValue(number);
   }

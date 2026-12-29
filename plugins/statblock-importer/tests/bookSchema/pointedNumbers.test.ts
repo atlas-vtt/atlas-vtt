@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { readSchema, type SchemaRead } from '../../src/bookSchema/bookSchema';
+import type { FrameCorrection, PrintedPlace, SchemaCorrection, TokenRole } from '../../src/bookSchema/schemaTypes';
+import { BEASTS, beastPage, bold, noGlyphs, plain, printed, type Print, type Set } from './printedPage';
+
+/** Numbers pointed at for the token: each is known by the words it stands in, whatever else is said of its line. */
+
+const { lines, frames } = beastPage(BEASTS);
+const LINES = 6;
+/** The beasts with the line `nth` of each set as `runs` says. */
+const withLine = (nth: number, runs: (beast: number) => readonly (Print & { readonly at?: number })[]): Set[] => lines.map((line, at) => (at % LINES === nth ? { ...line, runs: runs(Math.floor(at / LINES)) } : line));
+const on = (frame: number, correction: SchemaCorrection): FrameCorrection => ({ frame, correction });
+
+/** Where `text` stands on line `nth` of a beast. */
+function wordsAt(page: readonly Set[], beast: number, nth: number, text: string): PrintedPlace {
+  const line = printed(page)[beast * LINES + nth];
+  for (const span of line?.spans ?? []) {
+    const from = span.text.indexOf(text);
+    if (from >= 0) return { page: 0, rects: [[span.bbox[0] + (from * span.size) / 2, span.bbox[1], span.bbox[0] + ((from + text.length) * span.size) / 2, span.bbox[3]]] };
+  }
+  throw new Error(`"${text}" is not on the line.`);
+}
+const role = (which: TokenRole, at: PrintedPlace | null): SchemaCorrection => ({ kind: 'role', role: which, at });
+const read = (page: readonly Set[], ...corrections: readonly FrameCorrection[]): SchemaRead => readSchema(printed(page), frames, noGlyphs, corrections);
+const taken = ({ tokens }: SchemaRead, which: TokenRole): (string | null | undefined)[] => tokens.map((own) => own[which]?.value);
+
+describe('a row of numbers under pictures', () => {
+  const page = withLine(1, (n) => [plain(`${9 + n}`), plain(`${88 + n}`, { at: 95 } as object), plain(`${189 + n}`, { at: 140 } as object), plain(`P${n}`, { at: 195 } as object)]);
+  const hits = on(0, role('hit-points', wordsAt(page, 0, 1, '189')));
+  const armour = on(0, role('armour', wordsAt(page, 0, 1, '88')));
+
+  it('gives every statblock both, one pointed at after the other in either order', () => {
+    for (const said of [[hits, armour], [armour, hits]]) {
+      const now = read(page, ...said);
+      expect([taken(now, 'hit-points'), taken(now, 'armour')]).toEqual([['189', '190', '191', '192', '193'], ['88', '89', '90', '91', '92']]);
+    }
+  });
+
+  it('keeps them when a number between them becomes a value of its own, and lets that one be carried beside them', () => {
+    const now = read(page, hits, on(1, role('armour', wordsAt(page, 1, 1, '10'))), on(0, { kind: 'value', at: wordsAt(page, 0, 1, '88'), label: 'Guard' }));
+    expect([taken(now, 'hit-points'), taken(now, 'armour')]).toEqual([['189', '190', '191', '192', '193'], ['9', '10', '11', '12', '13']]);
+    expect(now.blocks.map(({ items }) => items.find((item) => item.label === 'Guard')?.value)).toEqual(['88', '89', '90', '91', '92']);
+  });
+
+  it('leaves the lines of the sheet as they were', () => {
+    expect(read(page, hits, armour).blocks).toEqual(read(page).blocks);
+  });
+});
+
+describe('two numbers on one line', () => {
+  const page = withLine(1, (n) => [bold('Armour'), plain(`${11 + n} Quick +${n} (${10 + n})`)]);
+  const quick = on(0, role('initiative', wordsAt(page, 0, 1, '+0')));
+
+  it('are each the token\u2019s: the one behind a word of its own, and the one the line opens with, now that the other is known', () => {
+    expect(taken(read(page), 'armour')).toEqual([null, null, null, null, null]);
+    const now = read(page, quick);
+    expect([taken(now, 'initiative'), taken(now, 'armour')]).toEqual([['+0', '+1', '+2', '+3', '+4'], ['11', '12', '13', '14', '15']]);
+  });
+
+  it('stay so when one is pointed at elsewhere on another statblock, which alone has it so', () => {
+    const now = read(page, quick, on(1, role('armour', wordsAt(page, 1, 1, '(11)'))));
+    expect([taken(now, 'initiative'), taken(now, 'armour')]).toEqual([['+0', '+1', '+2', '+3', '+4'], ['11', '11', '13', '14', '15']]);
+  });
+
+  it('are found by their word as well, where the user points at that', () => {
+    expect(taken(read(page, on(0, role('initiative', wordsAt(page, 0, 1, 'Quick')))), 'initiative')).toEqual(['+0', '+1', '+2', '+3', '+4']);
+  });
+
+  it('take none from a statblock that prints the word twice, nor from one that does not print it', () => {
+    const uneven = page.map((line, at): Set => (at === LINES + 3 ? { ...line, runs: [bold('Speed'), plain('5 Quick 9')] } : at === 2 * LINES + 1 ? { ...line, runs: [bold('Armour'), plain('13')] } : line));
+    expect(taken(read(uneven, quick), 'initiative')).toEqual(['+0', undefined, undefined, '+3', '+4']);
+  });
+});
+
+it('finds the number before its word', () => {
+  const page = withLine(3, (n) => [plain(`${n + 4} wounds, slow`)]);
+  expect(taken(read(page, on(2, role('hit-points', wordsAt(page, 2, 3, '6')))), 'hit-points')).toEqual(['4', '5', '6', '7', '8']);
+});

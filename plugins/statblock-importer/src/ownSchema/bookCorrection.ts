@@ -4,7 +4,7 @@ import { sameStatblock } from '../scanJob/book/ground';
 import { overlapArea, rectArea, type Rect } from '../geometry/rect';
 
 /** What a user says of words on the page: a value typed is an edit of its statblock instead, and teaches nothing. */
-export type Said = Exclude<SchemaCorrection, { readonly kind: 'typed' }>;
+export type Said = SchemaCorrection;
 
 /** What the user said of words on the page, on the statblock they said it of; the statblocks set alike follow it. */
 export interface BookCorrection {

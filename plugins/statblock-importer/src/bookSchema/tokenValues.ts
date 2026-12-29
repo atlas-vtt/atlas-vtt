@@ -23,7 +23,7 @@ const ROLE_WORDS: Readonly<Record<TokenRole, readonly string[]>> = {
 };
 
 const ROLES = Object.keys(ROLE_WORDS) as TokenRole[];
-const NUMBERED: ReadonlySet<TokenRole> = new Set(['hit-points', 'armour', 'initiative']);
+export const NUMBERED: ReadonlySet<TokenRole> = new Set(['hit-points', 'armour', 'initiative']);
 
 /** "HP 40(6)" under "HP (DS)", "armor (Head/Body)": a note in the label's bracket names no other thing. */
 export const labelWords = (label: string): string => keyOf(label.replace(/\([^)]*\)/g, ' '));
@@ -34,11 +34,12 @@ export const isTokenLine = (label: string, value: string): boolean => ROLES.some
 export interface RoleChoice {
   /** Items under one of these labels hold the role, the first that a statblock has. */
   readonly labels: readonly string[];
-  /** The user said which property it is, or that the book prints none. */
-  readonly property?: string | null;
-  /** The user pointed at it: the number it opens with is meant, whatever stands behind it ("8+6"). */
-  readonly said?: boolean;
+  /** The items of this property hold it, whatever their labels. */
+  readonly property?: string;
 }
+
+/** What the user pointed at in the statblock numbered so, the word that counts first; none where nothing of it is found there. */
+export type PointedAt = (at: number) => readonly TokenValue[];
 
 /** The labels that say the role: the plainest of those about as many statblocks print as any other, then the rest by how many do. */
 function choiceOf(role: TokenRole, blocks: readonly SchemaBlock[]): RoleChoice {
@@ -50,7 +51,7 @@ function choiceOf(role: TokenRole, blocks: readonly SchemaBlock[]): RoleChoice {
   return { labels: [...seen].sort((a, b) => usual(b[1]) - usual(a[1]) || (usual(a[1]) ? 0 : b[1] - a[1]) || words.indexOf(a[0]) - words.indexOf(b[0])).map(([label]) => label) };
 }
 
-function itemsFor(block: SchemaBlock, choice: RoleChoice): SchemaItem[] {
+export function itemsUnder(block: SchemaBlock, choice: RoleChoice): SchemaItem[] {
   if (choice.property !== undefined) return block.items.filter((item) => item.property === choice.property);
   for (const label of choice.labels) {
     const own = block.items.filter((item) => item.label !== null && (item.kind === 'value' || item.kind === 'entry') && labelWords(item.label) === label);
@@ -67,7 +68,8 @@ function inLists(block: SchemaBlock, labels: readonly string[]): SchemaItem[] {
   return block.items.flatMap((item) => item.parts.flatMap((part) => (item.kind === 'value' && part.label !== null && labels.includes(labelWords(part.label)) ? [{ ...item, property: `${item.property}${LISTED}${labelWords(part.label)}`, label: part.label, value: part.value }] : [])));
 }
 
-function valueFor(role: TokenRole, items: readonly SchemaItem[], said: boolean): TokenValue | null {
+/** `said`: the user pointed at it, so the number it opens with is meant, whatever stands behind it ("8+6"). */
+export function valueFor(role: TokenRole, items: readonly SchemaItem[], said = false): TokenValue | null {
   const [item] = items;
   if (!item) return null;
   const at = { label: item.label, property: item.property, places: item.places };
@@ -78,10 +80,13 @@ function valueFor(role: TokenRole, items: readonly SchemaItem[], said: boolean):
   return item.doubt === null ? { ...at, value, doubt: null } : { ...at, value: null, doubt: item.doubt };
 }
 
-export function tokensOf(blocks: readonly SchemaBlock[], chosen: Readonly<Partial<Record<TokenRole, RoleChoice>>> = {}): TokenValues[] {
-  const choices = ROLES.map((role) => ({ role, choice: chosen[role] ?? choiceOf(role, blocks) }));
-  return blocks.map((block) => Object.fromEntries(choices.flatMap(({ role, choice }) => {
-    const value = choice.property === null ? null : valueFor(role, itemsFor(block, choice), choice.said === true);
-    return value ? [[role, value]] : [];
+/** `pointed`: what the user said of a role, `null` that the book prints none; the labels of the `blocks` say the rest. */
+export function tokensOf(blocks: readonly SchemaBlock[], pointed: ReadonlyMap<TokenRole, PointedAt | null> = new Map()): TokenValues[] {
+  const choices = ROLES.map((role) => ({ role, said: pointed.get(role), choice: choiceOf(role, blocks) }));
+  return blocks.map((block, at) => Object.fromEntries(choices.flatMap(({ role, said, choice }) => {
+    if (said === null) return [];
+    const values = [...(said?.(at) ?? []), valueFor(role, itemsUnder(block, choice))].flatMap((each) => each ?? []);
+    const [first = null] = [...values.filter((each) => each.value !== null), ...values];
+    return first ? [[role, first]] : [];
   })));
 }

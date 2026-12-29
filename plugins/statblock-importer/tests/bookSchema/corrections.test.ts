@@ -80,13 +80,6 @@ describe('a correction on the page', () => {
     expect(read.tokens.every((own) => own.armour === undefined)).toBe(true);
   });
 
-  it('keeps a typed value to its own statblock', () => {
-    const plainly = readSchema(printed(lines), frames, noGlyphs);
-    const read = readSchema(printed(lines), frames, noGlyphs, [on(3, { kind: 'typed', property: 'label:speed', text: '60 ft.' })]);
-    expect(said(read)[3]).toContain('Speed|60 ft.');
-    expect(said(read).filter((_, at) => at !== 3)).toEqual(said(plainly).filter((_, at) => at !== 3));
-  });
-
   it('is never overruled by one made on another statblock, and speaks for itself alone where it differs from one carried there', () => {
     const page = lines.map((line, at) => (at % LINES === 1 ? { ...line, runs: [bold('Armour'), plain('12 * thick'), plain('hide', { italic: true })] } : line));
     const label = (frame: number): PrintedPlace => placeOf(page, frame * LINES + 1, 'Armour');

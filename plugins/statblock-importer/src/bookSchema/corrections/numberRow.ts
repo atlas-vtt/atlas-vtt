@@ -36,12 +36,17 @@ export function rowPlaceOf(drafts: readonly Draft[], value: readonly Word[]): Ro
   return null;
 }
 
-/** The number at that place of the one row set alike in another statblock, where it was read as no value yet. */
+/** The number at that place of the one row set alike in another statblock. */
 export function numberAt(drafts: readonly Draft[], { count, at, style }: RowPlace): Word[] | null {
   const alike = numberRows(drafts).filter((row) => row.length === count && row.every((cell) => styleOfAll(cell) === style));
   const own = alike.length === 1 ? alike[0]?.[at] : undefined;
-  const home = own && drafts.find((draft) => own.every((word) => wordsOf(draft).includes(word)));
-  // A number is no name for the ones behind it, whatever the cutting took it for.
-  const named = !home || home.kind === 'name' || home.typed !== undefined || /\p{L}/u.test(textOf(home.label));
-  return named ? null : own ?? null;
+  return own && homeOf(drafts, own)?.kind !== 'name' ? own : null;
+}
+
+const homeOf = (drafts: readonly Draft[], number: readonly Word[]): Draft | undefined => drafts.find((draft) => number.every((word) => wordsOf(draft).includes(word)));
+
+/** The number was read as a value under a label already, or is cut apart. A number is no name for the ones behind it, whatever the cutting took it for. */
+export function isNamed(drafts: readonly Draft[], number: readonly Word[]): boolean {
+  const home = homeOf(drafts, number);
+  return !home || home.typed !== undefined || /\p{L}/u.test(textOf(home.label));
 }
