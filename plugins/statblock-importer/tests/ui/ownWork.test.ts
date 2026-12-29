@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { Rect } from '../../src/geometry/rect';
-import { PRINTED, taughtScreen, type TaughtScreen } from './taughtScreen';
+import { PRINTED } from './taughtBook';
+import { taughtScreen, type TaughtScreen } from './taughtScreen';
 
 /**
  * A game master's own work on the statblock screen: nothing they boxed, typed or ticked is lost, moved to another
@@ -105,7 +106,7 @@ describe('a box on ground a statblock covers', () => {
 
 describe('a part of a statblock', () => {
   it('goes on the one whose Add part was pressed, on another page too, never on the one boxed last', async () => {
-    const screen = await taughtScreen(2);
+    const screen = await taughtScreen({ page: 2 });
     await boxed(screen, 'worm');
     const { id } = screen.named('Tunnel Worm');
     await screen.press(screen.button('Add part'));
