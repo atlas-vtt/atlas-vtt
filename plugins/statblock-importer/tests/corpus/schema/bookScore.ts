@@ -1,16 +1,16 @@
 import type { FieldValue } from '../../../src/atlasModel/statblocks/model/templateTypes';
-import { readSchema } from '../../../src/bookSchema/bookSchema';
-import { schemaTemplate } from '../../../src/bookSchema/schemaTemplate';
-import type { SchemaBlock } from '../../../src/bookSchema/schemaTypes';
+import { readSchema, type SchemaRead } from '../../../src/bookSchema/bookSchema';
+import { bookTemplates } from '../../../src/bookSchema/bookTemplates';
+import type { SchemaBlock, TokenValues } from '../../../src/bookSchema/schemaTypes';
 import type { BoxPart } from '../../../src/textReader/teach/boxes/boxTypes';
 import type { UnknownStatblock } from '../unknownTruth';
 import { BLOCK_CONTROLS, WRITTEN_CONTROLS } from './controls';
 import { inventedIn, judge, type Judged } from './judge';
 import { printedLines, type KeptBook, type KeptFrame } from './keptBooks';
-import { lossOf } from './measure';
+import { lossOf, tight } from './measure';
 import { CHECKED_ROLES, ROLE_KEYS, tokenVerdict, type TokenRead, type TokenVerdict } from './tokenTruth';
 import { atomsOf } from './truthAtoms';
-import { cellsOf, type WrittenStatblock } from './written';
+import { cellsOf, sheetWords, type WrittenStatblock } from './written';
 
 /** What a reader writes for the statblocks of a book, and how much of it is right. */
 
@@ -76,8 +76,9 @@ const ROLE_WORDS: Readonly<Record<(typeof CHECKED_ROLES)[number], RegExp>> = {
 
 function tokensByWords(statblocks: readonly WrittenStatblock[]): TokenRead[] {
   const reads = statblocks.map((): TokenRead => ({}));
+  const fields = [...new Map(statblocks.flatMap((each) => each.template.fields).map((field) => [field.key, field])).values()];
   for (const role of CHECKED_ROLES) {
-    const holding = (statblocks[0]?.template.fields ?? []).filter((field) => ROLE_WORDS[role].test(field.label.toLowerCase().replace(/[^a-z]+/g, ' ').trim()));
+    const holding = fields.filter((field) => ROLE_WORDS[role].test(field.label.toLowerCase().replace(/[^a-z]+/g, ' ').trim()));
     const count = (key: string): number => statblocks.filter((each) => each.fields[key] !== undefined).length;
     const [field] = holding.sort((a, b) => count(b.key) - count(a.key));
     if (field) statblocks.forEach(({ fields, doubts }, at) => {
@@ -89,12 +90,18 @@ function tokensByWords(statblocks: readonly WrittenStatblock[]): TokenRead[] {
   return reads;
 }
 
-function fromBlocks(blocks: readonly SchemaBlock[], spoil = (written: WrittenStatblock): WrittenStatblock => written): Written[] {
-  const { template, statblocks, doubts } = schemaTemplate('Book', blocks, () => 0.5);
-  const written = statblocks.map((fields, at): WrittenStatblock => spoil({ template, fields, doubts: doubts[at] ?? [] }));
-  const tokens = tokensByWords(written);
+/** A control reads no tokens of its own (`own` null): they come from its fields' labels. */
+function fromBlocks(blocks: readonly SchemaBlock[], own: readonly TokenValues[] | null, spoil = (written: WrittenStatblock): WrittenStatblock => written): Written[] {
+  const { templates, statblocks } = bookTemplates('Book', blocks, {}, () => Math.random());
+  const written = statblocks.flatMap(({ fields, doubts, template }): WrittenStatblock[] => {
+    const own = templates[template];
+    return own ? [spoil({ template: own, fields, doubts: doubts.map((doubt) => doubt.path) })] : [];
+  });
+  const tokens = own?.map((each): TokenRead => Object.fromEntries(Object.entries(each).map(([role, token]) => [role, { value: token.value, doubted: token.doubt !== null }]))) ?? tokensByWords(written);
   return written.map((statblock, at) => ({ statblock, tokens: tokens[at] ?? {} }));
 }
+
+const fromRead = ({ blocks, tokens }: SchemaRead): Written[] => fromBlocks(blocks, tokens);
 
 function fromToday(book: KeptBook, frames: readonly KeptFrame[]): Written[] {
   if (!book.template) return [];
@@ -112,9 +119,11 @@ function fromToday(book: KeptBook, frames: readonly KeptFrame[]): Written[] {
 export function writtenBy(reader: string, book: KeptBook, frames: readonly Frame[]): Written[] {
   if (reader === 'today') return fromToday(book, frames as readonly KeptFrame[]);
   const control = BLOCK_CONTROLS[reader];
-  if (control) return fromBlocks(frames.map((frame) => control(printedLines(book.raw, frame.parts))));
-  if (reader === 'single') return frames.flatMap((frame) => fromBlocks(readSchema(book.lines, [frame], book.glyphs).blocks));
-  return fromBlocks(readSchema(book.lines, frames, book.glyphs).blocks, WRITTEN_CONTROLS[reader]);
+  if (control) return fromBlocks(frames.map((frame) => control(printedLines(book.raw, frame.parts))), null);
+  if (reader === 'single') return frames.flatMap((frame) => fromRead(readSchema(book.lines, [frame], book.glyphs)));
+  const read = readSchema(book.lines, frames, book.glyphs);
+  const spoil = WRITTEN_CONTROLS[reader];
+  return spoil ? fromBlocks(read.blocks, null, spoil) : fromRead(read);
 }
 
 function countAtoms(score: BookScore, results: readonly Judged[]): void {
@@ -177,7 +186,9 @@ export function scoreBook(book: KeptBook, frames: readonly (Frame | undefined)[]
     score.invented += invented.length;
     score.silent += invented.filter((cell) => !cell.doubted).length;
     score.notes.push(...invented.map((cell) => [book.hash, truth.id, cell.key, 'INVENTED', '', `${cell.own ?? ''} ${cell.value}`.slice(0, 140)].join('\t')));
-    const loss = lossOf(lines, { items: cells.map((cell) => ({ kind: 'value', property: cell.key, label: `${cell.label} ${cell.own ?? ''}`, value: cell.value, parts: [], heading: null, doubt: null })) });
+    const squashed = tight(lines.flat().join(''));
+    const around = own ? sheetWords(own.statblock).filter((word) => squashed.includes(tight(word))) : [];
+    const loss = lossOf(lines, { items: [...cells, ...around.map((label) => ({ key: '', label, own: null, value: '', column: false }))].map((cell, index) => ({ kind: 'value', property: cell.key, label: `${cells[index - 1]?.key === cell.key ? '' : cell.label} ${cell.column ? '' : cell.own ?? ''}`, value: cell.value, parts: [], heading: null, doubt: null, places: [] })) });
     for (const key of ['printed', 'lost', 'twice', 'neighbours', 'kept'] as const) score[key] += loss[key];
   });
   score.sameKey = [...keysOfTruth.values()].reduce((sum, seen) => sum + Math.max(...seen.values()), 0);

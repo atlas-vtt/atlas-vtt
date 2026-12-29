@@ -1,5 +1,6 @@
 import { colonLead, endsSentence, keyOf, lineText, linesOf, MARK, nameable, styledRuns, textOf, type Evidence, type Line } from './bookEvidence';
 import { isStrip, type Flow } from './frameColumns';
+import type { GridTable } from './frameTables';
 import type { Word } from './frameWords';
 import { statString } from './statStrings';
 import { isPairList, listItems } from './valueParts';
@@ -19,6 +20,8 @@ export interface Draft {
   readonly unsure?: boolean;
   /** The cells of a table's line, each under its column's name. */
   readonly cells?: readonly { readonly column: readonly Word[]; readonly words: readonly Word[] }[];
+  /** The labels of the printed table it is a cell or a line of. */
+  readonly table?: string;
   /** The look its label is set in. */
   readonly look?: string | undefined;
 }
@@ -164,6 +167,8 @@ function goesOn(line: Line, before: Line, current: Draft, evidence: Evidence): b
   if (whole !== null && !evidence.prose.has(whole) && before.runs.at(-1)?.look !== whole && evidence.headings.has(keyOf(lineText(line)))) return false;
   const text = lineText(line);
   const above = lineText(before);
+  // "*A shield gives …" under "kite shield*": a footnote belongs to no value.
+  if (/^[*\u2020\u2021\u00a7]\p{L}/u.test(text)) return false;
   if (isPairList(text) && isPairList(above)) return !line.apart;
   // "Rusty knife d4" says all it has to; a sentence under it is another matter.
   if (current.kind === 'entry' && current.value.length <= 2 && VALUE_START.test(textOf(current.value)) && !/[.:]$/.test(textOf(current.label)) && /^\p{Lu}/u.test(text)) return false;
@@ -213,17 +218,30 @@ export function withoutTails(blocks: readonly (readonly Draft[])[]): Draft[][] {
   }));
 }
 
+/** A printed table: a line with one number is that number under the line's name; one with more is an entry with a part for each column. */
+function gridDrafts(table: GridTable, heading: string | null): Draft[] {
+  const id = keyOf(textOf(table.columns[0] ?? []));
+  const [first = [], ...others] = table.columns;
+  const columns: Draft = { kind: 'heading', label: [...first], value: others.flat(), heading, size: 0, table: id };
+  return [columns, ...table.entries.map((entry): Draft => {
+    const value = entry.cells.flatMap((cell) => cell.words);
+    const facts = { label: [...entry.name], value, heading, size: 0 };
+    if (entry.name.length === 0) return { ...facts, kind: 'text' };
+    return table.columns.length <= 2 ? { ...facts, kind: 'value' } : { ...facts, kind: 'entry', cells: entry.cells, table: id };
+  })];
+}
+
 export function draftsOf(flows: readonly Flow[], evidence: Evidence): Draft[] {
   const drafts: Draft[] = [];
   let heading: string | null = null;
-  for (const flow of flows) {
+  for (const [index, flow] of flows.entries()) {
     if (flow.kind === 'grid') {
-      drafts.push({ kind: 'text', label: [], value: [...flow.table.header], heading, size: 0 });
-      for (const entry of flow.table.entries) drafts.push({ kind: entry.name.length > 0 ? 'entry' : 'text', label: [...entry.name], value: entry.cells.flatMap((cell) => cell.words), heading, size: 0, cells: entry.cells });
+      drafts.push(...gridDrafts(flow.table, heading));
       continue;
     }
     if (flow.kind === 'table') {
-      for (const cell of flow.cells) drafts.push({ kind: 'value', label: [...cell.label], value: [...cell.value], heading: null, size: cell.label[0]?.size ?? 0, unsure: !cell.sure });
+      const table = flow.cells.map((cell) => keyOf(textOf(cell.label))).join(' ');
+      for (const cell of flow.cells) drafts.push({ table, kind: 'value', label: [...cell.label], value: [...cell.value], heading: null, size: cell.label[0]?.size ?? 0, unsure: !cell.sure });
       continue;
     }
     const lines = linesOf(flow.rows, flow.right);
@@ -247,7 +265,8 @@ export function draftsOf(flows: readonly Flow[], evidence: Evidence): Draft[] {
         return;
       }
       const open = !runsOn || (before !== undefined && endsSentence(lineText(before)) && !line.wrapped);
-      const alone = runsOn && !evidence.headings.has(keyOf(lineText(line))) ? null : standsAlone(line, lines[at + 1], evidence);
+      const over = at === lines.length - 1 && flows[index + 1]?.kind !== 'rows' && evidence.headings.has(keyOf(lineText(line))) && index + 1 < flows.length;
+      const alone = over ? 'heading' : runsOn && !evidence.headings.has(keyOf(lineText(line))) ? null : standsAlone(line, lines[at + 1], evidence);
       if (alone) {
         const made: Draft = { kind: alone, label: alone === 'entry' ? own : [], value: alone === 'heading' ? own : [], heading, size: sizeOf(line), look: wholeLook(line) ?? undefined };
         drafts.push(made);

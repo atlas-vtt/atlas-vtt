@@ -1,0 +1,87 @@
+import { keyOf, textOf } from './bookEvidence';
+import type { Word } from './frameWords';
+import { labelKeys } from './labelKeys';
+import { placesOf } from './printedPlaces';
+import type { Draft } from './readItems';
+import type { SchemaItem } from './schemaTypes';
+
+/** The drafts of a kind's statblocks as items, each under its property: a label's own name, an entry's heading, a line's place after the last label or heading. */
+
+export function clean(text: string): string {
+  return text.replace(/^[\s:.;,|\u2022]+(?!\d)|[\s;,|\u2022]+$/gu, '').trim();
+}
+
+export interface ItemFacts {
+  readonly kind: SchemaItem['kind'];
+  readonly property: string;
+  readonly label?: string | null;
+  readonly value: string;
+  readonly heading?: string | null;
+  readonly doubt?: string | null;
+  readonly table?: string | undefined;
+  readonly parts?: SchemaItem['parts'];
+  readonly words: readonly Word[];
+}
+
+export function itemOf({ kind, property, label = null, value, heading = null, doubt = null, table, parts = [], words }: ItemFacts): SchemaItem {
+  return { kind, property, label, value, parts, heading, ...(table === undefined ? {} : { table }), doubt, places: placesOf(words) };
+}
+
+const closedByStop = (label: readonly Word[]): boolean => /\.$/.test(textOf(label));
+
+/** How the labels of a kind are named and which of them name a value wherever they stand. */
+export interface KindLabels {
+  readonly keyOf: (label: string) => string;
+  /** Labels that name a value in several statblocks, however few set them apart. */
+  readonly shared: ReadonlySet<string>;
+}
+
+export function kindLabels(drafts: readonly (readonly Draft[])[]): KindLabels {
+  const labelled = drafts.map((own) => own.filter((draft) => draft.label.length > 0));
+  const key = labelKeys(labelled.map((own) => own.map((draft) => textOf(draft.label))));
+  const seen = new Map<string, number>();
+  for (const own of labelled) for (const each of new Set(own.filter((draft) => !closedByStop(draft.label) && draft.value.length <= 6).map((draft) => key(textOf(draft.label))))) seen.set(each, (seen.get(each) ?? 0) + 1);
+  return { keyOf: key, shared: new Set([...seen].filter(([, count]) => count >= Math.max(2, 0.3 * drafts.length)).map(([each]) => each)) };
+}
+
+/** A heading with nothing under it but one text is that text's label ("Skill bases" over the skills); a name with nothing after it is a line of its own. */
+function settled(drafts: readonly Draft[]): Draft[] {
+  const out: Draft[] = [];
+  for (let at = 0; at < drafts.length; at++) {
+    const [draft, next, after] = [drafts[at], drafts[at + 1], drafts[at + 2]];
+    if (draft?.kind === 'heading' && draft.table === undefined && next?.kind === 'text' && (!after || after.kind === 'heading')) {
+      out.push({ ...next, kind: 'value', label: draft.value, heading: null });
+      at++;
+    } else if (draft?.kind === 'entry' && draft.value.length === 0) out.push({ ...draft, kind: 'text', label: [], value: draft.label });
+    else if (draft) out.push(draft);
+  }
+  return out;
+}
+
+export function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels): SchemaItem[] {
+  let anchor = 'name';
+  let nth = 0;
+  const settle = (property: string): string => {
+    anchor = property;
+    nth = 0;
+    return property;
+  };
+  const placed = (): string => `text:${anchor}:${nth++}`;
+  return settled(given).map((draft) => {
+    const label = draft.label.length > 0 ? clean(textOf(draft.label)).replace(/\s*[.:]$/, '') : null;
+    const value = clean(textOf(draft.value));
+    const facts = { label, value, heading: draft.heading, words: [...draft.label, ...draft.value], table: draft.table };
+    if (draft.kind === 'heading' && draft.table !== undefined) return itemOf({ ...facts, kind: 'heading', property: settle(`columns:${draft.table}`), heading: null });
+    if (draft.kind === 'heading') return itemOf({ ...facts, kind: 'heading', property: settle(`heading:${keyOf(value)}`), label: null, heading: null });
+    if (label === null) return itemOf({ ...facts, kind: 'text', property: placed() });
+    if (draft.cells) {
+      return itemOf({ ...facts, kind: 'entry', property: `entries:${draft.table ?? ''}`, parts: draft.cells.map((cell) => ({ label: textOf(cell.column), value: textOf(cell.words) })) });
+    }
+    if (draft.kind === 'value' || (draft.heading === null && shared.has(key(label)) && !closedByStop(draft.label))) {
+      return itemOf({ ...facts, kind: 'value', property: settle(`label:${key(label)}`), doubt: value === '' ? 'no value' : draft.unsure ? 'the row has other values than labels' : null });
+    }
+    // A name of its own with a short value among the stat lines ("Thick coat -d2") is what stands in that place in every statblock.
+    if (draft.heading === null && draft.value.length <= 4 && !/[.:]$/.test(textOf(draft.label))) return itemOf({ ...facts, kind: 'entry', property: placed() });
+    return itemOf({ ...facts, kind: 'entry', property: `entries:${keyOf(draft.heading ?? '')}` });
+  });
+}

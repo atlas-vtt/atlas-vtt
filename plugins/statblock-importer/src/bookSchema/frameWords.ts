@@ -17,6 +17,7 @@ export interface Word extends Look {
   readonly x1: number;
   readonly y0: number;
   readonly y1: number;
+  readonly page: number;
   /** The book line it came from. */
   readonly line: number;
   readonly symbol: boolean;
@@ -69,7 +70,7 @@ function wordsOf(line: BookLine, glyphs: GlyphsOf): Word[] {
       out.push({
         text: open.map((letter) => letter.text).join('').normalize('NFKC').replace(/[\p{Cc}\u00ad]/gu, ''), bold: most.bold, italic: most.italic, color: most.color, face: most.face, size: Math.max(...open.map((letter) => letter.size)),
         x0: Math.min(...open.map((letter) => letter.x0)), x1: Math.max(...open.map((letter) => letter.x1)), y0: Math.min(...open.map((letter) => letter.y0)), y1: Math.max(...open.map((letter) => letter.y1)),
-        line: line.index, symbol: open.every((letter) => letter.symbol), spaced, hyphen: null,
+        page: line.page, line: line.index, symbol: open.every((letter) => letter.symbol), spaced, hyphen: null,
       });
       spaced = false;
     }

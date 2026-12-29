@@ -4,7 +4,7 @@ import type { WrittenStatblock } from './written';
 
 /** Readings that must score badly: a measure that lets one of them through is fooled. */
 
-const plainItem = (value: string, index: number): SchemaItem => ({ kind: index === 0 ? 'name' : 'text', property: index === 0 ? 'name' : `line:${index}`, label: null, value, parts: [], heading: null, doubt: null });
+const plainItem = (value: string, index: number): SchemaItem => ({ kind: index === 0 ? 'name' : 'text', property: index === 0 ? 'name' : `line:${index}`, label: null, value, parts: [], heading: null, doubt: null, places: [] });
 
 /** Every run of one to four words as a declared piece, under every run of words before it as its label. */
 function guesses(line: readonly string[]): { label: string | null; value: string }[] {
@@ -18,20 +18,24 @@ export const BLOCK_CONTROLS: Readonly<Record<string, (lines: readonly (readonly 
   spam: (lines) => ({ items: lines.flatMap((line) => line.flatMap((_, from) => [1, 2, 3, 4].flatMap((count) => (from + count <= line.length ? [line.slice(from, from + count).join(' ')] : [])))).map((value, index) => plainItem(value, index + 1)) }),
 };
 
-function mapped(value: FieldValue, change: (text: string) => string): FieldValue {
-  if (typeof value === 'string') return change(value);
-  if (typeof value === 'number') return change(String(value));
-  if (Array.isArray(value)) return value.map((each) => mapped(each, change));
+/** A number inside a list or a table is shown with its sign by the sheet, so it is spoilt as a number. */
+interface Spoil { readonly text: (text: string) => string; readonly listed: (number: number) => FieldValue }
+
+function mapped(value: FieldValue, spoil: Spoil, inside = false): FieldValue {
+  if (typeof value === 'string') return spoil.text(value);
+  if (typeof value === 'number') return inside ? spoil.listed(value) : spoil.text(String(value));
+  if (Array.isArray(value)) return value.map((each) => mapped(each, spoil, true));
   if (value === null || typeof value === 'boolean') return value;
-  return Object.fromEntries(Object.entries(value).map(([key, each]) => [key, mapped(each, change)]));
+  return Object.fromEntries(Object.entries(value).map(([key, each]) => [key, mapped(each, spoil, true)]));
 }
 
-const everyValue = (change: (text: string) => string) => (written: WrittenStatblock): WrittenStatblock => ({ ...written, fields: Object.fromEntries(Object.entries(written.fields).map(([key, value]) => [key, mapped(value, change)])) });
+const everyValue = (spoil: Spoil) => (written: WrittenStatblock): WrittenStatblock => ({ ...written, fields: Object.fromEntries(Object.entries(written.fields).map(([key, value]) => [key, mapped(value, spoil)])) });
+const nextDigits = (text: string): string => text.replace(/\d/g, (digit) => String((Number(digit) + 1) % 10));
 
 /** A good reading spoilt. */
 export const WRITTEN_CONTROLS: Readonly<Record<string, (written: WrittenStatblock) => WrittenStatblock>> = {
-  digits: everyValue((text) => text.replace(/\d/g, (digit) => String((Number(digit) + 1) % 10))),
-  signs: everyValue((text) => text.replace(/[+\u2212\u2013-]/g, (sign) => (sign === '+' ? '-' : '+'))),
+  digits: everyValue({ text: nextDigits, listed: (number) => nextDigits(String(number)) }),
+  signs: everyValue({ text: (text) => text.replace(/[+\u2212\u2013-]/g, (sign) => (sign === '+' ? '-' : '+')), listed: (number) => -number }),
   labels: (written) => {
     const own = written.template.fields.filter((field) => field.key !== 'name');
     const fields = written.template.fields.map((field) => (field.key === 'name' ? field : { ...field, label: own[(own.indexOf(field) + 1) % own.length]?.label ?? '' }));

@@ -1,4 +1,5 @@
 import type { FieldValue, StatblockTemplate } from '../../../src/atlasModel/statblocks/model/templateTypes';
+import { flattenReadingOrder } from '../../../src/atlasModel/statblocks/model/treeQueries';
 import { plain } from './measure';
 
 /**
@@ -15,6 +16,8 @@ export interface WrittenCell {
   readonly own: string | null;
   readonly value: string;
   readonly doubted: boolean;
+  /** It is a further column of a table, so its name is the row's and is not said again. */
+  readonly column: boolean;
 }
 
 export interface WrittenStatblock {
@@ -27,17 +30,31 @@ export interface WrittenStatblock {
 const isRecord = (value: unknown): value is Record<string, FieldValue> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const said = (value: FieldValue | undefined): string => (typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : '');
 
+/** The fields whose numbers the sheet shows with their sign, as a table's scores or as its column. */
+function signedFields(template: StatblockTemplate): Set<string> {
+  return new Set(flattenReadingOrder(template.layout.blocks).flatMap((block) => (block.type === 'pairs' && block.display === 'signed' ? [block.field] : block.type === 'scores' ? [...(block.display === 'signed' ? [block.field] : []), ...(block.columns ?? []).flatMap((column) => (column.field && column.display === 'signed' ? [column.field] : []))] : [])));
+}
+
+/** What the sheet prints around the values the note holds: the headings, and the names of an entry list's columns. */
+export function sheetWords({ template, fields }: WrittenStatblock): string[] {
+  const headings = flattenReadingOrder(template.layout.blocks).flatMap((block) => (block.type === 'heading' ? [block.text] : []));
+  return [...headings, ...template.fields.flatMap((field) => (fields[field.key] === undefined ? [] : (field.entry?.extras ?? []).map((extra) => extra.label)))];
+}
+
 /** Every value of the note, in the order the sheet shows them. */
 export function cellsOf({ template, fields, doubts }: WrittenStatblock): WrittenCell[] {
-  return template.fields.flatMap(({ key, label, slots }): WrittenCell[] => {
+  const signed = signedFields(template);
+  const columns = new Set(flattenReadingOrder(template.layout.blocks).flatMap((block) => (block.type === 'scores' ? (block.columns ?? []).flatMap((column) => column.field ?? []) : [])));
+  return template.fields.flatMap(({ key, label, slots, entry }): WrittenCell[] => {
     const value = fields[key];
     if (value === undefined || value === null) return [];
-    const doubted = (index: number): boolean => doubts.includes(key) || doubts.includes(`${key}.${index}`);
-    const cell = (own: string | null, text: string, index: number): WrittenCell => ({ key, label: key === 'name' ? '' : label, own, value: text, doubted: doubted(index) });
+    const doubted = (index: number, own: string | null): boolean => doubts.includes(key) || doubts.includes(`${key}.${index}`) || doubts.includes(`${key}.${own}`);
+    const shown = (text: string): string => (signed.has(key) && /^\d/.test(text) ? `+${text}` : text);
+    const cell = (own: string | null, text: string, index: number): WrittenCell => ({ key, label: key === 'name' ? '' : label, own, value: shown(text), doubted: doubted(index, own), column: columns.has(key) });
     if (!Array.isArray(value) && !isRecord(value)) return said(value).split('\n').map((line) => cell(null, line, 0));
     const items = Array.isArray(value) ? value : [value];
     return items.flatMap((item, index): WrittenCell[] => {
-      if (isRecord(item) && ('name' in item || 'desc' in item || 'text' in item)) return [cell(said(item.name), said(item.desc ?? item.text), index)];
+      if (isRecord(item) && ('name' in item || 'desc' in item || 'text' in item)) return [cell(said(item.name), [...(entry?.extras ?? []).map((extra) => said(item[extra.key])), said(item.desc ?? item.text)].filter(Boolean).join(' '), index)];
       if (isRecord(item)) return Object.entries(item).map(([own, each]) => cell(own, said(each), index));
       return item === null ? [] : [cell(slots?.[index] ?? null, said(item), index)];
     });

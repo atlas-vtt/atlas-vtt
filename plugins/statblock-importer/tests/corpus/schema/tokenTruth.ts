@@ -25,14 +25,14 @@ export function numberIn(text: string): string | null {
   return /[+-]?\d*d?\d+/i.exec(plain(text))?.[0]?.replace(/^\+/, '') ?? null;
 }
 
-/** `none`: neither the truth nor the reading has a value; a value where the truth has no number is as wrong as another number. */
+/** `none`: nothing to give and nothing given, because the book prints no number there; a value there is as wrong as another number. */
 export function tokenVerdict(role: TokenRole, truth: UnknownStatblock, read: TokenRead): TokenVerdict {
   const key = ROLE_KEYS[role].find((each) => each in truth.fields || each in truth.anyOf);
   const given = read[role];
   const value = given?.value ?? null;
   if (key === undefined) return 'none';
-  if (value === null) return 'empty';
   const wanted = accepted(truth, key).map((each) => numberIn(String(each)));
+  if (value === null) return wanted.every((each) => each === null) ? 'none' : 'empty';
   if (wanted.some((each) => each !== null && each === numberIn(value))) return 'right';
   return given?.doubted ? 'doubted' : 'silent';
 }

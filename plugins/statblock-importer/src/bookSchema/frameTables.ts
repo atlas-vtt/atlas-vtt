@@ -8,7 +8,8 @@ export interface TableEntry {
 }
 
 export interface GridTable {
-  readonly header: readonly Word[];
+  /** The names of one table's columns, the first over the names of the lines. */
+  readonly columns: readonly (readonly Word[])[];
   readonly entries: readonly TableEntry[];
   /** Rows it takes, the header's included. */
   readonly rows: number;
@@ -46,5 +47,5 @@ export function gridTableAt(rows: readonly Row[], at: number, cellsOf: (row: Row
     taken++;
   }
   // One line under names is a table only where its name is a word and the rest are numbers.
-  return entries.length >= 2 || (taken === 2 && width >= 3 && entries.length === 1 && /^\p{L}{3}/u.test(text(entries[0]?.name ?? [])) && (entries[0]?.cells.length ?? 0) >= 2) ? { header: head.words, entries, rows: taken } : null;
+  return entries.length >= 2 || (taken === 2 && width >= 3 && entries.length === 1 && /^\p{L}{3}/u.test(text(entries[0]?.name ?? [])) && (entries[0]?.cells.length ?? 0) >= 2) ? { columns: columns.slice(0, width), entries, rows: taken } : null;
 }

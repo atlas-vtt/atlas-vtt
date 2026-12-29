@@ -136,7 +136,7 @@ export function judge(truth: readonly (readonly (readonly Atom[])[])[], written:
   return out.flat();
 }
 
-const wordsOf = (text: string): string[] => plain(text).split(' ').map((word) => word.replace(/^[^\p{L}\p{N}+-]+|[^\p{L}\p{N}]+$/gu, '')).filter((word) => /[\p{L}\p{N}]/u.test(word));
+const wordsOf = (text: string): string[] => plain(text).split(/[\s\u2022|]+/).map((word) => word.replace(/^[^\p{L}\p{N}+-]+|[^\p{L}\p{N}]+$/gu, '')).filter((word) => /[\p{L}\p{N}]/u.test(word));
 
 /** The cells that say what the frame does not print: a word it lacks, a number with another sign, or words said again beyond the times they are printed. */
 export function inventedIn(cells: readonly WrittenCell[], lines: readonly (readonly string[])[]): WrittenCell[] {
@@ -144,7 +144,7 @@ export function inventedIn(cells: readonly WrittenCell[], lines: readonly (reado
   const left = new Map<string, number>();
   for (const word of wordsOf(lines.map((line) => line.join(' ')).join(' '))) left.set(word, (left.get(word) ?? 0) + 1);
   return cells.filter((cell) => {
-    const words = wordsOf(`${cell.own ?? ''} ${cell.value}`);
+    const words = wordsOf(`${cell.column ? '' : cell.own ?? ''} ${cell.value}`);
     let odd = 0;
     for (const word of words) {
       const count = left.get(word);
