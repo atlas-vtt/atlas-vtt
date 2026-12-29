@@ -4,31 +4,49 @@ import type { SchemaBlock } from './schemaTypes';
 
 /** Two statblocks are of a kind where the one with fewer labels shares this much of them. */
 const ALIKE = 0.4;
+/** With fewer labels than this a statblock cannot tell its kind by itself. */
+const TELLING = 3;
 
-const labelsOf = (block: SchemaBlock): Set<string> => new Set(block.items.filter((item) => item.kind === 'value' || (item.kind === 'heading')).map((item) => item.property));
+type Labels = ReadonlySet<string>;
 
-function alike(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
-  const shared = [...a].filter((label) => b.has(label)).length;
-  return shared < 2 ? 0 : shared / Math.min(a.size, b.size);
+const labelsOf = (block: SchemaBlock): Labels => new Set(block.items.filter((item) => item.kind === 'value' || item.kind === 'heading').map((item) => item.property));
+
+const sharedBy = (a: Labels, b: Labels): number => [...a].filter((label) => b.has(label)).length;
+
+function alike(a: Labels, b: Labels): boolean {
+  const shared = sharedBy(a, b);
+  return shared >= 2 && shared >= ALIKE * Math.min(a.size, b.size);
 }
 
-/** Groups by index into `blocks`, the largest first; one with too few labels to tell joins the group it is most like. */
+/** Statblocks linked by likeness, directly or through others. */
+function linked(labels: readonly Labels[]): number[][] {
+  const left = new Set(labels.keys());
+  const groups: number[][] = [];
+  for (const start of labels.keys()) {
+    if (!left.delete(start)) continue;
+    const group = [start];
+    for (const at of group) for (const other of [...left]) if (alike(labels[at] ?? new Set(), labels[other] ?? new Set())) {
+      left.delete(other);
+      group.push(other);
+    }
+    groups.push(group.sort((a, b) => a - b));
+  }
+  return groups;
+}
+
+/** Groups by index into `blocks`, the largest first; a statblock with too few labels to tell joins the group it shares most with. Nothing depends on the order the statblocks come in. */
 export function kindsOf(blocks: readonly SchemaBlock[]): number[][] {
   const labels = blocks.map(labelsOf);
-  const kind = blocks.map((_, at) => at);
-  const join = (from: number, to: number): void => kind.forEach((own, at) => {
-    if (own === from) kind[at] = to;
-  });
-  labels.forEach((own, at) => labels.slice(0, at).forEach((other, before) => {
-    if (alike(own, other) >= ALIKE) join(kind[at] ?? at, kind[before] ?? before);
-  }));
-  const groups = (): number[][] => [...new Set(kind)].map((id) => kind.flatMap((own, at) => (own === id ? [at] : []))).sort((a, b) => b.length - a.length || (a[0] ?? 0) - (b[0] ?? 0));
-  const [largest] = groups();
-  labels.forEach((own, at) => {
-    if (own.size >= 3 || !largest || largest.includes(at)) return;
-    const shared = (group: readonly number[]): number => group.reduce((sum, other) => sum + (other === at ? 0 : [...own].filter((label) => labels[other]?.has(label)).length), 0) / group.length;
-    const best = groups().filter((group) => !(group.length === 1 && group[0] === at)).sort((a, b) => shared(b) - shared(a))[0];
-    if (best?.[0] !== undefined) join(kind[at] ?? at, kind[best[0]] ?? 0);
-  });
-  return groups();
+  const said = (group: readonly number[]): string => [...new Set(group.flatMap((at) => [...(labels[at] ?? [])]))].sort().join('\n');
+  const inOrder = (groups: readonly number[][]): number[][] => [...groups].sort((a, b) => b.length - a.length || (said(a) < said(b) ? -1 : 1));
+  const groups = inOrder(linked(labels));
+  const untelling = groups.slice(1).filter((group) => group.length === 1 && (labels[group[0] ?? 0]?.size ?? 0) < TELLING);
+  const kinds = groups.filter((group) => !untelling.includes(group));
+  const joined = kinds.map((group) => [...group]);
+  for (const [at] of untelling) {
+    const own = labels[at ?? 0] ?? new Set<string>();
+    const shares = kinds.map((group) => group.reduce((sum, other) => sum + sharedBy(own, labels[other] ?? new Set()), 0) / group.length);
+    joined[shares.indexOf(Math.max(...shares))]?.push(at ?? 0);
+  }
+  return inOrder(joined.map((group) => group.sort((a, b) => a - b)));
 }
