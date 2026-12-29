@@ -4,7 +4,7 @@ import { evidenceOf } from './bookEvidence';
 import { corrected } from './corrections/applyCorrections';
 import { chosenRoles, withTyped } from './corrections/saidValues';
 import { withDoubts } from './doubts';
-import { flowsOf } from './frameColumns';
+import { flowsOf, tableHeads } from './frameColumns';
 import { wordsIn } from './frameFit';
 import { nameDrafts, namesOf, withoutName } from './frameNames';
 import { frameRows, type GlyphsOf, type Row } from './frameWords';
@@ -45,7 +45,9 @@ function withoutLetterMarks(rows: readonly (readonly Row[])[]): Row[][] {
  * read again with them, so taking one back is leaving it out.
  */
 export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf, corrections: readonly FrameCorrection[] = []): SchemaRead {
-  const flows = withoutLetterMarks(wordsIn(lines, frames, glyphs).map(frameRows)).map((rows) => flowsOf(rows));
+  const rows = withoutLetterMarks(wordsIn(lines, frames, glyphs).map(frameRows));
+  const heads = tableHeads(rows);
+  const flows = rows.map((own) => flowsOf(own, heads));
   const names = namesOf(flows);
   const bodies = flows.map((own, at) => withoutName(own, names[at] ?? null));
   const evidence = evidenceOf(bodies);

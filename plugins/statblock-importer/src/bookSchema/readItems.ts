@@ -61,6 +61,25 @@ function plainEntry(line: Line, open: boolean): number | null {
   return /[.:]$/.test(words[line.start + count - 1]?.text ?? '') ? line.start + count : null;
 }
 
+/** What ends before a further label on the line: a mark, a comma, a bracket, a number with its unit. */
+const opensAnew = (words: readonly Word[], at: number): boolean => MARK.test(words[at - 1]?.text ?? '') || valueEnds(words.slice(0, at)) || (words[at]?.x0 ?? 0) - (words[at - 1]?.x1 ?? 0) > 1.4 * (words[at]?.size ?? 9);
+
+/** "AC: 13 | DR: +4", "HP: 10, Mana: 4": labels closed with a colon, two or more on a line, whatever they are set in. */
+function colonLabels(line: Line, evidence: Evidence): Lead[] {
+  const { words } = line.row;
+  const leads: Lead[] = [];
+  for (let from = line.start; from < words.length; from++) {
+    // "Loot: BW: 2": what stands right behind a label is its value.
+    if (from > line.start && (!opensAnew(words, from) || leads.at(-1)?.to === from)) continue;
+    const length = words.slice(from, from + 4).findIndex((word) => word.text.endsWith(':')) + 1;
+    const text = textOf(words.slice(from, from + length));
+    if (length === 0 || !nameable(text) || /[,;|]/.test(text)) continue;
+    leads.push({ from, to: from + length, closed: true, common: evidence.common.has(keyOf(text)) });
+    from += length - 1;
+  }
+  return leads.length >= 2 ? leads : [];
+}
+
 function leadsOf(line: Line, evidence: Evidence, open: boolean, inEntry: boolean, inProse: boolean, inside: boolean): Lead[] {
   const { words } = line.row;
   if (isStrip({ words: words.slice(line.start) })) {
@@ -72,9 +91,11 @@ function leadsOf(line: Line, evidence: Evidence, open: boolean, inEntry: boolean
       return [lead];
     });
   }
-  const leads: Lead[] = [];
   const styled = styledRuns(line, evidence.prose);
-  if (styled.length === 0 && isPairList(lineText(line))) return [];
+  const colons = styled.length === 0 && !inProse ? colonLabels(line, evidence) : [];
+  if (colons.length > 0) return colons;
+  const leads: Lead[] = [];
+  if (styled.length === 0 && !colonLead(line) && isPairList(lineText(line))) return [];
   for (const run of styled) {
     const common = evidence.common.has(run.key);
     const before = words[run.from - 1];
@@ -91,7 +112,7 @@ function leadsOf(line: Line, evidence: Evidence, open: boolean, inEntry: boolean
     const known = knownAt(line, line.start, evidence);
     const plain = inside ? null : plainEntry(line, open);
     if (known !== null && !inEntry) leads.unshift({ from: line.start, to: known, closed: false, common: true });
-    else if (colon && !(inside && !evidence.common.has(keyOf(colon.text))) && (open || (!inEntry && evidence.common.has(keyOf(colon.text)))) && styled.length === 0) leads.unshift({ from: line.start, to: colon.to, closed: true, common: evidence.common.has(keyOf(colon.text)) });
+    else if (colon && (evidence.common.has(keyOf(colon.text)) || ((open || !line.wrapped) && !inside)) && styled.length === 0) leads.unshift({ from: line.start, to: colon.to, closed: true, common: evidence.common.has(keyOf(colon.text)) });
     else if (plain !== null && styled.length === 0) leads.unshift({ from: line.start, to: plain, closed: true, common: false });
   }
   const lead = leads[0]?.look;
@@ -257,7 +278,8 @@ export function draftsOf(flows: readonly Flow[], evidence: Evidence): Draft[] {
       const { words } = line.row;
       const own = words.slice(line.start);
       const runsOn: boolean = before !== undefined && current !== null && !line.bullet && goesOn(line, before, current, evidence) && !stacked(lines, at);
-      const parts = statString(own, string && runsOn);
+      const list = colonLead(line);
+      const parts = list && isPairList(textOf(words.slice(list.to))) ? null : statString(own, string && runsOn);
       string = parts !== null && /[,;\d]$/.test(lineText(line));
       if (parts) {
         for (const part of parts) {

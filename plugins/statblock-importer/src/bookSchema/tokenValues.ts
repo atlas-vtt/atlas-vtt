@@ -35,7 +35,7 @@ export interface RoleChoice {
 function choiceOf(role: TokenRole, blocks: readonly SchemaBlock[]): RoleChoice {
   const words = ROLE_WORDS[role];
   const seen = new Map<string, number>();
-  for (const { items } of blocks) for (const label of new Set(items.flatMap((item) => (item.label !== null && words.includes(labelWords(item.label)) ? [labelWords(item.label)] : [])))) seen.set(label, (seen.get(label) ?? 0) + 1);
+  for (const { items } of blocks) for (const label of new Set(items.flatMap((item) => [item.label, ...item.parts.map((part) => part.label)].flatMap((label) => (label !== null && words.includes(labelWords(label)) ? [labelWords(label)] : []))))) seen.set(label, (seen.get(label) ?? 0) + 1);
   return { labels: [...seen].sort((a, b) => b[1] - a[1] || words.indexOf(a[0]) - words.indexOf(b[0])).map(([label]) => label) };
 }
 
@@ -45,7 +45,12 @@ function itemsFor(block: SchemaBlock, choice: RoleChoice): SchemaItem[] {
     const own = block.items.filter((item) => item.label !== null && (item.kind === 'value' || item.kind === 'entry') && labelWords(item.label) === label);
     if (own.length > 0) return own;
   }
-  return [];
+  return inLists(block, choice.labels);
+}
+
+/** A role printed as one of a list of numbers ("Abilities: Athletics 6, Health 18"). */
+function inLists(block: SchemaBlock, labels: readonly string[]): SchemaItem[] {
+  return block.items.flatMap((item) => item.parts.flatMap((part) => (item.kind === 'value' && part.label !== null && labels.includes(labelWords(part.label)) ? [{ ...item, label: part.label, value: part.value }] : [])));
 }
 
 function valueFor(role: TokenRole, items: readonly SchemaItem[], said: boolean): TokenValue | null {

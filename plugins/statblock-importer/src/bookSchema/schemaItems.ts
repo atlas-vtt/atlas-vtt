@@ -45,14 +45,18 @@ export function kindLabels(drafts: readonly (readonly Draft[])[]): KindLabels {
   return { keyOf: key, shared: new Set([...seen].filter(([, count]) => count >= Math.max(2, 0.3 * drafts.length)).map(([each]) => each)) };
 }
 
-/** A heading with nothing under it but one text is that text's label ("Skill bases" over the skills); a name with nothing after it is a line of its own. */
+/** A heading with nothing under it but plain lines is their label ("Skill bases" over the skills); a name with nothing after it is a line of its own. */
 function settled(drafts: readonly Draft[]): Draft[] {
   const out: Draft[] = [];
   for (let at = 0; at < drafts.length; at++) {
-    const [draft, next, after] = [drafts[at], drafts[at + 1], drafts[at + 2]];
-    if (draft?.kind === 'heading' && draft.table === undefined && next?.kind === 'text' && (!after || after.kind === 'heading')) {
-      out.push({ ...next, kind: 'value', label: draft.value, heading: null });
-      at++;
+    const draft = drafts[at];
+    const under = drafts.slice(at + 1);
+    const end = under.findIndex((each) => each.kind !== 'text');
+    const lines = end < 0 ? under : under.slice(0, end);
+    const closed = end < 0 || under[end]?.kind === 'heading';
+    if (draft?.kind === 'heading' && draft.table === undefined && lines[0] && closed && lines.reduce((sum, line) => sum + line.value.length, 0) <= LIST_WORDS) {
+      out.push({ ...lines[0], kind: 'value', label: draft.value, value: lines.flatMap((line) => line.value), heading: null });
+      at += lines.length;
     } else if (draft?.kind === 'entry' && draft.value.length === 0) out.push({ ...draft, kind: 'text', label: [], value: draft.label });
     else if (draft) out.push(draft);
   }
@@ -64,6 +68,9 @@ function nameItem({ value: words, sure }: Draft): SchemaItem {
   const value = textOf(words).replace(/^(\d+\s*[.)]|[\u2022*])\s*(?=\p{L})/u, '');
   return { ...itemOf({ kind: 'name', property: 'name', value, words, doubt: words.length === 0 ? 'no name' : null }), ...(sure ? { sure } : {}) };
 }
+
+/** More words than this under a heading are a section, not its value. */
+const LIST_WORDS = 60;
 
 export function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels): SchemaItem[] {
   let anchor = 'name';

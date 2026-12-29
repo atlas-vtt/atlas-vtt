@@ -39,6 +39,9 @@ const styleOf = (words: readonly Word[]): string => {
   return word ? `${word.face}|${word.bold}|${word.italic}|${word.color}|${Math.round(word.size)}` : '';
 };
 
+/** "Bird of prey" in small capitals: smaller, and else set as the first word. */
+const smallCapital = (word: Word, first: Word | undefined): boolean => first !== undefined && word.face === first.face && word.bold === first.bold && word.color === first.color && !/\d/.test(word.text);
+
 /** Where the statblock goes on in the line of its name; the line's length where it does not. */
 function endOfName(words: readonly Word[], size: number, common: ReadonlySet<string>): number {
   const first = words[0];
@@ -47,7 +50,7 @@ function endOfName(words: readonly Word[], size: number, common: ReadonlySet<str
   const prose = words.findIndex((word, at) => at > 0 && first !== undefined && words.length - at >= 4 && (word.bold !== first.bold || word.face !== first.face) && /[\p{L}\u2013-]/u.test(word.text) && !word.text.startsWith('('));
   const cuts = [string, prose].filter((at) => at > 0);
   if (cuts.length > 0) return Math.min(...cuts);
-  const other = words.findIndex((word, at) => at > 0 && ((common.has(keyOf(word.text)) && (word.size !== first?.size || word.bold !== first.bold)) || (word.size < 0.8 * size && /[\p{L}\d]/u.test(word.text)) || word.x0 - (words[at - 1]?.x1 ?? 0) > 2.5 * size));
+  const other = words.findIndex((word, at) => at > 0 && ((common.has(keyOf(word.text)) && (word.size !== first?.size || word.bold !== first.bold)) || (word.size < 0.8 * size && /[\p{L}\d]/u.test(word.text) && !smallCapital(word, first)) || word.x0 - (words[at - 1]?.x1 ?? 0) > 2.5 * size));
   return other > 0 ? other : words.length;
 }
 

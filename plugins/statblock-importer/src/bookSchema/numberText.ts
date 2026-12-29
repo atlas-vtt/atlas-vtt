@@ -1,8 +1,8 @@
 /** Numbers and dice as books print them. */
 
 const SIGN = '[+\\u2212\\u2013-]';
-/** A whole number or dice that open a text: "13", "+2", "2d8+3", "-d4". */
-const OPENING = new RegExp(`^(${SIGN}?(?:\\d*d\\d+(?:\\s?${SIGN}\\s?\\d+)?|\\d+))(?![\\d./,]*\\d)`, 'i');
+/** A whole number or dice that open a text: "13", "+2", "2d8+3", "24+2d8", "-d4". */
+const OPENING = new RegExp(`^(${SIGN}?(?:\\d*d\\d+(?:\\s?${SIGN}\\s?\\d+)?|\\d+\\s?${SIGN}\\s?\\d*d\\d+|\\d+))(?![\\d./,]*\\d)`, 'i');
 const DICE = /(\d*)d(\d+)(?:\s*([+\u2212\u2013-])\s*(\d+))?/i;
 
 export const hasNumber = (text: string): boolean => /\d/.test(text);

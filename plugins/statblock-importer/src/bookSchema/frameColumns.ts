@@ -37,24 +37,48 @@ const textOf = (words: readonly Word[]): string => words.map((word) => word.text
 const labelLike = (words: readonly Word[]): boolean => words.length <= 3 && /^\p{L}[\p{L}.&/#' -]*:?$/u.test(textOf(words));
 const valueLike = (words: readonly Word[]): boolean => words.length <= 5 && /^[+\-\u2212\u2013(]?\s?(\d|[\u2014\u2013-]$)/u.test(textOf(words));
 
-/** Labels in one row with their values under them, cell under cell. */
-function tableAt(rows: readonly Row[], at: number): TableCells[] | null {
-  const [above, below] = [rows[at], rows[at + 1]];
+/** Rows of names that come back word for word in other statblocks: the heads of their tables. */
+export type TableHeads = ReadonlySet<string>;
+
+const headKey = (row: Row): string => textOf(row.words).toLowerCase();
+
+export function tableHeads(frames: readonly (readonly Row[])[]): TableHeads {
+  const seen = new Map<string, number>();
+  for (const rows of frames) for (const key of new Set(rows.filter((row) => cellsOf(row, 0.5).length >= 3 && cellsOf(row, 0.5).every(labelLike)).map(headKey))) seen.set(key, (seen.get(key) ?? 0) + 1);
+  return new Set([...seen].filter(([, count]) => count >= Math.max(2, 0.3 * frames.length)).map(([key]) => key));
+}
+
+/** How far a cell stands from being under a label: by the edges or the middle, whichever the column is set by. */
+function apart(label: readonly Word[], cell: readonly Word[]): number {
+  const [a0, a1, b0, b1] = [label[0]?.x0 ?? 0, label.at(-1)?.x1 ?? 0, cell[0]?.x0 ?? 0, cell.at(-1)?.x1 ?? 0];
+  return Math.min(Math.abs(a0 - b0), Math.abs(a1 - b1), Math.abs(a0 + a1 - b0 - b1) / 2);
+}
+
+/** The cells under each label they stand nearest to. */
+function placedUnder(labels: readonly (readonly Word[])[], cells: readonly (readonly Word[])[]): Word[][] {
+  const placed = labels.map((): Word[] => []);
+  for (const cell of cells) {
+    const nearest = labels.reduce((best, label, index) => (apart(label, cell) < apart(labels[best] ?? [], cell) ? index : best), 0);
+    placed[nearest]?.push(...cell);
+  }
+  return placed;
+}
+
+/** Labels in one row with their values under them, cell under cell. Under a head other statblocks print as well, a value may be anything. */
+function tableAt(rows: readonly Row[], at: number, heads: TableHeads): TableCells[] | null {
+  const [above, below, next] = [rows[at], rows[at + 1], rows[at + 2]];
   if (!above || !below || above.part !== below.part || below.y0 - above.y1 > 1.6 * (above.y1 - above.y0)) return null;
   const labels = cellsOf(above, 0.5);
   if (labels.length < 3 || !labels.every(labelLike)) return null;
-  const centre = (words: readonly Word[]): number => ((words[0]?.x0 ?? 0) + (words.at(-1)?.x1 ?? 0)) / 2;
   const cells = cellsOf(below, 0.5);
   if (cells.length === labels.length && cells.every(valueLike)) return labels.map((label, index) => ({ label, value: cells[index] ?? [], sure: true }));
-  const centres = labels.map(centre);
-  const values: Word[][] = labels.map(() => []);
-  for (const word of below.words) {
-    const x = (word.x0 + word.x1) / 2;
-    const nearest = centres.reduce((best, each, index) => (Math.abs(each - x) < Math.abs((centres[best] ?? Infinity) - x) ? index : best), 0);
-    values[nearest]?.push(word);
+  if (heads.has(headKey(above)) && labels.length >= 4 && cells.length >= 0.75 * labels.length && !(next && cellsOf(next, 0.5).length >= 0.75 * labels.length)) {
+    const values = placedUnder(labels, cells);
+    return labels.map((label, index) => ({ label, value: values[index] ?? [], sure: true }));
   }
-  if (!values.every((cell) => cell.length > 0 && valueLike(cell))) return null;
-  return labels.map((label, index) => ({ label, value: values[index] ?? [], sure: false }));
+  const words = placedUnder(labels, below.words.map((word) => [word]));
+  if (!words.every((cell) => cell.length > 0 && valueLike(cell))) return null;
+  return labels.map((label, index) => ({ label, value: words[index] ?? [], sure: false }));
 }
 
 /** A strip of labels each with its value beside it ("INT 6  REF 8  DEX 8"): read along the row, whatever columns stand over it. */
@@ -109,7 +133,8 @@ function gutterOf(rows: readonly Row[]): Gutter | null {
       while (grow(rows[to + 1])) to++;
       while (grow(rows[from - 1])) from--;
       // Lines on the left alone, over a line that runs across, belong to what follows both columns.
-      if (rows[to + 1] && rows[to + 1]?.part === row.part && rows.slice(last + 1, to + 1).every((each) => each.x0 < x0)) to = last;
+      const lastRight = rows.slice(0, to + 1).findLastIndex((each) => each.words.some((word) => word.x0 >= x1 - 1));
+      if (rows[to + 1] && rows[to + 1]?.part === row.part) to = Math.max(last, lastRight);
       while (from < at && rows[from - 1] && (rows[from]?.x1 ?? 0) <= x0 + 1) from++;
       const own = rows.slice(from, to + 1);
       const wide = x1 - x0 >= WIDE_EM * em(left, right);
@@ -123,7 +148,9 @@ function gutterOf(rows: readonly Row[]): Gutter | null {
         const colon = name?.text.endsWith(':') === true && (value?.bold !== name.bold || value.color !== name.color || value.face !== name.face || valueLike(b));
         return colon || (valueLike(b) && b.length <= 2 && label.length <= 8 && !/\d/.test(textOf(label).replace(/\([^)]*\)/g, '')));
       }).length;
-      if (answers >= 0.75 * paired.length && sides.filter(([a]) => a.length === 0).length <= paired.length) continue;
+      // "Move:   15 feet": labels that close with a colon are answered by whatever stands beside them.
+      const closed = paired.filter(([a]) => a.at(-1)?.text.endsWith(':') === true).length;
+      if (Math.max(answers, closed) >= 0.75 * paired.length && sides.filter(([a]) => a.length === 0).length <= paired.length) continue;
       // A row of a table: every line has both sides, and the right one is a word or two with no label of its own.
       const beside = sides.map(([a, b]) => [cellsOf(rowOf(0, a.length > 0 ? a : b)).at(-1) ?? [], cellsOf(rowOf(0, b.length > 0 ? b : a))[0] ?? []] as const);
       if (sides.every(([a, b]) => a.length > 0 && b.length > 0) && beside.every(([a, b]) => b.length <= 2 && !textOf([...a, ...b]).includes(':'))) continue;
@@ -134,26 +161,26 @@ function gutterOf(rows: readonly Row[]): Gutter | null {
   return best;
 }
 
-export function flowsOf(rows: readonly Row[], edge?: number): Flow[] {
+export function flowsOf(rows: readonly Row[], heads: TableHeads, edge?: number): Flow[] {
   if (rows.length === 0) return [];
   const part = rows.findIndex((row) => row.part !== rows[0]?.part);
-  if (part > 0) return [...flowsOf(rows.slice(0, part), edge), ...flowsOf(rows.slice(part), edge)];
+  if (part > 0) return [...flowsOf(rows.slice(0, part), heads, edge), ...flowsOf(rows.slice(part), heads, edge)];
   const right = edge ?? Math.max(...rows.map((row) => row.x1));
   for (let at = 0; at + 1 < rows.length; at++) {
-    const cells = tableAt(rows, at);
+    const cells = tableAt(rows, at, heads);
     const row = rows[at];
-    if (cells && row) return [...flowsOf(rows.slice(0, at), right), { kind: 'table', cells, row }, ...flowsOf(rows.slice(at + 2), right)];
+    if (cells && row) return [...flowsOf(rows.slice(0, at), heads, right), { kind: 'table', cells, row }, ...flowsOf(rows.slice(at + 2), heads, right)];
   }
   for (let at = 0; at + 1 < rows.length; at++) {
     const table = gridTableAt(rows, at, cellsOf);
     const row = rows[at];
-    if (table && row) return [...flowsOf(rows.slice(0, at), right), { kind: 'grid', table, row }, ...flowsOf(rows.slice(at + table.rows), right)];
+    if (table && row) return [...flowsOf(rows.slice(0, at), heads, right), { kind: 'grid', table, row }, ...flowsOf(rows.slice(at + table.rows), heads, right)];
   }
   const strip = rows.length > 1 ? rows.findIndex(isStrip) : -1;
   const line = rows[strip];
   if (line) {
     // The strip reads on with what stands over and under it, unless that is set in columns.
-    const [above, below] = [flowsOf(rows.slice(0, strip), right), flowsOf(rows.slice(strip + 1), right)];
+    const [above, below] = [flowsOf(rows.slice(0, strip), heads, right), flowsOf(rows.slice(strip + 1), heads, right)];
     const [over, under] = [above.length === 1 ? above[0] : undefined, below.length === 1 ? below[0] : undefined];
     const joined = [...(over?.kind === 'rows' ? over.rows : []), line, ...(under?.kind === 'rows' ? under.rows : [])];
     return [...(over?.kind === 'rows' ? [] : above), { kind: 'rows', rows: joined, right }, ...(under?.kind === 'rows' ? [] : below)];
@@ -167,9 +194,9 @@ export function flowsOf(rows: readonly Row[], edge?: number): Flow[] {
   });
   const middle = (gutter.x0 + gutter.x1) / 2;
   return [
-    ...flowsOf(rows.slice(0, gutter.from), right),
-    ...flowsOf(side((word) => word.x0 < middle), gutter.edge),
-    ...flowsOf(side((word) => word.x0 >= middle), right),
-    ...flowsOf(rows.slice(gutter.to + 1), right),
+    ...flowsOf(rows.slice(0, gutter.from), heads, right),
+    ...flowsOf(side((word) => word.x0 < middle), heads, gutter.edge),
+    ...flowsOf(side((word) => word.x0 >= middle), heads, right),
+    ...flowsOf(rows.slice(gutter.to + 1), heads, right),
   ];
 }

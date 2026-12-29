@@ -18,6 +18,8 @@ export interface WrittenCell {
   readonly doubted: boolean;
   /** It is a further column of a table, so its name is the row's and is not said again. */
   readonly column: boolean;
+  /** One of a list of names and numbers, which the sheet sets with commas. */
+  readonly paired: boolean;
 }
 
 export interface WrittenStatblock {
@@ -45,12 +47,12 @@ export function sheetWords({ template, fields }: WrittenStatblock): string[] {
 export function cellsOf({ template, fields, doubts }: WrittenStatblock): WrittenCell[] {
   const signed = signedFields(template);
   const columns = new Set(flattenReadingOrder(template.layout.blocks).flatMap((block) => (block.type === 'scores' ? (block.columns ?? []).flatMap((column) => column.field ?? []) : [])));
-  return template.fields.flatMap(({ key, label, slots, entry }): WrittenCell[] => {
+  return template.fields.flatMap(({ key, label, slots, entry, type }): WrittenCell[] => {
     const value = fields[key];
     if (value === undefined || value === null) return [];
     const doubted = (index: number, own: string | null): boolean => doubts.includes(key) || doubts.includes(`${key}.${index}`) || doubts.includes(`${key}.${own}`);
     const shown = (text: string): string => (signed.has(key) && /^\d/.test(text) ? `+${text}` : text);
-    const cell = (own: string | null, text: string, index: number): WrittenCell => ({ key, label: key === 'name' ? '' : label, own, value: shown(text), doubted: doubted(index, own), column: columns.has(key) });
+    const cell = (own: string | null, text: string, index: number): WrittenCell => ({ key, label: key === 'name' ? '' : label, own, value: shown(text), doubted: doubted(index, own), column: columns.has(key), paired: type === 'pairs' });
     if (!Array.isArray(value) && !isRecord(value)) return said(value).split('\n').map((line) => cell(null, line, 0));
     const items = Array.isArray(value) ? value : [value];
     return items.flatMap((item, index): WrittenCell[] => {

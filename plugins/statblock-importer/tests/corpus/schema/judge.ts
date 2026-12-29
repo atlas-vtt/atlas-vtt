@@ -85,10 +85,12 @@ function shows(atom: Atom, cell: WrittenCell, taken: ReadonlySet<string>): strin
     return said([...pairs, ...pairsIn(cell.value).filter((pair) => sameOwn(atom.own ?? '', pair.own)).map((pair) => pair.value)]);
   }
   const line = atom.labels === undefined || atom.labels.includes(null) ? atom.values.find((value) => inLine(value, cell)) ?? null : null;
-  return said([...wholeOf(cell), ...piecesOf(cell.value)]) ?? line;
+  // "Health 18" in the short list a label holds.
+  const listed = cell.label !== '' && cell.value.length <= 2 * LINE ? pairsIn(cell.value).filter((pair) => atom.labels?.some((label) => label !== null && sameLabel(label, pair.own))).map((pair) => pair.value) : [];
+  return said([...wholeOf(cell), ...piecesOf(cell.value), ...listed]) ?? line;
 }
 
-const labelledFor = (atom: Atom, cell: WrittenCell): boolean => underLabel(atom, cell) || (atom.kind === 'pair' && atom.labels?.includes(null) === true && cell.own === null && sameOwn(atom.own ?? '', cell.label));
+const labelledFor = (atom: Atom, cell: WrittenCell): boolean => underLabel(atom, cell) || (atom.kind === 'value' && cell.label !== '' && pairsIn(cell.value).some((pair) => atom.labels?.some((label) => label !== null && sameLabel(label, pair.own)))) || (atom.kind === 'pair' && atom.labels?.includes(null) === true && cell.own === null && sameOwn(atom.own ?? '', cell.label));
 
 /** Whether a cell without the value stands where the book prints it: under its label, or for a pair under its own name. */
 function namedFor(atom: Atom, cell: WrittenCell): boolean {
@@ -104,7 +106,7 @@ function joined(cells: readonly WrittenCell[]): WrittenCell[] {
     const own = cells.filter((cell) => cell.key === key);
     const [first] = own;
     if (!first || own.length < 2) return [];
-    return [{ ...first, own: null, value: own.map((cell) => `${cell.own ?? ''} ${cell.value}`.trim()).join(' '), doubted: own.some((cell) => cell.doubted) }];
+    return [{ ...first, own: null, value: own.map((cell) => `${cell.own ?? ''} ${cell.value}`.trim()).join(first.paired ? ', ' : ' '), doubted: own.some((cell) => cell.doubted) }];
   });
 }
 
