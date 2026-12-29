@@ -26,10 +26,15 @@ export interface PutWritesRequest {
   readonly writes: readonly NewWrite[];
 }
 
-/** The answer to a batch that is in: the `rev` it made, and the place of the first of its writes, the others following one by one; the same however often it comes. */
+/**
+ * The answer to a batch that is in: the `rev` it made, the place of the first of its writes, the others following one by
+ * one, and `was`, the `rev` it went in over: a page that held that one knows the list after it without reading it. The
+ * same however often it comes.
+ */
 export interface PutAnswer {
   readonly rev: number;
   readonly seq: number;
+  readonly was?: number;
 }
 
 /** The body of `POST /api/tables/<code>/waiting/collect`. `table`: as in `SaveBookRequest`, the running table that takes them. */
@@ -85,7 +90,8 @@ export function parseSettleWaiting(value: unknown): SettleWaitingRequest | null 
 }
 
 export function parsePutAnswer(value: unknown): PutAnswer | null {
-  return isRecord(value) && isCount(value.rev) && isCount(value.seq) ? { rev: value.rev, seq: value.seq } : null;
+  if (!isRecord(value) || !isCount(value.rev) || !isCount(value.seq) || (value.was !== undefined && !isCount(value.was))) return null;
+  return { rev: value.rev, seq: value.seq, ...(value.was !== undefined && { was: value.was }) };
 }
 
 /** What was collected as the GM's Atlas reads it: a player whose writes do not read is left out, and stays to be collected. */
