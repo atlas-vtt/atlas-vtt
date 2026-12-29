@@ -50,6 +50,8 @@ export interface ScanBookDeps {
   readonly pause: () => Promise<void>;
   /** Hears each action on the Draft before it is done. */
   readonly edited?: (before: BookDraft, after: BookDraft, action: DraftAction) => void;
+  /** Hears of the files an Undo took back that its Import had made. */
+  readonly notesGone?: (paths: readonly string[]) => Promise<void>;
   /**
    * An Import writes the Draft's tokens alone, whatever scope the Draft keeps, with no template, and takes nothing back
    * from the notes earlier Imports wrote: the book of a build that makes tokens and extracts no statblocks (`TokenWork`).
@@ -190,9 +192,9 @@ export class ScanBook {
     let enteredSave = false;
     try {
       if (!this.deps.tokensOnly) await this.adopt();
+      this.edit({ type: 'setFolder', folder: folderIn(this.deps.vault(), started.folder) });
       const adopted = this.scoped(this.state.draft ?? started);
       const matches = answered ? [] : await lookExisting(this.deps.vault(), tokens, withoutGone(adopted), this.deps.names);
-      this.edit({ type: 'setFolder', folder: folderIn(this.deps.vault(), started.folder) });
       if (signal.aborted || matches.length > 0) {
         this.deps.store.setState({ saving: signal.aborted ? { kind: 'idle' } : { kind: 'asking', matches }, undone: null });
         return;
@@ -257,9 +259,12 @@ export class ScanBook {
     if (typeof done === 'string') return done;
     const { record, gone, ...undone } = done;
     this.edit({ type: 'recordUndone', ...record, savedContent: lastImport.before.savedContent });
-    this.deps.store.setState({ undone, lastImport: null, step: 'book', summary: null, saving: { kind: 'idle' } });
-    return null;
     this.edit({ type: 'artGone', ...gone });
+    this.deps.store.setState({ undone, lastImport: null, step: 'book', summary: null, saving: { kind: 'idle' } });
+    // Once the draft that recorded them is written no more: a written draft says where its notes came from.
+    await this.deps.autosave.flush();
+    await this.deps.notesGone?.(undone.removed);
+    return null;
   }
 
   /** Changes the Draft by what an Import made or is about to ask for, written at once: a crash cuts off no more than the token under way. */

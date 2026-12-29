@@ -45,6 +45,14 @@ describe('a printed statblock a note asked for', () => {
     expect(pages.frames()).toEqual([['40 500 240 280'], ['40 30 240 70', '310 30 250 60']]);
   });
 
+  it('stays as the pages it runs over are turned one by one', () => {
+    const pages = spread();
+    pages.act(FRAME);
+    pages.act({ type: 'shown', pages: [5] });
+    pages.act({ type: 'shown', pages: [4] });
+    expect(pages.frames()).toEqual([['40 500 240 280'], ['40 30 240 70', '310 30 250 60']]);
+  });
+
   it.each<FocusAction>([{ type: 'close' }, { type: 'press', page: 5 }, { type: 'shown', pages: [8, 9] }])('goes as the user goes on: $type', (action) => {
     const pages = spread();
     pages.act(FRAME);

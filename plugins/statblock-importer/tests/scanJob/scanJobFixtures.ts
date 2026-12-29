@@ -246,7 +246,7 @@ function extractionParts(statblocks: readonly ReadStatblock[], pages: number, { 
   const pdf = draftPdfOf(document.info, 'Deep Dwellers.pdf', SOURCE);
   const reading = new BookReading({ reader, files: books.readings, pdf, kept, ...(keepEveryMs === undefined ? {} : { keepEveryMs }) });
   const deps: ExtractionDeps = {
-    app: vault.app, document, pdf, reader, reading, extractable: true, draft: draft ?? null, drafts: books.drafts, teachings: books.teachings,
+    app: vault.app, document, pdf, reader, reading, extractable: true, draft: draft ?? null, drafts: books.drafts, teachings: books.teachings, origins: books.origins,
     atlas: atlasSource(atlas, { app: vault.app }), renderHelpers: 0, ...TEXTS, system: systemMemory(books, pdf, system),
     bookCollection: () => books.entry(pdf.sha256)?.collectionId ?? null, recognition,
   };

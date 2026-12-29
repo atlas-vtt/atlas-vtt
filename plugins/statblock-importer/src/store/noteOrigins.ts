@@ -51,6 +51,8 @@ export class NoteOrigins {
   private loaded = false;
   private queued: Promise<void> | null = null;
   private writing: Promise<void> | null = null;
+  /** Changes that wait for the file to be read. */
+  private asked = 0;
   private closed = false;
   /** The file stands and can be neither read nor set aside: it is not written over. */
   private held = false;
@@ -85,6 +87,11 @@ export class NoteOrigins {
     });
   }
 
+  /** The notes at `paths` are gone, taken back by the Undo of their import: another note under one of these names is none of the Book's. */
+  forget(paths: readonly string[]): Promise<void> {
+    return this.change((origins) => paths.filter((path) => origins.delete(path)).length > 0);
+  }
+
   /** A file or folder moved in the vault: the notes at or below it are known where they are now. */
   moved(from: string, to: string): Promise<void> {
     return this.change((origins) => {
@@ -97,7 +104,7 @@ export class NoteOrigins {
 
   /** Whether a change is not on disk yet. */
   get hasPending(): boolean {
-    return this.writing !== null;
+    return this.asked > 0 || this.writing !== null;
   }
 
   /** Resolves once every change asked for is written. */
@@ -115,7 +122,13 @@ export class NoteOrigins {
 
   private change(edit: (origins: Origins) => boolean): Promise<void> {
     if (this.closed) return Promise.resolve();
-    if (!this.loaded) return this.load().then(() => this.change(edit));
+    if (!this.loaded) {
+      this.asked++;
+      return this.load().then(() => {
+        this.asked--;
+        return this.change(edit);
+      });
+    }
     return edit(this.origins) ? this.save() : Promise.resolve();
   }
 

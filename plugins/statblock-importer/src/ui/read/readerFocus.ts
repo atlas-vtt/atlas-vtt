@@ -64,7 +64,8 @@ export function focusReducer(focus: ReaderFocus, action: FocusAction): ReaderFoc
       return { kind: 'frame', page: action.page, parts: action.parts };
     case 'shown': {
       const page = focusPage(focus);
-      return page === null || action.pages.includes(page) ? focus : IDLE;
+      const pages = focus.kind === 'frame' ? focus.parts.map((part) => part.page) : page === null ? action.pages : [page];
+      return pages.some((each) => action.pages.includes(each)) ? focus : IDLE;
     }
     case 'settle':
       return focus.kind === 'flash' ? IDLE : focus;

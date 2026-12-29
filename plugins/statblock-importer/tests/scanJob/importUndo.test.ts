@@ -101,6 +101,21 @@ describe('art an Undo import takes away', () => {
 });
 
 describe('Undo import', () => {
+  it('forgets where the notes it takes away came from, and no other\'s', async () => {
+    const { extraction, books, vault } = makeExtraction([fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')], 4);
+    extraction.goOn();
+    await settled(extraction, ({ draft }) => draft !== null);
+    extraction.book.edit({ type: 'setFolder', folder: 'Bestiary' });
+    extraction.book.edit({ type: 'tickAll', included: true });
+    await extraction.book.save();
+    await books.origins.flush();
+    vault.change(ABOLETH, `${vault.files.get(ABOLETH) ?? ''}My own lines.\n`);
+    expect([books.origins.of(ABOLETH), books.origins.of('Bestiary/Goblin.md')]).not.toContain(null);
+    await extraction.book.undo();
+    expect([books.origins.of(ABOLETH) === null, books.origins.of('Bestiary/Goblin.md')]).toEqual([false, null]);
+    await extraction.dispose();
+  });
+
   it('takes back exactly what the last Import did, and puts back the files it wrote over', async () => {
     const over = await importedOnce();
     const draft = over.store.getState().draft;
