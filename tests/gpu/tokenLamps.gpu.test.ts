@@ -5,6 +5,8 @@ import type { FlickerSample } from '../../src/app/pixi/lighting/lightFlicker';
 import { lightOn } from '../../src/app/pixi/token-renderer/look/depth/lamps';
 import { paintedShade, type PaintedShade } from '../../src/app/pixi/token-renderer/look/depth/paintedShade';
 import { lightTokens } from '../../src/app/pixi/token-renderer/look/depth/sceneLights';
+import { layOutLook, type LookBox } from '../../src/app/tokenLooks/lookLayout';
+import { PORTRAIT_FOOTPRINT } from '../../src/app/tokenLooks/portraitLayout';
 import type { ShownLook } from '../../src/app/tokenLooks/shownLook';
 import { depthLook, DepthView, isRed, type Pixels, type Rgb } from '../helpers/depthView';
 import { ownRing, picture } from '../helpers/lookFixtures';
@@ -93,8 +95,10 @@ describe('a token in the light of lamps', () => {
     view.empty();
     await view.token('figure', depthLook({ ring: null, background: null, over: null, art: { ...art('disc.png'), scale: 2.1 } }), (p) => light(p(0, 0)) < 160 && light(p(0, 60)) < 160);
     const far = shine(lamp(-700));
-    // As dark in its middle as toward its end.
-    for (const dx of [104, 112, 120, 128]) expect(light(far(dx, 0)), `${dx}`).toBeLessThan(130);
+    const out = [102, 108, 114, 120, 126].map((dx) => light(far(dx, 0)));
+    expect(out[2]).toBeLessThan(150);
+    // Darkest beside the figure, and never lighter in its middle than toward its end.
+    for (let i = 1; i < out.length; i++) expect(out[i]!).toBeGreaterThanOrEqual(out[i - 1]! - 2);
   });
 
   it('tells nothing of a lamp the light map does not show', async () => {
@@ -138,7 +142,11 @@ describe('a token in the light of lamps', () => {
     expect(light(pixel(28, 15))).toBeGreaterThan(200);
   });
 
-  it('gives back the paper a painted shadow darkened, and shades it by the lamp instead', async () => {
+  // A vellum is painted for the token's portrait, whose ring covers more of it than a large token's does.
+  it.each([[1, 1], [3, 2]])('gives back the paper a painted shadow darkened, and shades it by the lamp instead, on a token of %d cells', async (cells, size) => {
+    const shown = (name: string, depth: boolean): ShownLook => depthLook({ depth, over: null, background: { kind: 'picture', picture: { kind: 'vault', path: name } }, art: art('disc.png') });
+    const box = (part: string): LookBox => layOutLook(shown('', true), PORTRAIT_FOOTPRINT, { width: 256, height: 256 }).parts.find((entry) => entry.part === part)!.box;
+    const cast = (60 * box('art').width) / box('background').width;
     const paper = (strength: number) => (context: CanvasRenderingContext2D): void => {
       context.fillStyle = '#d0ccc0';
       context.fillRect(0, 0, 256, 256);
@@ -146,7 +154,7 @@ describe('a token in the light of lamps', () => {
         context.filter = `blur(${blur * 256}px)`;
         context.fillStyle = `rgba(0, 0, 0, ${alpha * strength})`;
         context.beginPath();
-        context.arc(128, 128 + down * 256, (60 * 1.2) / 0.728, 0, Math.PI * 2);
+        context.arc(128, 128 + down * 256, cast, 0, Math.PI * 2);
         context.fill();
         context.filter = 'none';
       };
@@ -157,10 +165,10 @@ describe('a token in the light of lamps', () => {
     paint('clean.png', paper(0));
     // Close beside the art, all around.
     const beside = async (name: string, depth: boolean): Promise<number[]> => {
-      await view.token(name, depthLook({ depth, over: null, background: { kind: 'picture', picture: { kind: 'vault', path: name } }, art: art('disc.png') }), (pixel) => discIn(pixel) && light(pixel(-66, 0)) < 230);
-      const pixel = shine(lamp(-110));
+      await view.token(name, shown(name, depth), (pixel) => isRed(pixel(0, -85 * cells)) && light(pixel(0, 0)) < 160 && light(pixel(-66 * cells, 0)) < 230, size);
+      const pixel = shine(lamp(-110 * cells));
       view.empty();
-      return Array.from({ length: 12 }, (_, i) => light(pixel(60 * Math.cos((i * Math.PI) / 6), 60 * Math.sin((i * Math.PI) / 6))));
+      return Array.from({ length: 12 }, (_, i) => light(pixel(60 * cells * Math.cos((i * Math.PI) / 6), 60 * cells * Math.sin((i * Math.PI) / 6))));
     };
     const darker = (a: number[], b: number[]): number => Math.max(...a.map((value, i) => Math.abs(value - b[i]!)));
     expect(darker(await beside('painted.png', false), await beside('clean.png', false))).toBeGreaterThan(14);
@@ -172,7 +180,7 @@ describe('a token in the light of lamps', () => {
   it('measures a painted shadow once for each way art lies on it, however many tokens share it', () => {
     const texture = (side: number): CanvasSource => new CanvasSource({ resource: Object.assign(document.createElement('canvas'), { width: side, height: side }) });
     const [back, art] = [texture(64), texture(32)];
-    const place = (scale: number, inset: number): PaintedShade | null => paintedShade({ source: back, box: { x: 0, y: 0, width: 100 * scale, height: 100 * scale } }, { source: art, box: { x: inset * scale, y: inset * scale, width: 60 * scale, height: 60 * scale } });
+    const place = (scale: number, inset: number): PaintedShade | null => paintedShade(back, art, { back: { x: 0, y: 0, width: 100 * scale, height: 100 * scale }, art: { x: inset * scale, y: inset * scale, width: 60 * scale, height: 60 * scale } });
     const read = vi.spyOn(CanvasRenderingContext2D.prototype, 'getImageData');
     for (let i = 0; i < 5; i++) for (const scale of [1, 2, 0.7]) for (const inset of [10, 20]) place(scale, inset);
     // Two pictures read for each of the two places.

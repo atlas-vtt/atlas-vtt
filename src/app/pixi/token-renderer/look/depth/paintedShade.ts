@@ -18,40 +18,45 @@ const PAINTED = { least: 0.05, most: 0.55 } as const;
 /** How much of the light and dark of the picture the shadow has to explain: a picture that is no vellum has reasons of its own. */
 const EXPLAINED = 0.35;
 
-/** `field` blurred by a Gaussian of `sigma` cells, `down` cells lower. */
-function blurred(field: Float32Array, sigma: number, down = 0): Float32Array {
+/** `field` blurred along its rows, or its columns, by a Gaussian of `sigma` cells, `down` cells further on. */
+function blurredAlong(from: Float32Array, columns: boolean, sigma: number, down = 0): Float32Array {
   const reach = Math.ceil(sigma * 2.6);
   const weights = Float32Array.from({ length: reach * 2 + 1 }, (_, i) => Math.exp(-((i - reach) ** 2) / (2 * sigma * sigma)));
   const whole = weights.reduce((sum, weight) => sum + weight, 0);
   const shift = Math.round(down);
   // A line with clear cells around it, so no read has to ask whether it is still inside.
   const line = new Float32Array(SIDE + 2 * reach + shift);
-  const pass = (from: Float32Array, step: number, other: number, lower: number): Float32Array => {
-    const out = new Float32Array(from.length);
-    for (let row = 0; row < SIDE; row++) {
-      for (let at = 0; at < SIDE; at++) line[at + reach + lower] = from[row * other + at * step]!;
-      for (let at = 0; at < SIDE; at++) {
-        let sum = 0;
-        for (let i = 0; i < weights.length; i++) sum += weights[i]! * line[at + i]!;
-        out[row * other + at * step] = sum / whole;
-      }
-      line.fill(0);
+  const [step, other] = columns ? [SIDE, 1] : [1, SIDE];
+  const out = new Float32Array(from.length);
+  for (let row = 0; row < SIDE; row++) {
+    for (let at = 0; at < SIDE; at++) line[at + reach + shift] = from[row * other + at * step]!;
+    for (let at = 0; at < SIDE; at++) {
+      let sum = 0;
+      for (let i = 0; i < weights.length; i++) sum += weights[i]! * line[at + i]!;
+      out[row * other + at * step] = sum / whole;
     }
-    return out;
-  };
-  return pass(pass(field, 1, SIDE, 0), SIDE, 1, shift);
+    line.fill(0);
+  }
+  return out;
 }
+
+/** `alpha` as the painter blurs it: by shares of the longer side of a frame whose sides are `across` and `down` of that. */
+const shadowOf = (alpha: Float32Array, sigma: number, lower: number, [across, down]: Sides): Float32Array =>
+  blurredAlong(blurredAlong(alpha, false, (sigma / across) * SIDE), true, (sigma / down) * SIDE, (lower / down) * SIDE);
 
 /** `picture` laid over `box` as `frame` shows it, as `SIDE` × `SIDE` RGBA. */
 function pixelsIn(picture: TextureSource, box: LookBox, frame: LookBox): Uint8ClampedArray | null {
   const drawn = textureCanvas(SIDE, SIDE);
   if (!drawn || !picture.resource || ArrayBuffer.isView(picture.resource)) return null;
   const { context } = drawn;
-  const scale = SIDE / frame.width;
+  const [across, down] = [SIDE / frame.width, SIDE / frame.height];
   context.imageSmoothingQuality = 'high';
-  context.drawImage(picture.resource as CanvasImageSource, (box.x - frame.x) * scale, (box.y - frame.y) * scale, box.width * scale, box.height * scale);
+  context.drawImage(picture.resource as CanvasImageSource, (box.x - frame.x) * across, (box.y - frame.y) * down, box.width * across, box.height * down);
   return context.getImageData(0, 0, SIDE, SIDE).data;
 }
+
+/** The width and height of a frame by its longer side. */
+type Sides = readonly [number, number];
 
 /** What a painted shadow left of its paper in each cell, 0 to 1, and how light the paper is without it, 0 to 1. */
 export interface ShadeLeft { readonly left: Float32Array; readonly paper: number }
@@ -60,12 +65,12 @@ export interface ShadeLeft { readonly left: Float32Array; readonly paper: number
  * The shadow painted on a background, from the background's pixels and those of the art as it lies on it; null where no
  * shadow of that art is painted there.
  */
-export function shadeLeft(back: Uint8ClampedArray, art: Uint8ClampedArray): ShadeLeft | null {
+export function shadeLeft(back: Uint8ClampedArray, art: Uint8ClampedArray, sides: Sides = [1, 1]): ShadeLeft | null {
   const count = SIDE * SIDE;
   const alpha = new Float32Array(count);
   for (let i = 0; i < count; i++) alpha[i] = art[i * 4 + 3]! / 255;
-  const drop = blurred(alpha, DROP.sigma * SIDE, DROP.down * SIDE);
-  const close = blurred(alpha, CONTACT.sigma * SIDE);
+  const drop = shadowOf(alpha, DROP.sigma, DROP.down, sides);
+  const close = shadowOf(alpha, CONTACT.sigma, 0, sides);
   // What the close shadow leaves falls in a line with the soft one: light = paper × (1 - strength × drop).
   const light = new Float32Array(count);
   let meanDrop = 0;
@@ -98,19 +103,23 @@ export interface PaintedShade { readonly left: TextureSource; readonly paper: nu
 /** What was measured on each background, for each way art lies on it: null where nothing is painted. */
 const kept = new WeakMap<TextureSource, Map<string, PaintedShade | null>>();
 
-/** What the shadow painted on `back` left of its paper, for art laid on it as given: worked out once, about 1 ms, and kept with the background. */
-export function paintedShade(back: { source: TextureSource; box: LookBox }, art: { source: TextureSource; box: LookBox }): PaintedShade | null {
-  const lies = [art.box.x - back.box.x, art.box.y - back.box.y, art.box.width, art.box.height].map((value) => (value / back.box.width).toFixed(4));
-  const key = [art.source.uid, ...lies].join();
-  const shades = kept.get(back.source) ?? new Map<string, PaintedShade | null>();
-  kept.set(back.source, shades);
+/** Where a background and the art on it lay when the background was painted, in one measure: not where a token on a map has them. */
+export interface PaintedAt { readonly back: LookBox; readonly art: LookBox }
+
+/** What the shadow painted on `back` left of its paper, for `art` laid on it as given: worked out once, about 1 ms, and kept with the background. */
+export function paintedShade(back: TextureSource, art: TextureSource, at: PaintedAt): PaintedShade | null {
+  const lies = [(at.art.x - at.back.x) / at.back.width, (at.art.y - at.back.y) / at.back.height, at.art.width / at.back.width, at.art.height / at.back.height].map((value) => value.toFixed(4));
+  const key = [art.uid, ...lies].join();
+  const shades = kept.get(back) ?? new Map<string, PaintedShade | null>();
+  kept.set(back, shades);
   const known = shades.get(key);
   if (known !== undefined) return known;
+  const longer = Math.max(at.back.width, at.back.height);
   let found: ShadeLeft | null = null;
   try {
-    const paper = pixelsIn(back.source, back.box, back.box);
-    const figure = pixelsIn(art.source, art.box, back.box);
-    found = paper && figure && shadeLeft(paper, figure);
+    const paper = pixelsIn(back, at.back, at.back);
+    const figure = pixelsIn(art, at.art, at.back);
+    found = paper && figure && shadeLeft(paper, figure, [at.back.width / longer, at.back.height / longer]);
   } catch {
     // Pixels the page may not read: the picture stays as it is painted.
   }
@@ -122,10 +131,10 @@ export function paintedShade(back: { source: TextureSource; box: LookBox }, art:
   const forget = (): void => {
     shades.delete(key);
     left?.destroy();
-    back.source.off('destroy', forget);
-    art.source.off('destroy', forget);
+    back.off('destroy', forget);
+    art.off('destroy', forget);
   };
-  back.source.once('destroy', forget);
-  art.source.once('destroy', forget);
+  back.once('destroy', forget);
+  art.once('destroy', forget);
   return shade;
 }

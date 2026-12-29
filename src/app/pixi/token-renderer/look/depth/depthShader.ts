@@ -244,13 +244,16 @@ void main() {
       }
       // Close under the art and in the corner of the wall hardly any light comes.
       float corner = !ringed ? 0.0 : uOpening.z > 0.0 ? smoothstep(0.90, 1.12, length(deep - uRim.xy) / uRim.z) : 1.0 - openAt(deep, 0.1);
-      back.rgb *= lightLeft(deep, ringed ? FLOOR : -WALL, vec2(1.0)) * (1.0 - 0.14 * artAlpha(deep, 0.05)) * (1.0 - 0.22 * corner);
+      back.rgb *= lightLeft(deep, ringed ? FLOOR : -WALL, vec2(1.0)) * (1.0 - 0.14 * artAlpha(deep, 0.09) * (1.0 - smoothstep(-0.06, 0.18, heightAt(deep)))) * (1.0 - 0.22 * corner);
     }
     float dark = 0.0;
     if (back.a * hole < 0.996) {
       // The map lies as deep as the ring is high.
       vec2 ground = vAt + (ringed ? WALL : 0.0) * vLean;
       dark = 1.0 - dot(lightLeft(ground, -WALL, vec2(1.0, ringed && uArc.y == 0.0 ? 0.0 : 1.0)), vec3(0.30, 0.59, 0.11));
+      // Out on the map more and more other light comes round the token, and what stands beside it hides less in its shade.
+      float near = max(ringed ? blurAlpha(uRing, uRingBox, ground, uLod.y, 0.32) : 0.0, artAlpha(ground, 0.32));
+      dark *= smoothstep(0.0, 0.3, near);
       if (ringed) dark = max(dark, 0.36 * blurAlpha(uRing, uRingBox, ground, uLod.y, 0.04));
     }
     below = over(back * hole, vec4(0.0, 0.0, 0.0, dark));

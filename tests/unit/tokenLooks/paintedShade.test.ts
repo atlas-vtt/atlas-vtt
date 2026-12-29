@@ -25,6 +25,14 @@ describe('the shadow painted on a background', () => {
     expect(shade.paper).toBeCloseTo((0.2126 * PAPER[0] + 0.7152 * PAPER[1] + 0.0722 * PAPER[2]) / 255, 1);
   });
 
+  it('is measured on a background that is no square by the shares of its longer side it was painted in', () => {
+    // Half as wide as high: the same edge falls over twice as many cells across.
+    const wide = (x: number): number => (1 - STRENGTH * spread(x + 0.5 - SIDE / 2, 2 * (16 / 768) * SIDE)) * (1 - 0.18 * spread(x + 0.5 - SIDE / 2, 2 * (6 / 768) * SIDE));
+    const narrow = cells((x) => [...PAPER.map((channel) => channel * wide(x)), 255] as unknown as [number, number, number, number]);
+    const shade = shadeLeft(narrow, art, [0.5, 1])!;
+    for (const x of [44, 58, 64, 70, 84]) expect(Math.abs(shade.left[64 * SIDE + x]! - wide(x))).toBeLessThan(0.02);
+  });
+
   it('is none on clean paper, on a picture of its own, or where light lies under the art', () => {
     expect(shadeLeft(cells(() => [...PAPER, 255]), art)).toBeNull();
     expect(shadeLeft(cells((x, y) => [(x * 37 + y * 91) % 255, (x * 13) % 255, (y * 29) % 255, 255]), art)).toBeNull();

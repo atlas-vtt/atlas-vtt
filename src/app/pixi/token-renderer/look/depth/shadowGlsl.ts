@@ -18,6 +18,15 @@ const float SHARPEST = 0.018;
 /** The light from nowhere as a lamp so far that its light falls the same everywhere. */
 vec3 sunOver(vec2 g) { return vec3(g - vSun * 20.0, 46.0); }
 
+/** Whether the art about \`wide\` radii around p comes over the ring, so the end of its slice throws a soft shadow as its outline does. */
+float freedAbout(vec2 p, float wide) {
+  if (uHas.x < 0.5 || uArc.y == 0.0) return freed(p);
+  if (uArc.z < 0.5) { float soft = degrees(wide / max(length(p), 0.25)); return 1.0 - past(p, -3.0 - soft, soft); }
+  float sum = 0.0;
+  for (int i = 0; i < 4; i++) sum += freed(p + AROUND[i] * wide);
+  return 0.25 * sum;
+}
+
 /** How much of \`lamp\` (its height last) the art keeps from the place \`g\` that lies \`ground\` high. */
 float artCast(vec2 g, float ground, vec3 lamp) {
   float z = uHas.x < 0.5 ? STAND * 0.8 : 0.5 * (LOW + HIGH);
@@ -31,11 +40,12 @@ float artCast(vec2 g, float ground, vec3 lamp) {
   }
   // What lies deeper than the place throws nothing up on it.
   if (rise <= 0.0) return 0.0;
-  float there = artAlpha(q, SHARPEST + SPREAD * (z - ground));
+  float wide = SHARPEST + SPREAD * (z - ground);
+  float there = artAlpha(q, wide);
   if (there < 0.003) return 0.0;
   // Art the ring cuts off is not there to cast anything.
-  float kept = uHas.x < 0.5 ? 1.0 : max(freed(q), uOpening.z > 0.0 ? 1.0 - smoothstep(0.94, 1.06, length(q - uRim.xy) / uRim.z) : openAt(q, 0.05));
-  return there * kept * smoothstep(0.0, 0.04, rise);
+  float kept = uHas.x < 0.5 ? 1.0 : max(freedAbout(q, wide), uOpening.z > 0.0 ? 1.0 - smoothstep(0.94, 1.06, length(q - uRim.xy) / uRim.z) : openAt(q, 0.05));
+  return there * kept * smoothstep(0.0, 0.07, rise);
 }
 
 /** The same of the ring, whose wall stands on the map: slices of it up to its top throw one shadow, each as wide as leaves no gap to the next. */

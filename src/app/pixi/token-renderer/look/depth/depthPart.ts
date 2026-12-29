@@ -9,7 +9,7 @@ import { DEPTH_FRAGMENT, DEPTH_VERTEX, FULL_WIDTH, SQUARE_MARGIN } from './depth
 import { eyeOver } from './eye';
 import { LAMP_REACH } from './lamps';
 import { LampUniforms } from './lampUniforms';
-import { paintedShade } from './paintedShade';
+import { paintedShade, type PaintedAt } from './paintedShade';
 
 /** The parts of a token that lie at depths of their own, as `layOutLook` places them. */
 export interface DepthParts {
@@ -18,8 +18,8 @@ export interface DepthParts {
   readonly art: Placed;
   /** Whether the art shows new frames. */
   readonly moves: boolean;
-  /** `picture`: it may have the art's shadow painted on it (`paintedShade`). */
-  readonly back: (Placed & { readonly tint: number; readonly picture: boolean }) | null;
+  /** `painted`: where it and the art lay when the art's shadow may have been painted on it (`paintedShade`); null for no picture. */
+  readonly back: (Placed & { readonly tint: number; readonly painted: PaintedAt | null }) | null;
   /** The ring, the circle its inner edge follows around (`x`, `y`), the radius the art meets it at (`uMeets`), and whether nothing of it lies inside that. */
   readonly ring: (Placed & { readonly tint: number; readonly rim: { readonly x: number; readonly y: number; readonly radius: number; readonly meets: number }; readonly clear: boolean }) | null;
   /** What cuts the art and the background; `shape` is the picture of a clip that is a box. */
@@ -71,7 +71,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
   const source = (texture: Texture | null | undefined): TextureSource => (texture ?? Texture.WHITE).source;
   const none = { x: -radius, y: -radius, width: radius * 2, height: radius * 2 };
   const light = new LampUniforms(radius);
-  const painted = back?.picture && !moves ? paintedShade({ source: back.texture.source, box: back.box }, { source: art.texture.source, box: art.box }) : null;
+  const painted = back?.painted && !moves ? paintedShade(back.texture.source, art.texture.source, back.painted) : null;
   const resources: Record<string, UniformGroup | TextureSource> = {
     light: light.group,
     depth: new UniformGroup({
