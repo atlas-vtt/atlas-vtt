@@ -1,7 +1,7 @@
 import { BufferImageSource, Container, Graphics, Matrix, Mesh, MeshGeometry, RenderTexture, Sprite, Texture, type Renderer } from 'pixi.js';
 import type { TexelMask } from '../../levels/stackClip';
 import { lightsForStamp, type ExploredShapes } from '../../vision/exploredShapes';
-import { litPolygons } from '../../vision/lightReach';
+import { recordedPolygons } from '../../vision/lightReach';
 import { boxesMeet, grownBox } from '../utils/shownView';
 import { polygonBox, reachBox } from '../../vision/polygonBounds';
 import type { Point } from '../../types/visionTypes';
@@ -25,6 +25,8 @@ export interface TexelRegion {
  * even when a cone or a wall leaves it outside its polygon's bounds.
  */
 export function clippedStamp(shapes: ExploredShapes, scale: number): ExploredShapes {
+  const before = clippedStamps.get(shapes);
+  if (before?.scale === scale) return before.stamp;
   const sources = lightsForStamp(shapes);
   if (!sources || !shapes.clip || !shapes.fans || shapes.within || shapes.ambient || shapes.except) return shapes;
   const bounds = boundsOf(shapes.clip);
@@ -46,8 +48,14 @@ export function clippedStamp(shapes: ExploredShapes, scale: number): ExploredSha
     return boxesMeet(box, visible);
   });
   if (keep.length === sources.shining.length) return shapes;
-  return { clip: shapes.clip, fans: shapes.fans, polygons: [...keep.flatMap(litPolygons), ...sources.inDarkness] };
+  const fans = new Map(shapes.fans);
+  const stamp = { clip: shapes.clip, fans, polygons: [...recordedPolygons(keep, fans), ...sources.inDarkness] };
+  clippedStamps.set(shapes, { scale, stamp });
+  return stamp;
 }
+
+/** The same shapes go into a second texture while edits by hand can be undone (`ExploredSteps`): their reflections are told of once. */
+const clippedStamps = new WeakMap<ExploredShapes, { scale: number; stamp: ExploredShapes }>();
 
 /**
  * Where a stamp lands in the memory: the bounds of what it draws (of the clip where that is
