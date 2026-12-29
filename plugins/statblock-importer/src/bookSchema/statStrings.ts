@@ -126,7 +126,7 @@ function listUnder(words: readonly Word[], [first, ...others]: readonly StringPa
 }
 
 /** The parts of a stat string, or null where the words are none: three labelled numbers or more (two going on from the line above), one of them hit points, hit dice or armour, or most of them labels the other statblocks' strings have. */
-export function statString(words: readonly Word[], goesOn: boolean, openers: ReadonlySet<string> = new Set()): StringPart[] | null {
+export function statString(words: readonly Word[], goesOn: boolean, openers: ReadonlySet<string> = new Set(), fresh = false): StringPart[] | null {
   const found = pieces(words).map((piece) => partOf(words, piece, openers));
   // "AC 16 with a shield, else 14": beside labels with a capital, a word without one is a part of the value.
   const small = (part: StringPart): boolean => part.label !== null && /^\p{Ll}/u.test(words[part.label[0]]?.text ?? '');
@@ -139,5 +139,7 @@ export function statString(words: readonly Word[], goesOn: boolean, openers: Rea
   const begins = parts[0]?.label ? openers.has(nameOf(parts[0].label)) : false;
   const recurring = begins ? labels.filter((label) => openers.has(label)).length : 0;
   const counted = labels.some((label) => HIT_POINT_WORDS.has(label) || ARMOUR_WORDS.has(label));
+  // Nothing but names with their numbers, three or more, on a line that goes on from no label: values, each under its own name.
+  if (fresh && parts.length >= 3 && (parts[0]?.label?.[1] ?? 9) <= 2 && parts.every((part) => part.label && /^\p{Lu}/u.test(words[part.label[0]]?.text ?? ''))) return parts;
   return labels.length >= 2 && ((counted && labels.length >= 0.4 * parts.length) || recurring >= Math.max(3, 0.6 * parts.length)) ? parts : null;
 }

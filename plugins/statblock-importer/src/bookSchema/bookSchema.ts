@@ -48,7 +48,7 @@ function withoutLetterMarks(rows: readonly (readonly Row[])[]): Row[][] {
 export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf, corrections: readonly FrameCorrection[] = []): SchemaRead {
   const rows = withoutLetterMarks(wordsIn(lines, frames, glyphs).map(frameRows));
   const known = recurringIn(rows);
-  const legends = legendParts(frames);
+  const legends = legendParts(frames, rows);
   const flows = rows.map((own, at) => legendFlows(own, legends[at] ?? -1, (rest) => flowsOf(rest, known)) ?? flowsOf(own, known));
   const names = namesOf(flows);
   const bodies = flows.map((own, at) => withoutName(own, names[at] ?? null));

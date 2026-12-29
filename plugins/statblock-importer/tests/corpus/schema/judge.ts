@@ -82,7 +82,7 @@ function shows(atom: Atom, cell: WrittenCell, taken: ReadonlySet<string>): strin
   if (atom.kind === 'entry') return said([cell.value]);
   if (atom.kind === 'pair') {
     const pairs = cell.own !== null && sameOwn(atom.own ?? '', cell.own) ? [cell.value, ...piecesOf(cell.value)] : cell.label !== '' && sameOwn(atom.own ?? '', cell.label) ? [cell.value, ...piecesOf(cell.value)] : [];
-    return said([...pairs, ...pairsIn(cell.value).filter((pair) => sameOwn(atom.own ?? '', pair.own)).map((pair) => pair.value)]);
+    return said([...pairs, ...pairs.map((pair) => pair.replace(/%$/, '')), ...pairsIn(cell.value).filter((pair) => sameOwn(atom.own ?? '', pair.own)).map((pair) => pair.value)]);
   }
   const line = atom.labels === undefined || atom.labels.includes(null) ? atom.values.find((value) => inLine(value, cell)) ?? null : null;
   // "Health 18" in the short list a label holds.

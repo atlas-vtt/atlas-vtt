@@ -34,7 +34,7 @@ export function cellsOf(row: Row, gap = GAP_EM): Word[][] {
 }
 
 const textOf = (words: readonly Word[]): string => words.map((word) => word.text).join(' ');
-const labelLike = (words: readonly Word[]): boolean => words.length <= 3 && /^\p{L}[\p{L}.&/#' -]*:?$/u.test(textOf(words));
+export const labelLike = (words: readonly Word[]): boolean => words.length <= 3 && /^\p{L}[\p{L}.&/#' -]*:?$/u.test(textOf(words));
 const valueLike = (words: readonly Word[]): boolean => words.length <= 5 && /^[+\-\u2212\u2013(]?\s?(\d|[\u2014\u2013-]$)/u.test(textOf(words));
 
 /** What comes back word for word in other statblocks: rows of names (the heads of their tables), what lines begin with before a gap (their labels), and any row of three cells or more. */
@@ -85,6 +85,10 @@ function tableAt(rows: readonly Row[], at: number, known: Recurring): TableCells
   if (known.heads.has(headKey(above)) && labels.length >= 4 && cells.length >= 0.75 * labels.length && !(next && cellsOf(next, 0.5).length >= 0.75 * labels.length)) {
     const values = placedUnder(labels, cells);
     return labels.map((label, index) => ({ label, value: values[index] ?? [], sure: true }));
+  }
+  // As many cells as names, each under its own, half of them with a number: a table, though no other statblock confirms its head.
+  if (labels.length >= 4 && cells.length === labels.length && cells.filter((cell) => /\d|^[\u2013\u2014-]$/.test(textOf(cell))).length >= 0.5 * cells.length && cells.every((cell, index) => apart(labels[index] ?? [], cell) < 2 * (cell[0]?.size ?? 9)) && !(next && cellsOf(next, 0.5).length >= 0.75 * labels.length)) {
+    return labels.map((label, index) => ({ label, value: cells[index] ?? [], sure: true }));
   }
   const words = placedUnder(labels, below.words.map((word) => [word]));
   if (!words.every((cell) => cell.length > 0 && valueLike(cell))) return null;
@@ -165,6 +169,16 @@ export function isStrip(row: Pick<Row, 'words'>): boolean {
   return pairs >= 3 && label.length === 0;
 }
 
+/** Three short names or more in one print, flush under each other, beside words that are flush too: labels, whether other statblocks confirm them or not. */
+function namesBeside(rows: readonly (readonly [readonly Word[], readonly Word[]])[]): boolean {
+  const look = (word: Word | undefined): string => (word ? `${word.face}|${word.bold}|${word.color}` : '');
+  const flush = (side: 0 | 1): boolean => {
+    const starts = rows.map((row) => row[side][0]?.x0 ?? 0);
+    return Math.max(...starts) - Math.min(...starts) < 3;
+  };
+  return rows.length >= 3 && rows.every(([a]) => labelLike(a) && /^\p{Lu}/u.test(textOf(a)) && look(a[0]) === look(rows[0]?.[0][0])) && !rows.every(([, b]) => labelLike(b) && b.length === 1) && flush(0) && flush(1);
+}
+
 interface Gutter { readonly x0: number; readonly x1: number; readonly from: number; readonly to: number; readonly both: number; readonly edge: number; /** Its left side is the labels of its right. */ readonly labelled: boolean }
 
 /** The gutter most rows leave free, with words on both sides of it in at least two of them; none where the two sides are labels and their values. */
@@ -224,7 +238,8 @@ function gutterOf(rows: readonly Row[], known: Recurring): Gutter | null {
       if ((answers >= 0.75 * paired.length && alone <= paired.length) || (closed >= 0.75 * paired.length && alone <= 2 * paired.length)) continue;
       // "Loot   2d6 crowns": the left side holds nothing but what other statblocks print there too.
       const further = paired.filter(([, b]) => cellsOf(rowOf(0, b)).length > 1).length;
-      const labelled = paired.length >= 2 && further < 0.5 * paired.length && paired.filter(([a]) => known.cells.has(cellKey(a))).length >= 0.75 * paired.length && alone <= 2 * paired.length;
+      const recur = paired.filter(([a]) => known.cells.has(cellKey(a))).length >= 0.75 * paired.length;
+      const labelled = paired.length >= 2 && further < 0.5 * paired.length && alone <= 2 * paired.length && (recur || namesBeside(paired));
       // A row of a table: every line has both sides, and the right one is a word or two with no label of its own.
       const beside = sides.map(([a, b]) => [cellsOf(rowOf(0, a.length > 0 ? a : b)).at(-1) ?? [], cellsOf(rowOf(0, b.length > 0 ? b : a))[0] ?? []] as const);
       if (sides.every(([a, b]) => a.length > 0 && b.length > 0) && !labelled && beside.every(([a, b]) => b.length <= 2 && !textOf([...a, ...b]).includes(':'))) continue;

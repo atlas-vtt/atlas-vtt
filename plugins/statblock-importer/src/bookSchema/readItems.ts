@@ -169,6 +169,8 @@ function standsAlone(line: Line, next: Line | undefined, evidence: Evidence): 'h
   const differs = look !== null && (look !== nextLook || larger);
   if (shared && !line.first && line.gap > 0.5 && next.gap > 0.5 && styledRuns(next, evidence.prose)[0]?.closed) return 'heading';
   if (shared && differs && (look !== evidence.body || larger || text === text.toUpperCase())) return 'heading';
+  // Alone, with nothing to compare it to, a line in capitals over other print is a heading.
+  if (evidence.frames === 1 && !line.first && text === text.toUpperCase() && line.row.words.length <= 4 && !/\d/.test(text) && lineText(next) !== lineText(next).toUpperCase()) return 'heading';
   if (!differs || /[.:]$/.test(text) || (evidence.headings.has(keyOf(lineText(next))) && wholeLook(next) !== null)) return null;
   return larger || ((evidence.leadLooks.has(look ?? '') || evidence.overLooks.has(look ?? '')) && !/^\p{Ll}/u.test(lineText(next))) ? (evidence.frames === 1 && larger ? 'heading' : 'entry') : null;
 }
@@ -299,8 +301,8 @@ export function draftsOf(flows: readonly Flow[], evidence: Evidence): Draft[] {
       const list = colonLead(line);
       const whole = strings.find((each) => each[0] === line)?.flatMap((each) => each.row.words.slice(each.start)) ?? own;
       // A string that wraps is read as one: a value may stand on the line under its label.
-      const wrapped = whole.length > own.length && !list ? statString(whole, false, evidence.openers) : null;
-      const parts = list && isPairList(textOf(words.slice(list.to))) ? null : wrapped ?? statString(own, string && runsOn, evidence.openers);
+      const wrapped = whole.length > own.length && !list ? statString(whole, false, evidence.openers, !runsOn && wholeLook(line) !== null) : null;
+      const parts = list && isPairList(textOf(words.slice(list.to))) ? null : wrapped ?? statString(own, string && runsOn, evidence.openers, !runsOn && wholeLook(line) !== null);
       if (wrapped) taken = at + (strings.find((each) => each[0] === line)?.length ?? 1);
       string = parts !== null && /[,;\d]$/.test(lineText(line));
       if (parts) {

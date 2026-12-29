@@ -1,5 +1,5 @@
 import type { BoxPart } from '../textReader/teach/boxes/boxTypes';
-import { apart, stackedCells, type Flow, type TableCells } from './frameColumns';
+import { apart, cellsOf, labelLike, stackedCells, type Flow, type TableCells } from './frameColumns';
 import { rowOf, type Row, type Word } from './frameWords';
 
 /**
@@ -9,10 +9,17 @@ import { rowOf, type Row, type Word } from './frameWords';
 
 const same = (a: BoxPart, b: BoxPart): boolean => a.page === b.page && a.rect.every((side, at) => Math.abs(side - (b.rect[at] ?? 0)) <= 2);
 
-/** The part each statblock has in common with another; -1 where it has none. */
-export function legendParts(frames: readonly { readonly parts: readonly BoxPart[] }[]): number[] {
+/** The part each statblock has in common with another; -1 where it has none. A single statblock has one where a part holds nothing but names (`onlyNames`). */
+export function legendParts(frames: readonly { readonly parts: readonly BoxPart[] }[], rows: readonly (readonly Row[])[]): number[] {
+  const [only] = frames;
+  if (frames.length === 1 && only) return [only.parts.length < 2 ? -1 : only.parts.findIndex((_, part) => onlyNames((rows[0] ?? []).filter((row) => row.part === part)))];
   return frames.map(({ parts }, at) => (parts.length < 2 ? -1 : parts.findIndex((part) => frames.some((other, index) => index !== at && other.parts.length > 1 && other.parts.some((own) => same(own, part))))));
 }
+
+const onlyNames = (rows: readonly Row[]): boolean => {
+  const cells = rows.flatMap((row) => cellsOf(row, 0.5));
+  return cells.length >= 3 && cells.every(labelLike);
+};
 
 const spanOf = (words: readonly Word[], low: 'x0' | 'y0', high: 'x1' | 'y1'): [number, number] => [Math.min(...words.map((word) => word[low])), Math.max(...words.map((word) => word[high]))];
 
