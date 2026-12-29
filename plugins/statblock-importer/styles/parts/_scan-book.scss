@@ -224,6 +224,11 @@ $page-fade-in: 180ms;
         color: var(--link-color-hover);
         text-decoration: underline;
       }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
     }
 
     // The line of a fix's spread, with its ways on: Show, Undo, Change those too.

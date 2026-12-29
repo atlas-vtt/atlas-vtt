@@ -16,7 +16,7 @@ import { BookFind } from '../../read/BookFind';
 import { BookmarkButtons } from '../../read/BookmarkButtons';
 import { PageSteps, ViewButtons } from '../../read/PageButtons';
 import type { ViewerMode } from './viewerState';
-import { checkBarText, teachBarText } from './teachTexts';
+import { checkBarRoom, checkBarText, teachBarText } from './teachTexts';
 import { nextToCheckPlace } from './checkQueue';
 import { useChecks } from './useChecks';
 
@@ -81,7 +81,7 @@ export function BookBar({ onOptions, onSystem, onFixes, onUndo }: { onOptions: (
         >
           <SquareDashedMousePointer aria-hidden />{t('book.addStatblock')}
         </Button>
-        <span className="asi-book-bar__teach" role="status" data-busy={teach.state.phase.kind === 'reading' || undefined}>{found}</span>
+        <span className="asi-book-bar__teach" role="status" data-room={checkBarRoom(items.length)} data-busy={teach.state.phase.kind === 'reading' || undefined}>{found}</span>
         <span className="asi-book-bar__count">{t('book.count', { ticked, count: draft.statblocks.length })}</span>
         {tickAll.map((each) => <WhyButton key={each.label} variant="ghost" size="sm" className="asi-book-bar__tick-all" why={each.why} onClick={each.run}>{each.label}</WhyButton>)}
         <ImportButton onOptions={onOptions} onUndo={onUndo} />
