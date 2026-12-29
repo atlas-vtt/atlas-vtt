@@ -75,6 +75,13 @@ export function BookPage({ sha256, keys, inbox, name, importer, kept, view }: { 
     };
   }, [importer, job, sha256, place]);
 
+  useEffect(() => {
+    if (job || pdf?.kind !== 'vault' || missingAt !== place) return undefined;
+    return importer.library.onPdfRetry(sha256, () => {
+      if (!leaving.current) void importer.openBook(sha256);
+    });
+  }, [importer, job, sha256, pdf, missingAt, place]);
+
   const shown = usePanelView(job, view);
   const panel = useMemo((): Panel | null => (job ? { session: job, app: importer.app, settings: importer.settings, keys, name, collectionId: collectionOf(importer.library, sha256), showLibrary: importer.showLibrary, close: importer.close, stash: importer.stash, pickPdf: importer.pickPdf, showFull: importer.showFull, setShape: importer.setShape, hold: importer.hold, widen: importer.widen, canWiden: importer.canWiden, ...(kept && { kept }), ...(shown && { view: shown }) } : null), [job, importer, keys, name, kept, shown, sha256]);
   // A book open while its PDF leaves the vault shows that it is missing, as it does once opened anew.
