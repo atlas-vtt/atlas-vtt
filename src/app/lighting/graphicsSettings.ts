@@ -36,7 +36,7 @@ export type GraphicsKnob = keyof GraphicsKnobs;
 export const GRAPHICS_PRESETS: Record<LightingQualityLevel, GraphicsKnobs> = {
   high: { picture: 'traced', detail: 'fine', bounce: 'all', flames: 'lively', shadows: 'fine', tokenShadows: 'fine', liquids: 30, litMap: 'sharp' },
   balanced: { picture: 'traced', detail: 'medium', bounce: 'smaller', flames: 'calm', shadows: 'medium', tokenShadows: 'medium', liquids: 15, litMap: 'standard' },
-  saver: { picture: 'polygons', detail: 'coarse', bounce: 'off', flames: 'calm', shadows: 'coarse', tokenShadows: 'coarse', liquids: 10, litMap: 'standard' },
+  saver: { picture: 'polygons', detail: 'coarse', bounce: 'off', flames: 'calm', shadows: 'coarse', tokenShadows: 'off', liquids: 10, litMap: 'standard' },
 };
 
 /** The values a knob may take, from the cheapest to the finest, as a game's options list them. */
@@ -46,7 +46,7 @@ const CHOICES: { readonly [K in GraphicsKnob]: readonly GraphicsKnobs[K][] } = {
   bounce: ['off', 'smaller', 'all'],
   flames: ['calm', 'lively'],
   shadows: ['coarse', 'medium', 'fine'],
-  tokenShadows: ['coarse', 'medium', 'fine'],
+  tokenShadows: ['off', 'coarse', 'medium', 'fine'],
   liquids: [10, 15, 30],
   litMap: ['standard', 'sharp'],
 };

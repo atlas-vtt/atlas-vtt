@@ -134,6 +134,27 @@ describe('a token in the light of lamps', () => {
     for (const dx of [-32, 32]) expect(light(fine(dx, 0))).toBeLessThan(light(medium(dx, 0)) - 25);
   });
 
+  it('draws a 3D token flat when token shadows are off, back and forth, lit or unlit, leaving the look untouched', async () => {
+    const flat = await view.token('flat', depthLook({ depth: false }), (pixel) => isRed(pixel(0, -85)));
+    const expected = view.at(650, 400);
+    flat.visible = false;
+    const look = depthLook({ depth: true });
+    await view.token('deep', look, (pixel) => isRed(pixel(0, -85)));
+    // Lit and unlit at Off: identical to the flat drawing, with no parallax or 3D shadow.
+    shadeTokens(view.tokens, 'off');
+    expect(look.depth).toBe(true);
+    const unlitOff = view.at(650, 400);
+    lightTokens(view.tokens, { lights: [lamp(-300)], ambient: 0 });
+    const litOff = view.at(650, 400);
+    for (const [dx, dy] of [[-85, 0], [0, 0], [85, 0], [110, 0], [0, 108]] as const) {
+      expect(unlitOff(dx, dy), `unlit ${dx},${dy}`).toEqual(expected(dx, dy));
+      expect(litOff(dx, dy), `lit ${dx},${dy}`).toEqual(expected(dx, dy));
+    }
+    // Switching back to 3D restores the shadow immediately.
+    shadeTokens(view.tokens, 'fine');
+    expect(light(view.at(650, 400)(108, 0))).toBeLessThan(light(expected(108, 0)) - 20);
+  });
+
   it('tells nothing of a lamp the light map does not show', async () => {
     await view.token('walled', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
     const day = view.at(400, 400);

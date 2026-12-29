@@ -50,6 +50,7 @@ function asOne(thrown: readonly Thrown[]): Thrown[] {
 
 /** The shadows a token throws in `light`, whose lamps burn at `places`; one alone unless `level` gives every light its own. */
 export function thrownBy(light: TokenLight, places: readonly (readonly [x: number, y: number, height: number])[], level: TokenShadows): Thrown[] {
+  if (level === 'off') return [];
   const thrown: Thrown[] = [];
   // Beside lamps the rest is light from everywhere more than a sun: its shadow would point at a torch on its far side.
   const dark = SHADE.sun * light.sun ** 2;
