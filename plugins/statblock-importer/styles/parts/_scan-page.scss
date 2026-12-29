@@ -183,6 +183,14 @@ $box-art-ring: 2px;
       opacity: 0.5;
     }
 
+    // The picked frame's place once more, over the art squares (`_scan-squares.scss`), which lie over the frame itself:
+    // a ring under the frame never covers what can be done with it.
+    .asi-book-box-over {
+      position: absolute;
+      z-index: 4;
+      pointer-events: none;
+    }
+
     // What can be done with the picked statblock, centred under its frame, clear of the edge it is resized by; inside it
     // where the page ends, and from the frame's outer side where it stands at a side of the page, whose edge cuts it off.
     .asi-book-box__actions {
@@ -191,11 +199,11 @@ $box-art-ring: 2px;
       position: absolute;
       top: calc(100% + #{$spacing-m});
       left: 50%;
-      z-index: 3;
       padding: $surface-inset;
       transform: translateX(-50%);
       border-radius: $surface-radius;
       white-space: nowrap;
+      pointer-events: auto;
 
       &[data-inside] {
         top: auto;
@@ -222,7 +230,7 @@ $box-art-ring: 2px;
     }
 
     // They give way to the print under them while an edge is aimed at, which may be drawn there.
-    .asi-book-box:has(> .asi-frame-grips :hover) > .asi-book-box__actions {
+    .asi-book-box:has(> .asi-frame-grips :hover) + .asi-book-box-over > .asi-book-box__actions {
       opacity: 0;
       pointer-events: none;
     }
