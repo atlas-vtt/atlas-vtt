@@ -1,5 +1,4 @@
 import { BufferImageSource, VideoSource, type TextureSource } from 'pixi.js';
-import { fitWithin } from '../../../../imageProcessing/imageLayout';
 import { textureCanvas } from '../../../utils/textureCanvas';
 import { BODY_SIDE, bodyHeights } from './bodyHeights';
 
@@ -9,10 +8,10 @@ const heights = (data: Uint8Array, width: number, height: number): BufferImageSo
 /** The heights of `art`'s picture; null where it cannot be read. */
 function read(art: TextureSource): BufferImageSource | null {
   const picture: unknown = art.resource;
-  const fit = fitWithin({ width: art.pixelWidth, height: art.pixelHeight }, BODY_SIDE, BODY_SIDE);
+  const scale = BODY_SIDE / Math.max(art.pixelWidth, art.pixelHeight, 1);
   // WebGL reads rows of whole four bytes: heights in any other width do not upload.
-  const width = Math.ceil(fit.width / 4) * 4;
-  const height = Math.max(4, fit.height);
+  const width = Math.max(1, Math.ceil((art.pixelWidth * scale) / 4)) * 4;
+  const height = Math.max(4, Math.round(art.pixelHeight * scale));
   const drawn = picture && !ArrayBuffer.isView(picture) ? textureCanvas(width, height) : null;
   if (!drawn) return null;
   const { context } = drawn;

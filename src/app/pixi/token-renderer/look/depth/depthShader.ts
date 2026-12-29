@@ -6,6 +6,8 @@
 
 /** How high a ring stands. Art sinks no deeper (`RELIEF.low`), or a gap would open between it and the foot of the wall. */
 export const WALL = 0.1;
+/** How deep the background lies in the opening. */
+export const FLOOR = -0.21;
 /**
  * Heights in token radii: the art runs from `low` to `high`, `body` of that by how thick the figure is and the rest by
  * how far it leans out toward its overflow. `see` is how far a height of one shifts half the view's shorter side away
@@ -90,7 +92,7 @@ uniform vec4 uColor;
 
 const float LOW = ${glsl(RELIEF.low)};
 const float HIGH = ${glsl(RELIEF.high)};
-const float FLOOR = -0.21;
+const float FLOOR = ${glsl(FLOOR)};
 const float WALL = ${glsl(WALL)};
 /** Without a ring the figure stands on the map: its heights begin a little over it. */
 const float STAND = 0.26;

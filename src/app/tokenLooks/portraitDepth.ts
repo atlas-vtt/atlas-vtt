@@ -1,4 +1,4 @@
-import { RELIEF } from '../pixi/token-renderer/look/depth/depthShader';
+import { FLOOR, RELIEF, WALL } from '../pixi/token-renderer/look/depth/depthShader';
 import { erasureMask } from './erasureMask';
 import { layOutLook, type LookBox } from './lookLayout';
 import { isFullTurn, SOFT_END } from './overArc';
@@ -11,23 +11,23 @@ const OVER_PAD = 0.2;
 const OVER_IN = { none: 0.85, full: 0.92 } as const;
 
 /**
- * Layer heights in token radii, matching `FLOOR`, `HIGH`, `STAND` and `WALL` in `depthShader.ts`.
- * Cropped framed art sits lower so a 1:1 full-bleed crop never pulls its straight edge inside a slim ring's opening.
+ * Layer heights in token radii. A card moves its art as one plate, so that lies at about the middle of the heights the
+ * map bends it over (`RELIEF`); at the highest the whole figure would slide off its background. Cropped framed art sits lower so a 1:1 full-bleed crop never pulls its straight edge inside a slim ring's opening.
  */
 export const DEPTH_HEIGHTS = {
-  back: -0.30,
-  over: RELIEF.high,
-  cropped: 0.14,
-  unframed: 0.26,
-  wall: -0.10,
+  back: FLOOR,
+  over: 0.17,
+  cropped: 0.06,
+  unframed: 0.17,
+  wall: -WALL,
 } as const;
 
-/** Shader lean (`from * SEE / (1 + SETTLE * |from|)`) for a pointer offset in unit-disc coordinates. */
+/** The lean the map's shader gives a token as far off its view's middle, for a pointer offset in unit-disc coordinates. */
 export function depthLean(nx: number, ny: number): { x: number; y: number; magnitude: number } {
   const distance = Math.hypot(nx, ny);
   const scale = distance > 1 ? 1 / distance : 1;
   const magnitude = Math.min(distance, 1);
-  const gain = RELIEF.see / (1 + RELIEF.settle * magnitude);
+  const gain = RELIEF.see / Math.hypot(1, (RELIEF.see * magnitude) / RELIEF.most);
   return { x: nx * scale * gain, y: ny * scale * gain, magnitude };
 }
 

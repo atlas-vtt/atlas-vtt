@@ -4,7 +4,6 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drawnTree } from '../../../src/app/online/gmScreen/statblocks/drawnTree';
 import { TokenPortrait } from '../../../src/app/packages/components/shared/TokenPortrait';
-import { RELIEF } from '../../../src/app/pixi/token-renderer/look/depth/depthShader';
 import { useCardDepthLean } from '../../../src/app/ringPanel/cardDepthLean';
 import { IRON_RING_ID, shownBuiltInRing } from '../../../src/app/tokenLooks/builtInRings';
 import { depthLean, drawPortraitDepth } from '../../../src/app/tokenLooks/portraitDepth';
@@ -34,8 +33,8 @@ describe('portrait depth geometry', () => {
     )!;
     expect(drawing.classes).toEqual(['atlas-token-portrait--depth', 'atlas-token-portrait--depth-plain-back']);
     expect(drawing.hasBack).toBe(true);
-    expect(drawing.style['--atlas-depth-back-shift']).toBe('-15cqi');
-    expect(drawing.style['--atlas-depth-art-shift']).toBe('17cqi');
+    expect(drawing.style['--atlas-depth-back-shift']).toBe('-10.5cqi');
+    expect(drawing.style['--atlas-depth-art-shift']).toBe('8.5cqi');
     expect(drawing.style['--atlas-depth-rim-shade']).toContain('radial-gradient');
     expect(drawing.over?.radialMask).toContain('radial-gradient');
     expect(drawing.over?.artMask).toContain('conic-gradient');
@@ -44,18 +43,18 @@ describe('portrait depth geometry', () => {
 
   it('uses the lower cropped art shift when framed without overflow, and zero back shift when unframed', () => {
     const cropped = drawPortraitDepth(look({ look: { depth: true } }), 'art.webp', 'token')!;
-    expect(cropped.style['--atlas-depth-art-shift']).toBe('7cqi');
+    expect(cropped.style['--atlas-depth-art-shift']).toBe('3cqi');
     expect(cropped.over).toBeNull();
 
     const unframed = drawPortraitDepth(look({ look: { depth: true, ring: null, background: { colour: '#222222' } } }), 'art.webp', 'token')!;
-    expect(unframed.style['--atlas-depth-art-shift']).toBe('13cqi');
+    expect(unframed.style['--atlas-depth-art-shift']).toBe('8.5cqi');
     expect(unframed.style['--atlas-depth-back-shift']).toBe('0cqi');
     expect(unframed.style['--atlas-depth-rim-shade']).toBeUndefined();
   });
 
   it('matches the shader edge lean curve and clamps past the unit disc', () => {
     const edge = depthLean(1, 0);
-    expect(edge.x).toBeCloseTo(RELIEF.see / (1 + RELIEF.settle), 6);
+    expect(edge.x).toBeCloseTo(0.4312, 4);
     expect(edge.y).toBe(0);
     expect(edge.magnitude).toBe(1);
     const far = depthLean(3, 0);
@@ -152,7 +151,7 @@ describe('useCardDepthLean', () => {
     expect(frames).toHaveLength(1);
     frames.shift()!(0);
     expect(renders).toBe(beforeRenders);
-    expect(Number(portrait.style.getPropertyValue('--atlas-depth-x'))).toBeCloseTo(RELIEF.see / (1 + RELIEF.settle), 4);
+    expect(Number(portrait.style.getPropertyValue('--atlas-depth-x'))).toBeCloseTo(depthLean(1, 0).x, 4);
     expect(Number(portrait.style.getPropertyValue('--atlas-depth-y'))).toBeCloseTo(0, 4);
 
     // Leaving sets settling class and zeroes lean.

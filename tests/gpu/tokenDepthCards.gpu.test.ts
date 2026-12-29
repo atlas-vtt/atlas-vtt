@@ -7,11 +7,10 @@ import css from '../../styles/main.scss?inline';
 import { TokenCreator } from '../../src/app/packages/components/asset-manager/TokenCreator';
 import { TooltipProvider } from '../../src/app/packages/components/primitives/tooltip';
 import { TokenPortrait } from '../../src/app/packages/components/shared/TokenPortrait';
-import { RELIEF } from '../../src/app/pixi/token-renderer/look/depth/depthShader';
 import { AtlasUIContext } from '../../src/app/react/root/AtlasUIContext';
 import { AdjustOver } from '../../src/app/ringPanel/AdjustOver';
 import { AssetService } from '../../src/app/services/AssetService';
-import { DEPTH_HEIGHTS } from '../../src/app/tokenLooks/portraitDepth';
+import { DEPTH_HEIGHTS, depthLean } from '../../src/app/tokenLooks/portraitDepth';
 import type { PortraitLook } from '../../src/app/tokenLooks/portraitLayout';
 import type { ShownLook } from '../../src/app/tokenLooks/shownLook';
 import { ownRing, PLAIN_LOOK, picture, solidPicture } from '../helpers/lookFixtures';
@@ -160,7 +159,7 @@ describe('token depth on cards and overflow stages', () => {
       depth: true,
     };
     const look: PortraitLook = { shown, pictureUrl: (ref) => (ref.kind === 'vault' && ref.path === 'ring.png' ? ringUrl : barUrl) };
-    const edge = RELIEF.see / (1 + RELIEF.settle);
+    const edge = depthLean(1, 0).x;
     const cases: readonly [string, number, number][] = [['rest', 0, 0], ['lean-right', edge, 0], ['lean-left', -edge, 0], ['lean-up', 0, -edge], ['lean-down', 0, edge]];
     for (const [label, lx, ly] of cases) {
       cleanup();
@@ -205,7 +204,7 @@ describe('token depth on cards and overflow stages', () => {
     // Move pointer to the right edge of the art well: art leans right, background shifts left, ring stays fixed.
     await mouse('mouseMoved', wellBox.right - 2, wellBox.top + wellBox.height / 2);
     await frames(4);
-    const expectedArtShift = (RELIEF.see / (1 + RELIEF.settle)) * RELIEF.high * (portraitBox.width / 2);
+    const expectedArtShift = depthLean(1, 0).x * DEPTH_HEIGHTS.over * (portraitBox.width / 2);
     const ringLean = ring.getBoundingClientRect();
     const backLean = back.getBoundingClientRect();
     const overLean = overArt.getBoundingClientRect();
