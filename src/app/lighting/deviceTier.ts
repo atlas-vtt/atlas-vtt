@@ -17,12 +17,15 @@ const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i;
 
 /**
  * Graphics built into the processor, which share its memory: Intel's (but not its Arc cards),
- * AMD's Radeon Graphics and Vega in APUs (not its RX or Pro cards), and phone and tablet GPUs.
+ * AMD's in its processors, however a system names them (not its RX or Pro cards), and phone and tablet GPUs.
  * Apple's M chips are left out: their graphics run the lighting at high.
  */
 const INTEGRATED = [
   /\bintel\b(?!.*\barc\(tm\) [ab]\d)/i,
-  /radeon(\(tm\))?( vega \d+| \d{3}m)? graphics/i,
+  /radeon(\(tm\))?( (rx )?vega \d+| r[2-7])? graphics/i,
+  /radeon(\(tm\))? \d{3}m\b/i,
+  // Linux names the processor the graphics are part of.
+  /\bamd (ryzen|athlon)\b/i,
   /\b(mali|adreno|powervr)\b/i,
 ];
 

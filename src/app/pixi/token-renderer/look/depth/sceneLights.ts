@@ -19,6 +19,26 @@ export interface LitScene {
   readonly lights: SceneLights;
   readonly texel: number;
   readonly picture: LightPicture;
+  /** Filtered `lights` for the last `shown` set, shared across every token in the scene. */
+  shownCache?: { readonly shown: ReadonlySet<string>; readonly lights: SceneLights } | undefined;
+}
+
+/** `lit.lights` limited to the lights `shown` includes (and all darknesses), cached once per `(lit, shown)` across all tokens. */
+export function visibleLights(lit: LitScene, shown: ReadonlySet<string> | null): SceneLights {
+  if (!shown) return lit.lights;
+  if (lit.shownCache?.shown === shown) return lit.shownCache.lights;
+  const all = lit.lights.lights;
+  let allShown = true;
+  for (let i = 0; i < all.length; i++) {
+    const light = all[i]!;
+    if (!light.darkness && !shown.has(light.key)) {
+      allShown = false;
+      break;
+    }
+  }
+  const lights = allShown ? lit.lights : { ...lit.lights, lights: all.filter(({ key, darkness }) => darkness || shown.has(key)) };
+  lit.shownCache = { shown, lights };
+  return lights;
 }
 
 const lit = new WeakMap<Container, LitScene>();
@@ -45,9 +65,17 @@ export function lightTokens(scene: Container, lights: SceneLights | null, pictur
 }
 
 const shadows = new WeakMap<Container, TokenShadows>();
+const shadowWatchers = new Set<() => void>();
+/** What a scene was shaded by last: the setting is the device's, so a token in no scene, or not yet, goes by the same. */
+let latest: TokenShadows = 'fine';
 
 /** The shadows the tokens drawn anywhere under `scene` throw, by day and in its light. */
-export const shadeTokens = (scene: Container, level: TokenShadows): void => { shadows.set(scene, level); };
+export function shadeTokens(scene: Container, level: TokenShadows): void {
+  latest = level;
+  if (shadows.get(scene) === level) return;
+  shadows.set(scene, level);
+  for (const watcher of shadowWatchers) watcher();
+}
 
 /** The same as `quality` says, now and whenever it changes, until what it returns is called. */
 export function shadeTokensBy(scene: Container, quality: LightingQualitySource | undefined, redraw: () => void): () => void {
@@ -66,6 +94,57 @@ export function shadowsOver(container: Container): TokenShadows {
   return 'fine';
 }
 
+/** Whether any ancestor of `container` names its token shadows (`shadeTokens`). */
+export function hasShadowsOver(container: Container): boolean {
+  for (let at: Container | null = container; at; at = at.parent) if (shadows.has(at)) return true;
+  return false;
+}
+
+/** Whether what lies in `container` is drawn flat, whatever its look says: as its scene has it, and where none is above it yet as the device has it. */
+export const drawsFlat = (container: Container): boolean => (hasShadowsOver(container) ? shadowsOver(container) : latest) === 'off';
+
+/**
+ * Watches whether `view` lies in a scene whose token shadows are `off`, calling `onChange` when
+ * `shadeTokens` changes, when `view`'s parent is added to a scene, or on its first render while still unattached.
+ */
+export function watchFlatShadows(view: Container, onChange: () => void): { sync(detached: boolean): void; stop(): void } {
+  let unwatchAdded: (() => void) | null = null;
+  let stopped = false;
+  const clearAdded = (): void => { unwatchAdded?.(); unwatchAdded = null; };
+  // Never remove `onRender` during PIXI's `runOnRender` loop, which iterates `_onRenderContainers` by index.
+  const clearOnRender = (): void => { queueMicrotask(() => { if (!stopped && !unwatchAdded) view.onRender = null; }); };
+  shadowWatchers.add(onChange);
+  return {
+    sync(detached: boolean): void {
+      clearAdded();
+      if (!detached) {
+        if (view.onRender) clearOnRender();
+        return;
+      }
+      const parent = view.parent;
+      if (parent) {
+        const added = (): void => {
+          unwatchAdded = null;
+          if (hasShadowsOver(view)) view.onRender = null;
+          onChange();
+        };
+        parent.once('added', added);
+        unwatchAdded = () => parent.off('added', added);
+      }
+      view.onRender = () => {
+        onChange();
+        if (hasShadowsOver(view)) clearOnRender();
+      };
+    },
+    stop(): void {
+      stopped = true;
+      shadowWatchers.delete(onChange);
+      clearAdded();
+      view.onRender = null;
+    },
+  };
+}
+
 /** What lights the tokens under `container`: the nearest scene it stands in, and its lighting. */
 export function lightingOver(container: Container): { scene: Container; lit: LitScene } | null {
   for (let at: Container | null = container; at; at = at.parent) {
@@ -73,4 +152,23 @@ export function lightingOver(container: Container): { scene: Container; lit: Lit
     if (found) return { scene: at, lit: found };
   }
   return null;
+}
+
+/** Lighting and shadow quality over `container` in one walk; null when `container` or an ancestor is hidden or culled. */
+export function sceneOver(container: Container): { scene: Container | null; lit: LitScene | null; level: TokenShadows } | null {
+  let scene: Container | null = null;
+  let foundLit: LitScene | null = null;
+  let level: TokenShadows | undefined;
+  for (let at: Container | null = container; at; at = at.parent) {
+    if (!at.visible || !at.renderable || at.alpha <= 0) return null;
+    if (!foundLit) {
+      const entry = lit.get(at);
+      if (entry) {
+        scene = at;
+        foundLit = entry;
+      }
+    }
+    level ??= shadows.get(at);
+  }
+  return { scene, lit: foundLit, level: level ?? 'fine' };
 }

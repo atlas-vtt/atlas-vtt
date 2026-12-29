@@ -28,14 +28,23 @@ float freedAbout(vec2 p, float wide) {
 
 /** How much of \`lamp\` (its height last) the art keeps from the place \`g\` that lies \`ground\` high. */
 float artCast(vec2 g, float ground, vec3 lamp) {
+  vec2 ray = lamp.xy - g;
+  float invH = 1.0 / (lamp.z - ground);
+  vec2 far = g + ray * clamp((HIGH - ground) * invH, 0.0, 0.8);
+  // On the ring's top only art freed over the ring casts a shadow; skip rays whose whole segment lies past the arc.
+  if (uHas.x > 0.5 && ground > -0.005 && uArc.z < 0.5 && uArc.y < 359.0 && segmentPastArc(g, far, vArcCos.y)) return 0.0;
+  if (uMapped.x > 0.5) {
+    vec2 muv = 0.5 * (g + far) * uArtMap.z + uArtMap.xy;
+    if (muv.x <= 0.0 || muv.x >= 1.0 || muv.y <= 0.0 || muv.y >= 1.0 || textureLod(uArtShade, muv, 0.0).a < 0.001) return 0.0;
+  }
   float z = uHas.x < 0.5 ? STAND * 0.8 : 0.5 * (LOW + HIGH);
   float rise = 0.0;
   vec2 q = g;
   // Each step goes only a part of the way: on the steep side of a round body the whole of it would swing from side to side.
-  for (int i = 0; i < 4; i++) {
-    q = g + (lamp.xy - g) * clamp((z - ground) / (lamp.z - ground), 0.0, 0.8);
+  for (int i = 0; i < 3; i++) {
+    q = g + ray * clamp((z - ground) * invH, 0.0, 0.8);
     rise = heightAt(q) - ground;
-    z = mix(z, ground + max(rise, 0.01), 0.6);
+    z = mix(z, ground + max(rise, 0.01), 0.68);
   }
   // What lies deeper than the place throws nothing up on it.
   if (rise <= 0.0) return 0.0;
@@ -51,24 +60,38 @@ float artCast(vec2 g, float ground, vec3 lamp) {
 float ringCast(vec2 g, float ground, vec3 lamp) {
   if (uHas.x < 0.5 || ground > -0.005) return 0.0;
   vec2 way = (lamp.xy - g) * (-ground / (lamp.z - ground));
+  float wayLen = length(way);
+  if (uClear > 0.0) {
+    float pad = 4.5 * max(max(SHARPEST - SPREAD * ground, wayLen * 0.10), 0.045);
+    if (max(length(g - uRim.xy), length(g + way - uRim.xy)) < uRim.z - pad) return 0.0;
+    // Outside a circular ring, a ray pointing away from its centre cannot cross the ring.
+    vec2 ringMid = uRingBox.xy + 0.5 * uRingBox.zw;
+    vec2 fromMid = g - ringMid;
+    if (dot(fromMid, way) >= 0.0 && length(fromMid) > 0.5 * max(uRingBox.z, uRingBox.w) + pad) return 0.0;
+  }
   float clear = 1.0;
-  for (int i = 1; i <= 3; i++) {
+  // Top slice first: it lands furthest into the ring and exits on the first read across the shadow's core.
+  for (int i = 3; i >= 1; i--) {
     float up = float(i) / 3.0;
-    clear *= 1.0 - ringAlpha(g + way * up, max(SHARPEST - SPREAD * ground * up, length(way) * 0.10));
+    clear *= 1.0 - ringAlpha(g + way * up, max(SHARPEST - SPREAD * ground * up, wayLen * 0.10));
+    if (clear < 0.004) return 1.0;
   }
   return 1.0 - clear;
 }
 
 float shaded(vec2 g, float ground, vec3 lamp, vec2 by) {
   float ring = by.x > 0.0 ? by.x * ringCast(g, ground, lamp) : 0.0;
-  float art = by.y > 0.0 ? by.y * artCast(g, ground < FLOOR - 0.01 ? ${glsl(ART_GROUND)} : ground, lamp) : 0.0;
+  float art = by.y > 0.0 && ring < 0.996 ? by.y * artCast(g, ground < FLOOR - 0.01 ? ${glsl(ART_GROUND)} : ground, lamp) : 0.0;
   return 1.0 - (1.0 - ring) * (1.0 - art);
 }
 
 /** What the shadows of the ring and of the art (by how much each counts, \`by\`) leave of the light at \`g\`, \`ground\` high. */
 vec3 lightLeft(vec2 g, float ground, vec2 by) {
   vec3 left = vec3(1.0);
-  for (int i = 0; i < ${MAX_THROWN}; i++) if (vThrown[i].w > 0.0) left -= uTakes[i].rgb * shaded(g, ground, vThrown[i].xyz, by);
+  for (int i = 0; i < ${MAX_THROWN}; i++) {
+    if (vThrown[i].w <= 0.0) break;
+    left -= uTakes[i].rgb * shaded(g, ground, vThrown[i].xyz, by);
+  }
   return max(left, 0.0);
 }
 

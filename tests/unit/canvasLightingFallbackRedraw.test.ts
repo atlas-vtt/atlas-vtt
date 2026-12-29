@@ -69,7 +69,7 @@ describe('when the line-of-sight fallback composes its black', () => {
     return { viewport, fallback, store, covers: (x, y) => maskCovers(masks.shapesIn(viewport), x, y), shows: () => masks.shapesIn(viewport) !== null, renders, resize };
   }
 
-  it('lets the tokens\' shadows follow the graphics quality while it lives', () => {
+  it('lets the tokens\' shadows follow the graphics quality while it lives, including Off', () => {
     let level: TokenShadows = 'coarse';
     const listeners = new Set<() => void>();
     const { viewport, fallback, renders } = open({ hero }, undefined, {
@@ -77,10 +77,14 @@ describe('when the line-of-sight fallback composes its black', () => {
       onChange: (listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     });
     expect(shadowsOver(viewport)).toBe('coarse');
+    level = 'off';
+    for (const listener of listeners) listener();
+    expect(shadowsOver(viewport)).toBe('off');
+    expect(renders).toHaveBeenCalledTimes(1);
     level = 'medium';
     for (const listener of listeners) listener();
     expect(shadowsOver(viewport)).toBe('medium');
-    expect(renders).toHaveBeenCalled();
+    expect(renders).toHaveBeenCalledTimes(2);
     fallback.destroy();
     expect(listeners.size).toBe(0);
   });

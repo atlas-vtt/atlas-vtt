@@ -134,6 +134,27 @@ describe('a token in the light of lamps', () => {
     for (const dx of [-32, 32]) expect(light(fine(dx, 0))).toBeLessThan(light(medium(dx, 0)) - 25);
   });
 
+  it('draws a 3D token flat when token shadows are off, back and forth, lit or unlit, leaving the look untouched', async () => {
+    const flat = await view.token('flat', depthLook({ depth: false }), (pixel) => isRed(pixel(0, -85)));
+    const expected = view.at(650, 400);
+    flat.visible = false;
+    const look = depthLook({ depth: true });
+    await view.token('deep', look, (pixel) => isRed(pixel(0, -85)));
+    // Lit and unlit at Off: identical to the flat drawing, with no parallax or 3D shadow.
+    shadeTokens(view.tokens, 'off');
+    expect(look.depth).toBe(true);
+    const unlitOff = view.at(650, 400);
+    lightTokens(view.tokens, { lights: [lamp(-300)], ambient: 0 });
+    const litOff = view.at(650, 400);
+    for (const [dx, dy] of [[-85, 0], [0, 0], [85, 0], [110, 0], [0, 108]] as const) {
+      expect(unlitOff(dx, dy), `unlit ${dx},${dy}`).toEqual(expected(dx, dy));
+      expect(litOff(dx, dy), `lit ${dx},${dy}`).toEqual(expected(dx, dy));
+    }
+    // Switching back to 3D restores the shadow immediately.
+    shadeTokens(view.tokens, 'fine');
+    expect(light(view.at(650, 400)(108, 0))).toBeLessThan(light(expected(108, 0)) - 20);
+  });
+
   it('tells nothing of a lamp the light map does not show', async () => {
     await view.token('walled', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
     const day = view.at(400, 400);
@@ -216,6 +237,63 @@ describe('a token in the light of lamps', () => {
     // How round a figure is goes by its own picture, so the two are not the same to the last.
     for (const shadow of [square, wide]) expect(Math.min(...shadow)).toBeLessThan(150);
     expect(Math.max(...wide.map((value, i) => Math.abs(value - square[i]!)))).toBeLessThan(40);
+  });
+
+  /** How far two pictures of the token are apart at most, over 200 points around its middle. */
+  const apart = (a: Pixels, b: Pixels): number => {
+    let most = 0;
+    for (let y = -100; y < 100; y += 3) for (let x = -100; x < 100; x += 3) most = Math.max(most, Math.abs(light(a(x, y)) - light(b(x, y))));
+    return most;
+  };
+
+  it('keeps the grain of its art as a light that hardly shines on it comes in', () => {
+    const { texture } = canvasPicture(256, 256, (context) => { for (let i = 0; i < 32; i++) { context.fillStyle = i % 2 ? '#404040' : '#b0b0b0'; context.fillRect(i * 8, 0, 8, 256); } });
+    const { view: figure } = depthPart({ radius: 100, art: { texture, box: whole }, moves: false, back: null, ring: null, clip: null, shape: null, over: null });
+    view.tokens.addChild(figure);
+    const lit = (...lights: EngineLight[]): Pixels => { lightTokens(view.tokens, { lights, ambient: 0.4 }); return view.at(400, 400); };
+    const faint = (key: string, y: number): EngineLight => lamp(0, y, { key, dim: 800, bright: 400 });
+    const none = lit();
+    const one = lit(faint('a', -799.99));
+    expect(apart(none, one)).toBeLessThan(2);
+    const strong = lamp(-200, 0, { key: 'strong' });
+    expect(apart(lit(strong), lit(strong, faint('b', 799.99)))).toBeLessThan(2);
+    figure.destroy();
+    texture.destroy(true);
+  });
+
+  it('throws the shadow of the smallest detail', () => {
+    const dot = canvasPicture(256, 256, (context) => { context.fillStyle = '#ff0000'; context.fillRect(126, 126, 5, 5); });
+    const paper = canvasPicture(8, 8, (context) => { context.fillStyle = '#ffffff'; context.fillRect(0, 0, 8, 8); });
+    const { view: figure } = depthPart({ radius: 100, art: { texture: dot.texture, box: whole }, moves: false, back: { texture: paper.texture, box: whole, tint: 0xffffff, painted: null }, ring: null, clip: null, shape: null, over: null });
+    view.tokens.addChild(figure);
+    const pixel = shine(lamp(-300));
+    expect(Math.min(...Array.from({ length: 12 }, (_, i) => light(pixel(4 + i, 2))))).toBeLessThan(240);
+    figure.destroy();
+    for (const { texture } of [dot, paper]) texture.destroy(true);
+  });
+
+  it.each([['a small flat ring', 0.25, 1], ['a wide opening in a smaller ring', 1, 0.8]])('draws %s whole and once', (_name, span, scale) => {
+    const [half, tall] = [200 * span, 100 * span];
+    const frame = { x: -half, y: -tall, width: 2 * half, height: 2 * tall };
+    const ring = canvasPicture(256, 128, (context) => { context.fillStyle = 'rgba(255, 0, 0, 0.5)'; context.fillRect(0, 0, 256, 128); context.clearRect(4, 4, 248, 120); });
+    const plate = canvasPicture(256, 128, (context) => { context.fillStyle = '#ffffff'; context.fillRect(4, 4, 248, 120); });
+    const art = canvasPicture(256, 128, (context) => { context.fillStyle = 'rgba(128, 128, 128, 0.5)'; context.fillRect(0, 0, 256, 128); });
+    const small = { x: frame.x * scale, y: frame.y * scale, width: frame.width * scale, height: frame.height * scale };
+    const { view: token } = depthPart({
+      radius: 100, art: { texture: art.texture, box: frame }, moves: false, back: null, clip: { box: frame }, shape: plate.texture, over: null,
+      ring: { texture: ring.texture, box: small, tint: 0xffffff, rim: { x: 0, y: 0, radius: tall * scale, meets: tall * scale }, clear: false, moves: false, relief: null },
+    });
+    view.tokens.addChild(token);
+    lightTokens(view.tokens, null);
+    const pixel = view.at(400, 400);
+    // Half clear grey on white all over the opening, and nowhere twice as dark.
+    for (const x of [-0.9, -0.6, -0.26, 0, 0.26, 0.6, 0.9]) for (const y of [-0.7, -0.24, 0.24, 0.7]) {
+      const at = light(pixel(x * half, y * tall));
+      expect(at, `${x}, ${y}`).toBeGreaterThan(172);
+      expect(at, `${x}, ${y}`).toBeLessThan(215);
+    }
+    token.destroy();
+    for (const { texture } of [ring, plate, art]) texture.destroy(true);
   });
 
   it('lets the shadow of a ring that moves follow it', () => {
@@ -321,5 +399,23 @@ describe('a token in the light of lamps', () => {
     expect(worked.mock.calls.length).toBe(once + 1);
     shine(lamp(210));
     expect(worked.mock.calls.length).toBe(once + 2);
+  });
+
+  it('skips lighting work while culled or hidden and catches up when shown again', async () => {
+    const group = await view.token('culled', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
+    const worked = vi.mocked(lightOn);
+    shine(lamp(-260));
+    worked.mockClear();
+    group.renderable = false;
+    shine(lamp(260));
+    expect(worked).not.toHaveBeenCalled();
+    group.renderable = true;
+    group.visible = false;
+    shine(lamp(300));
+    expect(worked).not.toHaveBeenCalled();
+    group.visible = true;
+    const pixel = view.at(400, 400);
+    expect(worked).toHaveBeenCalledTimes(1);
+    expect(light(pixel(-32, 0))).toBeLessThan(light(pixel(32, 0)) - 60);
   });
 });

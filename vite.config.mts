@@ -8,6 +8,7 @@ import { changelog } from './vite/changelog.mts';
 import { localePack } from './vite/locale-pack.mts';
 import { lazyInlineWorkers } from './vite/lazy-inline-workers.mts';
 import { legalCommentsOnce } from './vite/legal-comments-once.mts';
+import { shaderComments } from './vite/shader-comments.mts';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const copyToTestVault = process.env.COPY_ON_CHANGE === 'true';
@@ -109,6 +110,7 @@ export default defineConfig({
     localePack(),
     lazyInlineWorkers(),
     legalCommentsOnce(),
+    shaderComments(),
     react(), // Enable React support
     copyFilesPlugin() // Add our custom plugin
   ],

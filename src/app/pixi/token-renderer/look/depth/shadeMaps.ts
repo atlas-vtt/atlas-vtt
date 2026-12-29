@@ -8,7 +8,7 @@ import { textureCanvas } from '../../../utils/textureCanvas';
  */
 
 /** Cells across the maps. */
-export const SHADE_SIDE = 208;
+export const SHADE_SIDE = 160;
 /** How far the maps go on past the picture on every side, by its longer side: room for the widest blur. */
 export const SHADE_PAD = 0.3;
 /** The Gaussians' widths by the picture's longer side: the narrowest, and how many times wider each next one is. */
@@ -60,7 +60,9 @@ export function shadeMaps(rgba: ArrayLike<number>, side: number, across: number)
       average(other, field, side, side, 1, half);
     }
     had = sigma;
-    for (let i = 0; i < field.length; i++) out[i * 4 + level] = field[i]! + 0.5;
+    // The widest says where a shadow may fall at all (`artCast`): little is never none in it.
+    const least = level === 3 ? 0.02 : 0.5;
+    for (let i = 0; i < field.length; i++) out[i * 4 + level] = field[i]! > least ? Math.max(1, field[i]! + 0.5) : 0;
   }
   return out;
 }

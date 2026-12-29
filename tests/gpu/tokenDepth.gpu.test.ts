@@ -1,5 +1,5 @@
 import { ColorMatrixFilter, Container } from 'pixi.js';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { composedPictureCount } from '../../src/app/pixi/token-renderer/look/composedPictures';
 import { seenFromAbove } from '../../src/app/pixi/token-renderer/look/depth/eye';
 import { LOOK_BEHIND_LABEL } from '../../src/app/pixi/token-renderer/look/lookParts';
@@ -313,5 +313,25 @@ describe('a token drawn with depth', () => {
     view.looks.files.set('mask.png', picture(256, 256, (context) => context.fillRect(0, 0, 256, 256)));
     await view.token('painted', look({ over: { kind: 'mask', mask: { kind: 'vault', path: 'mask.png' } } }), (pixel) => hasRing(pixel) && isGreen(pixel(85, 0)));
     expect(isGreen(view.at(400, 400)(25, 0))).toBe(true);
+  });
+
+  it('draws consecutive 3D tokens in one draw call each without program switches between them', async () => {
+    for (let i = 0; i < 4; i++) {
+      const group = await view.token(`batch-${i}`, look(), isWhole);
+      group.position.set(i * 10, 0);
+    }
+    const gl = view.renderer.gl;
+    // Warm up once so any first-frame uploads are done before counting.
+    view.at(400, 400);
+    const draws = vi.spyOn(gl, 'drawElements');
+    const programs = vi.spyOn(gl, 'useProgram');
+    view.at(400, 400);
+    try {
+      expect(draws).toHaveBeenCalledTimes(4);
+      expect(programs.mock.calls.length).toBeLessThanOrEqual(1);
+    } finally {
+      draws.mockRestore();
+      programs.mockRestore();
+    }
   });
 });

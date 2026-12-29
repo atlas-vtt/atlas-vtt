@@ -26,10 +26,14 @@ describe('lighting quality levels', () => {
     expect(large.width / worldTexel(large, LIGHTING_QUALITY.saver.maxTexels)).toBe(1024);
   });
 
-  it('give a floor below no finer token shadows than the view has', () => {
+  it('give a floor below no finer token shadows than the view has, and turn it flat only when the choice is off', () => {
     expect(belowQuality(LIGHTING_QUALITY.high).tokenShadows).toBe('medium');
     expect(belowQuality({ ...LIGHTING_QUALITY.high, tokenShadows: 'coarse' })).toEqual({ ...belowQuality(LIGHTING_QUALITY.high), tokenShadows: 'coarse' });
-    expect(belowQuality(LIGHTING_QUALITY.balanced)).toBe(LIGHTING_QUALITY.saver);
+    expect(belowQuality({ ...LIGHTING_QUALITY.high, tokenShadows: 'off' })).toEqual({ ...belowQuality(LIGHTING_QUALITY.high), tokenShadows: 'off' });
+    expect(belowQuality(LIGHTING_QUALITY.balanced)).toEqual({ ...LIGHTING_QUALITY.saver, tokenShadows: 'coarse' });
+    expect(belowQuality({ ...LIGHTING_QUALITY.balanced, tokenShadows: 'off' })).toBe(LIGHTING_QUALITY.saver);
+    expect(belowQuality(LIGHTING_QUALITY.saver)).toBe(LIGHTING_QUALITY.saver);
+    expect(belowQuality({ ...LIGHTING_QUALITY.saver, tokenShadows: 'fine' }).tokenShadows).toBe('coarse');
   });
 
   it('bounce light everywhere at high and on maps up to 6,144 px when balanced', () => {

@@ -11,6 +11,7 @@ import { boxKey, holdComposed, type ComposedHold, type Composition, type Placed 
 import { cutPart, cutsLive } from './cutMesh';
 import { holdLoadedPicture, holdPicture, type PictureHold } from './lookPictures';
 import { depthOfLook } from './depth/depthOfLook';
+import { drawsFlat, hasShadowsOver, watchFlatShadows } from './depth/sceneLights';
 import { backgroundFill, overFill, ringFill, type PartInputs } from './partFills';
 import { LookMotion } from './LookMotion';
 import { ART_PART_LABEL, LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL, destroyPart, meshPart, scaledBox, slicePart, spritePart, standInRing, turnPart, type DrawnPart, RING_PART_LABEL } from './lookParts';
@@ -54,10 +55,12 @@ export class TokenLookDrawing {
   private last: LookDraw | null = null;
   private shownRing: ShownRing | null = null;
   private drawnLayout: LookLayout | null = null;
+  private drawnFlat = false;
   private destroyed = false;
   /** The art drawn through a composed picture, watched for a new frame, and what stops watching it. */
   private watched: { source: TextureSource; stop: () => void } | null = null;
   private composedArt: Texture | null = null;
+  private readonly flatWatch = watchFlatShadows(this.behind, () => { if (!this.destroyed && this.last?.look.depth && drawsFlat(this.behind) !== this.drawnFlat) this.again(); });
   /** What of its look moves: a view that plays it hands in its player and says whether the token is seen. */
   readonly motion = new LookMotion(() => this.again());
 
@@ -75,7 +78,7 @@ export class TokenLookDrawing {
 
   /** The disc the art is cut to, where it is one, flat, and no art comes over the ring: glass lies over it, and would end at a line there. */
   get artDisc(): number | null {
-    const art = this.last?.look.depth || (this.last?.look.over && this.last.look.ring) ? undefined : this.drawnLayout?.parts.find((part) => part.part === 'art');
+    const art = (this.last?.look.depth && !this.drawnFlat) || (this.last?.look.over && this.last.look.ring) ? undefined : this.drawnLayout?.parts.find((part) => part.part === 'art');
     return art?.part === 'art' && art.clip && 'radius' in art.clip ? art.clip.radius * 2 : null;
   }
 
@@ -122,6 +125,7 @@ export class TokenLookDrawing {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.flatWatch.stop();
     this.watch(null);
     this.clear();
     this.motion.destroy();
@@ -181,9 +185,11 @@ export class TokenLookDrawing {
 
   private build(input: LookDraw, hold: Hold, holdLoaded: Hold, holdOwn: PartInputs['holdOwn']): void {
     let look = input.look;
+    const flat = (this.drawnFlat = look.depth && drawsFlat(this.behind));
+    const useDepth = look.depth && !flat;
     let ringPicture: PictureHold | null = null;
     if (look.ring) {
-      const relief = look.depth ? builtInRingRelief(look.ring.id) : null;
+      const relief = useDepth ? builtInRingRelief(look.ring.id) : null;
       const chosen = this.ringFor(look.ring, hold, holdLoaded, relief && holdOwn(relief.picture));
       ringPicture = chosen.picture;
       if (chosen.ring !== look.ring) look = { ...look, ring: chosen.ring };
@@ -201,11 +207,12 @@ export class TokenLookDrawing {
 
     this.clear();
     this.composedArt = null;
+    this.flatWatch.sync(look.depth && !hasShadowsOver(this.behind));
     const at: PartInputs = {
       look, art, artKey, shape, ringPicture, ringScale: input.ringScale, tint, colourTint, motion: this.motion, hold, holdOwn,
       compose: (composition) => this.compose(composition).texture,
     };
-    const depth = depthOfLook(layout, at, art !== null && moving.has(art.source));
+    const depth = useDepth ? depthOfLook(layout, at, art !== null && moving.has(art.source)) : null;
     if (depth && art) this.composedArt = art;
     for (const laid of layout.parts) {
       // One mesh is all of them, where the art lies in the order.
