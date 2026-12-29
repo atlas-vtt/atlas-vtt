@@ -118,6 +118,12 @@ export class WorkerHost {
         const encoded = await Promise.all(images.map((image, index) => encode(image, request.pictures[index]!)));
         return { result: encoded, transfer: encoded };
       }
+      case 'page-art': {
+        const source = this.opened();
+        if (!source.pageArt) throw new Error('This source cuts nothing out.');
+        const art = source.pageArt(request.page, request.area, request.framed, request.scale);
+        return { result: art, transfer: [...new Set([art.bare.rgba.buffer, art.known.data.buffer, ...(art.art ? [art.art.rgba.buffer] : [])])] };
+      }
       case 'read-text': {
         if (!BUILD_EXTRACTS) throw new Error(NO_STATBLOCKS);
         const book = await this.layOut(request, progress);

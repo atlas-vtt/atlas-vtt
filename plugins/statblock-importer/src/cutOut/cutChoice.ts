@@ -8,8 +8,6 @@ import { isNumber, listOf } from '../store/fileParse';
 export interface CutChoice {
   /** In the order they were made: a later one wins where two meet. */
   readonly marks?: readonly CutMark[];
-  /** Off: the ring cuts the figure all round. On where absent, wherever the figure has something to come out with. */
-  readonly over?: false;
 }
 
 /** A stroke over the page: what lies under it belongs to the figure, or does not. */
@@ -34,12 +32,12 @@ function markOf(value: unknown): CutMark | null {
 export function cutChoiceOf(value: unknown): CutChoice | null {
   if (!isPlainRecord(value)) return null;
   const marks = Array.isArray(value.marks) ? value.marks.flatMap((each) => markOf(each) ?? []) : [];
-  return { ...(marks.length > 0 ? { marks } : {}), ...(value.over === false ? { over: false as const } : {}) };
+  return marks.length > 0 ? { marks } : {};
 }
 
 /** What a cut is made from: the same choice cuts the same figure. */
 export function cutKey(cut: CutChoice | undefined): string {
   if (!cut) return '';
   const marks = (cut.marks ?? []).map(({ keep, radius, points }) => `${keep ? '+' : '-'}${radius.toFixed(1)}:${points.map((each) => each.toFixed(1)).join(',')}`);
-  return `|cut${cut.over === false ? '|in' : ''}${marks.length > 0 ? `|${marks.join(';')}` : ''}`;
+  return `|cut${marks.length > 0 ? `|${marks.join(';')}` : ''}`;
 }

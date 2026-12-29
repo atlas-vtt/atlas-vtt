@@ -1,4 +1,5 @@
 import type { OcrTextJson } from '../textReader/ocr/ocrText';
+import type { PageArt } from '../cutOut/cutOut';
 import type { Rect } from '../geometry/rect';
 import type { ReaderPage } from '../read/readerTypes';
 import type { LayerLine } from '../scan/scanTypes';
@@ -48,6 +49,8 @@ export interface PdfDocument {
   thumbnailConcurrency?(): number;
   /** A region of a page at `scale` pixels per point, not kept: the caller closes its bitmap. With `draws`, a picture alone (`PagePicture.draws`). */
   regionImage(page: number, rect: Rect, scale: number, draws?: readonly number[]): Promise<PageBitmap>;
+  /** What the page itself says of the figure `framed` in `area` of it, at `scale` pixels per point (`PageArt`). */
+  pageArt?(page: number, area: Rect, framed: Rect, scale: number): Promise<PageArt>;
   /** The square `rect` of a page as a PNG at the scan's resolution (or `side` pixels for Atlas tokens), transparent beyond the page; not kept. */
   picture(page: number, rect: Rect, side?: number): Promise<ArrayBuffer>;
   /** Opens helper PDF workers while `use` renders a batch of token pictures across `pagesNeeded` distinct pages. */
@@ -171,6 +174,8 @@ class WorkerPdfDocument implements PdfDocument {
   regionImage(page: number, rect: Rect, scale: number, draws?: readonly number[]): Promise<PageBitmap> {
     return draws ? this.ask((client) => client.call({ method: 'render', page, rect, scale, draws }, { lane: 'render' })) : this.draw(page, rect, scale);
   }
+
+  pageArt(page: number, area: Rect, framed: Rect, scale: number): Promise<PageArt> { return this.ask((client) => client.call({ method: 'page-art', page, area, framed, scale }, { lane: 'render' })); }
 
   async picture(page: number, rect: Rect, side?: number): Promise<ArrayBuffer> {
     if (side === undefined || typeof OffscreenCanvas === 'undefined') {
