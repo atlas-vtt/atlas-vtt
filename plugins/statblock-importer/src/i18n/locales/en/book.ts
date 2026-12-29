@@ -125,7 +125,7 @@ export const book = {
   'book.saveDialog.scopeTicked': 'All ticked statblocks ({count})',
   'book.saveDialog.scopeArt': 'Only statblocks with art ({count})',
   'book.saveDialog.scopeTokens': 'Only tokens ({count})',
-  'book.saveDialog.scopeTickedHint': 'A note for every ticked statblock. Unticked statblocks imported before are removed.',
+  'book.saveDialog.scopeTickedHint': 'A note for every ticked statblock. Those imported before stay as they are.',
   'book.saveDialog.scopeTokensHint': 'The tokens drawn in Tokens mode, and no statblock notes. Statblocks stay as an earlier import left them.',
   'book.saveDialog.scopeArtHint': 'Statblocks without art stay as an earlier import left them. Open the book again any time to add more.',
   'book.undo.pictures': { one: '{count} picture is removed.', other: '{count} pictures are removed.' },

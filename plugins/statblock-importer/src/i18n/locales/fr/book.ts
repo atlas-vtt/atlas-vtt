@@ -124,7 +124,7 @@ export const book = {
   'book.saveDialog.scopeTicked': 'Toutes les fiches cochées ({count})',
   'book.saveDialog.scopeArt': 'Seulement les fiches avec illustration ({count})',
   'book.saveDialog.scopeTokens': 'Seulement les jetons ({count})',
-  'book.saveDialog.scopeTickedHint': 'Une note pour chaque fiche cochée. Les fiches décochées importées auparavant sont retirées.',
+  'book.saveDialog.scopeTickedHint': 'Une note pour chaque fiche cochée. Celles déjà importées restent telles quelles.',
   'book.saveDialog.scopeTokensHint': 'Les jetons tracés en mode Jetons, sans notes de fiches. Les fiches restent telles qu\'un import précédent les a laissées.',
   'book.saveDialog.scopeArtHint': 'Les fiches sans illustration restent telles qu\'un import précédent les a laissées. Rouvrez le livre à tout moment pour en ajouter.',
   'book.undo.pictures': { one: '{count} image est retirée.', other: '{count} images sont retirées.' },

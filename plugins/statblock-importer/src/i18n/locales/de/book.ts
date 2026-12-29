@@ -124,7 +124,7 @@ export const book = {
   'book.saveDialog.scopeTicked': 'Alle ausgewählten Statblöcke ({count})',
   'book.saveDialog.scopeArt': 'Nur Statblöcke mit Bild ({count})',
   'book.saveDialog.scopeTokens': 'Nur Tokens ({count})',
-  'book.saveDialog.scopeTickedHint': 'Eine Notiz für jeden ausgewählten Statblock. Zuvor importierte, jetzt abgewählte Statblöcke werden entfernt.',
+  'book.saveDialog.scopeTickedHint': 'Eine Notiz für jeden ausgewählten Statblock. Früher importierte bleiben, wie sie sind.',
   'book.saveDialog.scopeTokensHint': 'Die im Token-Modus erstellten Tokens, ohne Statblock-Notizen. Statblöcke bleiben so, wie ein früherer Import sie hinterlassen hat.',
   'book.saveDialog.scopeArtHint': 'Statblöcke ohne Bild bleiben so, wie ein früherer Import sie hinterlassen hat. Öffne das Buch jederzeit wieder, um weitere hinzuzufügen.',
   'book.undo.pictures': { one: '{count} Bild wird entfernt.', other: '{count} Bilder werden entfernt.' },

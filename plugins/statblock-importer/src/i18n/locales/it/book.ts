@@ -124,7 +124,7 @@ export const book = {
   'book.saveDialog.scopeTicked': 'Tutti gli statblock selezionati ({count})',
   'book.saveDialog.scopeArt': 'Solo statblock con immagine ({count})',
   'book.saveDialog.scopeTokens': 'Solo token ({count})',
-  'book.saveDialog.scopeTickedHint': 'Una nota per ogni statblock selezionato. Gli statblock deselezionati importati in precedenza vengono rimossi.',
+  'book.saveDialog.scopeTickedHint': 'Una nota per ogni statblock selezionato. Quelli già importati restano come sono.',
   'book.saveDialog.scopeTokensHint': 'I token creati in modalità Token, senza note di statblock. Gli statblock restano come li ha lasciati un’importazione precedente.',
   'book.saveDialog.scopeArtHint': 'Gli statblock senza immagine restano come li ha lasciati un’importazione precedente. Riapri il libro quando vuoi per aggiungerne altri.',
   'book.undo.pictures': { one: '{count} immagine viene rimossa.', other: '{count} immagini vengono rimosse.' },

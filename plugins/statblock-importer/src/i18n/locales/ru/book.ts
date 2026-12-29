@@ -125,7 +125,7 @@ export const book: Translation = {
   'book.saveDialog.scopeTicked': 'Все отмеченные статблоки ({count})',
   'book.saveDialog.scopeArt': 'Только статблоки с артом ({count})',
   'book.saveDialog.scopeTokens': 'Только токены ({count})',
-  'book.saveDialog.scopeTickedHint': 'По заметке на каждый отмеченный статблок. Ранее импортированные статблоки без отметки будут удалены.',
+  'book.saveDialog.scopeTickedHint': 'По заметке на каждый отмеченный статблок. Импортированные ранее останутся как есть.',
   'book.saveDialog.scopeTokensHint': 'Только токены, выделенные в режиме «Токены», без заметок статблоков. Статблоки останутся как после предыдущего импорта.',
   'book.saveDialog.scopeArtHint': 'Статблоки без арта останутся как после предыдущего импорта. Книгу можно открыть снова в любой момент и добавить остальные.',
   'book.undo.pictures': { one: 'Будет удалено {count} изображение.', few: 'Будут удалены {count} изображения.', many: 'Будут удалены {count} изображений.', other: 'Будет удалено {count} изображения.' },

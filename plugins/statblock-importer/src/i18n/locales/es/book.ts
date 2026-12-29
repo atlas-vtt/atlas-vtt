@@ -124,7 +124,7 @@ export const book = {
   'book.saveDialog.scopeTicked': 'Todos los bloques de estadísticas marcados ({count})',
   'book.saveDialog.scopeArt': 'Solo bloques de estadísticas con arte ({count})',
   'book.saveDialog.scopeTokens': 'Solo tokens ({count})',
-  'book.saveDialog.scopeTickedHint': 'Una nota por cada bloque de estadísticas marcado. Los bloques sin marcar que se importaron antes se eliminan.',
+  'book.saveDialog.scopeTickedHint': 'Una nota por cada bloque de estadísticas marcado. Los importados antes se quedan como están.',
   'book.saveDialog.scopeTokensHint': 'Los tokens creados en el modo Tokens, sin notas de bloques de estadísticas. Los bloques de estadísticas se quedan como los dejó una importación anterior.',
   'book.saveDialog.scopeArtHint': 'Los bloques de estadísticas sin arte se quedan como los dejó una importación anterior. Puedes volver a abrir el libro en cualquier momento para añadir más.',
   'book.undo.pictures': { one: 'Se elimina {count} imagen.', other: 'Se eliminan {count} imágenes.' },

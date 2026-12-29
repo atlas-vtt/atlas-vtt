@@ -124,7 +124,7 @@ export const book: Translation = {
   'book.saveDialog.scopeTicked': '所有已勾选的数据卡（{count}）',
   'book.saveDialog.scopeArt': '仅含图片的数据卡（{count}）',
   'book.saveDialog.scopeTokens': '仅指示物（{count}）',
-  'book.saveDialog.scopeTickedHint': '为每张已勾选的数据卡生成笔记；先前导入但现已取消勾选的数据卡会被移除。',
+  'book.saveDialog.scopeTickedHint': '为每张已勾选的数据卡生成笔记；先前导入的保持不变。',
   'book.saveDialog.scopeTokensHint': '仅导入指示物模式下绘制的指示物，不写入数据卡笔记；原有数据卡保持不变。',
   'book.saveDialog.scopeArtHint': '不含图片的数据卡会保持上次导入的状态。随时可以再次打开本书继续添加。',
   'book.undo.pictures': { other: '将移除 {count} 张图片。' },

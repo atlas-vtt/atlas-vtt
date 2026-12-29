@@ -124,7 +124,7 @@ export const book = {
   'book.saveDialog.scopeTicked': 'Todas as fichas marcadas ({count})',
   'book.saveDialog.scopeArt': 'Só fichas com arte ({count})',
   'book.saveDialog.scopeTokens': 'Só tokens ({count})',
-  'book.saveDialog.scopeTickedHint': 'Uma nota para cada ficha marcada. Fichas desmarcadas importadas antes são removidas.',
+  'book.saveDialog.scopeTickedHint': 'Uma nota para cada ficha marcada. As importadas antes ficam como estão.',
   'book.saveDialog.scopeTokensHint': 'Os tokens desenhados no modo Tokens, sem notas de ficha. As fichas continuam como uma importação anterior as deixou.',
   'book.saveDialog.scopeArtHint': 'Fichas sem arte continuam como uma importação anterior as deixou. Abra o livro de novo quando quiser adicionar mais.',
   'book.undo.pictures': { one: '{count} imagem é removida.', other: '{count} imagens são removidas.' },
