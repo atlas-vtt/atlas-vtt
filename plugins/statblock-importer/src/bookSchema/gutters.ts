@@ -14,6 +14,8 @@ export interface Gutter {
   readonly edge: number;
   /** What stands left of it are the labels of what stands right of it. */
   readonly labelled: boolean;
+  /** It may be none: what stands beside each other there is not sure. */
+  readonly guessed?: boolean;
 }
 
 /** A gap of this width stands alone; a narrower one needs a second row that leaves it free. */

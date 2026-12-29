@@ -10,7 +10,7 @@ const KINDS: readonly (readonly [RegExp, DetailKind])[] = [
   [/number may be misread/, 'print-number'],
   [/letter/, 'print-letters'],
   [/bracket|breaks off|under it/, 'print-cut'],
-  [/^holds |without a label|other values than labels|longer/, 'print-mixed'],
+  [/^holds |without a label|other values than labels|longer|columns are not clear/, 'print-mixed'],
   [/siblings/, 'print-unlike'],
   [/name|sentence/, 'print-name'],
   [/no value/, 'print-empty'],

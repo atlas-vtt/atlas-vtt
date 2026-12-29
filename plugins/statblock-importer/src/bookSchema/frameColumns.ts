@@ -6,6 +6,7 @@ import { groupStripsIn } from './groupStrips';
 import { gridTableAt, type GridTable } from './frameTables';
 import { rowOf, type Row, type Word } from './frameWords';
 import { gutterOf, type Gutter } from './gutters';
+import { narrowGutterIn } from './narrowGutters';
 import { badgeTable, namedTable, recurringTable, strippedTable, withBonuses, type HeadedTable, type TableCells } from './headedTables';
 import { cellsOf, labelLike, type Recurring } from './rowCells';
 
@@ -14,7 +15,7 @@ import { cellsOf, labelLike, type Recurring } from './rowCells';
  * cuts the rest into columns read one after the other.
  */
 
-interface RowsFlow { readonly kind: 'rows'; readonly rows: readonly Row[]; /** How far to the right its lines could run. */ readonly right: number; /** Read across because the cut into columns tore it: nothing in it is sure. */ readonly unsure?: boolean }
+interface RowsFlow { readonly kind: 'rows'; readonly rows: readonly Row[]; /** How far to the right its lines could run. */ readonly right: number; /** Read across because the cut into columns tore it, or there may be none: nothing in it is sure. */ readonly unsure?: boolean }
 interface TableFlow { readonly kind: 'table'; readonly cells: readonly TableCells[]; readonly row: Row }
 interface GridFlow { readonly kind: 'grid'; readonly table: GridTable; readonly row: Row }
 export type Flow = RowsFlow | TableFlow | GridFlow;
@@ -92,7 +93,7 @@ function alongStrip(above: readonly Flow[], strip: Row, below: readonly Flow[], 
 function columnsOf(rows: readonly Row[], gutter: Gutter, right: number, known: Recurring): Flow[] {
   const middle = (gutter.x0 + gutter.x1) / 2;
   if (gutter.labelled) return labelColumn(rows, middle);
-  if (readsAcross(rows, middle)) return rows.map((row) => ({ kind: 'rows', rows: [row], right, unsure: true }));
+  if (gutter.guessed || readsAcross(rows, middle)) return rows.map((row) => ({ kind: 'rows', rows: [row], right, unsure: true }));
   const side = (keep: (word: Word) => boolean): Row[] => rows.flatMap((row) => {
     const words = row.words.filter(keep);
     return words.length > 0 ? [rowOf(row.part, words)] : [];
@@ -123,7 +124,8 @@ export function flowsOf(rows: readonly Row[], known: Recurring, edge?: number): 
   const strip = rows.findIndex(isStrip);
   const pairs = rows[strip];
   if (pairs) return alongStrip(read(0, strip), pairs, read(strip + 1), right);
-  const gutter = gutterOf(rows, known);
+  const [usual, narrow] = [gutterOf(rows, known), narrowGutterIn(rows)];
+  const gutter = narrow && (!usual || !narrow.guessed && narrow.to - narrow.from > usual.to - usual.from) ? narrow : usual;
   if (!gutter) return [{ kind: 'rows', rows, right }];
   return [...read(0, gutter.from), ...columnsOf(rows.slice(gutter.from, gutter.to + 1), gutter, right, known), ...read(gutter.to + 1)];
 }
