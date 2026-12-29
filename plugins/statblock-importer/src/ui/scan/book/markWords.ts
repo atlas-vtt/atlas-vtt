@@ -38,10 +38,11 @@ const COLUMN_GAP = 1.2;
 
 /**
  * The words a drag over the statblock takes: as they are read, but without the pieces of its lines that stand in another
- * column than the drag, where the page's own lines run across the columns.
+ * column than the drag, where the page's own lines run across the columns, nor words over or under the drag, which a page
+ * that holds its words in no order may have between those it touches.
  */
 export function draggedOver(words: readonly PageWord[], page: number, statblock: DraftStatblock, drag: Rect): DraggedWord[] {
-  const taken = pointedWords(wordsInside(words, page, statblock), page, drag).words;
+  const taken = pointedWords(wordsInside(words, page, statblock), page, drag).words.filter(({ rect }) => Math.min(rect[3], drag[3]) - Math.max(rect[1], drag[1]) > 0);
   return [...Map.groupBy(taken, (word) => word.line).values()].flatMap((line) => {
     const pieces: DraggedWord[][] = [];
     for (const word of line) {

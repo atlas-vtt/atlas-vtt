@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftStatblock } from '../../src/scanJob/book/bookDraft';
-import { correctionFor, labelIn, markOver, textOfWords } from '../../src/ui/scan/book/markWords';
+import { correctionFor, draggedOver, labelIn, markOver, textOfWords } from '../../src/ui/scan/book/markWords';
 import { withTokenNumbers } from '../../src/ui/scan/book/ownActions';
 import type { PageWord } from '../../src/ui/scan/book/pointWords';
 
@@ -59,6 +59,13 @@ describe('words marked on the page', () => {
     const across = [0, 1, 2].flatMap((line) => [50, 180].map((left, side): PageWord => ({ text: `${side}${line}`, line, rect: [left, 100 + 12 * line, left + 60, 110 + 12 * line] })));
     expect(markOver(across, 1, statblock, [175, 98, 250, 140])?.rects).toEqual([[180, 100, 240, 110], [180, 112, 240, 122], [180, 124, 240, 134]]);
     expect(markOver(across, 1, statblock, [45, 98, 250, 140])?.rects.map(([left, , right]) => [left, right])).toEqual([[50, 240], [50, 240], [50, 240]]);
+  });
+
+  it('are none over or under the drag, in whatever order the page holds its words', () => {
+    const word = (text: string, line: number, x: number, y: number): PageWord => ({ text, line, rect: [x, y, x + 20, y + 10] });
+    const scattered = [word('BODY', 0, 60, 60), word('HARM', 1, 60, 200), word('GUARD', 2, 100, 60), word('7', 3, 60, 80), word('8', 4, 60, 220), word('16', 5, 100, 80)];
+    const whole = { page: 0, rect: [50, 50, 300, 300] } as unknown as DraftStatblock;
+    expect(draggedOver(scattered, 0, whole, [55, 55, 130, 95]).map(({ text }) => text)).toEqual(['BODY', 'GUARD', '7', '16']);
   });
 
   it('are none outside the statblock', () => {
