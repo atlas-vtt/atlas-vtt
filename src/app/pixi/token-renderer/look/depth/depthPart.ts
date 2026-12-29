@@ -10,7 +10,7 @@ import { eyeOver } from './eye';
 import { LAMP_REACH } from './lamps';
 import { LampUniforms } from './lampUniforms';
 import { paintedShade, type PaintedAt } from './paintedShade';
-import { FULL_WIDTH, SQUARE_MARGIN } from './relief';
+import { FULL_WIDTH, RELIEF, ROUND, SQUARE_MARGIN } from './relief';
 import { shadeOf } from './shadeMaps';
 
 /** The parts of a token that lie at depths of their own, as `layOutLook` places them. */
@@ -46,6 +46,9 @@ const rgb = (tint: number): number[] => [...new Color(tint).toRgbArray()];
 function vector(...values: number[]): { value: Float32Array; type: 'vec2<f32>' | 'vec3<f32>' | 'vec4<f32>' } {
   return { value: new Float32Array(values), type: `vec${values.length as 2 | 3 | 4}<f32>` };
 }
+
+/** How deep a ring's edges are rounded: seen from aside they draw back by a share of it, and never past where the art under them ends, `under` radii further out. */
+const roundingOf = (under: number): number => Math.min(ROUND, Math.max(0, under) / RELIEF.most);
 
 /** Around everything the token may draw: its square, its ring, and its art where nothing cuts it. */
 function reachOf({ radius, art, ring, over }: DepthParts): LookBox {
@@ -92,7 +95,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
       uLod: vector(blurLevel(art.texture, art.box, radius), ring ? blurLevel(ring.texture, ring.box, radius) : 0, moves ? 0.03 : 1),
       uMapped: vector(artShade ? 1 : 0, ringShade ? 1 : 0),
       uThick: { value: Math.min(1, art.box.width / radius / FULL_WIDTH, art.box.height / radius / FULL_WIDTH), type: 'f32' },
-      uRelieved: vector(ring?.relief ? 1 : 0, ring?.relief?.gloss ?? 0),
+      uRelieved: vector(ring?.relief ? 1 : 0, ring?.relief?.gloss ?? 0, ring && ringShade ? roundingOf((disc - rim.radius) / radius) : 0),
       uRingTint: vector(...rgb(ring?.tint ?? 0xffffff)),
       uBackTint: vector(...rgb(back?.tint ?? 0xffffff)),
     }),

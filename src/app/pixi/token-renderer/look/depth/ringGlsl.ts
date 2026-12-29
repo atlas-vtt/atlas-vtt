@@ -1,5 +1,4 @@
 import { MAX_LAMPS, SUN_FALL } from './lamps';
-import { ROUND } from './relief';
 
 /**
  * A ring with the height of its body, in the light. Uses the uniforms and the helpers of `depthShader.ts` and `shapeGlsl.ts`.
@@ -9,9 +8,8 @@ import { ROUND } from './relief';
 export const RING_GLSL = `
 /** Red and green the way each place of the ring faces, blue how much light is painted on it: 2 to the power of 5 b - 3. */
 uniform sampler2D uRelief;
-/** 1 where that is known, and how much the ring shines. */
-uniform vec2 uRelieved;
-const float ROUND = ${ROUND.toFixed(4)};
+/** 1 where that is known, how much the ring shines, and how deep its edges are rounded (at most \`ROUND\`). */
+uniform vec3 uRelieved;
 /** The light that reaches what faces away from a light, by what reaches a flat place. */
 const float ROUNDABOUT = 0.19;
 /** How high the light the rings are painted in stands, by how far it goes along the map. */
@@ -19,7 +17,7 @@ const float PAINTED_RISE = 0.92;
 const vec2 SUN_PAINTED = vec2(${SUN_FALL.map((value) => value.toFixed(4)).join(', ')});
 
 /** How deep the ring's body lies at p under its top: rounded toward its edges. */
-float ringDeep(vec2 p) { return ROUND * (1.0 - smoothstep(0.42, 1.0, ringAlpha(p, 0.042))); }
+float ringDeep(vec2 p) { return uRelieved.z * (1.0 - smoothstep(0.42, 1.0, ringAlpha(p, 0.042))); }
 
 /** How much light from the way \`to\` a place that faces \`facing\` has, by what a flat one has. */
 float litFrom(vec3 facing, vec3 to) { return ROUNDABOUT + (1.0 - ROUNDABOUT) * max(dot(facing, to), 0.0) / max(to.z, 0.45); }
@@ -90,8 +88,7 @@ vec4 ringAt(vec2 p) {
   vec2 edge = pixel / uRingBox.zw;
   // Its rounded body, found as the art's place is; a ring that moves has no outline to round it by.
   vec2 q = p;
-  bool rounded = uMapped.y > 0.5;
-  if (rounded) for (int i = 0; i < 2; i++) q = p + ringDeep(q) * vLean;
+  if (uRelieved.z > 0.0) for (int i = 0; i < 2; i++) q = p + ringDeep(q) * vLean;
   vec2 at = within(uRingBox, q);
   vec4 ring = textureGrad(uRing, at, rx, ry) * inside(at, edge);
   if (ring.a > 0.0) ring.rgb = uRelieved.x > 0.5 ? relit(ring.rgb, ring.a, q, at) : shadedAsPainted(ring.rgb, ring.a, q, at);
@@ -113,7 +110,7 @@ vec4 ringAt(vec2 p) {
   vec3 wall = min(tone.rgb / max(tone.a, 0.05) * light, 1.0);
   for (int i = 1; i <= SLICES; i++) {
     // A rounded body reaches down to where its wall begins.
-    float down = mix(rounded ? ROUND / WALL : 0.0, 1.0, float(i) / float(SLICES));
+    float down = mix(uRelieved.z / WALL, 1.0, float(i) / float(SLICES));
     at = within(uRingBox, p + down * WALL * vLean);
     // Slices lie in one another's shade, not on top of one another: a ring one can see through keeps its clearness.
     float more = max(0.0, textureGrad(uRing, at, rx, ry).a * inside(at, edge) * shown - ring.a);
