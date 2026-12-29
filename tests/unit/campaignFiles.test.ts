@@ -307,6 +307,31 @@ describe('a campaign\'s game system', () => {
   });
 });
 
+it('a campaign whose folder is renamed while an edit is written goes on being saved where it went', async () => {
+  const from = `${FOLDER}/Wild 2/campaign.json`;
+  const to = `${FOLDER}/Wild/campaign.json`;
+  const { app, campaigns, files, service, emit } = vault({ [from]: fileText({ id: 'c1', name: 'Wild', createdAt: 1 }) });
+  await campaigns.load();
+  const file = app.vault.getFileByPath(from)!;
+  vi.mocked(app.vault.getFileByPath).mockReturnValueOnce(file);
+  const write = vi.mocked(app.vault.adapter.write);
+  const real = write.getMockImplementation()!;
+  write.mockImplementationOnce(async (path, text) => {
+    await real(path, text);
+    files.set(to, files.get(from)!);
+    files.delete(from);
+    file.path = to;
+    emit('rename', new TFolder(`${FOLDER}/Wild`), `${FOLDER}/Wild 2`);
+  });
+  service.update('c1', { description: 'first' });
+  await campaigns.flush();
+  service.update('c1', { description: 'second' });
+  await campaigns.flush();
+  expect(campaigns.pathOf('c1')).toBe(to);
+  expect(JSON.parse(files.get(to)!)).toMatchObject({ description: 'second' });
+  expect(files.has(from)).toBe(false);
+});
+
 describe('a campaign file that cannot be used', () => {
   const PATH = `${FOLDER}/Wildemount/campaign.json`;
   const TEXT = fileText({ id: 'c1', name: 'Wildemount', createdAt: 1 });
@@ -367,69 +392,20 @@ describe('a campaign file that cannot be used', () => {
     expect(names(service)).toEqual(['Wildemount']);
   });
 
-  it('as an edit is written takes the edit once it is back', async () => {
-    const { campaigns, files, service, emit } = vault({ [PATH]: TEXT });
-    await campaigns.load();
-    files.set(PATH, '');
-    service.update('c1', { description: 'Dwendal' });
-    await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS / 2);
-    expect(files.get(PATH)).toBe('');
-    files.set(PATH, TEXT);
-    emit('modify', new TFile(PATH));
-    await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS);
-    expect(service.get('c1')?.description).toBe('Dwendal');
-    expect(JSON.parse(files.get(PATH)!)).toMatchObject({ name: 'Wildemount', description: 'Dwendal' });
-    expect(showNotice).not.toHaveBeenCalled();
-  });
-
-  it('for longer takes every edit made meanwhile once it is back, and holds up no other campaign', async () => {
+  it('as an edit is written keeps the campaign while the file comes back, and holds up no other', async () => {
     const other = `${FOLDER}/Moor/campaign.json`;
-    const { campaigns, files, service, emit } = vault({ [PATH]: TEXT, [other]: fileText({ id: 'c2', name: 'Moor', createdAt: 1 }) });
+    const { campaigns, files, service } = vault({ [PATH]: TEXT, [other]: fileText({ id: 'c2', name: 'Moor', createdAt: 1 }) });
     await campaigns.load();
     files.set(PATH, '');
     service.update('c1', { description: 'Dwendal' });
-    service.update('c1', { worldMaps: ['map-1'] });
     service.update('c2', { description: 'Bog' });
     await campaigns.flush();
+    expect(files.get(PATH)).toBe('');
     expect(JSON.parse(files.get(other)!)).toMatchObject({ description: 'Bog' });
-    await vi.advanceTimersByTimeAsync(3 * SECOND_LOOK_MS);
-    expect(names(service)).toEqual(['Moor']);
     files.set(PATH, TEXT);
-    emit('modify', new TFile(PATH));
-    await vi.advanceTimersByTimeAsync(0);
-    await campaigns.flush();
-    expect(JSON.parse(files.get(PATH)!)).toMatchObject({ name: 'Wildemount', description: 'Dwendal', worldMap: 'map-1' });
-    expect(service.get('c1')).toMatchObject({ description: 'Dwendal', worldMap: 'map-1' });
-  });
-
-  it('because another program holds it as an edit is written takes the edit a moment later, and is not asked for ever', async () => {
-    const { app, campaigns, files, service } = vault({ [PATH]: TEXT });
-    await campaigns.load();
-    vi.mocked(app.vault.process).mockRejectedValueOnce(new Error('EBUSY'));
-    service.update('c1', { description: 'Dwendal' });
-    await campaigns.flush();
     await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS);
-    await campaigns.flush();
-    expect(JSON.parse(files.get(PATH)!)).toMatchObject({ description: 'Dwendal' });
-
-    const process = vi.mocked(app.vault.process).mockRejectedValue(new Error('EROFS'));
-    process.mockClear();
-    service.update('c1', { description: 'Xhorhas' });
-    await vi.advanceTimersByTimeAsync(20 * SECOND_LOOK_MS);
-    expect(process).toHaveBeenCalledTimes(2);
-    expect(service.get('c1')?.description).toBe('Xhorhas');
-  });
-
-  it('as Atlas unloads takes no edit after that, which could write over a newer one', async () => {
-    const { app, campaigns, files, service } = vault({ [PATH]: TEXT });
-    await campaigns.load();
-    files.set(PATH, '');
-    service.update('c1', { description: 'Dwendal' });
-    await campaigns.flush();
-    CampaignFiles.release(app);
-    files.set(PATH, TEXT);
-    await vi.advanceTimersByTimeAsync(5 * SECOND_LOOK_MS);
-    expect(files.get(PATH)).toBe(TEXT);
+    expect(names(service)).toContain('Wildemount');
+    expect(showNotice).not.toHaveBeenCalled();
   });
 
   it('as an edit is written and stays so is told, and never written over', async () => {

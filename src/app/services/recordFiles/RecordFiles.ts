@@ -2,7 +2,6 @@ import { TAbstractFile, TFile, type App, type EventRef } from 'obsidian';
 import { processKept } from '../../plugin/cutWrites';
 import { ensureFolder, isPathTaken } from '../../plugin/vaultFolders';
 import { isWithin, type RecordLayout, type StoredRecord } from './recordLayout';
-import { OwedEdits } from './OwedEdits';
 import { SecondLooks } from './SecondLooks';
 import { parentPath } from '../../utils/pathUtils';
 
@@ -22,7 +21,7 @@ interface RecordFile<Stored> {
  * written in order in the background (`flush`); a file is changed by applying the edit to what it
  * holds then, so a field another device wrote survives, and what it holds is not taken back while
  * edits of its record wait to be written, which memory has and the file does not yet. A file that cannot be used gets a second look
- * (`SecondLooks`) before its record is let go, and its edits once it can (`OwedEdits`). A renamed record's file (or folder) takes the new name.
+ * (`SecondLooks`) before its record is let go. A renamed record's file (or folder) takes the new name.
  */
 export class RecordFiles<Stored extends StoredRecord> {
   private readonly files = new Map<string, RecordFile<Stored>>();
@@ -33,7 +32,6 @@ export class RecordFiles<Stored extends StoredRecord> {
   private readonly listeners = new Set<() => void>();
   private readonly refs: EventRef[] = [];
   private readonly secondLooks: SecondLooks;
-  private readonly owed = new OwedEdits<Stored>();
   private cache: Stored[] | null = null;
   private writes: Promise<void> = Promise.resolve();
   private loading: Promise<void> | null = null;
@@ -220,11 +218,10 @@ export class RecordFiles<Stored extends StoredRecord> {
     await this.app.vault.create(path, entry.text);
   }
 
-  private async writeChange(id: string, latest: (stored: Stored) => Stored): Promise<void> {
+  private async writeChange(id: string, change: (stored: Stored) => Stored): Promise<void> {
     const path = this.pathOf(id);
     const file = path ? this.app.vault.getFileByPath(path) : null;
     if (!path || !file) return;
-    const change = this.owed.with(id, latest);
     let written = '';
     let isReadable = true;
     await processKept(this.app, file, (text) => {
@@ -233,15 +230,11 @@ export class RecordFiles<Stored extends StoredRecord> {
       // A file that no longer holds the record is left as it is.
       written = onDisk?.id === id ? this.layout.text(change(onDisk)) : text;
       return written;
-    }).catch((error: unknown) => {
-      if (this.owed.owe(id, change)) this.lookAgain(path);
-      throw error;
     });
-    if (!isReadable) {
-      this.owed.owe(id, change);
-      return this.lookAgain(path);
-    }
-    this.owed.written(id);
+    // Moved or deleted meanwhile, which memory followed: nothing is taken in under the path it had.
+    if (this.pathOf(id) !== path) return;
+    // Left alone as it was; memory keeps its record until a second look says the same.
+    if (!isReadable) return this.lookAgain(path);
     // An edit taken in meanwhile is written after this one; memory holds it already.
     if ((this.unwritten.get(id) ?? 0) <= 1 && this.files.get(path)?.text !== written) {
       this.files.set(path, { text: written, record: this.layout.read(written) });
@@ -303,8 +296,7 @@ export class RecordFiles<Stored extends StoredRecord> {
     // Until its second look, a file that cannot be used changes nothing about the record it held.
     if (read === null || held?.text === read || (held?.record && ((!record && !isSecondLook) || this.unwritten.has(held.record.id)))) return;
     this.files.set(path, { text: read, record });
-    if (record && this.owed.has(record.id) && this.pathOf(record.id) === path) this.update(record.id, this.owed.with(record.id));
-    else this.changed();
+    this.changed();
   }
 
   private lookAgain(path: string): void {

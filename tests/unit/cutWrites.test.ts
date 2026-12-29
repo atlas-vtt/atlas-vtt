@@ -401,3 +401,32 @@ it('a scene whose save was cut off opens with what was saved', async () => {
   expect(await storage.getItem('atlas')).toMatchObject({ state: { name: 'after' } });
   expect([...next.files.keys()]).toEqual([mapPath]);
 });
+
+it('a scene renamed while its save waits keeps what is saved under its new name', async () => {
+  const [from, to] = ['maps/Cave.atlasmap', 'maps/Cavern.atlasmap'] as const;
+  const vault = createInMemoryApp({ files: { [from]: '{"revision":0}' } });
+  const file = vault.app.vault.getFileByPath(from)!;
+  vi.mocked(vault.app.vault.getAbstractFileByPath).mockReturnValueOnce(file);
+  const write = vi.mocked(vault.app.vault.adapter.write);
+  const real = write.getMockImplementation()!;
+  let release = (): void => undefined;
+  write.mockImplementationOnce(async (path, text) => {
+    await new Promise<void>((resolve) => { release = resolve; });
+    await real(path, text);
+  });
+  const writer = new SceneFileWriter<string>(vault.app, () => true, (text) => text);
+  writer.schedule(from, '{"revision":1}');
+  const first = writer.flush();
+  await settle();
+  vault.files.delete(from);
+  vault.files.set(to, '{"revision":0}');
+  file.path = to;
+  writer.schedule(to, '{"revision":2}');
+  void writer.flush();
+  await settle();
+  release();
+  await first;
+  await settle();
+  expect(vault.files.get(to)).toBe('{"revision":2}');
+  expect(keptIn(vault.files)).toEqual([]);
+});

@@ -123,7 +123,8 @@ export class SceneFileWriter<V> {
         if (!isLatest()) return false;
         let written = false;
         await whileKept(this.app, existingFile, data, () => this.app.vault.process(existingFile, (current) => {
-          written = isLatest();
+          // Renamed while its copy was written: the store has scheduled its state for the new path.
+          written = isLatest() && existingFile.path === dataPath;
           return written ? data : current;
         }));
         return written;
