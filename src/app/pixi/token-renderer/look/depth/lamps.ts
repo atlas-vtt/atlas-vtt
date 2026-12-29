@@ -1,0 +1,133 @@
+import { linearColor } from '../../../../lighting/srgb';
+import { DEFAULT_AMBIENT_COLOR } from '../../../../lighting/sceneLightingOptions';
+import type { Point } from '../../../../types/visionTypes';
+import type { WallSegment } from '../../../../types/wallTypes';
+import { lightLineClear } from '../../../../lighting/lightLineClear';
+import { lerp } from '../../../../utils/math';
+import type { EngineLight, EngineZone } from '../../../lighting/engine/types';
+import { EDGE, eased, outlineFrom, Reaches } from './lampReach';
+
+/** The way light falls on a token where no light of the scene says otherwise: from the top left of the map. */
+export const SUN_FALL = [0.6, 0.8] as const;
+
+/** What lights a scene, as the lighting engine draws it. */
+export interface SceneLights {
+  readonly lights: readonly EngineLight[];
+  readonly ambient: number;
+  readonly ambientColor?: string | undefined;
+  readonly zones?: readonly EngineZone[] | undefined;
+  /** The walls its zones' soft edges end at. */
+  readonly walls?: readonly WallSegment[] | undefined;
+}
+
+/** A light that shapes a token: where it stands from the token's middle in token radii, along the map, and its share of the light there. */
+export interface Lamp {
+  /** Its light's key in the scene; null for the many that together shine as one. */
+  readonly key: string | null;
+  readonly x: number;
+  readonly y: number;
+  readonly share: number;
+  /** Its hue, the strongest channel at 1. */
+  readonly colour: readonly [number, number, number];
+}
+
+export interface TokenLight {
+  /** The share of the light from nowhere, which falls as `SUN_FALL` does. */
+  readonly sun: number;
+  /** At most `MAX_LAMPS`: the strongest, and last all others as one. */
+  readonly lamps: readonly Lamp[];
+}
+
+/** Lights that shape a token each by itself, and with them the one all others make together. */
+const SINGLE = 2;
+export const MAX_LAMPS = SINGLE + 1;
+/** How high a light hangs over a token, in token radii: one right over it lights it from above, not from aside. */
+export const LAMP_HEIGHT = 1.1;
+/**
+ * How much higher it hangs for each radius it is away, so shadows never grow without end: a part of the token as high as
+ * one gets throws its shadow less than `LAMP_REACH` far, and a far torch leaves no background wholly in its ring's shade.
+ */
+export const LAMP_RISE = 0.5;
+/** How far past a token its shadows reach at most, in token radii. */
+export const LAMP_REACH = 1;
+/** Light everyone has: in a dark that only a sense sees through, tokens keep the shape daylight gives them. */
+const LEAST = 0.01;
+
+export const DAYLIGHT: TokenLight = Object.freeze({ sun: 1, lamps: [] });
+
+/** What a magical darkness leaves at `at`: nothing where it covers the token's middle, all a little outside. */
+function leftBy(darkness: EngineLight, at: Point, radius: number): number {
+  const away = Math.hypot(at.x - darkness.x, at.y - darkness.y) - darkness.dim;
+  if (!darkness.area || darkness.area.length < 3) return eased(away / (EDGE * radius));
+  const { distance, inside } = outlineFrom(at, darkness.area);
+  return inside ? 0 : eased(Math.max(distance, away) / (EDGE * radius));
+}
+
+const luminance = ([r, g, b]: readonly [number, number, number]): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/** `colour` with its strongest channel at 1, as the eye sees it, like the art it falls on: the engine's colours are linear. */
+function hue([r, g, b]: readonly [number, number, number]): [number, number, number] {
+  const most = Math.max(r, g, b, 1e-6);
+  return [(r / most) ** (1 / 2.2), (g / most) ** (1 / 2.2), (b / most) ** (1 / 2.2)];
+}
+
+/** The light that is at `at` without any lamp: the scene's, and in a zone its own, over the soft edge it has outside where no wall is. */
+function ambientOn({ ambient, ambientColor = DEFAULT_AMBIENT_COLOR, zones = [], walls = [] }: SceneLights, at: Point, radius: number): number {
+  let level = luminance(linearColor(ambientColor, ambient));
+  for (const zone of zones) {
+    const { distance, inside, point } = outlineFrom(at, zone.polygon);
+    const share = inside ? 1 : 1 - eased(distance / Math.max(zone.soft, EDGE * radius));
+    if (share > 0 && (inside || lightLineClear(walls, at, point))) level = lerp(level, luminance(linearColor(zone.ambientColor ?? ambientColor, zone.ambient)), share);
+  }
+  return level;
+}
+
+interface Reaching { readonly key: string; readonly strength: number; readonly x: number; readonly y: number; readonly colour: readonly [number, number, number] }
+
+/** What the lights in `reaching` make together, each counted by `strength` at most. */
+function together(reaching: readonly Reaching[], most: number, all: number): Lamp | null {
+  const sum = [0, 0, 0, 0, 0, 0];
+  for (const { strength, x, y, colour } of reaching) {
+    const counted = Math.min(strength, most);
+    [counted, x * counted, y * counted, ...colour.map((channel) => channel * counted)].forEach((value, i) => { sum[i]! += value; });
+  }
+  const [strength, x, y, r, g, b] = sum as [number, number, number, number, number, number];
+  return strength > 0 ? { key: null, x: x / strength, y: y / strength, share: strength / all, colour: hue([r, g, b]) } : null;
+}
+
+/**
+ * The light that shapes a token of `radius` world pixels at `at`, as the lighting draws it on the floor there. A light that
+ * does not reach the token's middle, by a wall or a magical darkness, tells it nothing. Nothing jumps as a token or a
+ * light moves: a light comes in over the edge of its reach, and the strongest count each by what they have over the
+ * strongest of the others, with which they share the rest. `reaches` is what the token keeps of the lights between two calls.
+ */
+export function lightOn(scene: SceneLights, at: Point, radius: number, texel = 1, reaches = new Reaches()): TokenLight {
+  const reachOf = reaches.of(scene.lights, at, radius, texel);
+  const darkness = scene.lights.filter((light) => light.darkness && Math.hypot(at.x - light.x, at.y - light.y) < light.dim + EDGE * radius);
+  const left = darkness.map((dark) => [dark.priority ?? 0, leftBy(dark, at, radius)] as const);
+  const reaching: Reaching[] = [];
+  let [sum, whole] = [0, 0];
+  for (const light of scene.lights) {
+    if (light.darkness) continue;
+    const priority = light.priority ?? 0;
+    const swallowed = left.reduce((least, [rank, share]) => (rank >= priority ? Math.min(least, share) : least), 1);
+    const reach = swallowed > 0 ? reachOf(light) : null;
+    if (!reach) continue;
+    const within = swallowed * reach.within;
+    const strength = luminance(light.color) * reach.given * within;
+    if (strength <= 0) continue;
+    sum += strength;
+    whole += strength * within;
+    reaching.push({ key: light.key, strength, x: (reach.from.x - at.x) / radius, y: (reach.from.y - at.y) / radius, colour: light.color });
+  }
+  if (reaching.length === 0) return DAYLIGHT;
+  reaching.sort((a, b) => b.strength - a.strength);
+  const ambient = left.reduce((least, [, share]) => Math.min(least, share), 1) * ambientOn(scene, at, radius) + LEAST;
+  // In the dark even a little of a light is most of what there is: what the lamps give comes in with how far the token is in their light.
+  const all = ((sum + ambient) * sum) / whole;
+  const common = reaching[SINGLE]?.strength ?? 0;
+  const lamps = reaching.slice(0, SINGLE).map(({ key, strength, x, y, colour }): Lamp => ({ key, x, y, share: (strength - common) / all, colour: hue(colour) }));
+  const others = common > 0 ? together(reaching, common, all) : null;
+  const shown = others ? [...lamps, others] : lamps;
+  return { sun: shown.reduce((rest, { share }) => rest - share, 1), lamps: shown };
+}

@@ -34,6 +34,7 @@ import { levelExploredMask, viewedLevelId } from '../../levels/sceneLevels';
 import { MOTION_SLOW_MS, prefersReducedMotion } from '../../utils/motion';
 import { frameTime } from '../utils/animationFrames';
 import { cameraBox, grownBox } from '../utils/shownView';
+import { lightTokens } from '../token-renderer/look/depth/sceneLights';
 
 /**
  * Flicker is looked at in the GM's view grown by half its size on every side, as liquids are
@@ -362,6 +363,7 @@ export class LightingRenderer implements SceneLightingView {
     // Whatever the memory holds now may be broken: the saved mask stays as it is.
     this.memory.cancelSaves();
     this.levelsBelow?.reset(false);
+    lightTokens(this.deps.viewport, null);
     // An unfinished attempt builds nothing more, not even from the scene the engine remembers.
     this.engine.setEnabled(false);
     this.deps.onUnavailable?.(reason);
@@ -379,6 +381,7 @@ export class LightingRenderer implements SceneLightingView {
       this.followBelowUnlit(state, map);
       this.engine.setCoverage(null);
       this.engine.setEnabled(false);
+      lightTokens(this.deps.viewport, null);
       this.model.reset();
       this.lastScene = null;
       this.attempt.end();
@@ -410,6 +413,7 @@ export class LightingRenderer implements SceneLightingView {
     const gmSpots = gmSight === model.sight ? spots : this.gmSpots.update(model, state, this.deps.measurement, this.deps.rules, gmSight);
     this.albedo = this.deps.albedo();
     this.engine.update({ ...base, albedo: this.albedo, spots: gmSpots, ...(gmSight !== model.sight && { playerSight: model.sight, playerSpots: spots }), ...sceneLook(state.lighting) });
+    lightTokens(this.deps.viewport, { lights: base.lights, walls: base.walls, ambient: state.lighting.ambient, ambientColor: state.lighting.ambientColor, zones: base.zones }, this.engine);
     this.levelsBelow?.update(state, bounds, { sight: model.sight, gmSight });
     if (this.levelsBelow?.failed()) this.engine.fail(new Error('The lighting of a level below stopped'));
     requestRender(this.deps.app);
@@ -521,6 +525,7 @@ export class LightingRenderer implements SceneLightingView {
     this.stopped = true;
     this.unsubscribe();
     this.unsubscribeQuality();
+    lightTokens(this.deps.viewport, null);
     this.deps.app.ticker.remove(this.tick);
     this.deps.app.renderer.canvas.removeEventListener('webglcontextlost', this.onContextLost);
     this.attempt.end();

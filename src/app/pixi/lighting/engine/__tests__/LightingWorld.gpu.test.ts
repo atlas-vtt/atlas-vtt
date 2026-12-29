@@ -5,6 +5,7 @@ import { LightingWorld } from '../LightingWorld';
 import { GpuPacer } from '../GpuPacer';
 import { LIGHTING_QUALITY, type TracedQuality } from '../../../../lighting/lightingQuality';
 import type { DrawnLight } from '../LightMap';
+import type { WallSegment } from '../../../../types/wallTypes';
 import type { EngineLight } from '../types';
 import { createTestRenderer, readFloats } from './gpuTestUtils';
 import { ANIMATION_SLOT_MS } from '../../../utils/animationFrames';
@@ -63,6 +64,28 @@ describe('LightingWorld.animate', () => {
     expect(draw).toHaveBeenCalledTimes(4);
     world.animate(slot(18), false, { minX: 0, minY: 0, maxX: 500, maxY: 500 });
     expect(draw).toHaveBeenCalledTimes(5);
+  });
+
+  it('says how the flames it drew burn, by their light, and nothing where none does', async () => {
+    const { world } = await setup();
+    const draw = vi.spyOn(world.lightMap, 'draw');
+    world.animate(START + 5 * FLICKER_INTERVAL_MS);
+    const { intensity, bright } = draw.mock.calls.at(-1)![0][0] as DrawnLight;
+    expect(world.flames?.get('torch')).toEqual({ intensity: expect.closeTo(intensity, 6) as number, radiusScale: expect.closeTo(bright / torch.bright, 6) as number });
+    world.update([], [{ ...torch, animation: 'none' }], null);
+    world.animate(START + 10 * FLICKER_INTERVAL_MS);
+    expect(world.flames).toBeNull();
+  });
+
+  it('names the lights its map shows: not one walls leave no room for', async () => {
+    const { world } = await setup();
+    const before = world.shown;
+    expect([...before]).toEqual(['torch']);
+    world.animate(START + 5 * FLICKER_INTERVAL_MS);
+    expect(world.shown).toBe(before);
+    const side = (id: string, x: number): WallSegment => ({ id, kind: 'wall', type: 'solid', p1: { x, y: 100 }, p2: { x, y: 500 } });
+    world.update([side('a', 298), side('b', 302)], [torch], null);
+    expect([...world.shown]).toEqual([]);
   });
 
   it('flickers the brightness and the bright radius of a light, never where it ends', async () => {

@@ -11,6 +11,8 @@ interface CreatorPreviewPaneProps {
   previews: ReturnType<typeof useTokenPreviews>;
   /** The formats it takes, named where nothing is added yet. */
   formats: string;
+  /** The cards can be taken out of the creator. */
+  removes: boolean;
   /** Saving: the previews stay in view and take no input. */
   inert: boolean;
   /** Which previews are still to be saved is not known yet: none is shown until it is. */
@@ -18,7 +20,7 @@ interface CreatorPreviewPaneProps {
 }
 
 /** The creator's previews, or what to add while it holds none. */
-export function CreatorPreviewPane({ mode, previews, formats, inert, settling }: CreatorPreviewPaneProps): React.JSX.Element {
+export function CreatorPreviewPane({ mode, previews, formats, removes, inert, settling }: CreatorPreviewPaneProps): React.JSX.Element {
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const count = previews.previews.length;
   return (
@@ -37,7 +39,7 @@ export function CreatorPreviewPane({ mode, previews, formats, inert, settling }:
           scrollElement={pane}
           onChange={previews.update}
           onToggleSelected={previews.toggleSelected}
-          onRemove={previews.remove}
+          onRemove={removes ? previews.remove : undefined}
         />
       )}
     </div>

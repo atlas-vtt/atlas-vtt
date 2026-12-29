@@ -30,8 +30,8 @@ interface TokenCreatorFooterProps {
   onSubmit: () => void;
 }
 
-function savingLabel(mode: CreatorMode, isEditing: boolean): string {
-  if (isEditing) return mode === 'map' ? t('creator.saving.updateMap') : t('creator.saving.updateToken');
+function savingLabel(mode: CreatorMode, isEditing: boolean, count: number): string {
+  if (isEditing) return mode === 'map' ? t('creator.saving.updateMap') : t(count > 1 ? 'creator.saving.updateTokens' : 'creator.saving.updateToken');
   return mode === 'map' ? t('creator.saving.addMaps') : t('creator.saving.createTokens');
 }
 
@@ -39,7 +39,7 @@ function savingLabel(mode: CreatorMode, isEditing: boolean): string {
 export function TokenCreatorFooter({ mode, isEditing, count, settling, saveError, saveFailed, optimization, saving, progress, canSubmit, discards, onCancel, onSubmit }: TokenCreatorFooterProps): React.JSX.Element {
   const steps = useProgressOf(progress);
   const task: ProgressTask | null = saving
-    ? { label: savingLabel(mode, isEditing), ...(steps ?? { done: 0, total: count }) }
+    ? { label: savingLabel(mode, isEditing, count), ...(steps ?? { done: 0, total: count }) }
     : optimization ? { label: t('creator.optimizingImages'), ...optimization } : null;
   return (
     <footer className="atlas-token-creator__footer">

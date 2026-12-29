@@ -355,7 +355,7 @@ describe('adding maps with the map creator', () => {
   });
 
   it('offers the same files when the image of a token is replaced through Edit token', () => {
-    mount(<TokenCreator isOpen onClose={() => {}} mode="token" selectedCollection="Dungeons" editToken={{ id: 'qa4', name: 'qa4 still', imageUrl: 'qa4.webp', tags: [] }} />);
+    mount(<TokenCreator isOpen onClose={() => {}} mode="token" selectedCollection="Dungeons" editTokens={[{ id: 'qa4', name: 'qa4 still', imageUrl: 'qa4.webp', tags: [] }]} />);
 
     expect(picker().accept).toBe('image/*,.webm,.mp4,.m4v');
     expect(picker().multiple).toBe(false);

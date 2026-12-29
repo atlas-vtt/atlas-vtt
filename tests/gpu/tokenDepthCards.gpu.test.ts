@@ -78,7 +78,7 @@ async function openDeepEditToken(depth = true): Promise<void> {
   render(createElement(
     AtlasUIContext.Provider,
     { value: { app, view: null, pixiApp: null, renderer: null } },
-    createElement(TooltipProvider, null, createElement('div', { className: 'atlas-vtt-plugin' }, createElement(TokenCreator, { isOpen: true, mode: 'token', onClose: () => undefined, editToken: token }))),
+    createElement(TooltipProvider, null, createElement('div', { className: 'atlas-vtt-plugin' }, createElement(TokenCreator, { isOpen: true, mode: 'token', onClose: () => undefined, editTokens: [token] }))),
   ));
   await expect.poll(() => document.querySelector(depth ? '.atlas-token-card__look.atlas-token-portrait--depth' : '.atlas-token-card__look')).not.toBeNull();
   await new Promise((resolve) => setTimeout(resolve, 350));

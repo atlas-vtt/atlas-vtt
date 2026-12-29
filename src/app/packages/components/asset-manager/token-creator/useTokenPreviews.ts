@@ -6,7 +6,7 @@ import { takesVideo } from './creatorKeptArt';
 import { convertForPreview } from './tokenImages';
 import type { CreatorMode, EditTokenInput, PreviewImage, TokenPreview, TokenPreviewPatch } from './types';
 import type { ShownRing } from '../../../../tokenLooks/shownLook';
-import { previewFromEdit, previewFromFile, revokeIfBlob, updatedPreview, withQueuedPatches } from './previewItems';
+import { previewFromEdit, previewFromFile, releasePreview, revokeIfBlob, updatedPreview, withQueuedPatches } from './previewItems';
 import { useBatchProgress } from './useBatchProgress';
 import type { ProgressCount } from '../../primitives/useLingeringTask';
 import type { App } from 'obsidian';
@@ -24,7 +24,8 @@ export interface TokenPreviewsApi {
   addFiles: (files: File[]) => void;
   addImages: (images: PreviewImage[]) => void;
   toggleTag: (tag: string) => void;
-  reset: (editToken?: EditTokenInput | null) => void;
+  /** Starts over with a card for each of `editTokens`, or with none. */
+  reset: (editTokens?: readonly EditTokenInput[]) => void;
   remove: (id: string) => void;
   /** Removes several previews in one list update, e.g. the ones a save just stored. */
   removeMany: (ids: readonly string[]) => void;
@@ -201,7 +202,7 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
     // An image for a card that is there takes its place, where it stands.
     const replacing = new Map(fresh.filter(p => liveIds.current.has(p.id)).map(p => [p.id, p]));
     replacing.forEach((_, id) => cancelOptimization(id));
-    previewsRef.current.forEach(p => { if (replacing.has(p.id)) revokeIfBlob(p.previewUrl); });
+    previewsRef.current.forEach(p => { if (replacing.has(p.id)) releasePreview(p); });
     changePreviews((prev) => [...prev.map(p => replacing.get(p.id) ?? p), ...fresh.filter(p => !replacing.has(p.id))]);
     startConversions(fresh);
   }, [mode, changePreviews, startConversions, cancelOptimization]);
@@ -210,7 +211,7 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
     closed.current = true;
     if (!keepsDraftRef.current) {
       cancelAllOptimizations();
-      previewsRef.current.forEach(p => revokeIfBlob(p.previewUrl));
+      previewsRef.current.forEach(releasePreview);
       previewsRef.current = [];
       return;
     }
@@ -224,17 +225,17 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
     previewsRef.current = [];
   }, [cancelAllOptimizations, mode]);
 
-  const reset = useCallback((editToken?: EditTokenInput | null): void => {
-    previewsRef.current.forEach((p) => revokeIfBlob(p.previewUrl));
+  const reset = useCallback((editTokens: readonly EditTokenInput[] = []): void => {
+    previewsRef.current.forEach(releasePreview);
     cancelAllOptimizations();
-    changePreviews(() => editToken?.imageUrl ? [previewFromEdit(editToken, ringOf)] : []);
+    changePreviews(() => editTokens.map((token) => previewFromEdit(token, ringOf)));
   }, [changePreviews, cancelAllOptimizations, ringOf]);
 
   const removeMany = useCallback((ids: readonly string[]): void => {
     if (closed.current) return keepsDraftRef.current ? dropSavedPreviews(mode, ids) : undefined;
     const removed = new Set(ids);
     changePreviews((prev) => {
-      prev.filter((p) => removed.has(p.id)).forEach((p) => revokeIfBlob(p.previewUrl));
+      prev.filter((p) => removed.has(p.id)).forEach(releasePreview);
       return prev.filter((p) => !removed.has(p.id));
     });
     removed.forEach(cancelOptimization);

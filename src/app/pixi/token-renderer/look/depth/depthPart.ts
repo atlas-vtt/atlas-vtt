@@ -1,12 +1,15 @@
-import { Color, GlProgram, Mesh, MeshGeometry, Shader, Texture, UniformGroup, type Renderer, type TextureSource } from 'pixi.js';
+import { Color, GlProgram, Mesh, MeshGeometry, Rectangle, Shader, Texture, UniformGroup, type Renderer, type TextureSource } from 'pixi.js';
 import type { LookBox, LookClip } from '../../../../tokenLooks/lookLayout';
 import { HIGHP } from '../../../lighting/engine/gpu';
 import type { Placed } from '../composedPictures';
 import { wholeSource } from '../cutMesh';
 import type { DrawnPart } from '../lookParts';
 import { bodyOf } from './bodyTexture';
-import { DEPTH_FRAGMENT, DEPTH_VERTEX, FULL_WIDTH } from './depthShader';
+import { DEPTH_FRAGMENT, DEPTH_VERTEX, FULL_WIDTH, SQUARE_MARGIN } from './depthShader';
 import { eyeOver } from './eye';
+import { LAMP_REACH } from './lamps';
+import { LampUniforms } from './lampUniforms';
+import { paintedShade, type PaintedAt } from './paintedShade';
 
 /** The parts of a token that lie at depths of their own, as `layOutLook` places them. */
 export interface DepthParts {
@@ -15,8 +18,8 @@ export interface DepthParts {
   readonly art: Placed;
   /** Whether the art shows new frames. */
   readonly moves: boolean;
-  /** `shade`: how dark the art's shadow on it is, less where one is painted on it already. */
-  readonly back: (Placed & { readonly tint: number; readonly shade: number }) | null;
+  /** `painted`: where it and the art lay when the art's shadow may have been painted on it (`paintedShade`); null for no picture. */
+  readonly back: (Placed & { readonly tint: number; readonly painted: PaintedAt | null }) | null;
   /** The ring, the circle its inner edge follows around (`x`, `y`), the radius the art meets it at (`uMeets`), and whether nothing of it lies inside that. */
   readonly ring: (Placed & { readonly tint: number; readonly rim: { readonly x: number; readonly y: number; readonly radius: number; readonly meets: number }; readonly clear: boolean }) | null;
   /** What cuts the art and the background; `shape` is the picture of a clip that is a box. */
@@ -27,8 +30,6 @@ export interface DepthParts {
 }
 
 export const DEPTH_PART_LABEL = 'tokenDepth';
-/** How far past the token its shadows and what the view's edge shifts can reach, in radii. */
-const MARGIN = 0.45;
 /** How much of a clear opening its ring's wall never reaches into, however the token is seen. */
 const CLEAR_SHARE = 0.84;
 /** Texels a radius the shader's blur levels are counted from (`uLod`). */
@@ -47,7 +48,7 @@ function vector(...values: number[]): { value: Float32Array; type: 'vec2<f32>' |
 /** Around everything the token may draw: its square, its ring, and its art where nothing cuts it. */
 function reachOf({ radius, art, ring, over }: DepthParts): LookBox {
   const boxes = [{ x: -radius, y: -radius, width: radius * 2, height: radius * 2 }, ...(ring ? [ring.box] : []), ...(over || !ring ? [art.box] : [])];
-  const margin = radius * MARGIN;
+  const margin = radius * SQUARE_MARGIN;
   const x = Math.min(...boxes.map((box) => box.x)) - margin;
   const y = Math.min(...boxes.map((box) => box.y)) - margin;
   return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) + margin - x, height: Math.max(...boxes.map((box) => box.y + box.height)) + margin - y };
@@ -69,7 +70,10 @@ export function depthPart(parts: DepthParts): DrawnPart {
   program ??= GlProgram.from({ vertex: DEPTH_VERTEX, fragment: DEPTH_FRAGMENT, name: 'atlas-token-depth', preferredFragmentPrecision: HIGHP });
   const source = (texture: Texture | null | undefined): TextureSource => (texture ?? Texture.WHITE).source;
   const none = { x: -radius, y: -radius, width: radius * 2, height: radius * 2 };
+  const light = new LampUniforms(radius);
+  const painted = back?.painted && !moves ? paintedShade(back.texture.source, art.texture.source, back.painted) : null;
   const resources: Record<string, UniformGroup | TextureSource> = {
+    light: light.group,
     depth: new UniformGroup({
       uRadius: { value: radius, type: 'f32' },
       uArtBox: scaled(art.box),
@@ -81,8 +85,8 @@ export function depthPart(parts: DepthParts): DrawnPart {
       uMeets: { value: rim.meets / radius, type: 'f32' },
       uRim: vector(rim.x / radius, rim.y / radius, rim.radius / radius),
       uArc: vector(over?.at ?? 0, over?.width ?? 0, over?.picture ? (over.painted ? 2 : 1) : 0),
-      uHas: vector(ring ? 1 : 0, back ? 1 : 0, back?.shade ?? 0),
-      uLod: vector(blurLevel(art.texture, art.box, radius), ring ? blurLevel(ring.texture, ring.box, radius) : 0),
+      uHas: vector(ring ? 1 : 0, back ? 1 : 0, painted?.paper ?? 0),
+      uLod: vector(blurLevel(art.texture, art.box, radius), ring ? blurLevel(ring.texture, ring.box, radius) : 0, moves ? 0.03 : 1),
       uThick: { value: Math.min(1, art.box.width / radius / FULL_WIDTH, art.box.height / radius / FULL_WIDTH), type: 'f32' },
       uRingTint: vector(...rgb(ring?.tint ?? 0xffffff)),
       uBackTint: vector(...rgb(back?.tint ?? 0xffffff)),
@@ -93,24 +97,30 @@ export function depthPart(parts: DepthParts): DrawnPart {
     uBody: bodyOf(art.texture.source, moves),
     uBack: source(back?.texture),
     uRing: source(ring?.texture),
+    uPainted: painted?.left ?? source(null),
     uShape: source(shape),
     uSlice: source(over?.picture),
   };
   const { x, y, width, height } = reachOf(parts);
   const geometry = new MeshGeometry({
     positions: new Float32Array([x, y, x + width, y, x + width, y + height, x, y + height]),
-    uvs: new Float32Array(8),
+    // Which side of the square a corner is on: the shader moves it out for the shadows of lamps.
+    uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
     indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
   });
   const shader = new Shader({ glProgram: program, resources });
   // The art as its texture, so the blend follows how its source stores alpha.
   const mesh = new Mesh({ geometry, shader, texture: art.texture, label: DEPTH_PART_LABEL, eventMode: 'none' });
+  // A filter over the token (its grey when downed) takes in as much as its shadows may ever reach.
+  const far = radius * LAMP_REACH;
+  mesh.boundsArea = new Rectangle(x - far, y - far, width + 2 * far, height + 2 * far);
   mesh.onRender = (renderer: Renderer) => {
     const root = mesh.parentRenderGroup?.root;
     if (!root) return;
     const eye = eyeOver(root);
     eye.look(renderer);
     if (shader.resources.eye !== eye.group) shader.resources.eye = eye.group;
+    light.follow(mesh);
   };
   return { view: mesh, x: 0, y: 0 };
 }

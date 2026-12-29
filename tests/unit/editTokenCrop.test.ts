@@ -36,7 +36,7 @@ async function setup(stored: string, showRing: boolean, thumbnailPath?: string, 
   };
   const save = (changes: Partial<TokenPreview> = {}): Promise<number> => saveTokenPreviews({
     app, assetService, mode: 'token', previews: [{ ...preview, ...changes }], collection: 'Default', tags: [],
-    editToken, waitForOptimized: async () => optimized,
+    editTokens: [editToken], waitForOptimized: async () => optimized,
   });
   return { app, files, assetService, token, save };
 }

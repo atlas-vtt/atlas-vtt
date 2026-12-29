@@ -1,5 +1,4 @@
-import { resourceUrl } from '../utils/assetFormatters';
-import React, { useState, type RefObject } from 'react';
+import React, { useMemo, useState, type RefObject } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { TokenCreator } from '../TokenCreator';
 import { EncounterBuilder } from '../encounter-builder/EncounterBuilder';
@@ -13,7 +12,7 @@ import { CreateCollectionModal } from '../CreateCollectionModal';
 import { MoveModal } from './MoveModal';
 import { CollectionPickerDialog } from './CollectionPickerDialog';
 import { CreateFolderModal } from './CreateFolderModal';
-import type { Tab, TokenAsset } from '../types';
+import type { Tab } from '../types';
 import type { AssetData } from '../hooks/useAssetData';
 import type { SelectionState } from '../hooks/useSelectionHandlers';
 import type { AssetCrudActions } from '../hooks/useAssetCrud';
@@ -28,6 +27,7 @@ import { newStatblockOption } from '../../../../statblocks/editor/create/entryPo
 import { openTemplateEditor } from '../../../../statblocks/editor/openTemplateEditor';
 import { isCharacterTab } from '../utils/tabKinds';
 import { creatorForDroppedFiles } from '../utils/droppedFiles';
+import { editTokenInput } from '../utils/editTokenInput';
 import { sharedFolderOf } from '../utils/sharedFolder';
 import { movedWhat, selectionWhat } from '../utils/moveNotice';
 import type { CreatorMode } from '../token-creator/types';
@@ -59,6 +59,10 @@ export function ModalLayer({
   const itemOpener = useInstalledItemOpener({ app: data.app, selectedCollection, setSettingsModalCollectionId: crud.setSettingsModalCollectionId, closeAssetManager: onClose });
   const [dropped, setDropped] = useState<DroppedFiles | null>(null);
   const droppedFor = (creator: CreatorMode): { initialFiles?: File[] } => (dropped?.creator === creator ? { initialFiles: dropped.files } : {});
+  const editTokens = useMemo(
+    () => (crud.editingTokens.length > 0 ? crud.editingTokens.map((token) => editTokenInput(data.app, token)) : null),
+    [crud.editingTokens, data.app],
+  );
   const closeMapCreator = (): void => {
     crud.setIsMapCreatorOpen(false);
     setDropped(null);
@@ -130,21 +134,11 @@ export function ModalLayer({
             {...droppedFor('token')}
             onClose={() => {
               crud.setIsTokenCreatorOpen(false);
-              crud.setEditingToken(null);
+              crud.setEditingTokens([]);
               setDropped(null);
               if (isCharacterTab(activeTab)) void reloadAfterCreator();
             }}
-            editToken={crud.editingToken ? {
-              id: crud.editingToken.id,
-              name: crud.editingToken.name,
-              imageUrl: (crud.editingToken as TokenAsset).imageUrl,
-              imagePath: (crud.editingToken as TokenAsset).imagePath,
-              tags: crud.editingToken.tags || [],
-              showRing: (crud.editingToken as TokenAsset).showRing ?? true,
-              look: (crud.editingToken as TokenAsset).look,
-              wholeArtUrl: resourceUrl(data.app, (crud.editingToken as TokenAsset).look?.art?.picture),
-              size: (crud.editingToken as TokenAsset).size,
-            } : null}
+            editTokens={editTokens}
           />
         )}
       </AnimatePresence>

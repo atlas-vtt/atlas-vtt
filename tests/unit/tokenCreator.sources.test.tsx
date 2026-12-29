@@ -96,7 +96,7 @@ it('shows the size and zoom the selected cards have, says where they differ, and
 it('preserves edited tags and ring choice when replacing a token image', async () => {
   const { app } = createInMemoryApp();
   app.workspace = { trigger: vi.fn() };
-  const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} editToken={{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: ['Enemy'], showRing: false }} /></AtlasUIContext.Provider>);
+  const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} editTokens={[{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: ['Enemy'], showRing: false }]} /></AtlasUIContext.Provider>);
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['art'], 'Replacement.png', { type: 'image/png' })] } });
   await waitFor(() => expect(container.querySelector('.atlas-token-card__pending')).toBeNull());
   await waitFor(() => expect(screen.getByRole('radio', { name: 'No ring' }).getAttribute('aria-checked')).toBe('true'));
@@ -109,7 +109,7 @@ it.each([
 ])('keeps the token\'s name, $kept, when its art is replaced', async ({ edited, kept }) => {
   const { app } = createInMemoryApp();
   app.workspace = { trigger: vi.fn() };
-  const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} editToken={{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: true }} /></AtlasUIContext.Provider>);
+  const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} editTokens={[{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: true }]} /></AtlasUIContext.Provider>);
   if (edited) fireEvent.change(screen.getByDisplayValue('Goblin'), { target: { value: edited } });
   const replacement = new File(['art'], 'Replacement.png', { type: 'image/png' });
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [replacement] } });

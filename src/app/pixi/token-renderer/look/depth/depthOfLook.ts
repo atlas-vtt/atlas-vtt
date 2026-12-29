@@ -1,11 +1,12 @@
-import type { LookLayout } from '../../../../tokenLooks/lookLayout';
+import type { Texture } from 'pixi.js';
+import { layOutLook, type LookBox, type LookLayout } from '../../../../tokenLooks/lookLayout';
+import { PORTRAIT_FOOTPRINT } from '../../../../tokenLooks/portraitLayout';
+import type { ShownLook } from '../../../../tokenLooks/shownLook';
 import { scaledBox, type DrawnPart } from '../lookParts';
 import { withSmallerCopies } from '../LookMotion';
 import { backgroundFill, overFill, ringFill, type PartInputs } from '../partFills';
 import { depthPart, showsDepth, type DepthParts } from './depthPart';
-
-/** How dark the art's shade is on what lies behind it: a picture (a vellum) mostly has one painted on it, a colour none. */
-const SHADE = { picture: 0.1, plain: 0.24 } as const;
+import type { PaintedAt } from './paintedShade';
 
 type OverPart = Extract<LookLayout['parts'][number], { part: 'over' }>;
 
@@ -19,6 +20,14 @@ function overOf(laid: OverPart, at: PartInputs): DepthParts['over'] {
   // From the middle on: how near the ring the art may lie over it goes by where it is seen, which only the shader knows.
   const cut = { arc, none: 0, full: Math.max(laid.box.width, laid.box.height) * 1e-3 };
   return { at: arc.at, width: arc.width, picture: arc.erasures?.length ? overFill(at, cut, laid.box) : null, painted: false };
+}
+
+/** Where the shadow of `art` was painted on a vellum made for `look`: in a portrait (`vellumFrame`), whatever the token's size on the map. */
+function paintedAt(look: ShownLook, art: Texture): PaintedAt | null {
+  const { parts } = layOutLook(look, PORTRAIT_FOOTPRINT, art);
+  const box = (part: 'art' | 'background'): LookBox | undefined => parts.find((entry) => entry.part === part)?.box;
+  const [lay, back] = [box('art'), box('background')];
+  return lay && back && back.width > 0 && back.height > 0 ? { art: lay, back } : null;
 }
 
 /** The parts of `layout` that lie at depths of their own; null while the ring or the art is not there. */
@@ -51,7 +60,7 @@ function partsOf(layout: LookLayout, at: PartInputs, moves: boolean): DepthParts
     radius: layout.tokenDiameter / 2,
     art: { texture: art, box: artPart.box },
     moves,
-    back: fill && backPart ? { ...fill, box: backPart.box, shade: look.background?.kind === 'picture' ? SHADE.picture : SHADE.plain } : null,
+    back: fill && backPart ? { ...fill, box: backPart.box, painted: look.background?.kind === 'picture' ? paintedAt(look, art) : null } : null,
     ring,
     clip: artPart.clip,
     shape,

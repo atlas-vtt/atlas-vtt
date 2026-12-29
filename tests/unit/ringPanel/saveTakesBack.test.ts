@@ -80,7 +80,7 @@ describe('an edited token whose background picture cannot be stored', () => {
     const editToken: EditTokenInput = { id: stored.id, name: 'Orc', imageUrl: 'app://orc', imagePath: stored.imagePath, tags: [], showRing: true };
     const before = assets();
     fails();
-    await expect(saveTokenPreviews({ app, assetService, mode: 'token', previews: [card('Renamed Orc', { id: stored.id })], collection: 'Default', tags: [], editToken, waitForOptimized: async () => converted }))
+    await expect(saveTokenPreviews({ app, assetService, mode: 'token', previews: [card('Renamed Orc', { id: stored.id })], collection: 'Default', tags: [], editTokens: [editToken], waitForOptimized: async () => converted }))
       .rejects.toThrow('bg optimize failed');
     expect(assets()).toEqual(before);
     expect(await assetService.getAssetById(stored.id)).toMatchObject({ name: 'Orc', imagePath: 'atlas-vtt/assets/orc.webp' });
