@@ -241,6 +241,40 @@ describe('a write that fails', () => {
     expect([...vault.files]).toEqual([[PATH, OLD]]);
   });
 
+  it('to change a text it cannot read never began, and keeps nothing from mending the file', async () => {
+    const vault = nextStart(await stopped());
+    await expect(processKept(vault.app, fileIn(vault.app), (text) => JSON.stringify(JSON.parse(text)))).rejects.toThrow(SyntaxError);
+    await recoverCutWrites(vault.app);
+    expect(vault.files.get(PATH)).toBe(NEW);
+  });
+
+  it('has no say any more once the file was written again', async () => {
+    const vault = vaultWith({ [PATH]: OLD });
+    cutNextWrite(vault, OLD, 'fails');
+    await expect(processKept(vault.app, fileIn(vault.app), () => LATER)).rejects.toThrow('EIO');
+    expect(keptIn(vault.files)).toHaveLength(1);
+    await processKept(vault.app, fileIn(vault.app), () => NEW);
+    expect([...vault.files]).toEqual([[PATH, NEW]]);
+  });
+
+  it('before one Obsidian no longer waits for does not mend its file, with a copy of its own or without', async () => {
+    for (const room of [true, false]) {
+      const vault = vaultWith({ [PATH]: OLD });
+      cutNextWrite(vault, OLD, 'fails');
+      await expect(processKept(vault.app, fileIn(vault.app), () => LATER)).rejects.toThrow('EIO');
+      if (!room) desktopFs.statfsSync.mockReturnValueOnce({ bavail: 0, bsize: 4096, files: 0, ffree: 0 });
+      vi.mocked(vault.app.vault.process as Process).mockImplementationOnce(async (file, change) => {
+        change(OLD);
+        vault.files.set(file.path, '');
+        throw new Error('File system operation timed out.');
+      });
+      await expect(processKept(vault.app, fileIn(vault.app), () => NEW)).rejects.toThrow('timed out');
+      await recoverCutWrites(vault.app);
+      expect(vault.files.get(PATH)).toBe('');
+      expect(keptIn(vault.files)).toHaveLength(1);
+    }
+  });
+
   it.each([
     ['bytes', { bavail: 10_000, bsize: 4096, files: 1e6, ffree: 1e6 }],
     ['files', { bavail: 1e9, bsize: 4096, files: 1e6, ffree: 1 }],
