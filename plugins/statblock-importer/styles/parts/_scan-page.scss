@@ -343,7 +343,7 @@ $box-art-ring: 2px;
     .asi-book-drawn-box--offered {
       z-index: 2;
       display: grid;
-      place-items: center;
+      place-items: center end;
       border-color: color-mix(in oklch, var(--interactive-accent) 60%, transparent);
       background: none;
 
