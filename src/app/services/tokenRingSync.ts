@@ -134,6 +134,7 @@ async function setPlacedRingSwitch(app: App, takes: (token: PlacedRing) => boole
   for (const file of app.vault.getFiles()) {
     if (file.extension !== 'atlasmap' || open.has(file.path)) continue;
     try {
+      if (mapWithRing(await app.vault.read(file), takes, showRing) === null) continue;
       await processKept(app, file, (latest) => mapWithRing(latest, takes, showRing) ?? latest);
     } catch (error) {
       console.error(`[Atlas] Could not set the token ring in ${file.path}:`, error);

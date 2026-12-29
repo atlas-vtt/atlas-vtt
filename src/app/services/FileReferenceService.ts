@@ -173,11 +173,10 @@ export class FileReferenceService {
     for (const mapFile of mapFiles) {
       await pause();
       try {
-        await processKept(this.app, mapFile, (latest) => {
-          const rewritten = rewriteMap(latest);
-          if (rewritten !== null) anyChanged = true;
-          return rewritten ?? latest;
-        });
+        if (rewriteMap(await this.app.vault.read(mapFile)) !== null) {
+          await processKept(this.app, mapFile, (latest) => rewriteMap(latest) ?? latest);
+          anyChanged = true;
+        }
       } catch (error) {
         console.error(`[FileReferenceService] Error updating map ${mapFile.path}:`, error);
       }

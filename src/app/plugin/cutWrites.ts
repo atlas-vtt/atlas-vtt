@@ -29,10 +29,23 @@ const nextStamp = (): number => (lastStamp = Math.max(Date.now(), lastStamp + 1)
 
 const isNote = (path: string): boolean => path.toLowerCase().endsWith('.md');
 
-const isDiskFull = (error: unknown): boolean => error instanceof Error && 'code' in error && (error.code === 'ENOSPC' || error.code === 'EDQUOT');
+const codeOf = (error: unknown): unknown => (error instanceof Error && 'code' in error ? error.code : undefined);
+const isDiskFull = (error: unknown): boolean => ['ENOSPC', 'EDQUOT'].includes(String(codeOf(error)));
 
-/** Writes the copy of `text` for the file at `path` and answers how to remove it; null where files are written without one. */
-function keep(app: App, path: string, text: string): (() => void) | null {
+/** A copy that was written. */
+interface Kept {
+  readonly path: string;
+  letGo(): void;
+}
+
+/**
+ * Copies of writes Obsidian stopped waiting for: after a minute it lets the next operation go, and the write may still
+ * reach its file. Nothing touches such a file before the next start, or the two writes would end up in one another.
+ */
+const stillRunning = new Set<string>();
+
+/** Writes the copy of `text` for the file at `path`; null where files are written without one. No trouble with it stops the write itself. */
+function keep(app: App, path: string, text: string): Kept | null {
   const files = isNote(path) ? null : syncFilesOf(app.vault.adapter);
   if (!files) return null;
   const kept = `${folderOf(app)}/${hashText(path)}.${nextStamp()}.txt`;
@@ -40,12 +53,10 @@ function keep(app: App, path: string, text: string): (() => void) | null {
     files.write(kept, `${JSON.stringify(path)}\n${text}`);
   } catch (error) {
     files.remove(kept);
-    // Where the copy finds no room the file would not either, once it is emptied. For any other reason it is written as ever.
-    if (isDiskFull(error)) throw error;
     console.error(`[Atlas] ${path} is written without a copy`, error);
     return null;
   }
-  return () => files.remove(kept);
+  return { path: kept, letGo: () => files.remove(kept) };
 }
 
 /** Whether `current` is what a stopped write of `text` leaves: nothing, zeros, or its beginning. Anything else is someone's, however broken. */
@@ -54,9 +65,29 @@ function isCutFrom(current: string, text: string): boolean {
   return left.trim() === '' || (current !== text && text.startsWith(left));
 }
 
-/** Gives the file `healed` where a write of `text` left it cut, in one step no other write comes between. Rejects for a file that is not there. */
-async function mend({ vault: { adapter } }: App, path: string, text: string, healed = text): Promise<void> {
-  await adapter.process(path, (current) => (isCutFrom(current, text) ? healed : current));
+/** Gives the file `healed` where a write of `text` left it cut, in one step no other write comes between, and answers what it holds then. Rejects for a file that is not there. */
+const mend = ({ vault: { adapter } }: App, path: string, text: string, healed = text): Promise<string> =>
+  adapter.process(path, (current) => (isCutFrom(current, text) ? healed : current));
+
+/** Puts a file right whose write of `text` failed with `error`, and answers whether it holds the text after all; if not, it holds `before` again. */
+async function putRight(app: App, path: string, text: string, before: string, kept: Kept | null, error: unknown): Promise<boolean> {
+  if (codeOf(error) === undefined) {
+    if (kept) stillRunning.add(kept.path);
+    return false;
+  }
+  const isFull = isDiskFull(error);
+  // The room the copy takes may be all the file lacked.
+  if (isFull) kept?.letGo();
+  try {
+    if (isFull && (await mend(app, path, text).catch(() => '')) === text) return true;
+    const held = await mend(app, path, text, before);
+    kept?.letGo();
+    return held === text;
+  } catch (failed) {
+    if (isFull) keep(app, path, text);
+    console.error(`[Atlas] ${path} may be cut; its text is kept for the next start`, failed);
+    return false;
+  }
 }
 
 /**
@@ -66,33 +97,39 @@ async function mend({ vault: { adapter } }: App, path: string, text: string, hea
 export async function processKept(app: App, file: TFile, change: (text: string) => string): Promise<string> {
   // The path Obsidian writes to, also where the file is renamed before its turn comes.
   const { path } = file;
-  const write = { before: '', planned: '', letGo: null as (() => void) | null };
+  const write = { before: '', text: '', kept: null as Kept | null };
   try {
-    return await app.vault.process(file, (current) => {
+    const held = await app.vault.process(file, (current) => {
       write.before = current;
-      write.planned = change(current);
-      if (write.planned !== current) write.letGo = keep(app, path, write.planned);
-      return write.planned;
+      write.text = change(current);
+      if (write.text !== current) write.kept = keep(app, path, write.text);
+      return write.text;
     });
+    write.kept?.letGo();
+    return held;
   } catch (error) {
-    if (write.letGo) await mend(app, path, write.planned, write.before).catch((failed: unknown) => {
-      write.letGo = null;
-      console.error(`[Atlas] ${path} may be cut; its text is kept for the next start`, failed);
-    });
+    if (write.text !== write.before && !isNote(path) && (await putRight(app, path, write.text, write.before, write.kept, error))) return write.text;
     throw error;
-  } finally {
-    write.letGo?.();
   }
 }
 
 /** `vault.create` for a JSON file, kept whole. */
 export async function createKept(app: App, path: string, text: string): Promise<TFile> {
+  const isTaken = (): boolean => app.vault.getAbstractFileByPath(path) !== null;
   // A path that is taken is refused, and the file there is not this one's to finish.
-  const letGo = app.vault.getAbstractFileByPath(path) ? null : keep(app, path, text);
+  if (isTaken()) return app.vault.create(path, text);
+  const kept = keep(app, path, text);
   try {
-    return await app.vault.create(path, text);
-  } finally {
-    letGo?.();
+    const file = await app.vault.create(path, text);
+    kept?.letGo();
+    return file;
+  } catch (error) {
+    if (error instanceof Error && /already exists/i.test(error.message)) kept?.letGo();
+    else if (!isNote(path) && (await putRight(app, path, text, text, kept, error))) {
+      const file = app.vault.getFileByPath(path);
+      if (file) return file;
+    }
+    throw error;
   }
 }
 
@@ -132,7 +169,7 @@ async function finishWrites(app: App): Promise<void> {
   if (!(await adapter.exists(folder))) return;
   const copies = (await adapter.list(folder)).files.flatMap((kept): Copy[] => {
     const [, of, stamp] = COPY_NAME.exec(kept) ?? [];
-    return of === undefined ? [] : [{ kept, of, stamp: Number(stamp) }];
+    return of === undefined || stillRunning.has(kept) ? [] : [{ kept, of, stamp: Number(stamp) }];
   }).sort((a, b) => b.stamp - a.stamp);
   lastStamp = Math.max(lastStamp, copies[0]?.stamp ?? 0);
   // The latest copy of a file first; where that one cannot be used yet, an earlier one must not take its place.

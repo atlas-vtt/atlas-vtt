@@ -34,7 +34,7 @@ function cutNextWrite(vault: InMemoryApp, left: string, ends: 'killed' | 'fails'
   vi.mocked(vault.app.vault.process as Process).mockImplementationOnce(async (file, change) => {
     change(vault.files.get(file.path) ?? '');
     vault.files.set(file.path, left);
-    if (ends === 'fails') throw new Error('EIO');
+    if (ends === 'fails') throw failing('EIO');
     return new Promise<string>(() => undefined);
   });
 }
@@ -200,15 +200,14 @@ describe('the copy of a write', () => {
     expect([vault.files.get(note), phone.files.get(PATH), phone.files.get('maps/New.atlasmap')]).toEqual(['# Keep of thorns', NEW, '{}']);
   });
 
-  it('that finds no room leaves the file untouched; any other trouble with it stops no save', async () => {
+  it('that cannot be written stops no save', async () => {
     quiet();
     const vault = vaultWith({ [PATH]: OLD });
-    desktopFs.writeFileSync.mockImplementationOnce(() => { throw failing('ENOSPC'); });
-    await expect(processKept(vault.app, fileIn(vault.app), () => NEW)).rejects.toThrow('ENOSPC');
-    expect(vault.files.get(PATH)).toBe(OLD);
-    desktopFs.writeFileSync.mockImplementationOnce(() => { throw failing('EACCES'); });
-    await processKept(vault.app, fileIn(vault.app), () => NEW);
-    expect(vault.files.get(PATH)).toBe(NEW);
+    for (const [code, text] of [['ENOSPC', NEW], ['EACCES', LATER]] as const) {
+      desktopFs.writeFileSync.mockImplementationOnce(() => { throw failing(code); });
+      await processKept(vault.app, fileIn(vault.app), () => text);
+      expect(vault.files.get(PATH)).toBe(text);
+    }
   });
 
   it('makes its folder where there is none', async () => {
@@ -234,11 +233,82 @@ describe('a write that fails', () => {
     quiet();
     const vault = vaultWith({ [PATH]: OLD });
     cutNextWrite(vault, '', 'fails');
-    vi.mocked(vault.app.vault.adapter.process).mockRejectedValueOnce(failing('ENOSPC'));
+    vi.mocked(vault.app.vault.adapter.process).mockRejectedValueOnce(failing('EIO'));
     await expect(processKept(vault.app, fileIn(vault.app), () => NEW)).rejects.toThrow('EIO');
     expect(vault.files.get(PATH)).toBe('');
     await recoverCutWrites(vault.app);
     expect(vault.files.get(PATH)).toBe(NEW);
+  });
+
+  /** A disk with room for `room` characters in all: a write that finds none empties its file first, as a real one does. */
+  function smallDisk(vault: InMemoryApp, room: number): void {
+    const write = (path: string, text: string): void => {
+      vault.files.set(path, '');
+      if ([...vault.files.values()].join('').length + text.length > room) throw failing('ENOSPC');
+      vault.files.set(path, text);
+    };
+    vi.mocked(vault.app.vault.process as Process).mockImplementation(async (file, change) => {
+      const text = change(vault.files.get(file.path)!);
+      write(file.path, text);
+      return text;
+    });
+    vi.mocked(vault.app.vault.adapter.process).mockImplementation(async (path, change) => {
+      const before = vault.files.get(path)!;
+      const text = change(before);
+      if (text !== before) write(path, text);
+      return text;
+    });
+    vi.mocked(vault.app.vault.create).mockImplementation(async (path, text) => {
+      write(path, text);
+      return fileIn(vault.app, path);
+    });
+  }
+
+  it('because the copy took the last room is made without it', async () => {
+    const [old, text] = ['{"v":"old"}', JSON.stringify({ v: 'x'.repeat(300) })];
+    const vault = vaultWith({ [PATH]: old });
+    smallDisk(vault, 420);
+    await expect(processKept(vault.app, fileIn(vault.app), () => text)).resolves.toBe(text);
+    expect([...vault.files]).toEqual([[PATH, text]]);
+
+    const fresh = vaultWith({});
+    smallDisk(fresh, 420);
+    expect((await createKept(fresh.app, PATH, text)).path).toBe(PATH);
+    expect([...fresh.files]).toEqual([[PATH, text]]);
+  });
+
+  it('on a full disk leaves the file as it was, though the copy had room', async () => {
+    const vault = vaultWith({ [PATH]: OLD });
+    cutNextWrite(vault, '', 'fails');
+    vi.mocked(vault.app.vault.process as Process).mockReset().mockImplementationOnce(async (file, change) => {
+      change(OLD);
+      vault.files.set(file.path, '');
+      throw failing('ENOSPC');
+    });
+    vi.mocked(vault.app.vault.adapter.process).mockRejectedValueOnce(failing('ENOSPC'));
+    await expect(processKept(vault.app, fileIn(vault.app), () => NEW)).rejects.toThrow('ENOSPC');
+    expect(vault.files.get(PATH)).toBe(OLD);
+    expect(keptIn(vault.files)).toEqual([]);
+  });
+
+  it('because Obsidian no longer waits for it is left alone until the next start, as it may still go on', async () => {
+    const vault = vaultWith({ [PATH]: OLD });
+    vi.mocked(vault.app.vault.process as Process).mockImplementationOnce(async (file, change) => {
+      change(OLD);
+      vault.files.set(file.path, '');
+      throw new Error('File system operation timed out.');
+    });
+    await expect(processKept(vault.app, fileIn(vault.app), () => NEW)).rejects.toThrow('timed out');
+    await recoverCutWrites(vault.app);
+    expect(vault.files.get(PATH)).toBe('');
+    expect(keptIn(vault.files)).toHaveLength(1);
+
+    // Another start is another run of Atlas, which knows of no write under way.
+    vi.resetModules();
+    const { recoverCutWrites: atNextStart } = await import('../../src/app/plugin/cutWrites');
+    const next = nextStart(vault);
+    await atNextStart(next.app);
+    expect(next.files.get(PATH)).toBe(NEW);
   });
 });
 
