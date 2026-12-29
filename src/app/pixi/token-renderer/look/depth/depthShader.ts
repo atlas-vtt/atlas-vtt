@@ -128,66 +128,86 @@ float slice(vec2 p) {
   return (1.0 - past(p, -3.0, 0.0)) * smoothstep(${glsl(RISES.from)}, ${glsl(RISES.to)}, length(p - uRim.xy) / uRim.z);
 }
 
-void main() {
-  // The place of the sheet this pixel sees: p = at - height(p) lean. The heights are smooth enough (bodyHeights) that this always closes in on one.
-  vec2 p = vAt;
-  for (int i = 0; i < 5; i++) p = vAt - heightAt(p) * vLean;
+/** The ring as it stands at p, slices of it down from its top making its wall in its own colour without its grain. */
+vec4 ringAt(vec2 p, vec2 dx, vec2 dy, float pixel) {
+  vec2 rx = dx / uRingBox.zw;
+  vec2 ry = dy / uRingBox.zw;
+  vec2 edge = pixel / uRingBox.zw;
+  vec2 at = within(uRingBox, p);
+  vec4 ring = textureGrad(uRing, at, rx, ry) * inside(at, edge);
+  if (ring.a > 0.996 || length(vLean) * WALL < pixel * 0.25) return ring;
+  vec4 tone = textureLod(uRing, within(uRingBox, p + 0.5 * WALL * vLean), uLod.y + 3.0);
+  // The side that faces the light is the brighter one.
+  vec3 side = tone.rgb / max(tone.a, 0.05) * (1.0 - 0.9 * dot(vLean, vFall));
+  for (int i = 1; i <= SLICES; i++) {
+    float down = float(i) / float(SLICES);
+    at = within(uRingBox, p + down * WALL * vLean);
+    float a = textureGrad(uRing, at, rx, ry).a * inside(at, edge);
+    ring = over(ring, vec4(side * mix(0.72, 0.34, down), 1.0) * a);
+  }
+  return ring;
+}
 
+void main() {
   vec2 dx = dFdx(vAt);
   vec2 dy = dFdy(vAt);
   float pixel = max(length(dx), length(dy));
+
+  // The place of the sheet this pixel sees: p = at - height(p) lean. The heights are smooth enough (RELIEF) that this always closes in on one.
+  vec2 p = vAt - heightAt(vAt) * vLean;
+  p = vAt - heightAt(p) * vLean;
+  p = vAt - heightAt(p) * vLean;
+  float z = heightAt(p);
+  p = vAt - z * vLean;
+
   vec2 uv = within(uArtBox, p);
   vec4 art = texture(uArt, uv) * inside(uv, pixel / uArtBox.zw);
-  vec2 e = uArtBox.zw / 48.0;
-  vec2 slope = vec2(heightAt(p + vec2(e.x, 0.0)) - heightAt(p - vec2(e.x, 0.0)), heightAt(p + vec2(0.0, e.y)) - heightAt(p - vec2(0.0, e.y))) / (2.0 * e);
   // Lit by the bend of the sheet, and finely by the art's own light and dark, as ink and paint catch it.
+  vec2 along = inverse(mat2(dx, dy)) * vFall;
+  float bend = dFdx(z) * along.x + dFdy(z) * along.y;
   vec2 lit = vFall * 0.012 / uArtBox.zw;
   float grain = toneAt(uv + lit) - toneAt(uv - lit);
-  art.rgb = min(art.rgb * (1.0 + clamp(dot(slope, vFall) * 0.34, -0.12, 0.14) + clamp(grain * 0.55, -0.10, 0.16)), vec3(art.a));
+  art.rgb = min(art.rgb * (1.0 + clamp(bend * 0.34, -0.12, 0.14) + clamp(grain * 0.55, -0.10, 0.16)), vec3(art.a));
 
-  // What lies on the map: the ring's shadow and that of the art past it.
-  float ringShade = uHas.x * softAlpha(uRing, uRingBox, vAt + WALL * vLean - vFall * 0.07, uLod.y + 4.5);
-  vec2 far = vAt - vFall * (uHas.x > 0.5 ? 0.20 : 0.10);
-  float artShade = softAlpha(uArt, uArtBox, far, uLod.x + 4.2) * slice(far);
-  vec4 map = vec4(0.0, 0.0, 0.0, 0.5 * max(ringShade, artShade * 0.8));
-
-  // The background, sunk under the ring, with the shade of the art and of the rim on it.
-  vec2 deep = vAt - (uHas.x > 0.5 ? FLOOR : 0.0) * vLean;
-  vec4 back = uHas.y * texture(uBack, clamp(within(uBackBox, deep), 0.004, 0.996)) * vec4(uBackTint, 1.0);
-  back.rgb *= 1.0 - uHas.z * softAlpha(uArt, uArtBox, deep - vFall * 0.10, uLod.x + 3.6);
-  back.rgb *= 1.0 - uHas.x * SHADE * smoothstep(0.86, 1.14, length(deep - uRim.xy - vFall * 0.09) / uRim.z);
   float hole = uOpening.z > 0.0
     ? 1.0 - smoothstep(-pixel, pixel, length(vAt - uOpening.xy) - uOpening.z)
     : texture(uShape, within(uRingBox, vAt)).a * inside(within(uRingBox, vAt), pixel / uRingBox.zw);
 
-  if (uHas.x < 0.5) {
-    finalColor = over(art, over(back * hole, map)) * uColor;
+  // The ring's top covers the footprint's edge; well inside its opening there is none of it.
+  bool ringed = uHas.x > 0.5;
+  bool open = !ringed || (uOpening.z > 0.0 && length(vAt - uRim.xy) < uRim.z * 0.84);
+  vec4 ring = vec4(0.0);
+  if (!open) {
+    ring = ringAt(vAt, dx, dy, pixel);
+    ring.rgb *= uRingTint;
+    vec2 near = vAt - vFall * 0.085;
+    if (ring.a > 0.0) ring.rgb *= 1.0 - 0.5 * softAlpha(uArt, uArtBox, near, uLod.x + 3.2) * slice(near);
+  }
+
+  // Under the ring: the background sunk in the opening, with the shade of the art and of the rim on it, and past it the shadows on the map.
+  vec4 below = vec4(0.0);
+  if (ring.a < 0.996) {
+    vec4 back = vec4(0.0);
+    if (hole > 0.0 && uHas.y > 0.5) {
+      vec2 deep = vAt - (ringed ? FLOOR : 0.0) * vLean;
+      back = textureGrad(uBack, clamp(within(uBackBox, deep), 0.004, 0.996), dx / uBackBox.zw, dy / uBackBox.zw) * vec4(uBackTint, 1.0);
+      back.rgb *= 1.0 - uHas.z * softAlpha(uArt, uArtBox, deep - vFall * 0.10, uLod.x + 3.6);
+      if (ringed) back.rgb *= 1.0 - SHADE * smoothstep(0.86, 1.14, length(deep - uRim.xy - vFall * 0.09) / uRim.z);
+    }
+    float ringShade = open ? 0.0 : softAlpha(uRing, uRingBox, vAt + WALL * vLean - vFall * 0.07, uLod.y + 4.5);
+    vec2 far = vAt - vFall * (ringed ? 0.20 : 0.10);
+    float artShade = softAlpha(uArt, uArtBox, far, uLod.x + 4.2);
+    if (artShade > 0.0) artShade *= slice(far);
+    below = over(back * hole, vec4(0.0, 0.0, 0.0, 0.5 * max(ringShade, artShade * 0.8)));
+  }
+
+  if (!ringed) {
+    finalColor = over(art, below) * uColor;
     return;
   }
 
-  // The ring: slices of it down from its top make its wall, in its own colour without its grain.
-  vec4 ring = vec4(0.0);
-  float facing = 1.0 - 0.9 * dot(vLean, vFall);
-  vec2 rx = dx / uRingBox.zw;
-  vec2 ry = dy / uRingBox.zw;
-  for (int i = SLICES; i >= 0; i--) {
-    float down = float(i) / float(SLICES);
-    vec2 at = within(uRingBox, vAt + down * WALL * vLean);
-    vec4 top = textureGrad(uRing, at, rx, ry) * inside(at, pixel / uRingBox.zw);
-    if (i > 0) {
-      vec4 tone = textureLod(uRing, at, uLod.y + 3.0);
-      top.rgb = tone.rgb / max(tone.a, 0.05) * top.a * mix(0.72, 0.34, down) * facing;
-    }
-    ring = over(top, ring);
-  }
-  ring.rgb *= uRingTint;
-  vec2 near = vAt - vFall * 0.085;
-  ring.rgb *= 1.0 - 0.5 * softAlpha(uArt, uArtBox, near, uLod.x + 3.2) * slice(near);
-
   // Two whole pictures, the art under the ring and the art over it, and the slice says how much of each: laid over each other they would double the art's soft edges.
-  vec4 sunk = art;
+  vec4 sunk = art * hole;
   sunk.rgb *= 1.0 - 0.30 * smoothstep(0.84, 1.08, length(p - uRim.xy - vFall * 0.05) / uRim.z);
-  vec4 under = over(ring, over(over(sunk, back) * hole, map));
-  vec4 above = over(art, over(ring, over(back * hole, map)));
-  finalColor = mix(under, above, slice(p)) * uColor;
+  finalColor = mix(over(ring, over(sunk, below)), over(art, over(ring, below)), slice(p)) * uColor;
 }`;

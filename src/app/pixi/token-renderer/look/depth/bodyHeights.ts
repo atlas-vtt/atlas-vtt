@@ -18,13 +18,23 @@ const smoothstep = (from: number, to: number, value: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** Where the figure is, 0 to 1. A soft baked shadow is none of it. */
+/** Alpha below this is clear, whatever the figure is made of. */
+const CLEAR = 0.06;
+
+/** The alpha most of the figure has: 1 for most, less for one of slime or mist. */
+function bodyAlpha(rgba: Uint8ClampedArray, count: number): number {
+  const seen = Array.from({ length: count }, (_, i) => rgba[i * 4 + 3]! / 255).filter((alpha) => alpha > CLEAR).sort((a, b) => a - b);
+  return seen[Math.floor(seen.length * 0.75)] ?? 1;
+}
+
+/** Where the figure is, 0 to 1. A soft baked shadow, much clearer than the body, is none of it. */
 function outline(rgba: Uint8ClampedArray, count: number): { mask: Float32Array; painted: boolean } {
   const mask = new Float32Array(count);
+  const whole = bodyAlpha(rgba, count);
   let opaque = 0;
   for (let i = 0; i < count; i++) {
     const alpha = rgba[i * 4 + 3]! / 255;
-    mask[i] = smoothstep(0.45, 0.9, alpha);
+    mask[i] = smoothstep(0.45 * whole, 0.9 * whole, alpha);
     if (alpha > 0.95) opaque++;
   }
   return { mask, painted: opaque > count * PAINTED };

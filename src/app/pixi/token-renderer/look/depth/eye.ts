@@ -1,4 +1,5 @@
 import { Matrix, UniformGroup, type Container, type Renderer } from 'pixi.js';
+import { getDomHost } from '../../../../host/dom';
 
 /** `uEye`: where the view looks straight down, in the coordinates of the tokens' render group, and one over half its shorter side there. */
 export interface Eye {
@@ -28,6 +29,8 @@ const eyes = new WeakMap<Container, Eye>();
 export function eyeOver(root: Container): Eye {
   const known = eyes.get(root);
   if (known) return known;
+  // Parallax is what reduced motion is asked for: every token is then seen from straight above.
+  const calm = getDomHost().mainDocument().defaultView?.matchMedia('(prefers-reduced-motion: reduce)');
   const group = new UniformGroup({ uEye: { value: new Float32Array(3), type: 'vec3<f32>' } });
   const eye: Eye = {
     group,
@@ -35,7 +38,7 @@ export function eyeOver(root: Container): Eye {
       const [width, height] = renderer.renderTarget.rootRenderTarget.size;
       const place = placeOf(root);
       const { x, y } = place.applyInverse({ x: width / 2, y: height / 2 });
-      const reach = (Math.hypot(place.a, place.b) * 2) / Math.min(width, height);
+      const reach = calm?.matches ? 0 : (Math.hypot(place.a, place.b) * 2) / Math.min(width, height);
       const value = group.uniforms.uEye;
       if (value[0] === Math.fround(x) && value[1] === Math.fround(y) && value[2] === Math.fround(reach)) return;
       value.set([x, y, reach]);

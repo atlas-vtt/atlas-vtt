@@ -64,6 +64,14 @@ describe('how far a figure stands out', () => {
     expect(height(heights, 24, 4)).toBe(0);
   });
 
+  it('takes a body of slime for a body, and a painted shadow beside a solid one for none', () => {
+    const slime = bodyHeights(drawn(SIDE, (x, y) => [120, Math.hypot(x - 32, y - 32) < 18 ? 130 : 0]), SIDE, SIDE);
+    expect(height(slime, 32, 32)).toBeGreaterThan(200);
+    const shaded = bodyHeights(drawn(SIDE, (x, y) => [120, Math.hypot(x - 22, y - 32) < 14 ? 255 : Math.hypot(x - 48, y - 32) < 9 ? 90 : 0]), SIDE, SIDE);
+    expect(height(shaded, 22, 32)).toBeGreaterThan(200);
+    expect(height(shaded, 48, 32)).toBeLessThan(10);
+  });
+
   it('stays high where the picture\'s edge cuts the figure off', () => {
     const heights = bodyHeights(drawn(SIDE, (x, y) => [120, Math.abs(x - 32) < 12 && y > 20 ? 255 : 0]), SIDE, SIDE);
     expect(height(heights, 32, 63)).toBeGreaterThan(200);
