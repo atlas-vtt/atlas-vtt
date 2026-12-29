@@ -21,6 +21,8 @@ export interface FolderNote {
   /** Its properties without the picture (`tidyProperties`). */
   readonly properties: NoteProperties;
   readonly image: string | null;
+  /** The vault has the picture its `image` names, so it can be the statblock's art. */
+  readonly pictured: boolean;
 }
 
 /** A token of the collection the save puts tokens into. */
@@ -152,7 +154,7 @@ export function findMatches(draft: BookDraft, names: PlanNames, places: Existing
     // A token linked to another note the vault holds belongs to that note, whatever its name.
     const byName = (name: string) => (token: CollectionToken): boolean => token.name === name && !token.linksNote;
     // Only a statblock with art, its note's picture included, makes a token; art chosen from the library makes none.
-    const makesToken = wanted.map((each, index) => each.statblock.art?.kind !== 'library' && (each.statblock.art !== null || (notes[index]?.note?.image ?? null) !== null));
+    const makesToken = wanted.map((each, index) => each.statblock.art?.kind !== 'library' && (each.statblock.art !== null || notes[index]?.note?.pictured === true));
     wanted.forEach((_, index) => {
       if (makesToken[index]) statblockTokens[index] = find((token) => token.statblockPath === notes[index]?.path);
     });

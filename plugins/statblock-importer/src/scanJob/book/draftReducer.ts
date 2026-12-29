@@ -6,7 +6,7 @@ import type { BoxReading } from '../reading/statblockReader';
 import { folderPath } from '../noteNames';
 import { plainDoubt } from '../doubtKind';
 import { seenPdf, type DraftPdf } from '../../book/pdfRecord';
-import { withArt, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type PendingToken, type SavedRecord, type SaveScope } from './bookDraft';
+import { withArt, withoutGoneArt, type BookDraft, type GoneArt, type Crop, type DraftArt, type DraftStatblock, type PendingToken, type SavedRecord, type SaveScope } from './bookDraft';
 import { withoutPending, withPending, withPendingBatch } from './pendingTokens';
 import type { Matches } from './existingMatches';
 import { sameValue, withoutKeys } from './fieldChanges';
@@ -75,6 +75,8 @@ export type DraftAction =
   | { readonly type: 'savedAll'; readonly from: BookDraft }
   /** An Import was taken back: the draft records again what it recorded before it, and counts as saved as it did then. */
   | ({ readonly type: 'recordUndone'; readonly savedContent: string | null } & SavedRecord)
+  /** An Undo took back tokens or pictures an Import had made: no statblock has them for its art any more. */
+  | ({ readonly type: 'artGone' } & GoneArt)
   /** The PDF as it was just opened: its name and where in the vault it lies may have changed. */
   | { readonly type: 'seen'; readonly pdf: DraftPdf }
   /** The notes saves wrote, as the vault holds them now: what the user changed there is taken in. */
@@ -85,7 +87,7 @@ export type DraftAction =
   | { readonly type: 'link'; readonly matches: Matches; readonly unnamed: string };
 
 /** Actions that are no edit made in the book (what saves record, what the vault says): what the last undo did is still said after them. */
-export const QUIET_ACTIONS: ReadonlySet<DraftAction['type']> = new Set(['recordSaved', 'tokenPending', 'clearPending', 'savedAll', 'recordUndone', 'seen', 'adopt', 'moved']);
+export const QUIET_ACTIONS: ReadonlySet<DraftAction['type']> = new Set(['recordSaved', 'tokenPending', 'clearPending', 'savedAll', 'recordUndone', 'artGone', 'seen', 'adopt', 'moved']);
 
 function withStatblock(draft: BookDraft, id: string, change: (statblock: DraftStatblock) => DraftStatblock): BookDraft {
   let changed = false;
@@ -220,6 +222,8 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
       return withoutPending(draft, true);
     case 'recordUndone':
       return { ...draft, saved: action.saved, library: action.library, savedContent: action.savedContent };
+    case 'artGone':
+      return withoutGoneArt(draft, action);
     case 'savedAll': {
       const content = savedContent(action.from);
       const settled = withoutPending(draft, true);

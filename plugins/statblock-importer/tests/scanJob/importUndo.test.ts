@@ -3,7 +3,8 @@ import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftRedu
 import { saveStateOf } from '../../src/scanJob/book/saveState';
 import { ART, BAT, book, bytesOf, pictures, propertiesOf, save } from './bookSaveSupport';
 import { bookOver, type BookOver } from './scanBookSupport';
-import { atlasWith, memoryVault, tokenLibrary, type LibraryStandIn, type MemoryVault } from './scanFixtures';
+import { makeExtraction, settled } from './scanJobFixtures';
+import { atlasWith, fiveE, memoryVault, tokenLibrary, type LibraryStandIn, type MemoryVault } from './scanFixtures';
 
 beforeAll(() => {
   vi.stubGlobal('window', globalThis);
@@ -54,6 +55,48 @@ describe('an Import of fewer statblocks than an earlier one', () => {
     expect(vault.trashed).toEqual([]);
     expect(snapshot(vault)).toEqual(before);
     expect(second.draft.saved).toEqual(first.draft.saved);
+  });
+});
+
+describe('art an Undo import takes away', () => {
+  /** A token of the Book imported and then chosen for a statblock, or its picture named by the statblock's note; the Import taken back. */
+  async function takenBack(art: (token: { readonly id: string; readonly imagePath: string }) => DraftAction) {
+    const library = tokenLibrary();
+    const { extraction } = makeExtraction([fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')], 4, { atlas: atlasWith({ tokens: library }) });
+    extraction.goOn();
+    await settled(extraction, ({ draft }) => draft !== null);
+    const { book: over, history, store } = extraction;
+    over.edit(IN_MONSTERS);
+    over.edit({ type: 'addToken', name: 'Hero', crop: ART });
+    await over.save();
+    over.reopen();
+    const [token] = await library.list('c1');
+    if (!token) throw new Error('No token was made.');
+    over.edit({ type: 'toggle', id: 'statblock-1' });
+    over.edit(art(token));
+    over.edit({ type: 'toggle', id: 'statblock-3' });
+    await over.undo();
+    const artNow = (): unknown => store.getState().draft?.statblocks[0]?.art;
+    return { extraction, book: over, history, store, artNow };
+  }
+
+  it.each([
+    ['its token', (token: { readonly id: string; readonly imagePath: string }): DraftAction => ({ type: 'setArt', id: 'statblock-1', art: { kind: 'library', tokenId: token.id, imagePath: token.imagePath, linksNote: false } })],
+    ['its picture', (token: { readonly id: string; readonly imagePath: string }): DraftAction => ({ type: 'setArt', id: 'statblock-1', art: { kind: 'vault', path: token.imagePath } })],
+  ])('is no statblock\'s any more where it was %s, on no step back either, and the next Import is whole', async (_, art) => {
+    const { extraction, book: over, history, store, artNow } = await takenBack(art);
+    expect(artNow()).toBeNull();
+    history.undo();
+    expect(artNow()).toBeNull();
+    await over.save();
+    expect([store.getState().saving, store.getState().step]).toEqual([{ kind: 'idle' }, 'saved']);
+    await extraction.dispose();
+  });
+
+  it('is any other\'s as before', async () => {
+    const { extraction, artNow } = await takenBack(() => ({ type: 'setArt', id: 'statblock-1', art: { kind: 'vault', path: 'Pictures/Mine.png' } }));
+    expect(artNow()).toEqual({ kind: 'vault', path: 'Pictures/Mine.png' });
+    await extraction.dispose();
   });
 });
 

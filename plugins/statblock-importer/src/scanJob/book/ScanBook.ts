@@ -255,10 +255,11 @@ export class ScanBook {
       return messageOf(error);
     });
     if (typeof done === 'string') return done;
-    const { record, ...undone } = done;
+    const { record, gone, ...undone } = done;
     this.edit({ type: 'recordUndone', ...record, savedContent: lastImport.before.savedContent });
     this.deps.store.setState({ undone, lastImport: null, step: 'book', summary: null, saving: { kind: 'idle' } });
     return null;
+    this.edit({ type: 'artGone', ...gone });
   }
 
   /** Changes the Draft by what an Import made or is about to ask for, written at once: a crash cuts off no more than the token under way. */

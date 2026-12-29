@@ -270,6 +270,19 @@ export function withArt(statblock: DraftStatblock, art: DraftArt | null, removed
   return art === null && removedInVault ? { ...rest, art, artRemovedInVault: true } : { ...rest, art };
 }
 
+/** Tokens of Atlas's library, by id, and pictures of the vault, by path, that are no more. */
+export interface GoneArt {
+  readonly tokens: readonly string[];
+  readonly pictures: readonly string[];
+}
+
+/** The draft without art that is no more; the same object where none of it was. */
+export function withoutGoneArt(draft: BookDraft, { tokens, pictures }: GoneArt): BookDraft {
+  const isGone = (art: DraftArt | null): boolean => (art?.kind === 'library' && tokens.includes(art.tokenId)) || (art?.kind === 'vault' && pictures.includes(art.path));
+  if (!draft.statblocks.some(({ art }) => isGone(art))) return draft;
+  return { ...draft, statblocks: draft.statblocks.map((statblock) => (isGone(statblock.art) ? withArt(statblock, null) : statblock)) };
+}
+
 /** The key a written file is found by. */
 export function fileKey(of: FileOf): string {
   if (of.kind === 'template') return of.for === undefined ? 'template' : `template:${of.for}`;

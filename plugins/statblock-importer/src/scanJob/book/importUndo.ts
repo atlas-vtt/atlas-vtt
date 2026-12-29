@@ -1,6 +1,6 @@
 import type { TokenChange, TokenLibrary } from '../../atlas/atlasLibrary';
 import type { NoteVault, UndoResult } from '../noteWriter';
-import { fileKey, type LibraryToken, type SavedRecord, type WrittenFile } from './bookDraft';
+import { fileKey, type GoneArt, type LibraryToken, type SavedRecord, type WrittenFile } from './bookDraft';
 import { fingerprintNow, type ImportJournal, type JournalFile, type RecordBefore } from './importJournal';
 
 /**
@@ -63,6 +63,8 @@ export interface UndoneImport extends UndoResult {
   /** Files that could not be put back, which stay as the Import left them. */
   readonly failed: readonly string[];
   readonly record: SavedRecord;
+  /** The tokens and pictures that are no more, which the draft may still have as the art of a statblock. */
+  readonly gone: GoneArt;
 }
 
 /**
@@ -103,5 +105,6 @@ export async function undoImport(vault: NoteVault, tokens: TokenLibrary | null, 
   const library: LibraryToken[] = [...undo.before.library.filter((token) => !gone.has(token.tokenId) && !leftIds.has(token.tokenId)), ...asLeft, ...stillMade];
   const keys = new Set(undo.before.saved.map((file) => fileKey(file.of)));
   const saved = [...undo.before.saved, ...template.filter((file) => !keys.has(fileKey(file.of)))];
-  return { removed, restored, kept, tokens: takenOut.size, changed: changed.size, failed, record: { saved, library } };
+  const pictures = [...removed, ...now.library.flatMap((token) => (takenOut.has(token.tokenId) ? [token.imagePath] : []))];
+  return { gone: { tokens: [...takenOut], pictures }, removed, restored, kept, tokens: takenOut.size, changed: changed.size, failed, record: { saved, library } };
 }

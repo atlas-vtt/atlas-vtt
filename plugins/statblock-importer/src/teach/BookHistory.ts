@@ -48,8 +48,8 @@ export interface BookHistoryDeps {
 /** Steps kept; the oldest go first. */
 const KEPT = 100;
 
-/** What the user changed in the vault. */
-const FOLLOWED: ReadonlySet<DraftAction['type']> = new Set(['adopt', 'moved']);
+/** What the user changed in the vault, an import they took back with it. */
+const FOLLOWED: ReadonlySet<DraftAction['type']> = new Set(['adopt', 'moved', 'artGone']);
 /** What a reading makes of what the user did. */
 const READ: ReadonlySet<DraftAction['type']> = new Set(['teach', 'restore']);
 /** Changes after which the steps before hold what no longer fits the Book. */

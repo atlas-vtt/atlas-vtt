@@ -7,7 +7,7 @@ import { ART, BAT, book, NAMES } from './bookSaveSupport';
 const IN_MONSTERS: DraftAction = { type: 'chooseCollection', collectionId: 'c1' };
 
 function note(name: string, image: string | null = null): FolderNote {
-  return { path: `Bestiary/${name}.md`, properties: { statblock: true, name }, image };
+  return { path: `Bestiary/${name}.md`, properties: { statblock: true, name }, image, pictured: image !== null };
 }
 
 function token(id: string, name: string, statblockPath: string | null = null, linksNote = statblockPath !== null): CollectionToken {
