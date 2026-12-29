@@ -52,8 +52,8 @@ describe('icons and marks', () => {
 
 describe('a table whose lines are statblocks', () => {
   it('says how many there are under the head of the names', () => {
-    const lines: Set[] = [{ x: 50, y: 50, runs: cells(['Model', 'Hits', 'Nerve', 'Shoot']) }, ...['1 Chief', '3 Riders'].map((name, row) => ({ x: 50, y: 65 + row * 15, runs: cells([name, '5', '2+', '-1']) }))];
+    const lines: Set[] = [{ x: 50, y: 50, runs: cells(['Model', 'Hits', 'Nerve', 'Shoot']) }, ...['1 Chief', '0-1 Riders'].map((name, row) => ({ x: 50, y: 65 + row * 15, runs: cells([name, '5', '2+', '-1']) }))];
     const { blocks } = readSchema(printed(lines), [0, 1].map((row) => framed({ page: 0, rect: [48, 48, 350, 62] }, { page: 0, rect: [48, 63 + row * 15, 350, 77 + row * 15] })), noGlyphs);
-    expect(blocks[1]?.items.map((item) => `${item.label ?? ''}|${item.value}`)).toEqual(['|Riders', 'Model|3', 'Hits|5', 'Nerve|2+', 'Shoot|-1']);
+    expect(blocks[1]?.items.map((item) => `${item.label ?? ''}|${item.value}`)).toEqual(['|Riders', 'Model|0-1', 'Hits|5', 'Nerve|2+', 'Shoot|-1']);
   });
 });

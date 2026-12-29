@@ -50,7 +50,7 @@ function asLine(legend: readonly Row[], own: readonly Row[]): Flow[] | null {
   const values = labels.map((): Word[] => []);
   cells.forEach((cell, index) => values[inOrder ? index + 1 : nearestLabel(labels, cell)]?.push(...cell));
   // "1 Honcho" under "Model": how many there are stands before the name, and the head of the column is that number's label.
-  const counted = name.length > 1 && /^\d+[+x\u00d7]?$/.test(name[0]?.text ?? '');
+  const counted = name.length > 1 && /^\d+(?:[-\u2013]\d+)?[+x\u00d7]?$/.test(name[0]?.text ?? '');
   const head = labels[0] ? [{ label: labels[0], value: counted ? name.slice(0, 1) : [], sure: true }] : [];
   return tableOf(counted ? name.slice(1) : name, [...head, ...labels.slice(1).map((label, index) => ({ label, value: values[index + 1] ?? [], sure: true }))], legend);
 }
