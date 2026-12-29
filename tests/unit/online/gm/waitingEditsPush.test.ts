@@ -158,6 +158,17 @@ describe('writes pushed to the GM at an open table', () => {
     expect(table.pages.of(BEN).since(mark, 'book-taken', 'book').map(({ t }) => t)).toEqual(['book-taken', 'book', 'book-taken']);
   });
 
+  it('says of a write it did not make that it failed, also where a list begun anew brings it again after a later one', async () => {
+    push(BEN, { ...coins(1), edit: { ...coins(1).edit, on: 'wrong~0' } });
+    await advance(BOOK_WRITE_MS);
+    push(BEN, coins(2));
+    await advance(BOOK_WRITE_MS);
+    push(BEN, { ...coins(1), seq: 303 }, { ...coins(3), seq: 304, needs: [{ by: BEN_DEVICE, n: 1 }] }, { ...coins(4), seq: 305 });
+    await advance(2 * BOOK_WRITE_MS);
+    expect(relay.settledOf(BEN)).toEqual({ 201: 'both', 202: 'taken', 303: 'both', 304: 'both', 305: 'taken' });
+    expect(disk.get(MIRA_BOOK)?.purse[0]?.amount).toBe(20);
+  });
+
   it('waits longer between failed settlements and returns to the ordinary pause after success', async () => {
     let attempts = 0;
     requests.answer = async (request) => {

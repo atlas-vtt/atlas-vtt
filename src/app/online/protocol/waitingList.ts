@@ -1,4 +1,4 @@
-import { isWriter, MAX_WRITE_NUMBER, writeStamp, type TakenWrites, type WriteOutcome, type WriteStamp } from './bookTaken.ts';
+import { isWriter, MAX_WRITE_NUMBER, parseTakenWrites, writeStamp, type TakenWrites, type WriteOutcome, type WriteStamp } from './bookTaken.ts';
 import { PLAYER_ID_PATTERN } from './identity.ts';
 import { isRecord } from './shape.ts';
 
@@ -53,13 +53,18 @@ export interface ListedWrite extends NewWrite {
 export const holdsWrite = (taken: TakenWrites, { by, n }: StampName): boolean => taken.some(([writer, last]) => writer === by && last >= n);
 
 /**
- * A player's list. `rev` changes with everything here, and is 0 where nothing was ever added. `savedAt`: when the
- * saved book beside it was saved, the one book it fits while no table is open: writes are forgotten in the same step
- * in which a book that holds them is kept. `writes`: left out where `have` is `rev`.
+ * A player's list. `rev` changes with everything here, and is 0 where nothing was ever added. `since`: when the list
+ * was begun, by the relay's clock, anew with every book first saved for the player and never the same twice: a list
+ * of a later `since` is another, the one before it gone. `savedAt`: when the saved book beside it was saved, the one
+ * book it fits while no table is open: writes are forgotten in the same step in which a book that holds them is kept.
+ * `floor`: the `taken` of the saved book by which writes were last forgotten, which a live book holds too, or it says
+ * nothing of them. `writes`: left out where `have` is `rev`.
  */
 export interface PlayerList {
   readonly rev: number;
+  readonly since: number;
   readonly savedAt: number;
+  readonly floor?: TakenWrites;
   readonly writes?: readonly ListedWrite[];
 }
 
@@ -133,9 +138,10 @@ export function inOrder<T extends { readonly seq: number }>(value: unknown, read
 
 /** A list as the page reads it; null for anything malformed. */
 export function parsePlayerList(value: unknown): PlayerList | null {
-  if (!isRecord(value) || !isCount(value.rev) || !isCount(value.savedAt)) return null;
+  if (!isRecord(value) || !isCount(value.rev) || !isCount(value.savedAt) || (value.since !== undefined && !isCount(value.since))) return null;
   const writes = value.writes === undefined ? undefined : inOrder(value.writes, listedWrite);
-  return writes === null ? null : { rev: value.rev, savedAt: value.savedAt, ...(writes !== undefined && { writes }) };
+  const floor = value.floor === undefined ? [] : parseTakenWrites(value.floor);
+  return writes === null ? null : { rev: value.rev, since: isCount(value.since) ? value.since : 0, savedAt: value.savedAt, ...(floor.length > 0 && { floor }), ...(writes !== undefined && { writes }) };
 }
 
 function pushedWrites(value: unknown): PushedWrites | null {

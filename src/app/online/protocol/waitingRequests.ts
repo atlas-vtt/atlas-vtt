@@ -3,7 +3,11 @@ import { SECRET_PATTERN } from './relay.ts';
 import { isRecord } from './shape.ts';
 import { count, handedWrite, inOrder, isCount, isPlayer, listOf, newWrite, type HandedWrite, type NewWrite } from './waitingList.ts';
 
-/** What pages and the GM's Atlas ask of a player's list (`waitingList.ts`), each a `POST` under `/api/tables/<code>/waiting`. */
+/**
+ * What pages and the GM's Atlas ask of a player's list (`waitingList.ts`), each a `POST` under `/api/tables/<code>/waiting`.
+ * A page's request that reads no list is the one 404, which says nothing of the list: a key of an older code, a late
+ * answer. Only the key that holds the player's own seat at the running table is told that their books are gone: 410.
+ */
 
 /** The body of `POST /api/tables/<code>/waiting`: a key that reads the player's book. `have`: the `rev` the page holds. */
 export interface ReadListRequest {

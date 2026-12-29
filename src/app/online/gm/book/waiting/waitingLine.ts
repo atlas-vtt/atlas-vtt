@@ -66,6 +66,11 @@ export class WaitingLine {
       this.next();
       return;
     }
+    // A list begun anew brings a write again that this Atlas did not make. The book remembers only the last write of each device, and would answer this one as taken.
+    if (this.failed.has(stamp(write.edit))) {
+      this.settled(write, 'both');
+      return;
+    }
     this.writing = true;
     this.ports.write(this.player, write.edit, (outcome) => {
       if (this.state !== 'on' || !this.ports.isPlayer(this.player)) return;
@@ -77,13 +82,17 @@ export class WaitingLine {
         }, BOOK_WRITE_MS);
         return;
       }
-      this.pending.push({ seq: write.seq, outcome });
-      if (outcome !== 'taken') {
-        this.failed.add(stamp(write.edit));
-        if (!this.wait) void this.flush();
-      } else this.schedule();
-      this.next();
+      this.settled(write, outcome);
     });
+  }
+
+  private settled(write: HandedWrite, outcome: WriteOutcome): void {
+    this.pending.push({ seq: write.seq, outcome });
+    if (outcome !== 'taken') {
+      this.failed.add(stamp(write.edit));
+      if (!this.wait) void this.flush();
+    } else this.schedule();
+    this.next();
   }
 
   private next(): void {
