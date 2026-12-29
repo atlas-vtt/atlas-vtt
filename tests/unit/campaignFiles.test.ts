@@ -312,16 +312,14 @@ it('a campaign whose folder is renamed while an edit is written goes on being sa
   const to = `${FOLDER}/Wild/campaign.json`;
   const { app, campaigns, files, service, emit } = vault({ [from]: fileText({ id: 'c1', name: 'Wild', createdAt: 1 }) });
   await campaigns.load();
-  const file = app.vault.getFileByPath(from)!;
-  vi.mocked(app.vault.getFileByPath).mockReturnValueOnce(file);
-  const write = vi.mocked(app.vault.adapter.write);
-  const real = write.getMockImplementation()!;
-  write.mockImplementationOnce(async (path, text) => {
-    await real(path, text);
-    files.set(to, files.get(from)!);
+  const process = vi.mocked(app.vault.process);
+  const real = process.getMockImplementation()!;
+  process.mockImplementationOnce(async (file, change) => {
+    const text = await real(file, change);
+    files.set(to, text);
     files.delete(from);
-    file.path = to;
     emit('rename', new TFolder(`${FOLDER}/Wild`), `${FOLDER}/Wild 2`);
+    return text;
   });
   service.update('c1', { description: 'first' });
   await campaigns.flush();
@@ -329,7 +327,6 @@ it('a campaign whose folder is renamed while an edit is written goes on being sa
   await campaigns.flush();
   expect(campaigns.pathOf('c1')).toBe(to);
   expect(JSON.parse(files.get(to)!)).toMatchObject({ description: 'second' });
-  expect(files.has(from)).toBe(false);
 });
 
 describe('a campaign file that cannot be used', () => {

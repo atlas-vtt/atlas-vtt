@@ -1,4 +1,5 @@
 import { TFile, type App } from 'obsidian';
+import { createKept, processKept } from '../../plugin/cutWrites';
 import { ensureFolder } from '../../plugin/vaultFolders';
 import { trashVaultItems } from '../../utils/trashVaultItem';
 import { parentPath } from '../../utils/pathUtils';
@@ -199,10 +200,10 @@ export class LibraryWriter {
     if (desired.payloadUnread && file) return;
 
     if (file) {
-      if (hashText(await this.app.vault.read(file)) !== hash) await this.app.vault.process(file, () => desired.content());
+      if (hashText(await this.app.vault.read(file)) !== hash) await processKept(this.app, file, () => desired.content());
     } else {
       await ensureFolder(this.app, parentPath(desired.path));
-      file = await this.app.vault.create(desired.path, desired.content());
+      file = await createKept(this.app, desired.path, desired.content());
     }
     this.state.files[desired.path] = stampOf(file, desired.key, hash);
   }

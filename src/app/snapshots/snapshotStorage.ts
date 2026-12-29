@@ -1,4 +1,5 @@
 import { TFile, type App } from 'obsidian';
+import { createKept, processKept } from '../plugin/cutWrites';
 import { ensureAdapterFolder, ensureFolder } from '../plugin/vaultFolders';
 import { isHiddenVaultPath, removeEmptyHiddenFolders, trashHiddenPath } from '../utils/hiddenVaultFiles';
 import { parentPath } from '../utils/pathUtils';
@@ -37,13 +38,13 @@ class VaultSnapshotStorage implements SnapshotStorage {
 
   async create(path: string, content: string): Promise<void> {
     await ensureFolder(this.app, parentPath(path));
-    await this.app.vault.create(path, content);
+    await createKept(this.app, path, content);
   }
 
   async update(path: string, change: (content: string) => string): Promise<void> {
     const file = this.app.vault.getFileByPath(path);
     if (!file) throw new Error(`Snapshot file not found: ${path}`);
-    await this.app.vault.process(file, change);
+    await processKept(this.app, file, change);
   }
 
   async writeBinary(path: string, data: ArrayBuffer): Promise<void> {

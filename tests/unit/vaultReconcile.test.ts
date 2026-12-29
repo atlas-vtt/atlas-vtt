@@ -322,11 +322,13 @@ describe('a missing asset whose file has the name of a file that is no asset\'s'
     AssetService.resetInstance();
 
     // The index came along with the folder, the device's own marks in local storage did not.
-    for (const path of [CAMPAIGN, OWN, RING]) {
+    const besideAssets = `${camp}/custom/campaign.json`;
+    for (const paths of [[CAMPAIGN], [OWN], [RING], [CAMPAIGN, besideAssets]]) {
       AssetService.resetInstance();
-      const { app, files } = createInMemoryApp({ files: { ...Object.fromEntries(before.files), [path]: TEXT } });
+      const own = Object.fromEntries(paths.map((path) => [path, TEXT]));
+      const { app, files } = createInMemoryApp({ files: { ...Object.fromEntries(before.files), ...own } });
       await AssetService.getInstance(app).vaultChecked();
-      expect(files.get(path), path).toBe(TEXT);
+      expect(paths.map((path) => files.get(path)), paths.join()).toEqual(paths.map(() => TEXT));
     }
   });
 
