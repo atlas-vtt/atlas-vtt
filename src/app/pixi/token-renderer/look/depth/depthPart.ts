@@ -11,7 +11,7 @@ import { LAMP_REACH } from './lamps';
 import { LampUniforms } from './lampUniforms';
 import { paintedShade, type PaintedAt } from './paintedShade';
 import { FULL_WIDTH, RELIEF, ROUND } from './relief';
-import { shadeOf } from './shadeMaps';
+import { SHADE_PAD, SHADE_WIDTHS, shadeOf } from './shadeMaps';
 
 /** The parts of a token that lie at depths of their own, as `layOutLook` places them. */
 export interface DepthParts {
@@ -104,6 +104,11 @@ export const showsDepth = ({ art, back, ring, shape, over }: DepthParts): boolea
 export function depthPart(parts: DepthParts): DrawnPart {
   const { radius, art, back, ring, clip, shape, over, moves } = parts;
   const scaled = ({ x, y, width, height }: LookBox): ReturnType<typeof vector> => vector(x / radius, y / radius, width / radius, height / radius);
+  const shadeMap = ({ x, y, width, height }: LookBox): ReturnType<typeof vector> => {
+    const side = Math.max(width, height) / radius;
+    const invSpan = 1 / (side * (1 + 2 * SHADE_PAD));
+    return vector(0.5 - ((x + width / 2) / radius) * invSpan, 0.5 - ((y + height / 2) / radius) * invSpan, invSpan, 1 / (side * SHADE_WIDTHS.least));
+  };
   const disc = clip && 'radius' in clip ? clip.radius : clip ? 0 : radius;
   const rim = ring?.rim ?? { x: 0, y: 0, radius, meets: radius };
   program ??= GlProgram.from({ vertex: DEPTH_VERTEX, fragment: DEPTH_FRAGMENT, name: 'atlas-token-depth', preferredFragmentPrecision: HIGHP });
@@ -122,6 +127,8 @@ export function depthPart(parts: DepthParts): DrawnPart {
       uArtBox: scaled(art.box),
       uBackBox: scaled(back?.box ?? none),
       uRingBox: scaled(ring?.box ?? none),
+      uArtMap: shadeMap(art.box),
+      uRingMap: shadeMap(ring?.box ?? none),
       uOpening: vector(0, 0, disc / radius),
       uShapeBox: scaled(clip && 'box' in clip ? clip.box : none),
       uClear: { value: ring?.clear ? (rim.radius / radius) * CLEAR_SHARE : 0, type: 'f32' },

@@ -72,6 +72,10 @@ float ringCast(vec2 g, float ground, vec3 lamp) {
   if (uClear > 0.0) {
     float pad = 4.5 * max(max(SHARPEST - SPREAD * ground, wayLen * 0.10), 0.045);
     if (max(length(g - uRim.xy), length(g + way - uRim.xy)) < uRim.z - pad) return 0.0;
+    // Outside a circular ring, a ray pointing away from its centre cannot cross the ring.
+    vec2 ringMid = uRingBox.xy + 0.5 * uRingBox.zw;
+    vec2 fromMid = g - ringMid;
+    if (dot(fromMid, way) >= 0.0 && length(fromMid) > 0.5 * max(uRingBox.z, uRingBox.w) + pad) return 0.0;
   }
   float clear = 1.0;
   // Top slice first: it lands furthest into the ring and exits on the first read across the shadow's core.

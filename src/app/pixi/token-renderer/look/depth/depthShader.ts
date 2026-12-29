@@ -86,7 +86,7 @@ uniform sampler2D uArt, uBody, uBack, uRing, uShape, uSlice, uPainted;
 /** The art's and the ring's outlines blurred (\`shadeMaps.ts\`), and 1 for each that has them. */
 uniform sampler2D uArtShade, uRingShade;
 uniform vec2 uMapped;
-uniform vec4 uArtBox, uBackBox, uRingBox;
+uniform vec4 uArtBox, uBackBox, uRingBox, uArtMap, uRingMap;
 /** The opening's centre and the radius the art is cut at; a radius of 0 where a picture (uShape, over uShapeBox) cuts it. */
 uniform vec3 uOpening;
 uniform vec4 uShapeBox;
@@ -255,7 +255,9 @@ void main() {
       }
       // Close under the art and in the corner of the wall hardly any light comes.
       float corner = !ringed ? 0.0 : uOpening.z > 0.0 ? smoothstep(0.90, 1.12, length(deep - uRim.xy) / uRim.z) : 1.0 - openAt(deep, 0.1);
-      back.rgb = inShade(back.rgb, lightLeft(deep, ringed ? FLOOR : -WALL, vec2(1.0))) * (1.0 - 0.14 * artAlpha(deep, 0.055) * (1.0 - smoothstep(-0.06, 0.18, heightAt(deep)))) * (1.0 - 0.22 * corner);
+      float ao = artAlpha(deep, 0.055);
+      if (ao > 0.0) ao *= 1.0 - smoothstep(-0.06, 0.18, heightAt(deep));
+      back.rgb = inShade(back.rgb, lightLeft(deep, ringed ? FLOOR : -WALL, vec2(1.0))) * (1.0 - 0.14 * ao) * (1.0 - 0.22 * corner);
     }
     float dark = 0.0;
     if (back.a * hole < 0.996) {
@@ -267,12 +269,12 @@ void main() {
       float figure = uMapped.x < 0.5 ? 1.0 - smoothstep(0.0, 0.45, length(beyond)) : artAlpha(ground, 0.2);
       // Thin parts that reach past the ring cover little of what is around them, and throw a shadow all the same: near the ring, not on the next token.
       float near = smoothstep(0.0, 0.15, figure);
-      float ringNear = ringed ? ringAlpha(ground, 0.2) : 0.0;
-      if (ringed) near = max(max(near, smoothstep(0.0, 0.3, ringNear)), smoothstep(0.0, 0.02, figure) * (1.0 - smoothstep(1.12, 1.34, length(ground))));
+      vec2 ringPair = ringed ? ringAlphaPair(ground, 0.2, 0.025) : vec2(0.0);
+      if (ringed) near = max(max(near, smoothstep(0.0, 0.3, ringPair.x)), smoothstep(0.0, 0.02, figure) * (1.0 - smoothstep(1.12, 1.34, length(ground))));
       if (near > 0.001) {
         dark = (1.0 - dot(lightLeft(ground, GROUND, vec2(1.0, ringed && (uArc.y == 0.0 || uReaching < 0.5) ? 0.0 : 1.0)), vec3(0.30, 0.59, 0.11))) * near;
       }
-      if (ringed && (uMapped.y < 0.5 || ringNear > 0.0)) dark = max(dark, 0.36 * ringAlpha(ground, 0.025));
+      if (ringed) dark = max(dark, 0.36 * ringPair.y);
     }
     below = over(back * hole, vec4(0.0, 0.0, 0.0, dark));
   }
