@@ -17,7 +17,7 @@ function correctionOf(value: unknown): Said | null {
   if (!isPlainRecord(value)) return null;
   const at = placeOf(value.at);
   switch (value.kind) {
-    case 'name': case 'entry': case 'joined': case 'printed': return at && { kind: value.kind, at };
+    case 'name': case 'entry': case 'joined': case 'printed': case 'unnamed': return at && { kind: value.kind, at };
     case 'value': {
       const label = typeof value.label === 'string' ? value.label : placeOf(value.label);
       return at && label !== null ? { kind: 'value', at, label } : null;

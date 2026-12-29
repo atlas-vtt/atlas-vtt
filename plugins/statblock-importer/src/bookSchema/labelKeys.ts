@@ -3,7 +3,7 @@ import { keyOf } from './printedLines';
 /** One key for the ways a book spells a label: its case and marks, a plural, a slip of one letter. */
 
 /** Letters to change, add, drop or swap to turn one word into the other, given up beyond `most`. */
-function lettersApart(a: string, b: string, most: number): number {
+export function lettersApart(a: string, b: string, most: number): number {
   if (Math.abs(a.length - b.length) > most) return most + 1;
   let above = Array.from({ length: b.length + 1 }, (_, at) => at);
   let before = above;

@@ -225,3 +225,31 @@ describe('a reading that fails', () => {
     expect(book.own.extraction.history.undo()).toBeNull();
   });
 });
+
+describe('a name typed', () => {
+  const lines = (n: number): string[] => [`Lurks in the reeds and waits, ${n + 3} at a time.`];
+  const opened = () => boxedBook(['Traits of water', 'Bog Hound', 'Ash Beetle'], (n) => [{ label: 'Shell', text: `${12 + n}` }, ...lines(n)]);
+
+  it('over words that are none puts those back where the page has them, in one step', async () => {
+    const { own } = await opened();
+    const others = own.draft().statblocks.slice(1);
+    const first = statblock(own, 0);
+    acts(own).edited(first, { ...first.fields, name: 'Red Salamander' });
+    await read(own);
+    const { fields } = statblock(own, 0);
+    expect(fields).toMatchObject({ name: 'Red Salamander', shell: 12 });
+    expect(Object.values(fields)).toContain('Traits of water');
+    expect(own.draft().statblocks.slice(1)).toEqual(others);
+    await go(own, 'undo');
+    expect(statblock(own, 0).fields).toEqual(first.fields);
+  });
+
+  it('over one that was misread mends it, and nothing is put back', async () => {
+    const { own } = await opened();
+    const first = statblock(own, 1);
+    acts(own).edited(first, { ...first.fields, name: 'Bog Hounds' });
+    await read(own);
+    expect(statblock(own, 1).fields).toEqual({ ...first.fields, name: 'Bog Hounds' });
+    expect(own.extraction.teacher?.taught?.corrections ?? []).toEqual([]);
+  });
+});

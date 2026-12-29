@@ -2,6 +2,8 @@ import type { FieldValue } from '../../../atlasModel/statblocks/model/templateTy
 import { isEmptyValue } from '../../../atlasModel/statblocks/values/emptyValue';
 import type { BookWork } from '../../../book/bookWork';
 import { oneNumber, openingNumber } from '../../../bookSchema/numberText';
+import { lettersApart } from '../../../bookSchema/labelKeys';
+import { keyOf } from '../../../bookSchema/printedLines';
 import type { PrintedPlace } from '../../../bookSchema/schemaTypes';
 import { overlapArea } from '../../../geometry/rect';
 import type { Said } from '../../../ownSchema/bookCorrection';
@@ -70,6 +72,17 @@ function editsUnder(statblock: DraftStatblock, correction: Said): DraftAction[] 
   });
 }
 
+/** Letters to change in a name for it to be another: fewer mend one that was misread. */
+const OTHER_NAME = 0.4;
+
+/** The words read as the name, where the user typed another over them: they are something else the page prints, and are not lost. */
+function wordsUnnamed({ page, regions, read, fields }: DraftStatblock, values: StatblockFields): PrintedPlace | null {
+  const [printed, typed] = [read.name, values.name].map((name) => keyOf(textOf(name)));
+  const rects = regions?.name;
+  if (!rects || rects.length === 0 || !printed || !typed || sameValue(values.name, fields.name) || lettersApart(printed, typed, Infinity) < OTHER_NAME * Math.max(printed.length, typed.length)) return null;
+  return { page, rects };
+}
+
 /** What `run` does about the statblock is one step back. */
 export function inOneStep(work: BookWork, statblock: DraftStatblock, run: () => void): void {
   if (work.history) work.history.step({ page: statblock.page, statblockId: statblock.id }, run);
@@ -126,6 +139,12 @@ export function ownActions(work: BookWork, dispatch: React.Dispatch<ViewerAction
       answered(statblock, null);
       accept(statblock, shownDoubts(statblock).map((doubt) => doubt.flag));
     },
-    edited: (statblock, values) => edit({ type: 'setFields', id: statblock.id, values: withTokenNumbers(statblock, values) }),
+    edited: (statblock, values) => {
+      const at = wordsUnnamed(statblock, values);
+      inOneStep(work, statblock, () => {
+        edit({ type: 'setFields', id: statblock.id, values: withTokenNumbers(statblock, values) });
+        if (at) void teacher?.correct({ statblock: boxesOf(statblock), correction: { kind: 'unnamed', at } });
+      });
+    },
   };
 }
