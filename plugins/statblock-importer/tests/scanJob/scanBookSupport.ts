@@ -19,7 +19,7 @@ export interface BookOver {
   readonly drafts: BookFiles<BookDraft>;
 }
 
-export type BookParts = Partial<Pick<ScanBookDeps, 'picture' | 'vaultPicture' | 'readBox' | 'atlas' | 'autosave'>>;
+export type BookParts = Partial<Pick<ScanBookDeps, 'picture' | 'print' | 'vaultPicture' | 'readBox' | 'atlas' | 'autosave'>>;
 
 /** The book of `draft`, shown and ready to save; its draft is written a moment after each change. */
 export function bookOver(draft: BookDraft, parts: BookParts = {}, vault: MemoryVault = memoryVault(), delayMs = 5): BookOver {
