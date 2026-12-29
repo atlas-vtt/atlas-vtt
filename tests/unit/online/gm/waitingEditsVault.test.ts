@@ -217,6 +217,23 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     expect(relay.settledOf(BEN)[31]).toBe('taken');
   });
 
+  it('saves the books without a note that can never be saved, after three tries', async () => {
+    const notes = new StatblockNotes().install();
+    notes.put(MIRA_PATH, TEMPLATE, NOTE);
+    const opened = await open();
+    const reported = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const save = vi.spyOn(gatedStatblocks, 'save').mockRejectedValue(new Error('gone'));
+    relay.put(BEN, BEN_WRITES.filter(({ seq }) => seq === BEN_SEQ.word || seq === BEN_SEQ.coins));
+    opened.relay.outbox.waitingEdits();
+    await advance(2_500);
+    expect(await receipt()).toEqual([]);
+    await advance(8_000);
+    expect(save).toHaveBeenCalledTimes(3);
+    expect(await receipt()).toEqual([[BEN_DEVICE, BEN_SEQ.word, 'taken']]);
+    expect(relay.settledOf(BEN)).toEqual({ [BEN_SEQ.coins ?? 0]: 'taken', [BEN_SEQ.word ?? 0]: 'taken' });
+    expect(reported).toHaveBeenCalled();
+  });
+
   it('leaves coins waiting while the campaign has no source for receipts', async () => {
     const shelf = new BookShelf();
     relay.put(BEN, [{ seq: 1, edit: { t: 'book-purse', purse: [{ name: 'Gold', amount: 25 }], by: BEN_DEVICE, n: 1 } }]);
