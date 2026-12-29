@@ -4,5 +4,5 @@ import type { Translation } from '../../types';
 export const teach: Translation = {
   'teach.reading': 'Повторное чтение…',
   'teach.settled': { one: 'Уверенно распознано: найден {count} статблок.', few: 'Уверенно распознано: найдено {count} статблока.', many: 'Уверенно распознано: найдено {count} статблоков.', other: 'Уверенно распознано: найдено {count} статблока.' },
-  'teach.failed': 'Не удалось прочитать книгу заново: {message}',
+  'teach.failed': 'Не удалось прочитать книгу заново, поэтому ничего не изменилось: {message}',
 };

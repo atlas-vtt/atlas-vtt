@@ -152,3 +152,76 @@ describe('an edge of a frame', () => {
     expect(all(book)).toHaveLength(8);
   });
 });
+
+describe('a reading that fails', () => {
+  const shown = (book: Book): unknown => {
+    const { draft, teach } = book.own.extraction.store.getState();
+    return { statblocks: draft?.statblocks, schema: draft?.schema, corrections: teach.corrections, boxes: book.own.extraction.teacher?.taught?.boxes };
+  };
+  const phase = (book: Book): string => book.own.extraction.store.getState().teach.state.phase.kind;
+  const boxed = (book: Book, which: number, right = 0): string | null => {
+    const { page, box: [x0, y0, x1, y1] } = at(book.drawn, which);
+    const box: Rect = [x0 - 2, y0 - 2, x1 + 2 + right, y1 + 2];
+    return book.own.extraction.frames.box({ page, rect: box }, firstLine(book.words, box));
+  };
+
+  it('leaves a statblock boxed anew as it was, and says so', async () => {
+    const book = await openBook();
+    boxed(book, 1, 270);
+    await read(book.own);
+    const before = shown(book);
+    book.failNext();
+    boxed(book, 1);
+    expect(shown(book)).not.toEqual(before);
+    await read(book.own);
+    expect([phase(book), shown(book)]).toEqual(['failed', before]);
+    boxed(book, 1);
+    await read(book.own);
+    expect(phase(book)).not.toBe('failed');
+    expect(shown(book)).not.toEqual(before);
+  });
+
+  it('leaves everything as it was before a step back or forward, which can then be taken again', async () => {
+    const book = await openBook();
+    acts(book.own).pointed(book.statblock(0), 'initiative', pointedWords(book.words, 0, wordIn(book, 0, (text) => text === '+0').rect));
+    await read(book.own);
+    const [pointed, { history }] = [shown(book), book.own.extraction];
+    // Another reading is needed for the way back: what the steps were read as is forgotten.
+    boxed(book, 3);
+    await read(book.own);
+    const both = shown(book);
+    acts(book.own).typed(book.statblock(5), 'hp', '99');
+    for (const way of ['undo', 'undo'] as const) {
+      history[way]();
+      await read(book.own);
+    }
+    expect(shown(book)).toEqual(pointed);
+    history.redo();
+    await read(book.own);
+    expect(shown(book)).toEqual(both);
+    acts(book.own).typed(book.statblock(6), 'hp', '77');
+    const last = shown(book);
+    book.failNext();
+    history.undo();
+    boxed(book, 4);
+    await read(book.own);
+    expect([phase(book), (shown(book) as { statblocks: unknown }).statblocks]).toEqual(['failed', (both as { statblocks: unknown }).statblocks]);
+    expect(last).not.toEqual(both);
+  });
+
+  it('keeps what was typed while the book was read, and that alone goes with the next step back', async () => {
+    const book = await openBook();
+    const before = shown(book);
+    book.failNext();
+    boxed(book, 3);
+    acts(book.own).typed(book.statblock(6), 'hp', '77');
+    acts(book.own).typed(book.statblock(7), 'hp', '66');
+    book.own.extraction.history.undo();
+    await read(book.own);
+    expect([phase(book), book.statblock(6).fields.hp, book.statblock(7).fields.hp]).toEqual(['failed', 77, 14]);
+    expect(book.own.extraction.teacher?.taught?.boxes).toEqual([]);
+    book.own.extraction.history.undo();
+    expect(shown(book)).toEqual(before);
+    expect(book.own.extraction.history.undo()).toBeNull();
+  });
+});

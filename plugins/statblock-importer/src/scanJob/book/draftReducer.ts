@@ -51,6 +51,8 @@ export type DraftAction =
   | { readonly type: 'removeStatblock'; readonly id: string }
   /** What the user did as it stood before what they take back, or after it (`BookHistory`); `again`: the book is read again for it next; `sheets`: the templates it was done on. */
   | { readonly type: 'restore'; readonly work: DraftWork; readonly again: boolean; readonly sheets?: readonly StatblockTemplate[] }
+  /** The draft as it was before a reading was asked for that failed. */
+  | { readonly type: 'putBack'; readonly draft: BookDraft }
   /**
    * The book read again through what the user taught: its statblocks in place of the draft's, the user's work kept, and
    * with `adopt` the templates of the game system it was set to (`mergeTeaching`); `template`: the one the reading took for the book;
@@ -192,6 +194,8 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
       return withoutStatblock(draft, action.id);
     case 'restore':
       return withWork(draft, action.work, action.again, action.sheets);
+    case 'putBack':
+      return action.draft;
     case 'teach':
       return action.schema ? mergeOwn(draft, action.statblocks, action.schema) : mergeTeaching(draft, action.statblocks, action.template, action.adopt, action.pins);
     case 'addToken':

@@ -4,5 +4,5 @@ import type { Message } from '../../types';
 export const teach = {
   'teach.reading': 'Reading again…',
   'teach.settled': { one: 'Confident now: {count} statblock found.', other: 'Confident now: {count} statblocks found.' },
-  'teach.failed': 'The book could not be read again: {message}',
+  'teach.failed': 'The book could not be read again, so nothing was changed: {message}',
 } satisfies Record<string, Message>;

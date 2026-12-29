@@ -17,6 +17,9 @@ import { NO_TEACHING, type BookTeaching } from './bookTeaching';
  * they had done before it and what they had taught, never what the reader made of it: going back or forward puts that
  * work in place and reads the Book again for it, and a reading of any other step is thrown away.
  *
+ * A reading that fails changes nothing (`putBack`): what asked for it is as it was before, and what the user did meanwhile
+ * that asked for none stays.
+ *
  * What the user changes in the vault is no step, but goes into those that are there. A book set to another game system,
  * or whose notes were matched to earlier ones, begins anew.
  */
@@ -45,13 +48,30 @@ export interface BookHistoryDeps {
   readonly teaches: () => boolean;
 }
 
+/** All there is of a Book at one time. */
+interface Standing {
+  readonly draft: BookDraft;
+  readonly teaching: BookTeaching;
+  readonly past: readonly Step[];
+  readonly future: readonly Step[];
+}
+
+/** What was done to a Book in one go: changes of the Draft, in a step about `place` where there is one, or a step back or forward. */
+type Deed = { readonly step?: { readonly place: StepPlace | null }; readonly actions: readonly DraftAction[] } | 'undo' | 'redo';
+
+/** Readings asked for and not laid yet: what stood before the first of them, and what was done since that asked for none. */
+interface Asked {
+  readonly before: Standing;
+  readonly since: Deed[];
+}
+
 /** Steps kept; the oldest go first. */
 const KEPT = 100;
 
 /** What the user changed in the vault. */
 const FOLLOWED: ReadonlySet<DraftAction['type']> = new Set(['adopt', 'moved']);
 /** What a reading makes of what the user did. */
-const READ: ReadonlySet<DraftAction['type']> = new Set(['teach', 'restore']);
+const READ: ReadonlySet<DraftAction['type']> = new Set(['teach', 'restore', 'putBack']);
 /** Changes after which the steps before hold what no longer fits the Book. */
 const ANEW: ReadonlySet<DraftAction['type']> = new Set(['chooseSystem', 'link']);
 
@@ -60,13 +80,46 @@ export class BookHistory {
   private future: Step[] = [];
   /** Changes made while it is not 0 belong to the step under way. */
   private joined = 0;
+  /** The step under way: what stood before it, what it changed so far, and whether it asked for a reading. */
+  private open: { readonly before: Standing | null; readonly actions: DraftAction[]; asks: boolean } | null = null;
+  private asked: Asked | null = null;
 
   constructor(private readonly deps: BookHistoryDeps) {}
 
   /** What `run` changes is one step, about `place`. */
   step<T>(place: StepPlace | null, run: () => T): T {
-    if (this.joined === 0) this.record(place);
-    return this.quietly(run);
+    if (this.joined > 0) return this.quietly(run);
+    return this.together(({ actions }) => ({ step: { place }, actions }), () => {
+      this.record(place);
+      return this.quietly(run);
+    });
+  }
+
+  /** The Book is to be read for what is taught now. */
+  asks(): void {
+    if (this.open) this.open.asks = true;
+    const before = this.open ? this.open.before : this.standing();
+    if (before) this.asked ??= { before, since: [] };
+  }
+
+  /** The reading of what is taught now is laid over the Draft. */
+  laid(): void {
+    this.asked = null;
+  }
+
+  /** The reading asked for failed: the Book is as it was before, `teach` hearing what was taught then, but for what was done since that asked for none. */
+  putBack(teach: (teaching: BookTeaching) => void): void {
+    const { asked } = this;
+    if (!asked) return;
+    this.asked = null;
+    this.deps.book().edit({ type: 'putBack', draft: asked.before.draft });
+    teach(asked.before.teaching);
+    [this.past, this.future] = [[...asked.before.past], [...asked.before.future]];
+    for (const deed of asked.since) {
+      if (typeof deed === 'string') this[deed]();
+      else if (deed.step) this.step(deed.step.place, () => deed.actions.forEach((action) => this.deps.book().edit(action)));
+      else deed.actions.forEach((action) => this.deps.book().edit(action));
+    }
   }
 
   /** What `run` changes is no step of its own. */
@@ -82,6 +135,8 @@ export class BookHistory {
   /** The Draft was `before` and is `after` through `action`. */
   drafted(before: BookDraft, after: BookDraft, action: DraftAction): void {
     if (before === after) return;
+    if (this.open) this.open.actions.push(action);
+    else if (!READ.has(action.type)) this.asked?.since.push({ actions: [action] });
     if (ANEW.has(action.type) || (action.type === 'teach' && action.adopt)) [this.past, this.future] = [[], []];
     else if (FOLLOWED.has(action.type)) this.follow(before, action);
     else if (this.joined === 0 && !READ.has(action.type) && (before.statblocks !== after.statblocks || before.tokens !== after.tokens)) this.record(placeOf(before, action), before);
@@ -96,11 +151,28 @@ export class BookHistory {
   }
 
   undo(): Step | null {
-    return this.go(this.past, this.future);
+    return this.together(() => 'undo', () => this.go(this.past, this.future));
   }
 
   redo(): Step | null {
-    return this.go(this.future, this.past);
+    return this.together(() => 'redo', () => this.go(this.future, this.past));
+  }
+
+  /** What `run` does is one deed, which `deed` tells of it: where a reading is waited for, it is done again should that fail, unless it asks for one itself. */
+  private together<T>(deed: (open: { readonly actions: readonly DraftAction[] }) => Deed, run: () => T): T {
+    const open = { before: this.standing(), actions: [] as DraftAction[], asks: false };
+    this.open = open;
+    try {
+      return run();
+    } finally {
+      this.open = null;
+      if (!open.asks) this.asked?.since.push(deed(open));
+    }
+  }
+
+  private standing(): Standing | null {
+    const [{ draft }, teaching] = [this.deps.store.getState(), this.taught()];
+    return draft && teaching && { draft, teaching, past: [...this.past], future: [...this.future] };
   }
 
   /** What is taught; `null` while that is not known. */
@@ -136,6 +208,8 @@ export class BookHistory {
       this.deps.book().edit({ type: 'restore', work: step.work, again, sheets: step.sheets });
       if (!this.deps.teaches()) this.deps.book().readAgain();
       if (again) this.deps.teacher()?.restore(step.teaching);
+      // A value taken back while a box waits to be read is so without that box as well.
+      if (this.open && step.teaching === now.teaching) this.open.asks = false;
       return step;
     }
     return null;

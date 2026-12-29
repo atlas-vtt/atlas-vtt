@@ -21,13 +21,13 @@ import { askedCandidate, teachReducer, type TeachEvent } from './teachMachine';
  * moment after each change. Every box, answer and fix reads the Book again in the worker (one step at a time; changes
  * made meanwhile are read in one more step), lays the statblocks found over the Draft, the values the user confirmed
  * kept, and says where teaching stands (`teachMachine`) and what the last fix did (`resultOf`). Only the reading of what
- * is taught now is laid; one the user came back to is known already. Each change is one step back (`BookHistory`).
+ * is taught now is laid; one the user came back to is known already. One that fails takes what asked for it back. Each change is one step back (`BookHistory`).
  */
 
 export interface BookTeacherDeps {
   readonly store: StoreApi<ExtractionState>;
   readonly edit: (action: DraftAction) => void;
-  readonly history: Pick<BookHistory, 'step' | 'quietly'>;
+  readonly history: Pick<BookHistory, 'step' | 'quietly' | 'asks' | 'laid' | 'putBack'>;
   readonly sha256: string;
   readonly files: TeachingFiles;
   /** Tells the user something in a notice. */
@@ -228,10 +228,15 @@ export class BookTeacher {
 
   /** Takes `teaching` in place of what was taught, writes it, and reads the Book again through it. */
   private keepTaught(teaching: BookTeaching): void {
+    this.deps.history.asks();
+    this.take(teaching);
+    this.ask();
+  }
+
+  private take(teaching: BookTeaching): void {
     this.teaching = teaching;
     this.deps.store.setState((state) => ({ teach: { ...state.teach, ...taughtIn(teaching), result: null } }));
     this.file.write(teaching);
-    this.ask();
   }
 
   /** Tells the system whose reading was waited for whether it was laid. */
@@ -276,6 +281,7 @@ export class BookTeacher {
     const before = draft && { ...draft, statblocks: draft.statblocks.map((statblock) => (statblock.id === reporting?.on?.id ? { ...statblock, fields: reporting.on.fields } : statblock)) };
     this.deps.edit({ type: 'teach', statblocks: read.statblocks, template: read.template, adopt: this.adopting !== null, pins: pinsOf(teaching), ...(read.schema ? { schema: read.schema } : {}) });
     this.settle(true);
+    this.deps.history.laid();
     this.reporting = null;
     const { step } = this.deps.store.getState().teach.state;
     const { candidates, next, settled } = reply.learning;
@@ -310,6 +316,8 @@ export class BookTeacher {
           this.settle(false);
           if (silent) console.error('[Atlas Books] The book could not be read again', error);
           else this.send({ type: 'failed', step: this.deps.store.getState().teach.state.step, message: messageOf(error) });
+          this.reporting = null;
+          this.deps.history.putBack((before) => this.take(before));
         }
       } while (this.again && !this.stop.signal.aborted);
     } finally {

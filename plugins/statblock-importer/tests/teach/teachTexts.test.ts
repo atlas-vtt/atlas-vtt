@@ -5,7 +5,7 @@ describe('the line over the spread while a book is taught', () => {
   it('says it is confident with how many statblocks it found, and that a step failed as an alert', () => {
     expect(teachLine({ phase: { kind: 'settled' }, step: 3, found: 1, toCheck: null, unsure: [], fixes: [] }, 1, true)).toEqual({ text: 'Confident now: 1 statblock found.', alert: false });
     expect(teachLine({ phase: { kind: 'settled' }, step: 3, found: 140, toCheck: null, unsure: [], fixes: [] }, 1, true)).toEqual({ text: 'Confident now: 140 statblocks found.', alert: false });
-    expect(teachLine({ phase: { kind: 'failed', message: 'The PDF reader was closed.' }, step: 3, found: 140, toCheck: null, unsure: [], fixes: [] }, 1, true)).toEqual({ text: 'The book could not be read again: The PDF reader was closed.', alert: true });
+    expect(teachLine({ phase: { kind: 'failed', message: 'The PDF reader was closed.' }, step: 3, found: 140, toCheck: null, unsure: [], fixes: [] }, 1, true)).toEqual({ text: 'The book could not be read again, so nothing was changed: The PDF reader was closed.', alert: true });
     expect(teachLine({ phase: { kind: 'reading' }, step: 3, found: 140, toCheck: null, unsure: [], fixes: [] }, 1, true)).toBeNull();
   });
 
