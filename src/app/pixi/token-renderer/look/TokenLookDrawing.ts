@@ -171,16 +171,16 @@ export class TokenLookDrawing {
     this.onRedrawn();
   }
 
-  /** The ring drawn for `wanted`: its own while its picture is there, else the one shown before, the default ring, iron. */
+  /** The ring drawn for `wanted`: its own once its picture is there, else the one shown before, the default ring, iron. */
   private ringFor(wanted: ShownRing, hold: Hold, holdLoaded: Hold, relief: PictureHold | null): { ring: ShownRing; picture: PictureHold | null } {
     const own = hold(wanted.picture);
-    // Drawn with depth it comes with its form, or the light on it would turn once that arrives.
-    if (own?.texture && (!relief || relief.texture || relief.failed)) return { ring: wanted, picture: own };
+    // Drawn with depth another ring gives way to it once its form is here too, or the light on it would turn when that arrives.
+    if (own?.texture && (!relief || relief.texture || relief.failed || this.shownRing === wanted)) return { ring: wanted, picture: own };
     for (const ring of [this.shownRing, lookSource.defaultRing(), shownBuiltInRing(IRON_RING_ID)]) {
       const loaded = ring && ring !== wanted ? holdLoaded(ring.picture) : null;
       if (ring && loaded) return { ring, picture: loaded };
     }
-    return { ring: wanted, picture: null };
+    return { ring: wanted, picture: own?.texture ? own : null };
   }
 
   private build(input: LookDraw, hold: Hold, holdLoaded: Hold, holdOwn: PartInputs['holdOwn']): void {

@@ -31,11 +31,12 @@ function paintedAt(look: ShownLook, art: Texture): PaintedAt | null {
   return lay && back && back.width > 0 && back.height > 0 ? { art: lay, back } : null;
 }
 
-/** The form of a ring that comes with Atlas: null for any other, and until its picture is there. */
-function reliefOf({ look: { ring }, holdOwn }: PartInputs): NonNullable<DepthParts['ring']>['relief'] {
+/** The form of a ring that comes with Atlas: null for any other and where its picture cannot be had, undefined while that loads. */
+function reliefOf({ look: { ring }, holdOwn }: PartInputs): NonNullable<DepthParts['ring']>['relief'] | undefined {
   const relief = ring && builtInRingRelief(ring.id);
-  const texture = relief && holdOwn(relief.picture)?.texture;
-  return texture ? { texture, gloss: relief.gloss } : null;
+  const hold = relief && holdOwn(relief.picture);
+  if (!hold || hold.failed) return null;
+  return hold.texture ? { texture: hold.texture, gloss: relief.gloss } : undefined;
 }
 
 /** The parts of `layout` that lie at depths of their own; null while the ring or the art is not there. */
@@ -45,7 +46,8 @@ function partsOf(layout: LookLayout, at: PartInputs, moves: boolean): DepthParts
     layout.parts.find((entry): entry is Extract<LookLayout['parts'][number], { part: K }> => entry.part === part);
   const artPart = laid('art');
   const ringTexture = ringFill(at);
-  if (!art || !artPart || (look.ring && !ringTexture)) return null;
+  const relief = reliefOf(at);
+  if (!art || !artPart || (look.ring && !ringTexture) || relief === undefined) return null;
   // An opening closed to a point shows no art, which only the flat drawing knows.
   if (artPart.clip && 'radius' in artPart.clip && artPart.clip.radius <= 0) return null;
 
@@ -56,7 +58,7 @@ function partsOf(layout: LookLayout, at: PartInputs, moves: boolean): DepthParts
   const half = box ? box.width / 2 : 0;
   const ring = look.ring && ringTexture && box
     ? {
-      texture: ringTexture, moves: at.motion.ring(look.ring, at.tint) !== null, box, tint: at.tint, clear: look.ring.builtIn, relief: reliefOf(at),
+      texture: ringTexture, moves: at.motion.ring(look.ring, at.tint) !== null, box, tint: at.tint, clear: look.ring.builtIn, relief,
       rim: { x: box.x + half * (1 + look.ring.opening.x), y: box.y + box.height / 2 + half * look.ring.opening.y, radius: half * look.ring.opening.radius, meets: (half * look.ring.opening.radius) / Math.max(1, at.ringScale) },
     }
     : null;

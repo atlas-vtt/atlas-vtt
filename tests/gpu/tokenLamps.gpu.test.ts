@@ -43,7 +43,7 @@ const isDisc = ([r, g, b]: Rgb): boolean => r < 170 && Math.abs(r - g) < 8 && Ma
 /** The paper's own warm white, shaded or not. */
 const isPaper = ([r, , b]: Rgb): boolean => r > 90 && r < 215 && r > b * 1.04;
 /** The grey disc in the middle has come, and with it the ring around. */
-const discIn = (pixel: Pixels): boolean => isRed(pixel(0, -85)) && light(pixel(0, 0)) < 160 && !isRed(pixel(0, 0));
+const discIn = (pixel: Pixels): boolean => isRed(pixel(0, -85)) && isDisc(pixel(0, 0));
 
 beforeAll(() => view.init());
 beforeEach(() => {

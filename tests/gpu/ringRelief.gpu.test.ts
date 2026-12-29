@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineLight } from '../../src/app/pixi/lighting/engine/types';
+import { DEPTH_PART_LABEL } from '../../src/app/pixi/token-renderer/look/depth/depthPart';
 import { lightTokens } from '../../src/app/pixi/token-renderer/look/depth/sceneLights';
 import { heldPictureCount, holdPicture } from '../../src/app/pixi/token-renderer/look/lookPictures';
 import { BUILT_IN_RING_IDS, builtInRingPicture, builtInRingRelief, shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
@@ -110,6 +111,36 @@ it('never shows a ring in another light until its form has come', async () => {
   });
   vi.mocked(holdPicture).mockReset();
   for (const lead of seen) expect(lead).toBeGreaterThan(40);
+});
+
+it('keeps its ring while the form of it loads, as a token is turned to 3D', async () => {
+  const id = BUILT_IN_RING_IDS[1]!;
+  const look = depthLook({ ring: shownBuiltInRing(id)!, background: null, over: null, depth: false, art: { picture: { kind: 'vault', path: 'dot.png' }, scale: 1, x: 0, y: 0 } });
+  const ringed = (pixel: Pixels): boolean => band(pixel, 45, ...OUTER) < 200 && band(pixel, 225, ...OUTER) < 200;
+  // Its picture is here from the start, so no other ring stands in.
+  const slim = holdPicture(builtInRingPicture(id)!);
+  await slim.settled;
+  const token = await view.token('turned', look, ringed);
+  const { holdPicture: load } = await vi.importActual<{ holdPicture: typeof holdPicture }>('../../src/app/pixi/token-renderer/look/lookPictures');
+  let arrive = (): void => undefined;
+  vi.mocked(holdPicture).mockImplementation((url) => {
+    const hold = load(url);
+    if (url !== builtInRingRelief(id)!.picture) return hold;
+    let here = false;
+    const settled = hold.settled.then(() => new Promise<void>((done) => { arrive = () => { here = true; done(); }; }));
+    return { get texture() { return here ? hold.texture : null; }, get failed() { return hold.failed; }, settled, dyed: hold.dyed, release: hold.release };
+  });
+  const deep = (): boolean => token.getChildByLabel(DEPTH_PART_LABEL, true) !== null;
+  view.looks.set('turned', { ...look, depth: true });
+  view.factory.createTokenRing(token, null);
+  await new Promise((resolve) => { setTimeout(resolve, 200); });
+  // Flat until then, and never without its ring.
+  expect([ringed(view.at(400, 400)), deep()]).toEqual([true, false]);
+  arrive();
+  await expect.poll(deep).toBe(true);
+  expect(ringed(view.at(400, 400))).toBe(true);
+  slim.release();
+  vi.mocked(holdPicture).mockReset();
 });
 
 it('shows no wall on the side of a ring that is turned away', async () => {

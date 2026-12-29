@@ -283,7 +283,7 @@ describe('a token drawn with depth', () => {
   });
 
   it('shades an empty opening without a step', async () => {
-    await view.token('empty', look({ ring: shownBuiltInRing(IRON_RING_ID)!, background: null, over: null, art: { picture: { kind: 'vault', path: 'bar.png' }, scale: 0.5, x: 0, y: 0 } }), (pixel) => pixel(0, -85)[0] < 200);
+    await view.token('empty', look({ ring: shownBuiltInRing(IRON_RING_ID)!, background: null, over: null, art: { picture: { kind: 'vault', path: 'bar.png' }, scale: 0.5, x: 0, y: 0 } }), (pixel) => pixel(0, -85)[0] < 200 && pixel(0, 63)[0] < 250);
     const pixel = view.at(400, 400);
     // Up to just before the ring's inner edge, 67 points below the middle: its shadow alone.
     const across = Array.from({ length: 24 }, (_, i) => pixel(0, 40 + i)[0]);
