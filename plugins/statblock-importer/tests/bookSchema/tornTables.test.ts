@@ -91,8 +91,8 @@ describe('a stretch read across for want of clear columns', () => {
     const { blocks, tokens } = readSchema(printed(lines), [framed({ page: 0, rect: [40, 48, 400, 290] })], noGlyphs);
     const said = (blocks[0]?.items ?? []).slice(1).map((item) => `${item.label ?? ''} ${item.value}`.trim());
     expect(said).toEqual(rows.map((row) => row.join(' ')));
-expect(blocks[0]?.items.find((item) => item.label === 'Hit Points')?.doubt).toBe('its columns are not clear');
-    expect(tokens[0]?.['hit-points']?.value).toBeNull();
+    expect(new Set(blocks[0]?.items.slice(1).map((item) => item.doubt))).toEqual(new Set(['its columns are not clear']));
+    expect(tokens[0]?.['hit-points']?.value ?? null).toBeNull();
   });
 });
 
