@@ -101,7 +101,8 @@
 
     .atlas-sb-field-fix {
       inset-block-start: 0;
-      inset-inline-end: 0;
+      // In the card's margin: over the block it would cover the table's last heading.
+      inset-inline-end: calc(-1 * var(--size-4-4));
     }
   }
 
