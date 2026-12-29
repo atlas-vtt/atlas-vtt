@@ -433,10 +433,9 @@ export class LightingEngine {
   /** PIXI takes the filter area from the children's bounds: two 1 px corners span the map without rasterizing a full-screen quad. */
   private drawBounds(): void {
     if (!this.world) return;
-    const w = Math.max(this.world.bounds.width, this.coverage?.width ?? 0);
-    const h = Math.max(this.world.bounds.height, this.coverage?.height ?? 0);
+    const [w, h] = [Math.max(this.world.bounds.width, this.coverage?.width ?? 0), Math.max(this.world.bounds.height, this.coverage?.height ?? 0)];
     const s = Math.min(1, w, h);
-    this.boundsRect.clear().rect(0, 0, s, s).rect(Math.max(0, w - s), Math.max(0, h - s), s, s).fill({ color: 0, alpha: 0 });
+    this.boundsRect.clear().rect(0, 0, s, s).rect(w - s, h - s, s, s).fill({ color: 0, alpha: 0 });
   }
 }
 

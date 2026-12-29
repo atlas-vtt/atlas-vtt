@@ -7,8 +7,7 @@ import { SHOWN_GLSL } from './compositeUpscaleShader';
 import { EXPLORED_POLYGONS_GLSL, EXPLORED_TRACED_GLSL } from './exploredGlsl';
 import { STACK_GLSL } from './stackGlsl';
 
-/** What only the traced picture reads: its wall fields, the traces through them, the faces of walls and the bounce. */
-// Degree-4 polynomial sRGB conversions: max error < 2.1e-4 (toLinear) and < 7.8e-5 (toSrgb), avoiding 6-9 pow() calls per pixel.
+/** To linear light and back by polynomials, off by less than 2.1e-4 and 7.8e-5: powers cost the most of a pixel here, and each has nine. */
 const FAST_SRGB_GLSL = `
 vec3 toLinear(vec3 c) {
   vec3 hi = (((-0.0840393 * c + 0.4616000) * c + 0.6013431) * c + 0.0193900) * c + 0.0015640;
@@ -21,6 +20,7 @@ vec3 toSrgb(vec3 c) {
   return mix(cc * 12.92, hi, step(0.0031308, cc));
 }`;
 
+/** What only the traced picture reads: its wall fields, the traces through them, the faces of walls and the bounce. */
 const TRACED_GLSL = `
 uniform float uCore;
 uniform float uBand;
