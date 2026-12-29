@@ -1,4 +1,5 @@
 import { conventionalSlots } from '../scanJob/builtInScores';
+import { commonOrder } from './commonOrder';
 import type { SchemaBlock, SchemaItem } from './schemaTypes';
 
 /** Printed tables whose cells are numbers ("STR 18 +4"), as one field of scores with a column for each number beside the score. */
@@ -26,12 +27,16 @@ export function scoreTables(blocks: readonly SchemaBlock[], labels: ReadonlyMap<
   const items = blocks.flatMap((block) => block.items);
   const cells = Map.groupBy(items.filter((item) => item.kind === 'value' && item.table !== undefined), (item) => item.table ?? '');
   const out = new Map<string, ScoreTable>();
-  for (const [id, own] of cells) {
-    const properties = [...new Set(own.map((item) => item.property))];
+  // The table most cells stand in comes first, and its cells as most statblocks print them, whichever was read first.
+  for (const [id, own] of [...cells].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1))) {
+    const properties = commonOrder(blocks.map((block) => block.items.filter((item) => item.kind === 'value' && item.table === id).map((item) => item.property)));
     const numbers = own.map((item) => scoreNumbers(item.value));
     if (properties.length < 3 || properties.some((property) => out.has(property)) || numbers.some((each) => each === null)) continue;
     const columns = Math.max(...numbers.map((each) => each?.length ?? 0));
     const signed = Array.from({ length: columns }, (_, column) => numbers.some((each) => each?.[column]?.startsWith('+')));
+    // One plus is printed before all of a column's numbers or before none: "Level 6, Lore +60" are no scores of one table.
+    const mixed = signed.some((plus, column) => plus && numbers.some((each) => /^[1-9]/.test(each?.[column] ?? '')));
+    if (mixed) continue;
     const table = { id, slots: properties.map((property) => ({ property, label: labels.get(property) ?? '' })), columns, signed };
     for (const property of properties) out.set(property, table);
   }
@@ -43,7 +48,12 @@ export function tableAt(items: readonly SchemaItem[], at: number, tables: Readon
   const table = tables.get(items[at]?.property ?? '');
   if (!table) return null;
   // Another statblock's cell under the same label may hold more than the table has columns for.
-  const fits = (item: SchemaItem | undefined): boolean => (item ? scoreNumbers(item.value)?.length ?? Infinity : Infinity) <= table.columns;
+  // Nor does the table say a plus it has none of, or leave one out.
+  const agrees = (number: string, column: number): boolean => (table.signed[column] === true ? !/^[1-9]/.test(number) : !number.startsWith('+'));
+  const fits = (item: SchemaItem | undefined): boolean => {
+    const numbers = item ? scoreNumbers(item.value) : null;
+    return numbers !== null && numbers.length <= table.columns && numbers.every(agrees);
+  };
   const rankOf = (item: SchemaItem | undefined): number => (fits(item) ? table.slots.findIndex((slot) => slot.property === item?.property) : -1);
   let cells = 1;
   while (rankOf(items[at + cells]) > rankOf(items[at + cells - 1])) cells++;

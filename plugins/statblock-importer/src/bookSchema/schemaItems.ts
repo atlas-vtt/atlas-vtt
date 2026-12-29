@@ -1,4 +1,4 @@
-import { keyOf, textOf } from './printedLines';
+import { keyOf, printedText, textOf } from './printedLines';
 import type { Word } from './frameWords';
 import { labelKeys } from './labelKeys';
 import { placesOf } from './printedPlaces';
@@ -30,6 +30,9 @@ export function itemOf({ kind, property, label = null, value, heading = null, do
   return { kind, property, label, value, parts, heading, ...(table === undefined ? {} : { table }), doubt: sure ? null : doubt, places: placesOf(words), ...(sure ? { sure } : {}) };
 }
 
+/** What a line the user wants as printed goes by: it is a line of its own place, never a field its siblings share. */
+export const AS_PRINTED = 'text:heading:as printed';
+
 const closedByStop = (label: readonly Word[]): boolean => /\.$/.test(textOf(label));
 
 /** How the labels of a kind are named and which of them name a value wherever they stand. */
@@ -47,8 +50,31 @@ function kindLabels(drafts: readonly (readonly Draft[])[]): KindLabels {
   return { keyOf: key, shared: new Set([...seen].filter(([, count]) => count >= Math.max(2, 0.3 * drafts.length)).map(([each]) => each)) };
 }
 
+/** A name with nothing behind it that the other statblocks print as a heading is a heading here as well. */
+function withHeadings(drafts: readonly (readonly Draft[])[]): Draft[][] {
+  const said = (draft: Draft): string => keyOf(textOf([...draft.label, ...draft.value]));
+  const headings = new Set(drafts.flat().filter((draft) => draft.kind === 'heading' && draft.table === undefined).map(said));
+  const bare = (draft: Draft): boolean => (draft.kind === 'text' ? draft.value.length <= 5 : draft.kind !== 'name' && draft.kind !== 'heading' && draft.value.length === 0) && draft.sure !== true && draft.cells === undefined;
+  return drafts.map((own) => {
+    let heading: string | null = null;
+    return own.map((draft) => {
+      const words = [...draft.label, ...draft.value];
+      const found = bare(draft) && words.length > 0 && headings.has(said(draft));
+      if (draft.kind === 'heading' || !found) {
+        if (draft.kind === 'heading') heading = null;
+        return heading !== null && draft.heading !== null ? { ...draft, heading } : draft;
+      }
+      heading = textOf(words);
+      return { kind: 'heading', label: [], value: words, heading: draft.heading };
+    });
+  });
+}
+
+const UNSURE = 'its columns are not clear';
+
 /** Every statblock's drafts as items. */
-export function kindItems(drafts: readonly (readonly Draft[])[]): SchemaItem[][] {
+export function kindItems(given: readonly (readonly Draft[])[]): SchemaItem[][] {
+  const drafts = withHeadings(given);
   const labels = kindLabels(drafts);
   const places = sharedPlaces(drafts.map((own) => itemsOf(own, labels, null)));
   return drafts.map((own) => itemsOf(own, labels, places));
@@ -81,13 +107,16 @@ function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels, pl
   };
   const placed = (): string => `text:${anchor}:${nth++}`;
   return given.map((read, index): SchemaItem => {
+    if (read.printed) return itemOf({ kind: 'text', property: AS_PRINTED, value: clean(printedText(read.value)), heading: read.heading, words: read.value, sure: true });
     // A name with nothing after it is a line of its own.
-    const draft: Draft = read.kind === 'entry' && read.value.length === 0 ? { ...read, kind: 'text', label: [], value: read.label } : read;
+    // Nor is a number a name for anything: such a pair is a line of numbers.
+    const nameless = (read.kind === 'entry' || read.kind === 'value') && read.typed === undefined && read.label.length > 0 && !/[\p{L}%#]/u.test(textOf(read.label));
+    const draft: Draft = nameless || (read.kind === 'entry' && read.value.length === 0) ? { kind: 'text', label: [], value: [...read.label, ...read.value], heading: read.heading, ...(read.sure ? { sure: true } : {}) } : read;
     if (draft.kind === 'name') return nameItem(draft);
     const printed = draft.label.length > 0 ? clean(textOf(draft.label)).replace(/\s*[.:]$/, '') : null;
     const label = draft.typed ?? printed;
     const value = clean(textOf(draft.value));
-    const facts = { sure: draft.sure, label, value, heading: draft.heading, words: [...draft.label, ...draft.value], table: draft.table };
+    const facts = { sure: draft.sure, doubt: draft.unsure ? UNSURE : null, label, value, heading: draft.heading, words: [...draft.label, ...draft.value], table: draft.table };
     if (draft.kind === 'heading' && draft.table !== undefined) return itemOf({ ...facts, kind: 'heading', property: settle(`columns:${draft.table}`), heading: null });
     if (draft.kind === 'heading') return itemOf({ ...facts, kind: 'heading', property: settle(`heading:${keyOf(value)}`), label: null, heading: null });
     if (label === null) return itemOf({ ...facts, kind: 'text', property: placed() });
@@ -95,7 +124,7 @@ function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels, pl
       return itemOf({ ...facts, kind: 'entry', property: `entries:${draft.table ?? ''}`, parts: draft.cells.map((cell) => ({ label: textOf(cell.column), value: textOf(cell.words) })) });
     }
     if (draft.kind === 'value' || isTokenLine(label, value) || (draft.heading === null && shared.has(key(label)) && !closedByStop(draft.label))) {
-      return itemOf({ ...facts, kind: 'value', property: settle(`label:${key(label)}`), doubt: value === '' ? 'no value' : goesOnIn(given[index + 1]) && /[,(+&]$/.test(textOf(draft.value)) ? 'breaks off' : draft.unsure ? 'the row has other values than labels' : null });
+      return itemOf({ ...facts, kind: 'value', property: settle(`label:${key(label)}`), doubt: value === '' ? 'no value' : goesOnIn(given[index + 1]) && /[,(+&]$/.test(textOf(draft.value)) ? 'breaks off' : draft.unsure ? UNSURE : null });
     }
     // A name of its own with a short value among the stat lines ("Thick coat -d2") is what stands in that place in every statblock.
     if (draft.heading === null && draft.value.length <= 4 && !/[.:]$/.test(textOf(draft.label))) {

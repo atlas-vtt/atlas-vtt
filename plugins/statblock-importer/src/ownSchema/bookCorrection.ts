@@ -15,9 +15,10 @@ export interface BookCorrection {
 const covered = (a: readonly Rect[], b: readonly Rect[]): number => a.reduce((sum, one) => sum + b.reduce((own, other) => own + overlapArea(one, other), 0), 0);
 const areaOf = (rects: readonly Rect[]): number => rects.reduce((sum, rect) => sum + rectArea(rect), 0);
 
-/** The two places are mostly the same words. */
-function samePlace(a: PrintedPlace, b: PrintedPlace): boolean {
-  return a.page === b.page && covered(a.rects, b.rects) >= 0.5 * Math.min(areaOf(a.rects), areaOf(b.rects));
+/** The two places are mostly the same words. A stretch as printed holds others that were said of its words, and so stands beside them unless it is as small. */
+function samePlace(a: PrintedPlace, b: PrintedPlace, stretch: boolean): boolean {
+  const least = stretch ? 0.8 * Math.max(areaOf(a.rects), areaOf(b.rects)) : 0.5 * Math.min(areaOf(a.rects), areaOf(b.rects));
+  return a.page === b.page && covered(a.rects, b.rects) >= least;
 }
 
 /**
@@ -29,7 +30,7 @@ function replaces(now: BookCorrection, before: BookCorrection): boolean {
   const here = sameStatblock(now.statblock, before.statblock);
   if (a.kind === 'role' || b.kind === 'role') return a.kind === 'role' && b.kind === 'role' && a.role === b.role && (here || a.at === null || b.at === null);
   if (!here) return false;
-  return (a.kind === 'name' && b.kind === 'name') || samePlace(a.at, b.at);
+  return (a.kind === 'name' && b.kind === 'name') || samePlace(a.at, b.at, a.kind === 'printed' || b.kind === 'printed');
 }
 
 export const withCorrectionIn = (corrections: readonly BookCorrection[], now: BookCorrection): BookCorrection[] => [...corrections.filter((each) => !replaces(now, each)), now];

@@ -37,6 +37,11 @@ export function namedTable(rows: readonly Row[], at: number): HeadedTable | null
   if (labels.length < 3 || !labels.every(labelLike)) return null;
   const cells = cellsOf(below, TABLE_GAP_EM);
   const goesOn = next !== undefined && cellsOf(next, TABLE_GAP_EM).length >= 0.75 * labels.length;
+  // One line of numbers, or the scores and their modifiers; three lines are a list whose first column counts.
+  const lines = rows.slice(at + 1, at + 4).filter((row) => row.part === above.part && rowUnder(labels, row)?.every(valueLike) === true).length;
+  // Two lines of modifiers are two entries as well: a score has one.
+  const signed = (row: Row | undefined): boolean => row !== undefined && cellsOf(row, TABLE_GAP_EM).filter((cell) => /^[+\u2212\u2013-]\d/.test(cellText(cell))).length > 0.5 * labels.length;
+  if (lines === 3 || (lines === 2 && signed(below) && signed(next))) return null;
   if (cells.length === labels.length && cells.every(valueLike)) return { cells: paired(labels, cells, true), rows: 2 };
   const under = goesOn ? null : standUnder(labels, cells);
   if (under) return { cells: paired(labels, under, true), rows: 2 };
@@ -48,6 +53,13 @@ export function namedTable(rows: readonly Row[], at: number): HeadedTable | null
 function rowUnder(over: readonly (readonly Word[])[], row: Row | undefined): Word[][] | null {
   const cells = row ? cellsOf(row, TABLE_GAP_EM) : [];
   return cells.length === over.length && cells.every((cell, index) => apart(over[index] ?? [], cell) < (cell[0]?.size ?? 9)) ? cells : null;
+}
+
+/** Another line of a list under these labels: a name in the first column and numbers under some of the others. */
+function nextEntry(labels: readonly (readonly Word[])[], row: Row): boolean {
+  const [name, ...cells] = cellsOf(row, TABLE_GAP_EM);
+  const under = (cell: readonly Word[]): boolean => labels.slice(1).some((label) => apart(label, cell) < (cell[0]?.size ?? 9));
+  return name !== undefined && /^\p{L}/u.test(cellText(name)) && cells.length >= 2 && cells.every((cell) => under(cell) && /\d/.test(cellText(cell)));
 }
 
 const isBonus = (cell: readonly Word[]): boolean => /^\(?[+\u2212\u2013-]\d+\)?$|^\(?\d+\)?$/.test(cellText(cell));
@@ -96,7 +108,8 @@ function widestColumn(labels: readonly (readonly Word[])[]): number {
  * to the next: a table, whatever its names look like ("100%  75%", "Avg Hit" over "Points").
  */
 export function recurringTable(rows: readonly Row[], at: number, known: Recurring): HeadedTable | null {
-  const recurs = (row: Row): boolean => known.rows.has(recurringKey(row.words));
+  // A line of numbers that comes back is no head: all of them happen to be as fast.
+  const recurs = (row: Row): boolean => known.rows.has(recurringKey(row.words)) && !cellsOf(row, TABLE_GAP_EM).some((cell) => /^\(?[+\u2212\u2013-]?\d*[dDwW]?\d+(?:[+\u2212\u2013-]\d+)?\)?$/.test(cellText(cell)));
   const heads = run(rows, at, recurs);
   const labels = stackedCells(rows.slice(at, at + heads), TABLE_GAP_EM);
   const [first, over] = [rows[at + heads], rows[at + heads - 1]];
@@ -107,7 +120,9 @@ export function recurringTable(rows: readonly Row[], at: number, known: Recurrin
   const lines = rows.slice(at + heads, at + heads + run(rows, at + heads, (row, before) => !recurs(row) && (!before || row.y0 < before.y1 - 1 || narrow(row))));
   // Several full lines under one head are entries of a list, each with its name.
   const full = lines.filter((row) => cellsOf(row, TABLE_GAP_EM).length >= 0.75 * labels.length).length;
-  if (lines.length === 0 || full > 1) return null;
+  const after = rows[at + heads + lines.length];
+  const goesOn = after !== undefined && near(after, rows[at + heads + lines.length - 1] ?? over) && (rowUnder(labels, after) !== null || nextEntry(labels, after));
+  if (lines.length === 0 || full > 1 || goesOn) return null;
   const values = placedUnder(labels, stackedCells(lines, TABLE_GAP_EM));
   if (values.filter((value) => value.length > 0).length < 0.75 * labels.length) return null;
   return { cells: paired(labels, values, true), rows: heads + lines.length };

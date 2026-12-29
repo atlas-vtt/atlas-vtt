@@ -28,7 +28,7 @@ interface Taught {
   readonly remove: () => void;
 }
 
-const SAID: Readonly<Record<Said['kind'], MessageKey>> = { name: 'mark.name', value: 'mark.value', entry: 'mark.entry', joined: 'mark.joined', role: 'token.title' };
+const SAID: Readonly<Record<Said['kind'], MessageKey>> = { name: 'mark.name', value: 'mark.value', entry: 'mark.entry', joined: 'mark.joined', printed: 'mark.printed', role: 'token.title' };
 const saidWord = (correction: Said): string => (correction.kind === 'role' ? tokenLabels()[correction.role as NumberedRole] : t(SAID[correction.kind]));
 
 /** The fixes taught the book, or for a book read by its own print what the user said of its words. */

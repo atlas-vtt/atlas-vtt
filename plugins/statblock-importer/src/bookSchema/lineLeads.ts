@@ -41,13 +41,16 @@ const holds = (leads: readonly Lead[], at: number): boolean => leads.some((lead)
 /** Where a label of the kind stands in a line that sets it in the look of the text ("HP 5 Morale 7"). */
 function knownAt(line: Line, at: number, evidence: Evidence): number | null {
   const { words } = line.row;
+  // "Hit Points 25" where most statblocks print "Hit" for something else: a line of a name and its number has the whole name.
+  const number = words.findIndex((word, index) => index > at && VALUE_START.test(word.text));
+  if (at === line.start && number > at + 1 && number - at <= 4 && words.slice(at, number).every((word) => /^\p{L}[\p{L}'\u2019-]*$/u.test(word.text)) && words.slice(number + 1).every((word) => /^(%|\([^()]*\))$/.test(word.text)) && evidence.common.has(keyOf(words[at]?.text ?? ''))) return number;
   for (let count = Math.min(5, words.length - at - 1); count >= 1; count--) {
     const text = textOf(words.slice(at, at + count));
     if (!/^\p{L}/u.test(text) || !/[\p{L}#:)]$/u.test(text) || !evidence.common.has(keyOf(text))) continue;
     // "Skills Perception +4, Stealth +4": every statblock names the same skill first, and the list goes on with others.
     const list = listItems(textOf(words.slice(at + count)));
     const taken = count > 1 && list.length > 1 && /^[+\-\u2212\u2013]?\d+$/.test(list[0] ?? '') && isPairList([...list.slice(1), ...list.slice(1), ...list.slice(1)].join(','));
-    if (at === line.start || VALUE_START.test(words[at + count]?.text ?? '')) return at + count - (taken ? 1 : 0);
+    if (at === line.start || /:$/.test(text) || VALUE_START.test(words[at + count]?.text ?? '')) return at + count - (taken ? 1 : 0);
   }
   return null;
 }
@@ -107,6 +110,8 @@ function styledLead(line: Line, run: StyledRun, evidence: Evidence, { inEntry, i
   }
   const apart = from > 0 && gapBefore(words, from) > APART_EM * (words[from - 1]?.size ?? 9);
   if (common && isLook && !(inEntry && closed) && (apart || afterValue)) return { from, to, closed, common, look, cut };
+  // "Effort: 10      Guard: 0": the next box of the line, whether other statblocks print it or not.
+  if (closed && !inProse && nameable(run.text) && /:$/.test(run.text) && gapBefore(words, from) > APART_EM * (words[from]?.size ?? 9)) return { from, to, closed, common, look, cut };
   return isLook && !inEntry && !closed && afterValue ? { from, to, closed: false, common: false, look } : null;
 }
 
@@ -155,6 +160,8 @@ function lastRun(line: Line, evidence: Evidence, leads: readonly Lead[]): Lead[]
 function boxLeads(line: Line, leads: readonly Lead[]): Lead[] {
   const { words } = line.row;
   const out: Lead[] = [];
+  // "MOD SAVE   MOD SAVE   MOD SAVE" is one line of names, over and over.
+  if (new Set(words.slice(line.start).map((word) => word.text)).size <= 0.5 * (words.length - line.start) && !words.some((word) => /\d/.test(word.text))) return [];
   for (let at = line.start + 2; at < words.length; at++) {
     const all = [...leads, ...out];
     const behindLabel = all.findLast((lead) => lead.from < at)?.to === at;

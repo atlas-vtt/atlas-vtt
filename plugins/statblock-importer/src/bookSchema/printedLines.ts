@@ -37,7 +37,36 @@ export const textOf = (words: readonly Word[]): string => words.reduce((text, wo
   return `${text}${before.hyphen === 'keep' || touching ? '' : ' '}${word.text}`;
 }, '');
 
-const lookOf = (word: Word): string => `${word.face}|${word.bold ? 'b' : ''}${word.italic ? 'i' : ''}|${word.color}`;
+/** From this gap on (em) two words of a line stand in cells of their own. */
+const CELL_GAP_EM = 1.2;
+/** The space between two cells on a sheet: wide spaces, which it does not close up, few enough for a row of numbers to stay on one line. */
+const CELL_SPACE = '\u2003';
+const MOST_SPACES = 3;
+
+const isCell = (word: Word, before: Word): boolean => word.x0 - before.x1 > CELL_GAP_EM * Math.min(word.size, before.size);
+
+/** The words of one printed line, cut where its cells stand apart. */
+export function cellsOf(words: readonly Word[]): Word[][] {
+  const cells: Word[][] = [];
+  words.forEach((word, at) => {
+    const before = words[at - 1];
+    if (before && !isCell(word, before)) cells.at(-1)?.push(word);
+    else cells.push([word]);
+  });
+  return cells;
+}
+
+/** A line as it is printed: cells far apart stay apart, the further the wider, as far as a sheet has room. */
+export function printedText(words: readonly Word[]): string {
+  return cellsOf(words).reduce((text, cell, at, cells) => {
+    const [last, first] = [cells[at - 1]?.at(-1), cell[0]];
+    if (!last || !first) return textOf(cell);
+    const wide = Math.min(MOST_SPACES, Math.max(1, Math.round((first.x0 - last.x1) / (4 * first.size))));
+    return `${text}${CELL_SPACE.repeat(wide)}${textOf(cell)}`;
+  }, '');
+}
+
+export const lookOf = (word: Word): string => `${word.face}|${word.bold ? 'b' : ''}${word.italic ? 'i' : ''}|${word.color}`;
 
 function runsOf(words: readonly Word[]): Run[] {
   const runs: { from: number; to: number; look: string }[] = [];
@@ -45,7 +74,9 @@ function runsOf(words: readonly Word[]): Run[] {
     const last = runs.at(-1);
     const before = words[at - 1];
     const look = /^[\p{P}\p{S}]+$/u.test(word.text) && !/^[\u2013\u2014-]$/.test(word.text) && last ? last.look : lookOf(word);
-    const sized = before && Math.max(before.size, word.size) > 1.3 * Math.min(before.size, word.size) && /[\p{L}\p{N}]/u.test(word.text);
+    // "Hail of Stones": the small words between small capitals are set smaller still.
+    const between = before !== undefined && /^\p{Ll}{1,3}$/u.test((before.size < word.size ? before : word).text);
+    const sized = before && !between && Math.max(before.size, word.size) > 1.3 * Math.min(before.size, word.size) && /[\p{L}\p{N}]/u.test(word.text);
     if (last && last.look === look && !sized && !MARK.test(word.text) && !(before && MARK.test(before.text))) last.to = at + 1;
     else runs.push({ from: at, to: at + 1, look });
   });

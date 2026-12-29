@@ -86,7 +86,7 @@ export const DONE = {
     if (!mark) return;
     const labelled = labelIn(markedOn(words, mark), inside, null);
     const printed = labelled.label.map(({ text }) => text).join(' ').replace(/\s*:$/, '');
-    world.actions().said(statblock, correctionFor(pick(['name', 'value', 'entry', 'joined'] as const, c) ?? 'name', mark, labelled, d < 0.4 || printed === '' ? `Custom ${between(d, 0, 9)}` : printed));
+    world.actions().said(statblock, correctionFor(pick(['name', 'value', 'entry', 'joined', 'printed'] as const, c) ?? 'name', mark, labelled, d < 0.4 || printed === '' ? `Custom ${between(d, 0, 9)}` : printed));
   }),
   pointsAtNumber: onStatblock((world, statblock, [, b, c]) => {
     const words = world.book.words[statblock.page] ?? [];
@@ -143,7 +143,10 @@ export const BESIDE = {
     return null;
   },
   undoesImport: async (world) => {
-    if (world.extraction().store.getState().lastImport) await world.extraction().book.undo();
+    const { book, store } = world.extraction();
+    if (store.getState().lastImport) await book.undo();
+    // A note the user changed stays, and counts as theirs with all it holds.
+    if (store.getState().undone?.kept.length) world.took();
     return null;
   },
   deletesFile: (world, [a, b]) => {

@@ -4,10 +4,9 @@ import { rectFrom, type PagePoint } from '../../../read/spreads';
 import type { PageSize } from '../../read/placed';
 import { useBookView, useDraft } from './BookContext';
 import { MarkChoice } from './MarkChoice';
-import { markOver } from './markWords';
+import { draggedOver, markOver } from './markWords';
 import { PointPreview } from './PointPreview';
-import { pointedWords, type PageWord } from './pointWords';
-import { wordsInside } from './markWords';
+import type { PageWord } from './pointWords';
 
 /** Moved this far, in screen pixels, a press on a statblock is a drag over its words, not a click that picks it. */
 const DRAG = 4;
@@ -43,7 +42,7 @@ export function useMarking({ page, size, words, at }: MarkingPage): Marking {
   let overlay: React.ReactNode = null;
   if (drag && under) {
     const rect = rectFrom(drag.origin, drag.to, size);
-    overlay = <PointPreview drag={rect} pointed={pointedWords(wordsInside(words ?? [], page, under), page, rect)} text="" page={size} />;
+    overlay = <PointPreview drag={rect} words={draggedOver(words ?? [], page, under, rect)} text="" page={size} />;
   } else if (mark && marked) overlay = <MarkChoice key={JSON.stringify(mark)} mark={mark} statblock={marked} words={words ?? []} page={size} />;
   return {
     press: (event) => {

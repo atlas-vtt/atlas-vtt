@@ -4,14 +4,16 @@ import { wordsOf } from './markedWords';
 
 /** A statblock's drafts cut anew at words the user marked. Every other word stays where it was read. */
 
-const textDraft = (words: readonly Word[], from: Draft): Draft => ({ kind: 'text', label: [], value: [...words], heading: from.heading });
+export const textDraft = (words: readonly Word[], from: Draft): Draft => ({ kind: 'text', label: [], value: [...words], heading: from.heading });
 
-/** The draft with only these of its words; a value that lost its label is text. */
-function keeping(draft: Draft, words: readonly Word[]): Draft {
+/** The draft with only these of its words; a value that lost its label is text, and so is a label that lost its value. */
+export function keeping(draft: Draft, words: readonly Word[]): Draft {
   const label = draft.label.filter((word) => words.includes(word));
   const value = draft.value.filter((word) => words.includes(word));
   if (draft.kind === 'name' || draft.kind === 'text' || draft.kind === 'heading') return { ...draft, label, value };
-  return label.length === draft.label.length ? { ...draft, label, value } : textDraft([...label, ...value], draft);
+  const named = label.length === draft.label.length && (value.length > 0 || draft.value.length === 0);
+  if (!named) return textDraft([...label, ...value], draft);
+  return { ...draft, label, value, ...(draft.cells ? { cells: draft.cells.map((cell) => ({ ...cell, words: cell.words.filter((word) => words.includes(word)) })) } : {}) };
 }
 
 /** Puts `made` where the marked words stood; what stood behind them in their draft becomes text, or goes to `rest`. */

@@ -13,6 +13,7 @@ const armour: BookCorrection = { statblock: one, correction: { kind: 'role', rol
 const speed: BookCorrection = { statblock: one, correction: { kind: 'value', at: words(130), label: 'Speed' } };
 const read: BookCorrection = { statblock: one, correction: { kind: 'value', at: words(130), label: words(120) } };
 const entry: BookCorrection = { statblock: other, correction: { kind: 'entry', at: words(200, 5) } };
+const stretch: BookCorrection = { statblock: one, correction: { kind: 'printed', at: { page: 2, rects: [[60, 100, 120, 170]] } } };
 const fix = { statblock: one, key: 'hp', value: { kind: 'typed', text: '9' } } as const;
 
 describe('what the user said of words on the page', () => {
@@ -28,6 +29,13 @@ describe('what the user said of words on the page', () => {
     expect(withCorrectionIn([named(60), named(60, other)], named(90))).toEqual([named(60, other), named(90)]);
   });
 
+  it('stands beside a stretch as printed that holds its words, and takes the place of one as small', () => {
+    expect(withCorrectionIn([stretch], speed)).toEqual([stretch, speed]);
+    expect(withCorrectionIn([armour, speed], stretch)).toEqual([armour, speed, stretch]);
+    const small: BookCorrection = { statblock: one, correction: { kind: 'printed', at: words(130) } };
+    expect(withCorrectionIn([speed], small)).toEqual([small]);
+  });
+
   it('goes along with its statblock to a new frame, and is gone once taken back', () => {
     const taught = withCorrection(withCorrection(NO_TEACHING, armour), entry);
     expect(nothingTaught(taught)).toBe(false);
@@ -37,7 +45,7 @@ describe('what the user said of words on the page', () => {
   });
 
   it('is read back from its file as it was given', () => {
-    const taught = [armour, speed, read, entry, { statblock: one, correction: { kind: 'role', role: 'initiative', at: null } } as const].reduce(withCorrection, withFix(NO_TEACHING, fix));
+    const taught = [armour, speed, read, entry, stretch, { statblock: one, correction: { kind: 'role', role: 'initiative', at: null } } as const].reduce(withCorrection, withFix(NO_TEACHING, fix));
     expect(parseTeaching(JSON.stringify(teachingFile({ sha256: 'a', teaching: taught })))).toEqual({ teaching: taught, unread: [] });
   });
 

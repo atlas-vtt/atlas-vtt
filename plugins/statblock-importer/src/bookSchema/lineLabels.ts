@@ -13,7 +13,8 @@ export const valueEnds = (words: readonly Word[]): boolean => /(\d\S*( \p{L}{1,4
 
 /** Words that can be a label or an entry's name: a few, the first with a capital, a number only in brackets or at the end. */
 export function nameable(text: string): boolean {
-  const bare = text.replace(/[.:]$/, '').replace(/\([^()]*\)/g, '').trim();
+  // "THAC0" is a word with a digit of its own.
+  const bare = text.replace(/[.:]$/, '').replace(/\([^()]*\)/g, '').replace(/(\p{Lu}{3,})\d\b/gu, '$1').trim();
   return bare.length > 0 && bare.split(/\s+/).length <= 7 && /^["'\u201c\u2018]?\p{Lu}/u.test(bare) && !/^\S*\d/.test(bare) && (!/\d/.test(bare) || /^[^\d]+\d+\+?$/.test(bare) === /:$/.test(text)) && !/([^\s.]{4,}\.|[;!?])\s/.test(bare);
 }
 
@@ -67,7 +68,8 @@ const COLON = /^(["'\u201c]?\p{Lu}[^.:;!?\u2022]{0,38}?):(?=\s|$)/u;
 /** The words before a colon that opens a line, where nothing sets them apart. */
 export function colonLead(line: Line): { to: number; text: string } | null {
   const match = COLON.exec(lineText(line));
-  if (!match?.[1] || match[1].split(' ').length > 5) return null;
+  // "Climb 6 (+10), Lore: runes 4": what a comma parts from a number before it is a list, its last name no label of the line.
+  if (!match?.[1] || match[1].split(' ').length > 5 || /\d[^,]*,/.test(match[1])) return null;
   const { words } = line.row;
   const to = words.findIndex((word, at) => at >= line.start && word.text.endsWith(':')) + 1;
   return to > 0 ? { to, text: match[1] } : null;

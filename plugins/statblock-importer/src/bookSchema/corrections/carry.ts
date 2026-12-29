@@ -1,8 +1,9 @@
-import { keyOf, textOf } from '../printedLines';
+import { cellsOf, keyOf, textOf } from '../printedLines';
 import type { Word } from '../frameWords';
 import type { Draft } from '../drafts';
 import { endingOf, shapeOfWords, spelledIn, upTo } from './likeness';
 import { styleOfAll, wordsOf } from './markedWords';
+import { numberAt, numbersBeside, rowPlaceOf } from './numberRow';
 import { enteredBy, joinedBy, namedBy, valuedBy, type MarkedValue } from './recut';
 
 /**
@@ -74,7 +75,7 @@ function carryLabelled(before: readonly Draft[], { value, label }: MarkedValue):
 }
 
 /** Where a value without a printed label stands: after which label, how many lines on, and which piece of that line. */
-interface Spot { readonly after: string; readonly nth: number; readonly from: number; readonly ending: Ending; readonly fromEnd: boolean }
+interface Spot { readonly after: string; readonly nth: number; readonly from: number; readonly ending: Ending; readonly fromEnd: boolean; /** How many bare numbers stand apart on its line: with fewer or more there, no place says which is which. */ readonly numbers: number }
 type Ending = ReturnType<typeof endingOf>;
 
 function draftAt(drafts: readonly Draft[], after: string, nth: number): Draft | undefined {
@@ -92,30 +93,37 @@ function spotOf(drafts: readonly Draft[], value: readonly Word[]): Spot | null {
   const words = wordsOf(own);
   const pieces = piecesOf(words);
   const piece = pieces.findIndex((each) => value[0] !== undefined && each.includes(value[0]));
-  return { after: drafts[anchor]?.kind === 'name' ? 'name' : labelKey(drafts[anchor]), nth: at - anchor - 1, from: piece, ending: endingOf(words, last), fromEnd: piece > 0 && last === words.at(-1) };
+  return { after: drafts[anchor]?.kind === 'name' ? 'name' : labelKey(drafts[anchor]), nth: at - anchor - 1, from: piece, ending: endingOf(words, last), fromEnd: piece > 0 && last === words.at(-1), numbers: numbersBeside(drafts, value[0]) };
 }
 
-/** A line cut at its commas. */
+/** A line cut at its commas, and where its cells stand apart: numbers beside or under pictures have nothing else between them. */
 function piecesOf(words: readonly Word[]): Word[][] {
-  const pieces: Word[][] = [[]];
-  for (const word of words) {
-    pieces.at(-1)?.push(word);
-    if (/[,;]$/.test(word.text)) pieces.push([]);
-  }
-  return pieces.filter((piece) => piece.length > 0);
+  return cellsOf(words).flatMap((cell) => {
+    const pieces: Word[][] = [[]];
+    for (const word of cell) {
+      pieces.at(-1)?.push(word);
+      if (/[,;]$/.test(word.text)) pieces.push([]);
+    }
+    return pieces.filter((piece) => piece.length > 0);
+  });
 }
 
 function carryPlaced(before: readonly Draft[], { value, typed }: MarkedValue): Carry {
   const spot = spotOf(before, value);
   const shape = shapeOfWords(value);
   const whole = spot !== null && piecesOf(wordsOf(before.find((draft) => value[0] !== undefined && wordsOf(draft).includes(value[0])) ?? { kind: 'text', label: [], value: [], heading: null }))[spot.from]?.[0] === value[0];
+  const place = rowPlaceOf(before, value);
+  const said = (drafts: readonly Draft[], own: readonly Word[]): Draft[] => valuedBy(drafts, { label: [], value: own, ...(typed === undefined ? {} : { typed }) }, false);
   return (drafts) => {
+    const number = place && numberAt(drafts, place);
+    if (number) return said(drafts, number);
     const line = spot && draftAt(drafts, spot.after, spot.nth);
     if (!spot || !whole || !line || line.kind !== 'text') return null;
+    if (numbersBeside(drafts, wordsOf(line)[0]) !== spot.numbers) return null;
     const pieces = piecesOf(wordsOf(line));
     const piece = spot.fromEnd ? pieces.at(-1) : pieces[spot.from];
     const own = piece && (spot.ending === 'comma' || spot.fromEnd ? piece : upTo(spot.ending, piece));
-    return own && shapeOfWords(own) === shape ? valuedBy(drafts, { label: [], value: own, ...(typed === undefined ? {} : { typed }) }, false) : null;
+    return own && shapeOfWords(own) === shape ? said(drafts, own) : null;
   };
 }
 

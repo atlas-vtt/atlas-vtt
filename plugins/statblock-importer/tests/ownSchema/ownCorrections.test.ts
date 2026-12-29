@@ -121,4 +121,24 @@ describe('words of the page said to be something', () => {
     expect(after?.templates.map(({ id }) => id)).toEqual(before?.templates.map(({ id }) => id));
     expect(after?.keys).toEqual(expect.objectContaining(before?.keys ?? {}));
   });
+
+  it('sets a stretch as printed in its statblock alone, the token keeping its numbers, and one step back undoes it', async () => {
+    const { bytes, drawn } = await twoWordsBook();
+    const own = await openedBook(bytes);
+    for (const each of drawn) for (const part of boxAround(each).parts) own.extraction.frames.box(part);
+    await vi.waitFor(() => expect(own.draft().statblocks.map(({ fields }) => fields.name)).toEqual(drawn.map(({ name }) => name)));
+    await own.read();
+    const before = own.draft().statblocks.map(({ fields }) => fields);
+    const first = at(own, 0);
+    const [whole] = boxesOf(first).parts;
+    if (!whole) throw new Error('The statblock has no frame.');
+    await say(own, first, { kind: 'printed', at: { page: whole.page, rects: [whole.rect] } });
+    const { fields } = at(own, 0);
+    expect(fields).toMatchObject({ name: 'Reed Hag', hp: 20 });
+    expect(Object.values(fields)).toContain('HP 20\nSpeed 30 ft.\nSenses Smell 40 ft.\nBite. It bites for 2 damage.');
+    expect(own.draft().statblocks.slice(1).map((statblock) => statblock.fields)).toEqual(before.slice(1));
+    own.extraction.history.undo();
+    await own.read();
+    expect(own.draft().statblocks.map((statblock) => statblock.fields)).toEqual(before);
+  });
 });

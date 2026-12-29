@@ -12,7 +12,7 @@ import type { PageWord } from './pointWords';
 import { useOwnActions } from './useFixActions';
 import { useTemplateFields } from './useTemplateFields';
 
-const KINDS: readonly (readonly [MarkKind, MessageKey])[] = [['name', 'mark.name'], ['value', 'mark.value'], ['entry', 'mark.entry'], ['joined', 'mark.joined']];
+const KINDS: readonly (readonly [MarkKind, MessageKey])[] = [['name', 'mark.name'], ['value', 'mark.value'], ['entry', 'mark.entry'], ['joined', 'mark.joined'], ['printed', 'mark.printed']];
 
 /** The label of the value just said to be one, as the page prints it, for the user to change; Enter sets it. */
 function LabelField({ initial, onSet }: { initial: string; onSet: (label: string) => void }): React.JSX.Element {

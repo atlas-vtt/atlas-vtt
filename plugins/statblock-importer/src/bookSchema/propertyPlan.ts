@@ -32,6 +32,8 @@ export interface PropertyPlan {
   readonly strays: readonly number[];
 }
 
+const NUMBERED = ['hit-points', 'armour', 'initiative'] as const;
+
 const slotId = (behind: string): string => (behind.startsWith('heading:') ? behind.replace('heading:', 'entries:') : `entries:behind ${behind}`);
 
 /** The spelling most statblocks print. */
@@ -56,7 +58,7 @@ function pairLists(blocks: readonly SchemaBlock[]): Map<string, { signed: boolea
 /** The property most statblocks take each of a token's numbers from. */
 function rolesOf(tokens: readonly TokenValues[]): Map<string, TokenRole> {
   const roles = new Map<string, TokenRole>();
-  for (const role of ['hit-points', 'armour', 'initiative'] as const) {
+  for (const role of NUMBERED) {
     const seen = new Map<string, number>();
     for (const own of tokens) if (own[role]?.value) seen.set(own[role].property, (seen.get(own[role].property) ?? 0) + 1);
     const [property] = [...seen].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0] ?? [];
@@ -78,7 +80,7 @@ export function planOf(blocks: readonly SchemaBlock[], tokens: readonly TokenVal
   const all = scoreTables(blocks, labels);
   const cut = new Set([...all].filter(([property]) => taken.some((own) => own.has(property))).map(([, table]) => table.id));
   const tables = new Map([...all].filter(([, table]) => !cut.has(table.id)));
-  const { order, rows, looks } = withHeadings(placeUnits(blocks, tokens, tables));
+  const { order, rows, looks } = withHeadings(placeUnits(blocks, tokens, tables), taken);
   const slots = slotsOf(rows);
   const [pairs, roles] = [pairLists(blocks), rolesOf(tokens)];
   const byId = new Map([...tables.values()].map((table) => [`table:${table.id}`, table]));
@@ -105,7 +107,8 @@ export function planOf(blocks: readonly SchemaBlock[], tokens: readonly TokenVal
         : { kind: 'field', id, label: labels.get(id) ?? '', scarce: scarce(id), pairs: pairs.get(id) ?? null, role: roles.get(id) ?? null };
     return [own, ...slotBehind(id)];
   };
-  const listed = [...roles].filter(([property]) => property.includes(LISTED)).map(([id, role]): Home => ({
+  const inLists = new Map(tokens.flatMap((own) => NUMBERED.flatMap((role) => (own[role]?.value && own[role].property.includes(LISTED) ? [[own[role].property, role] as const] : []))));
+  const listed = [...inLists].map(([id, role]): Home => ({
     kind: 'listed', id, role, label: tokens.find((own) => own[role]?.property === id)?.[role]?.label ?? '', values: tokens.map((own) => (own[role]?.property === id ? own[role].value : null)),
   }));
   return {

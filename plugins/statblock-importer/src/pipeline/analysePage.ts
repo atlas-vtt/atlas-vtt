@@ -1,5 +1,5 @@
 import { decideHyphen, hyphenKey, lineEndBreak } from '../normalise/hyphenRule';
-import { isRepeating, lineKey, linesApart, type LinePlace } from '../normalise/pageNoise';
+import { isRepeating, keptInFlow, lineKey, linesApart, type LinePlace } from '../normalise/pageNoise';
 import type { BuiltLine, LineSpan } from '../layout/lines';
 import { layoutPage, type PageLayout } from '../layout/pageLayout';
 import type { PageContent } from '../source/pdfTypes';
@@ -41,9 +41,10 @@ export function analysePage(content: PageContent, context: BookContext): PageAna
   let { spans, layout } = firstPass(content, context);
   const repeated = new Set<number>();
   const places = placesOf(layout, spans, content.width, content.height);
+  const repeating = places.map((place) => isRepeating(place, context.repeating));
+  const kept = keptInFlow(layout.lines, repeating, content.height);
   layout.lines.forEach((line, index) => {
-    const place = places[index];
-    if (place && isRepeating(place, context.repeating)) for (const span of line.spans) repeated.add(span);
+    if (repeating[index] && !kept[index]) for (const span of line.spans) repeated.add(span);
   });
   if (repeated.size) {
     spans = spans.map((span, index) => (repeated.has(index) ? { ...span, noise: 'repeating' } : span));

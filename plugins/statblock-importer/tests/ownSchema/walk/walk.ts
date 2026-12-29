@@ -33,9 +33,12 @@ async function allTheWay(world: WalkWorld, start: readonly string[] | null): Pro
   }
   const first = start && difference(start, seen(world));
   if (first) return `all ${steps} steps taken back: ${first}`;
-  // A step that changed nothing once the book was read is passed over.
-  for (let step = 0; step < steps && history.redo(); step++) await world.rest();
-  const last = difference(now, seen(world));
+  // One that changes nothing once the book was read is passed over, so there may be fewer than were taken back.
+  let last = difference(now, seen(world));
+  for (let step = 0; step < steps && last !== null && history.redo(); step++) {
+    await world.rest();
+    last = difference(now, seen(world));
+  }
   return last && `all ${steps} steps done again: ${last}`;
 }
 
@@ -44,13 +47,14 @@ export async function walk(book: WalkBook, steps: readonly Step[]): Promise<Fail
   let start: readonly string[] | null = seen(world);
   // After an answer that failed the page shows the reading before it, until the next.
   let behind = false;
-  // Statblocks lost what kept them in their frames: what stands around them is as it was read before, until the next.
+  // Statblocks were bound to their frames, or no longer are: what stands around them is as it was read before, until the next.
   let loosened: number | null = null;
   const step = (): number => world.extraction().store.getState().teach.state.step;
   try {
     for (const [at, [kind, ...by]] of steps.entries()) {
       const before = world.draft();
       const stale = behind || world.holding() || loosened === step();
+      const written = world.extraction().store.getState().lastImport;
       const said = world.extraction().teacher?.taught?.corrections ?? [];
       const [shown, notes] = [seen(world), notesIn(world.files())];
       const wrong = await (async (): Promise<string | null> => {
@@ -61,7 +65,7 @@ export async function walk(book: WalkBook, steps: readonly Step[]): Promise<Fail
         }
         const on = await (isDone(kind) ? DONE[kind] : BESIDE[kind])(world, by);
         await world.rest();
-        if (kind === 'undoesImport' || kind === 'ticksAll' || kind === 'ticks') loosened = step();
+        if (kind === 'imports' || kind === 'undoesImport' || kind === 'ticksAll' || kind === 'ticks') loosened = step();
         const reading = world.extraction().store.getState().teach.state.phase.kind;
         behind = reading === 'failed' || (behind && reading !== 'settled' && reading !== 'asking');
         const lost = workLost(before, world.draft(), kind, on) ?? (world.holding() || behind ? null : wrongInDraft(world));
@@ -73,7 +77,8 @@ export async function walk(book: WalkBook, steps: readonly Step[]): Promise<Fail
           if (saving.kind !== 'idle' && !gonePicture) return `the import ends as ${JSON.stringify(saving)}`;
           const gone = notes.filter((path) => !world.files().has(path));
           if (gone.length > 0) return `the import lost ${gone.join()}`;
-          return wrongInVault(world);
+          // One the user called off, or with nothing to write, leaves the notes as they are.
+          return world.extraction().store.getState().lastImport === written ? null : wrongInVault(world);
         }
         if (!isDone(kind) && kind !== 'undoes' && kind !== 'redoes') {
           // What the vault says goes into every step.

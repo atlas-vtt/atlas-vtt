@@ -4,6 +4,7 @@ import type { Said } from '../../../ownSchema/bookCorrection';
 import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
 import { boxesOf } from '../../../scanJob/book/ground';
 import { placesAt } from '../../../scanJob/fieldRegions';
+import type { DraggedWord } from '../../../textReader/teach/fixes/fixTypes';
 import { pointedWords, type PageWord } from './pointWords';
 
 /**
@@ -12,7 +13,7 @@ import { pointedWords, type PageWord } from './pointWords';
  */
 
 /** What a mark can be said to be. */
-export type MarkKind = 'name' | 'value' | 'entry' | 'joined';
+export type MarkKind = 'name' | 'value' | 'entry' | 'joined' | 'printed';
 
 export interface Mark {
   readonly statblockId: string;
@@ -32,10 +33,31 @@ const linesOf = (words: readonly PageWord[]): Rect[] => [...Map.groupBy(words, (
   return box ? [box] : [];
 });
 
+/** From this gap on, in heights of the line, words of one line stand in columns of their own. */
+const COLUMN_GAP = 1.2;
+
+/**
+ * The words a drag over the statblock takes: as they are read, but without the pieces of its lines that stand in another
+ * column than the drag, where the page's own lines run across the columns.
+ */
+export function draggedOver(words: readonly PageWord[], page: number, statblock: DraftStatblock, drag: Rect): DraggedWord[] {
+  const taken = pointedWords(wordsInside(words, page, statblock), page, drag).words;
+  return [...Map.groupBy(taken, (word) => word.line).values()].flatMap((line) => {
+    const pieces: DraggedWord[][] = [];
+    for (const word of line) {
+      const last = pieces.at(-1)?.at(-1);
+      const apart = last === undefined || word.rect[0] - last.rect[2] > COLUMN_GAP * (word.rect[3] - word.rect[1]) || word.rect[0] < last.rect[0];
+      if (apart) pieces.push([word]);
+      else pieces.at(-1)?.push(word);
+    }
+    return pieces.filter((piece) => piece.some((word) => word.rect[0] < drag[2] && word.rect[2] > drag[0])).flat();
+  });
+}
+
 /** What a drag over the statblock marks; `null` where it touches none of its words. */
 export function markOver(words: readonly PageWord[], page: number, statblock: DraftStatblock, drag: Rect): Mark | null {
-  const taken = pointedWords(wordsInside(words, page, statblock), page, drag);
-  return taken.words.length === 0 ? null : { statblockId: statblock.id, page, rects: linesOf(taken.words) };
+  const rects = linesOf(draggedOver(words, page, statblock, drag));
+  return rects.length === 0 ? null : { statblockId: statblock.id, page, rects };
 }
 
 /** The words a line of the sheet was read from, on the first page in view that holds any; `null` where none does. */
@@ -56,6 +78,8 @@ export function markedOn(words: readonly PageWord[], { rects }: Pick<Mark, 'rect
 const LABEL_WORDS = 5;
 const stops = (text: string): boolean => /[.;,]$/.test(text) || /\d/.test(text);
 
+const isLabel = (words: readonly PageWord[]): boolean => words.length > 0 && words.length <= LABEL_WORDS && /^\p{L}/u.test(words[0]?.text ?? '') && !words.some((word) => stops(word.text));
+
 export interface LabelledWords {
   readonly label: readonly PageWord[];
   readonly value: readonly PageWord[];
@@ -63,7 +87,8 @@ export interface LabelledWords {
 
 /**
  * Which of the marked words are the value's label: those before its colon or its first number, else, where the mark is the
- * value alone, the words beside it on its line back to the last number or stop. `known`: the label the sheet has for them.
+ * value alone, the words beside it on its line back to the last number or stop; where none stand there, those behind the
+ * number ("3 Accuracy"). `known`: the label the sheet has for them.
  */
 export function labelIn(marked: readonly PageWord[], around: readonly PageWord[], known: string | null): LabelledWords {
   const fold = (text: string): string => text.toLowerCase().replace(/[.:]$/, '');
@@ -71,13 +96,20 @@ export function labelIn(marked: readonly PageWord[], around: readonly PageWord[]
   if (said.length > 0 && said.length < marked.length && said.every((word, at) => fold(marked[at]?.text ?? '') === word)) return { label: marked.slice(0, said.length), value: marked.slice(said.length) };
   const colon = marked.findIndex((word) => word.text.endsWith(':'));
   const number = marked.findIndex((word) => /\d/.test(word.text));
-  const end = colon >= 0 ? colon + 1 : number;
-  if (end > 0 && end <= LABEL_WORDS && end < marked.length) return { label: marked.slice(0, end), value: marked.slice(end) };
+  const opens = colon >= 0 ? colon + 1 : number;
+  if (opens > 0 && opens <= LABEL_WORDS && opens < marked.length) return { label: marked.slice(0, opens), value: marked.slice(opens) };
   const [first] = marked;
   const line = first ? around.filter((word) => word.line === first.line) : [];
   const before = first ? line.slice(0, Math.max(0, line.findIndex((word) => word === first))) : [];
   const from = before.findLastIndex((word) => stops(word.text)) + 1;
-  return { label: before.slice(Math.max(from, before.length - LABEL_WORDS)), value: marked };
+  const named = before.slice(Math.max(from, before.length - LABEL_WORDS));
+  if (named.length > 0 || number !== 0) return { label: named, value: marked };
+  const rest = marked.slice(1);
+  if (rest.length > 0) return isLabel(rest) ? { label: rest, value: marked.slice(0, 1) } : { label: [], value: marked };
+  const behind = line.slice(line.findIndex((word) => word === first) + 1);
+  const stop = behind.findIndex((word) => stops(word.text));
+  const next = behind.slice(0, stop < 0 ? behind.length : stop);
+  return { label: isLabel(next) ? next : [], value: marked };
 }
 
 export const placeOf = (words: readonly PageWord[], page: number): PrintedPlace => ({ page, rects: linesOf(words) });

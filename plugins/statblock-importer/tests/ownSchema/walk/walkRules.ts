@@ -2,7 +2,7 @@ import { parseTemplate } from '../../../src/atlasModel/statblocks/format/parseTe
 import type { StatblockTemplate } from '../../../src/atlasModel/statblocks/model/templateTypes';
 import { fieldsShownBy, flattenReadingOrder } from '../../../src/atlasModel/statblocks/model/treeQueries';
 import { isEmptyValue } from '../../../src/atlasModel/statblocks/values/emptyValue';
-import { containsPoint, rectCentre } from '../../../src/geometry/rect';
+import { overlapArea } from '../../../src/geometry/rect';
 import type { BookDraft, DraftStatblock } from '../../../src/scanJob/book/bookDraft';
 import { draftFile, parseDraft } from '../../../src/scanJob/book/draftParse';
 import { changedKeys, sameValue } from '../../../src/scanJob/book/fieldChanges';
@@ -14,6 +14,9 @@ import type { Kind } from './walkSteps';
 import { notesIn, templatesIn, type WalkWorld } from './walkWorld';
 
 /** What holds after every step of a walk, whatever came before it: each rule says what is wrong, or nothing. */
+
+/** The height of a line, in points of the page. */
+const LINE = 14;
 
 const plain = (value: unknown): string => JSON.stringify(value, (_key, each: unknown) => (
   each && typeof each === 'object' && !Array.isArray(each) ? Object.fromEntries(Object.entries(each).filter(([, own]) => own !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)))
@@ -68,7 +71,8 @@ export function wrongInDraft(world: WalkWorld): string | null {
   for (const statblock of draft.statblocks) {
     const { parts } = boxesOf(statblock);
     const read = [[statblock.page, statblock.regions ?? {}] as const, ...Object.entries(statblock.regionsBeyond ?? {})].flatMap(([page, regions]) => Object.values(regions).flatMap((rects) => rects.map((rect) => ({ page: Number(page), rect }))));
-    const inside = read.filter(({ page, rect }) => parts.some((part) => part.page === page && containsPoint(part.rect, ...rectCentre(rect))));
+    // The reader takes a line whole that a frame's edge cuts or touches.
+    const inside = read.filter(({ page, rect: [x0, y0, x1, y1] }) => parts.some((part) => part.page === page && overlapArea(part.rect, [x0, y0 - LINE, x1, y1 + LINE]) > 0));
     if (inside.length < read.length / 2) return `${statblock.id} holds what is printed outside its frame: ${plain(parts)}, ${plain(statblock.fields.name)}`;
   }
   for (const gone of draft.removed ?? []) {

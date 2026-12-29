@@ -1,3 +1,8 @@
+import { numberedListIn } from './numberedLists';
+import { readsAcross } from './tornLines';
+import { columnTableIn, headedTableIn, type CellTable } from './cellTables';
+import { valueTableIn } from './valueTables';
+import { groupStripsIn } from './groupStrips';
 import { gridTableAt, type GridTable } from './frameTables';
 import { rowOf, type Row, type Word } from './frameWords';
 import { gutterOf, type Gutter } from './gutters';
@@ -9,7 +14,7 @@ import { cellsOf, labelLike, type Recurring } from './rowCells';
  * cuts the rest into columns read one after the other.
  */
 
-interface RowsFlow { readonly kind: 'rows'; readonly rows: readonly Row[]; /** How far to the right its lines could run. */ readonly right: number }
+interface RowsFlow { readonly kind: 'rows'; readonly rows: readonly Row[]; /** How far to the right its lines could run. */ readonly right: number; /** Read across because the cut into columns tore it: nothing in it is sure. */ readonly unsure?: boolean }
 interface TableFlow { readonly kind: 'table'; readonly cells: readonly TableCells[]; readonly row: Row }
 interface GridFlow { readonly kind: 'grid'; readonly table: GridTable; readonly row: Row }
 export type Flow = RowsFlow | TableFlow | GridFlow;
@@ -87,11 +92,17 @@ function alongStrip(above: readonly Flow[], strip: Row, below: readonly Flow[], 
 function columnsOf(rows: readonly Row[], gutter: Gutter, right: number, known: Recurring): Flow[] {
   const middle = (gutter.x0 + gutter.x1) / 2;
   if (gutter.labelled) return labelColumn(rows, middle);
+  if (readsAcross(rows, middle)) return rows.map((row) => ({ kind: 'rows', rows: [row], right, unsure: true }));
   const side = (keep: (word: Word) => boolean): Row[] => rows.flatMap((row) => {
     const words = row.words.filter(keep);
     return words.length > 0 ? [rowOf(row.part, words)] : [];
   });
   return [...flowsOf(side((word) => word.x0 < middle), known, gutter.edge), ...flowsOf(side((word) => word.x0 >= middle), known, right)];
+}
+
+function shapedIn(rows: readonly Row[], table: Omit<CellTable, 'grid'> & { readonly grid?: GridTable | null } | null): Found | null {
+  const row = table && rows[table.at];
+  return row ? { at: table.at, rows: table.rows, flow: table.grid ? { kind: 'grid', table: table.grid, row } : { kind: 'table', cells: table.cells, row } } : null;
 }
 
 export function flowsOf(rows: readonly Row[], known: Recurring, edge?: number): Flow[] {
@@ -100,12 +111,18 @@ export function flowsOf(rows: readonly Row[], known: Recurring, edge?: number): 
   if (part > 0) return [...flowsOf(rows.slice(0, part), known, edge), ...flowsOf(rows.slice(part), known, edge)];
   const right = edge ?? Math.max(...rows.map((row) => row.x1));
   const read = (from: number, to?: number): Flow[] => flowsOf(rows.slice(from, to), known, right);
-  const table = tableIn(rows, known);
-  if (table) return [...read(0, table.at), table.flow, ...read(table.at + table.rows)];
+  const cut = ({ at, rows: count, flow }: Found): Flow[] => [...read(0, at), flow, ...read(at + count)];
+  // A head of many names is no accident; one of a few is a table where nothing surer is.
+  const wide = shapedIn(rows, groupStripsIn(rows) ?? numberedListIn(rows) ?? headedTableIn(rows, 9) ?? columnTableIn(rows));
+  const table = wide ?? tableIn(rows, known) ?? shapedIn(rows, headedTableIn(rows, 4));
+  if (table) return cut(table);
   if (rows.length === 1) return [{ kind: 'rows', rows, right }];
+  const values = valueTableIn(rows);
+  const line = values && rows[values.at];
+  if (values && line) return [...read(0, values.at), { kind: 'table', cells: values.cells, row: line }, ...read(values.at + values.rows)];
   const strip = rows.findIndex(isStrip);
-  const line = rows[strip];
-  if (line) return alongStrip(read(0, strip), line, read(strip + 1), right);
+  const pairs = rows[strip];
+  if (pairs) return alongStrip(read(0, strip), pairs, read(strip + 1), right);
   const gutter = gutterOf(rows, known);
   if (!gutter) return [{ kind: 'rows', rows, right }];
   return [...read(0, gutter.from), ...columnsOf(rows.slice(gutter.from, gutter.to + 1), gutter, right, known), ...read(gutter.to + 1)];

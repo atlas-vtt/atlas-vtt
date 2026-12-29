@@ -9,12 +9,13 @@ export function wordsOf(draft: Draft): Word[] {
   return [...draft.label, ...draft.value].sort((a, b) => a.page - b.page || a.line - b.line || a.x0 - b.x0);
 }
 
+export function insidePlace(word: Word, place: PrintedPlace): boolean {
+  const [x, y] = [(word.x0 + word.x1) / 2, (word.y0 + word.y1) / 2];
+  return word.page === place.page && place.rects.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+}
+
 export function markedBy(drafts: readonly Draft[], place: PrintedPlace): Word[] {
-  const inside = (word: Word): boolean => word.page === place.page && place.rects.some(([x0, y0, x1, y1]) => {
-    const [x, y] = [(word.x0 + word.x1) / 2, (word.y0 + word.y1) / 2];
-    return x >= x0 && x <= x1 && y >= y0 && y <= y1;
-  });
-  return drafts.flatMap((draft) => wordsOf(draft).filter(inside));
+  return drafts.flatMap((draft) => wordsOf(draft).filter((word) => insidePlace(word, place)));
 }
 
 /** How a word is set, its size included. */

@@ -29,6 +29,7 @@ export const print = {
   'mark.value': '数值',
   'mark.entry': '新条目',
   'mark.joined': '属于上一项',
+  'mark.printed': '按原样',
   'mark.label': '标签',
   'mark.hint': '有误？在页面上拖选文字。',
   'mark.changed': { other: '已更改 {count} 张数据卡。' },

@@ -71,6 +71,8 @@ export type SchemaCorrection =
   | { readonly kind: 'entry'; readonly at: PrintedPlace }
   /** These words belong to what stands before them. */
   | { readonly kind: 'joined'; readonly at: PrintedPlace }
+  /** These words stand as the page prints them, line by line; said of this statblock alone. */
+  | { readonly kind: 'printed'; readonly at: PrintedPlace }
   /** What the token takes for the role; null where the book prints none. */
   | { readonly kind: 'role'; readonly role: TokenRole; readonly at: PrintedPlace | null }
   /** A value typed for this statblock alone, never carried to another. */

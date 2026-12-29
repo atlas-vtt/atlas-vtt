@@ -2,12 +2,13 @@ import type { Evidence } from './bookEvidence';
 import type { Draft } from './drafts';
 import type { Flow } from './frameColumns';
 import type { GridTable } from './frameTables';
-import type { Word } from './frameWords';
+import { rowOf, type Word } from './frameWords';
 import type { TableCells } from './headedTables';
-import { colonLead } from './lineLabels';
+import { colonLead, styledRuns } from './lineLabels';
 import { leadsOf, type Lead } from './lineLeads';
-import { goesOn, inSentence, nameLines, stacked, standsAlone } from './lineRoles';
-import { endsSentence, firstLook, keyOf, lineText, linesOf, stringsOf, textOf, wholeLook, type Line } from './printedLines';
+import { goesOn, hangs, inBracket, inSentence, nameLines, stacked, standsAlone } from './lineRoles';
+import { endsSentence, firstLook, keyOf, lineText, linesOf, lookOf, stringsOf, textOf, wholeLook, type Line } from './printedLines';
+import { numbersAlong, pairsAlong } from './gridSides';
 import { statString, type StringPart } from './statStrings';
 import { isPairList } from './valueParts';
 
@@ -19,20 +20,24 @@ import { isPairList } from './valueParts';
 /** A printed table: a line with one number is that number under the line's name; one with more is an entry with a part for each column. */
 function gridDrafts(table: GridTable, heading: string | null): Draft[] {
   const id = keyOf(textOf(table.columns[0] ?? []));
+  // Two columns of one name ("MOD SAVE MOD SAVE") cannot name a cell: such a line reads as it is printed.
+  const named = new Set(table.columns.map((column) => keyOf(textOf(column)))).size === table.columns.length;
   const [first = [], ...others] = table.columns;
   const columns: Draft = { kind: 'heading', label: [...first], value: others.flat(), heading, table: id };
   return [columns, ...table.entries.map((entry): Draft => {
     const value = entry.cells.flatMap((cell) => cell.words);
-    const facts = { label: [...entry.name], value, heading };
+    // A line that begins with a number goes by the name over it ("Rank 1/8").
+    const counted = /^[^\p{L}]*\d[^\p{L}]*$/u.test(textOf(entry.name));
+    const facts = { label: [...entry.name], value, heading, ...(counted ? { typed: `${textOf(table.columns[0] ?? [])} ${textOf(entry.name)}` } : {}) };
     if (entry.name.length === 0) return { ...facts, kind: 'text' };
-    return table.columns.length <= 2 ? { ...facts, kind: 'value' } : { ...facts, kind: 'entry', cells: entry.cells, table: id };
+    return table.columns.length <= 2 ? { ...facts, kind: 'value' } : { ...facts, kind: 'entry', ...(named ? { cells: entry.cells } : {}), table: id };
   })];
 }
 
 /** Labels with their values, cell by cell. */
 function tableDrafts(cells: readonly TableCells[]): Draft[] {
   const table = cells.map((cell) => keyOf(textOf(cell.label))).join(' ');
-  return cells.map((cell) => ({ kind: 'value', label: [...cell.label], value: [...cell.value], heading: null, table, unsure: !cell.sure }));
+  return cells.map((cell) => (cell.label.length === 0 ? { kind: 'text', label: [], value: [...cell.value], heading: null } : { kind: 'value', label: [...cell.label], value: [...cell.value], heading: null, table, unsure: !cell.sure }));
 }
 
 const wordsOf = (line: Line): Word[] => line.row.words.slice(line.start);
@@ -64,13 +69,36 @@ class FlowReader {
   private take(at: number): number {
     const [line, before] = [this.lines[at], this.lines[at - 1]];
     if (!line) return 1;
+    if (this.current?.kind === 'value' && before && !line.bullet && hangs(line, this.current) && firstLook(line) === lookOf(this.current.value[0] as Word)) {
+      this.current.value.push(...wordsOf(line));
+      return 1;
+    }
+    if (this.current && before && inBracket(line, this.current)) return this.closeBracket(line, this.current);
     const runsOn = before !== undefined && this.current !== null && !line.bullet && goesOn(line, before, this.current, this.evidence) && !stacked(this.lines, at);
-    return this.takeString(line, runsOn) || this.takeAlone(line, at, runsOn) || this.takeNames(at) || this.takeLeads(line, before, runsOn);
+    return this.takePairs(line, runsOn) || this.takeString(line, runsOn) || this.takeAlone(line, at, runsOn) || this.takeNames(at) || this.takeLeads(line, before, runsOn);
+  }
+
+  /** The words up to the closing bracket are the item's; what stands behind it on the line is read as a line that runs on. */
+  private closeBracket(line: Line, current: Draft): number {
+    const words = wordsOf(line);
+    const end = words.findIndex((word) => word.text.includes(')')) + 1 || words.length;
+    current.value.push(...words.slice(0, end));
+    const [rest] = end < words.length ? linesOf([rowOf(line.row.part, words.slice(end))]) : [];
+    return rest ? this.takeLeads({ ...rest, first: false }, line, true) : 1;
+  }
+
+  /** A line of nothing but labels closed with a colon, each with one value. */
+  private takePairs(line: Line, runsOn: boolean): number {
+    const pairs = runsOn && this.current?.kind === 'entry' ? null : pairsAlong(wordsOf(line)) ?? numbersAlong(wordsOf(line));
+    if (!pairs) return 0;
+    for (const { label, value } of pairs) this.add({ kind: 'value', label, value, heading: null });
+    return 1;
   }
 
   /** A string of values, over as many lines as it wraps: a value may stand on the line under its label. */
   private takeString(line: Line, runsOn: boolean): number {
     const { openers } = this.evidence;
+    if (this.setApart(line)) return 0;
     const colon = colonLead(line);
     const list = colon !== null && isPairList(textOf(line.row.words.slice(colon.to)));
     const fresh = !runsOn && wholeLook(line) !== null;
@@ -82,6 +110,13 @@ class FlowReader {
     if (!parts) return 0;
     for (const part of parts) this.addPart(wrapped ? whole : wordsOf(line), part);
     return wrapped ? lines.length : 1;
+  }
+
+  /** Labels in a look of their own say more than the commas between them, unless that look runs on over their values. */
+  private setApart(line: Line): boolean {
+    const { prose, leadLooks, common } = this.evidence;
+    const runs = (this.strings.find((each) => each.includes(line)) ?? [line]).flatMap((each) => styledRuns(each, prose));
+    return runs.every((run) => !run.cut) && runs.filter((run) => leadLooks.has(run.look) && common.has(run.key)).length >= 2;
   }
 
   private addPart(words: readonly Word[], { from, to, label }: StringPart): void {
@@ -161,6 +196,13 @@ class FlowReader {
   }
 }
 
+/** A row read across is one line of the sheet where its cells did not find each other. */
+function wholeRows(drafts: readonly Draft[], heading: string | null): Draft[] {
+  const loose = drafts.length > 1 && drafts.some((draft) => draft.kind === 'text');
+  const own: readonly Draft[] = loose ? [{ kind: 'text', label: [], value: drafts.flatMap((draft) => [...draft.label, ...draft.value]), heading }] : drafts;
+  return own.map((draft) => ({ ...draft, unsure: true }));
+}
+
 export function draftsOf(flows: readonly Flow[], evidence: Evidence): Draft[] {
   const drafts: Draft[] = [];
   let heading: string | null = null;
@@ -171,7 +213,7 @@ export function draftsOf(flows: readonly Flow[], evidence: Evidence): Draft[] {
       const next = flows[index + 1];
       const reader: FlowReader = new FlowReader(linesOf(flow.rows, flow.right), evidence, heading, next !== undefined && next.kind !== 'rows');
       reader.read();
-      drafts.push(...reader.drafts);
+      drafts.push(...(flow.unsure ? wholeRows(reader.drafts, heading) : reader.drafts));
       heading = reader.heading;
     }
   }
