@@ -210,7 +210,7 @@ export class NoteFieldWriter {
       // Remembered first: the editor reports the change before `transaction` returns.
       this.echoes.remember(path, text);
       writeToEditor(view.editor, before, text);
-      this.editors.remember(view, wasSaved, before, results);
+      this.editors.remember(view, wasSaved, results);
     }
     return results;
   }

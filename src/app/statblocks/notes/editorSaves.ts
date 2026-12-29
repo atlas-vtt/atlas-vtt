@@ -8,8 +8,8 @@ interface EditedNote {
   readonly view: MarkdownView;
   readonly file: TFile;
   readonly patches: NotePatch[];
-  /** The note as its file held it before what the editor has now. */
-  saved: string;
+  /** What the file held after the last patches: read from it, since Obsidian takes a text for saved before its save went through. */
+  saved: Promise<string | null>;
   /** The editor's text, whatever was typed around the patches. */
   text: string;
   failed: boolean;
@@ -18,7 +18,7 @@ interface EditedNote {
 
 /** What an editor held as it closed or moved on: its text over the file it was typed over, and the patches in it. */
 export interface LostText {
-  readonly saved: string;
+  readonly saved: string | null;
   readonly text: string;
   /** Applied where the file reads otherwise by now; none where the editor's own save may have gone through. */
   readonly patches: readonly NotePatch[];
@@ -30,18 +30,17 @@ export class EditorSaves {
 
   constructor(private readonly app: App, private readonly recover: (file: TFile, lost: LostText) => Promise<void>) {}
 
-  /** The editor of a view took patches: `before` is its text without them. */
-  remember(view: MarkdownView, wasSaved: boolean, before: string, results: readonly WriteResult[]): void {
+  remember(view: MarkdownView, wasSaved: boolean, results: readonly WriteResult[]): void {
     if (!view.file) return;
     let note = [...this.notes].find((item) => item.view === view && item.file === view.file);
     if (!note) {
-      note = { view, file: view.file, patches: [], saved: wasSaved ? before : view.data, text: before, failed: false, saving: null };
+      note = { view, file: view.file, patches: [], saved: Promise.resolve(null), text: '', failed: false, saving: null };
       this.notes.add(note);
     } else if (wasSaved && !note.failed && !note.saving) {
       // Obsidian saved the preceding edits between two transactions of ours.
       note.patches.length = 0;
-      note.saved = before;
     }
+    note.saved = this.app.vault.read(note.file).catch(() => null);
     note.text = view.editor.getValue();
     // Builders would take a new base on retry and could overwrite a later edit.
     for (const result of results) note.patches.push(...result.applied);
@@ -85,9 +84,9 @@ export class EditorSaves {
         if (isOpen && (!note.failed || view.getMode() === 'source')) {
           const { text } = note;
           await view.save();
-          note.saved = text;
+          note.saved = Promise.resolve(text);
         // Obsidian saves as it closes, and tells nobody where that fails: the file does.
-        } else await this.recover(current, { saved: note.saved, text: note.text, patches: note.failed ? patches.slice() : [] });
+        } else await this.recover(current, { saved: await note.saved, text: note.text, patches: note.failed ? patches.slice() : [] });
       }
     } catch (error) {
       if (this.app.vault.getFileByPath(file.path)) {

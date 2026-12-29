@@ -215,6 +215,20 @@ describe('NoteFieldWriter flushing, undo and echoes', () => {
     expect(harness.files.get(NOTE)).toBe(`${NOTE_TEXT.replace('hp: 14', 'hp: 16')}A last word.\n`);
   });
 
+  it('goes by the file, not by the text Obsidian took for saved before its own save failed', async () => {
+    const view = harness.open(NOTE);
+    view.editor.type(NOTE_TEXT.replace('hp: 14', 'hp: 15'));
+    view.data = view.editor.getValue();
+    await writer.write(NOTE, [hp(15, 16)]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    harness.close(view);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT.replace('hp: 14', 'hp: 16'));
+  });
+
   it('finds out that the save Obsidian makes as an editor closes failed, before any of its own', async () => {
     const view = harness.open(NOTE);
     await writer.write(NOTE, [hp(14, 15)]);
