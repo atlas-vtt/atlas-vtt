@@ -31,8 +31,7 @@ const ANYWHERE: readonly (readonly [string, RegExp])[] = [
   ['html', /<(?=\S)|&(?=#|[a-z\d]{2})/i],
   ['tag', /#(?:\D|\d*[^\d\s.,;:!?)])/],
   ['note', /\^/],
-  ['address', /:\/\/|www\.|\w@\w/i],
-  ['field', /::/],
+  ['address', /:\/\/|www\.(?=[^\s.])|\w@\w/i],
   ['reference', /@\w/],
   ['break', /\\$/],
 ];
@@ -54,7 +53,10 @@ export function strictMarkdown(markdown: string): StrictlyRead {
     for (const [kind, found] of lines.length > 1 ? [...BLOCKS, ...ANYWHERE] : ANYWHERE) if (found.test(line)) elements.push(kind);
   }
   let at = 0;
-  return { elements, text: active.replaceAll(PLAIN, () => plain[at++] ?? '').replace(/\u2060/g, '') };
+  const drawn = active.replaceAll(PLAIN, () => plain[at++] ?? '');
+  // Looked for in what is drawn, where no backslash is left.
+  if (drawn.includes('::')) elements.push('field');
+  return { elements, text: drawn.replace(/\u2060/g, '') };
 }
 
 /** A key a template names, which no renderer sees. */

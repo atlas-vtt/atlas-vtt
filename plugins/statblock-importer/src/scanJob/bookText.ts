@@ -28,7 +28,7 @@ const MARKUP = new RegExp([
   String.raw`~(?=~)|(?<=~)~|=(?==)|(?<==)=|%(?=%)|(?<=[%<])%`,
   String.raw`&(?=#|[a-z\d]{2})`,
   String.raw`#(?!\d+(?:[\s.,;:!?)]|$))`,
-  String.raw`:(?=\/\/)|(?<=www)\.`,
+  String.raw`:(?=\/\/)|(?<=www)\.(?=[^\s.])`,
 ].join('|'), 'giu');
 
 /** Drawn like nothing at all: it keeps two colons apart, which some plugins read as a field with Markdown of its own. */
@@ -36,7 +36,7 @@ const APART = '\u2060';
 /** `@` before a word names a value of the statblock to Atlas, and an address to Obsidian. */
 const AT = '&#64;';
 
-const inLine = (line: string): string => line.replace(MARKUP, String.raw`\$&`).replace(/:(?=:)/g, `:${APART}`).replace(/@(?=\w)/g, AT);
+const inLine = (line: string): string => line.replace(MARKUP, String.raw`\$&`).replace(/:(?=\\?:)/g, `:${APART}`).replace(/@(?=\w)/g, AT);
 
 /** A line among others that would be read as a list, a heading's rule, a rule or a table's; Atlas's sheet sees to a line that stands alone. */
 const asLine = (line: string): string => line
@@ -55,7 +55,7 @@ export function asMarkdown(printed: string, lists = false): string {
   return lines.map((line, at) => (lists && at > 0 && line.startsWith(LIST_ITEM) ? `${LIST_ITEM}${text(line.slice(LIST_ITEM.length).trimStart())}` : text(line))).join('\n');
 }
 
-const ESCAPED = new RegExp(`\\\\([!-/:-@[-\`{-~])|:${APART}(?=:)|${AT}`, 'g');
+const ESCAPED = new RegExp(`\\\\([!-/:-@[-\`{-~])|:${APART}(?=\\\\?:)|${AT}`, 'g');
 
 /** Markdown of `asMarkdown` as it was printed; the user's own Markdown keeps its marks. */
 export const asPrinted = (markdown: string): string => markdown.replace(ESCAPED, (found, mark: string | undefined) => mark ?? (found === AT ? '@' : ':'));

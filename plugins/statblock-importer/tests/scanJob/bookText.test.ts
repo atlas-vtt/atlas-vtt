@@ -47,7 +47,7 @@ describe('text of a book as Markdown', () => {
 
   it('is left as it is where print means nothing by its marks', () => {
     for (const text of [
-      '+5 to hit, reach 5 ft., 2d6 + 3 slashing damage (half on a save).', '50 % of the time; see Table #1, #12.', 'Bed & Board, R&R', 'HP > 10 or AC = 12', '10 (4d4)', '-', '\u2013', '1.', '30 ft. | 60 ft.', '~20 hours', '7:30', 'and/or', 'it\u2019s \u201cdone\u201d!', '1\u20443 {x}', 'Claws\u2003+4\u20031d6',
+      '+5 to hit, reach 5 ft., 2d6 + 3 slashing damage (half on a save).', '50 % of the time; see Table #1, #12.', 'Bed & Board, R&R', '\u201cAwww...\u201d - Passive', 'HP > 10 or AC = 12', '10 (4d4)', '-', '\u2013', '1.', '30 ft. | 60 ft.', '~20 hours', '7:30', 'and/or', 'it\u2019s \u201cdone\u201d!', '1\u20443 {x}', 'Claws\u2003+4\u20031d6',
       'First line\nsecond line, d20 + 5\n+5 to hit\n-2 to all\n1d6 each',
     ]) expect(asMarkdown(text)).toBe(text);
   });
@@ -66,6 +66,7 @@ describe('text of a book as Markdown', () => {
     ['a mail address', 'me@x.example', 'address'],
     ['a tag', 'see #secret', 'tag'],
     ['a field whose value is Markdown again', '(a:: b)', 'field'],
+    ['a field before an address', '(a::://b.example)', 'field'],
     ['a value of the statblock', 'Ask @str', 'reference'],
     ['math', '$x$', 'math'],
     ['a comment', '%%hidden%%', 'comment'],
