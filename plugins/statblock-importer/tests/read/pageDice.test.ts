@@ -125,9 +125,19 @@ describe('the printed spacing of a bonus', () => {
     expect(pageDice([row('Fort +1 3d6', { 7: 0.4 })], ATLAS).map((hit) => hit.formula)).toEqual(['+1', '3d6']);
   });
 
-  it('refuses an isolated sign and number even if Atlas would accept the whole page as one formula', () => {
-    const whole = standInRolls({ '- 14': '-14' });
-    expect(pageDice([row('- 14')], whole)).toEqual([]);
+  it.each(['- 14', '– 14', '–14'])('refuses an isolated %s even if Atlas accepts the whole page as a formula', (text) => {
+    const whole = standInRolls({ [text]: '-14' });
+    expect(pageDice([row(text)], whole)).toEqual([]);
+  });
+
+  it('never joins only the first two digits of a longer number', () => {
+    const text = 'Fort +1 0 0';
+    const tight = row(text, { 7: 0.4, 9: 0.3 });
+    expect(pageDice([tight], ATLAS)).toEqual([]);
+    const pair = row('Fort +1 0', { 7: 0.4 });
+    const tail = row('0', {}, pair.text.length, pair.box[2] + 0.3);
+    expect(pageDice([pair, tail], ATLAS)).toEqual([]);
+    expect(pageDice([row(text, { 7: 0.4 })], ATLAS).map((hit) => hit.formula)).toEqual(['+10']);
   });
 
   it('joins overlapping runs but never a digit in a different column or on a different baseline', () => {

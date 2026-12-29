@@ -88,6 +88,14 @@ function joined(lines: readonly DiceLine[]): { readonly text: string; readonly o
     if (!sign || !tens || !ones) continue;
     const space = wordSpace(sign.line);
     if (!tight(sign.box, tens.box, space) || !tight(tens.box, ones.box, space)) continue;
+    let next = end + 1;
+    while (/\s/.test(chars[next] ?? '')) next++;
+    const third = /\d/.test(chars[next] ?? '') ? glyph(next) : null;
+    if (third && tight(ones.box, third.box, space)) {
+      // Atlas can still read the first digit alone. A roll cannot end partway through the printed number.
+      origin[middle] = -1;
+      continue;
+    }
     for (let i = start + 1; i < end; i++) {
       if (i !== middle) chars[i] = '';
     }
@@ -104,7 +112,7 @@ export function pageDice(lines: readonly DiceLine[], readRolls: ReadRolls): Page
     at += piece.text.length;
     if (piece.formula === null) continue;
     // Atlas also accepts an entire page as a formula. Its sign can then stand apart from the number.
-    if (/^[+-]\d+$/.test(piece.formula) && (/^[+\-−]\s+\d/.test(piece.text) || DISTANCE.test(text.slice(at)))) continue;
+    if (/^[+-]\d+$/.test(piece.formula) && (/^(?:[+\-−]\s+\d|–)/.test(piece.text) || DISTANCE.test(text.slice(at)))) continue;
     const from = origin[start] ?? -1;
     const last = origin[at - 1] ?? -1;
     if (from >= 0 && last >= from) hits.push({ formula: piece.formula, text: piece.text.replace(/\s+/g, ' '), from, to: last + 1 });
