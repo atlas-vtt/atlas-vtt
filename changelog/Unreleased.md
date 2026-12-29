@@ -5,7 +5,7 @@
 ## Improved
 
 - **Edit token** — Select several tokens and edit them all at once.
-- **Starter tokens** — All 155 tokens now have vellum backgrounds and artwork that reaches over the ring. Tokens already in your collection stay as you left them.
+- **Starter tokens** — All 155 tokens now have vellum backgrounds, artwork that reaches over the ring, and 3D switched on. Tokens already in your collection stay as you left them.
 
 ## Fixed
 

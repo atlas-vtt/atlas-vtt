@@ -71,7 +71,7 @@ export async function addStarterTokens(app: App, assets: AssetService, settings:
       const bytes = base64ToArrayBuffer(token.image.slice(token.image.indexOf(',') + 1));
       const { imagePath } = await art.write({ name: token.name, bytes });
       await art.register(() => assets.addTokenAsset(
-        { name: token.name, imagePath, collection, tags: [tag.name], showRing: true },
+        { name: token.name, imagePath, collection, tags: [tag.name], showRing: true, look: { depth: true } },
         { userImport: false, id: starterTokenId(token.name) },
       ));
     }

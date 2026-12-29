@@ -56,6 +56,7 @@ export async function writeBestiaryArt<R>(
       art: { picture: whole.imagePath, scale: frame.scale, x: frame.x, y: frame.y },
       background: { picture: back.imagePath, vellum: frame.vellum },
       ...(frame.over && { over: frame.over }),
+      depth: true,
     },
   };
 }
