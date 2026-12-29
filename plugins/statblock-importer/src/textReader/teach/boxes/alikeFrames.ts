@@ -92,6 +92,7 @@ export function framesBetter(book: BoxBook, frame: AlikeFrame, other: BoxedStatb
     const beyond = lines.filter((line) => !own.includes(line));
     if (beyond.filter((line) => !frame.settings.has(settingOf(line))).length > beyond.length / 2) return true;
   }
+  if (first === frame.first && frame.parts.length === 1 && new Set(other.parts.map((part) => part.page)).size < other.parts.length) return true;
   const words = new Set(lines.flatMap((line) => [...namingWords(line, line === first)]));
   return [...frame.words].filter((word) => words.has(word)).length < NEARLY * frame.words.size;
 }
