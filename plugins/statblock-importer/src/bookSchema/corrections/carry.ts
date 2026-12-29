@@ -1,6 +1,6 @@
-import { keyOf, textOf } from '../bookEvidence';
+import { keyOf, textOf } from '../printedLines';
 import type { Word } from '../frameWords';
-import type { Draft } from '../readItems';
+import type { Draft } from '../drafts';
 import { endingOf, shapeOfWords, spelledIn, upTo } from './likeness';
 import { styleOfAll, wordsOf } from './markedWords';
 import { enteredBy, joinedBy, namedBy, valuedBy, type MarkedValue } from './recut';
@@ -108,7 +108,7 @@ function piecesOf(words: readonly Word[]): Word[][] {
 function carryPlaced(before: readonly Draft[], { value, typed }: MarkedValue): Carry {
   const spot = spotOf(before, value);
   const shape = shapeOfWords(value);
-  const whole = spot !== null && piecesOf(wordsOf(before.find((draft) => value[0] !== undefined && wordsOf(draft).includes(value[0])) ?? { kind: 'text', label: [], value: [], heading: null, size: 0 }))[spot.from]?.[0] === value[0];
+  const whole = spot !== null && piecesOf(wordsOf(before.find((draft) => value[0] !== undefined && wordsOf(draft).includes(value[0])) ?? { kind: 'text', label: [], value: [], heading: null }))[spot.from]?.[0] === value[0];
   return (drafts) => {
     const line = spot && draftAt(drafts, spot.after, spot.nth);
     if (!spot || !whole || !line || line.kind !== 'text') return null;

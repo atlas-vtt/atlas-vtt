@@ -1,8 +1,8 @@
-import { keyOf, textOf } from './bookEvidence';
+import { keyOf, textOf } from './printedLines';
 import type { Word } from './frameWords';
 import { labelKeys } from './labelKeys';
 import { placesOf } from './printedPlaces';
-import type { Draft } from './readItems';
+import type { Draft } from './drafts';
 import type { SchemaItem } from './schemaTypes';
 
 /** The drafts of a kind's statblocks as items, each under its property: a label's own name, an entry's heading, a line's place after the last label or heading. */

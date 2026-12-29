@@ -1,4 +1,4 @@
-import { keyOf } from './bookEvidence';
+import { keyOf } from './printedLines';
 import { disagreeing } from './pairedNumbers';
 import type { SchemaBlock, SchemaItem } from './schemaTypes';
 

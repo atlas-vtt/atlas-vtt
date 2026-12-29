@@ -1,10 +1,10 @@
 import type { Word } from '../frameWords';
-import type { Draft } from '../readItems';
+import type { Draft } from '../drafts';
 import { wordsOf } from './markedWords';
 
 /** A statblock's drafts cut anew at words the user marked. Every other word stays where it was read. */
 
-const textDraft = (words: readonly Word[], from: Draft): Draft => ({ kind: 'text', label: [], value: [...words], heading: from.heading, size: from.size });
+const textDraft = (words: readonly Word[], from: Draft): Draft => ({ kind: 'text', label: [], value: [...words], heading: from.heading });
 
 /** The draft with only these of its words; a value that lost its label is text. */
 function keeping(draft: Draft, words: readonly Word[]): Draft {
@@ -46,12 +46,12 @@ export function namedBy(drafts: readonly Draft[], name: readonly Word[]): Draft[
 export interface MarkedValue { readonly value: readonly Word[]; readonly label: readonly Word[]; readonly typed?: string }
 
 export function valuedBy(drafts: readonly Draft[], { value, label, typed }: MarkedValue, sure: boolean): Draft[] {
-  return carved(drafts, new Set([...label, ...value]), (_, from) => ({ kind: 'value', label: [...label], value: [...value], heading: from.heading, size: from.size, sure, ...(typed === undefined ? {} : { typed }) }));
+  return carved(drafts, new Set([...label, ...value]), (_, from) => ({ kind: 'value', label: [...label], value: [...value], heading: from.heading, sure, ...(typed === undefined ? {} : { typed }) }));
 }
 
 /** An entry named by these words: its text is what follows them in their draft, else the text that comes next. */
 export function enteredBy(drafts: readonly Draft[], name: readonly Word[], sure: boolean): Draft[] {
-  const cut = carved(drafts, new Set(name), (rest, from) => ({ kind: 'entry', label: [...name], value: rest, heading: from.kind === 'name' ? null : from.heading, size: from.size, sure }), true);
+  const cut = carved(drafts, new Set(name), (rest, from) => ({ kind: 'entry', label: [...name], value: rest, heading: from.kind === 'name' ? null : from.heading, sure }), true);
   const at = cut.findIndex((draft) => draft.kind === 'entry' && draft.label[0] === name[0]);
   const [entry, next] = [cut[at], cut[at + 1]];
   if (!entry || entry.value.length > 0 || next?.kind !== 'text') return cut;

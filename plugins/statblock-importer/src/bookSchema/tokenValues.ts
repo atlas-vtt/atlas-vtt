@@ -1,4 +1,4 @@
-import { keyOf } from './bookEvidence';
+import { keyOf } from './printedLines';
 import { oneNumber, openingNumber } from './numberText';
 import type { SchemaBlock, SchemaItem, TokenRole, TokenValue, TokenValues } from './schemaTypes';
 

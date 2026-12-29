@@ -1,7 +1,7 @@
-import { textOf } from '../bookEvidence';
+import { textOf } from '../printedLines';
 import type { Word } from '../frameWords';
 import { openingNumber } from '../numberText';
-import type { Draft } from '../readItems';
+import type { Draft } from '../drafts';
 import type { FrameCorrection, SchemaCorrection } from '../schemaTypes';
 import { carryEntry, carryJoined, carryName, carryValue, type Carry } from './carry';
 import { markedBy, wordsOf } from './markedWords';
@@ -59,7 +59,7 @@ function cutAt(drafts: readonly Draft[], words: readonly Word[]): Draft[] {
     const own = wordsOf(draft);
     const first = own.findIndex((word) => words.includes(word));
     if (first <= 0) return [draft];
-    return [{ ...draft, value: draft.value.filter((word) => !own.slice(first).includes(word)) }, { kind: 'text', label: [], value: own.slice(first), heading: draft.heading, size: draft.size }];
+    return [{ ...draft, value: draft.value.filter((word) => !own.slice(first).includes(word)) }, { kind: 'text', label: [], value: own.slice(first), heading: draft.heading }];
   });
 }
 

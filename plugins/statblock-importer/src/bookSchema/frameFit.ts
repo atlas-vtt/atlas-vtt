@@ -1,7 +1,7 @@
 import type { BookLine } from '../detect/detectTypes';
 import type { Rect } from '../geometry/rect';
 import type { BoxPart } from '../textReader/teach/boxes/boxTypes';
-import { endsSentence, textOf } from './bookEvidence';
+import { endsSentence, textOf } from './printedLines';
 import { wordsOf, type GlyphsOf, type Word } from './frameWords';
 
 /**

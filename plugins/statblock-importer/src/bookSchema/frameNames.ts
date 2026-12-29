@@ -1,7 +1,8 @@
-import { evidenceOf, keyOf, lineText, linesOf, textOf } from './bookEvidence';
+import { evidenceOf } from './bookEvidence';
 import type { Flow } from './frameColumns';
 import { rowOf, type Word } from './frameWords';
-import type { Draft } from './readItems';
+import { keyOf, lineText, linesOf, textOf } from './printedLines';
+import type { Draft } from './drafts';
 
 /** The name of each statblock of a kind, found among the lines at the head of its frame, and the frame without it. */
 
@@ -143,7 +144,7 @@ export function withoutName(flows: readonly Flow[], name: NameAt | null): Flow[]
 /** The name of each statblock as its first draft. A bracket after the name ("Wight (Medium undead) (450 XP)") where most names of the kind have one: lines of their own. */
 export function nameDrafts(names: readonly (NameAt | null)[]): Draft[][] {
   const cut = nameTails(names);
-  const draft = (kind: 'name' | 'text', value: Word[]): Draft => ({ kind, label: [], value, heading: null, size: 0 });
+  const draft = (kind: 'name' | 'text', value: Word[]): Draft => ({ kind, label: [], value, heading: null });
   return names.map((own) => {
     if (!own) return [];
     const { name, tails } = cut(own);

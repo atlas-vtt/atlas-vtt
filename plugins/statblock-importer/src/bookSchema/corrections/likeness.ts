@@ -1,4 +1,4 @@
-import { keyOf, textOf } from '../bookEvidence';
+import { keyOf, textOf } from '../printedLines';
 import type { Word } from '../frameWords';
 import { styleOf } from './markedWords';
 

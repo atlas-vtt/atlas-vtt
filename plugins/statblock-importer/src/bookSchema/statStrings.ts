@@ -1,5 +1,5 @@
 import { ARMOUR_WORDS, HIT_POINT_WORDS } from '../detect/meaningWords';
-import { keyOf, textOf } from './bookEvidence';
+import { keyOf, textOf } from './printedLines';
 import type { Word } from './frameWords';
 
 /**

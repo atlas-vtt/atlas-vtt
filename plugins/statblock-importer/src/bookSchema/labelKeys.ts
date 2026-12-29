@@ -1,4 +1,4 @@
-import { keyOf } from './bookEvidence';
+import { keyOf } from './printedLines';
 
 /** One key for the ways a book spells a label: its case and marks, a plural, a slip of one letter. */
 

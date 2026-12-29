@@ -8,12 +8,13 @@ import { flowsOf } from './frameColumns';
 import { wordsIn } from './frameFit';
 import { nameDrafts, namesOf, withoutName } from './frameNames';
 import { frameRows, type GlyphsOf, type Row } from './frameWords';
-import { draftsOf, withoutTails } from './readItems';
+import { draftsOf } from './readItems';
 import { recurringIn } from './rowCells';
 import { legendFlows, legendParts } from './sharedLegend';
 import { kindItems } from './schemaItems';
 import type { FrameCorrection, SchemaBlock, SchemaItem, TokenValues } from './schemaTypes';
 import { tokensOf } from './tokenValues';
+import { withoutTails } from './wordTails';
 import { shapeOf, valueParts, type PropertyShape } from './valueParts';
 
 /** The statblocks of one kind read by what they print: their name, and one schema of labels, entries and lines for all of them. */

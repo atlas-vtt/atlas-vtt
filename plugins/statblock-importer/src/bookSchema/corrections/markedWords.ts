@@ -1,5 +1,5 @@
 import type { Word } from '../frameWords';
-import type { Draft } from '../readItems';
+import type { Draft } from '../drafts';
 import type { PrintedPlace } from '../schemaTypes';
 
 /** The words of a statblock's drafts, and those a place on the page marks. */
