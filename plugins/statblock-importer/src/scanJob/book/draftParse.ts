@@ -74,7 +74,7 @@ function tokenOf(value: unknown): DraftToken | null {
 function fileOfOf(value: unknown): FileOf | null {
   if (!isPlainRecord(value)) return null;
   if (value.kind === 'template') return isString(value.for) ? { kind: 'template', for: value.for } : { kind: 'template' };
-  if ((value.kind === 'note' || value.kind === 'art' || value.kind === 'token' || value.kind === 'print') && isString(value.id)) return { kind: value.kind, id: value.id };
+  if ((value.kind === 'note' || value.kind === 'art' || value.kind === 'token') && isString(value.id)) return { kind: value.kind, id: value.id };
   return null;
 }
 
@@ -120,10 +120,9 @@ function pendingOf(value: unknown): Pick<BookDraft, 'pending'> {
   return pending ? { pending } : {};
 }
 
-/** The draft as its file keeps it. The pictures of printed statblocks stand apart from the other files: a plugin older than they are reads the draft without them, not at all otherwise. */
+/** The draft as its file keeps it. */
 export function draftFile(draft: BookDraft): unknown {
-  const prints = draft.saved.filter((file) => file.of.kind === 'print');
-  return { ...draft, statblocks: storedStatblocks(draft.statblocks), saved: draft.saved.filter((file) => file.of.kind !== 'print'), ...(prints.length > 0 ? { prints } : {}) };
+  return { ...draft, statblocks: storedStatblocks(draft.statblocks) };
 }
 
 export function parseDraft(text: string, sha256: string): BookDraft | null {
@@ -139,9 +138,7 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
   const createMode = MODES.find((mode) => mode === raw.createMode);
   const statblocks = listOf(raw.statblocks, statblockOf);
   const tokens = listOf(raw.tokens, tokenOf);
-  const files = listOf(raw.saved, writtenOf);
-  const prints = listOf(raw.prints ?? [], writtenOf);
-  const saved = files && prints ? [...files, ...prints] : null;
+  const saved = listOf(raw.saved, writtenOf);
   // Drafts written before saves put tokens into Atlas's library have neither of these.
   const library = listOf(raw.library ?? [], libraryTokenOf);
   const collectionId = raw.collectionId ?? null;
@@ -167,6 +164,5 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
     savedContent,
     ...pendingOf(raw.pending),
     ...(schema ? { schema } : {}),
-    ...(raw.noPrints === true ? { noPrints: true as const } : {}),
   };
 }

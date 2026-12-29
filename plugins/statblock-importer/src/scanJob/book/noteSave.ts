@@ -62,17 +62,15 @@ async function patch(vault: NoteVault, path: string, set: NoteProperties, remove
   return true;
 }
 
-/** `makePrint` draws the picture the note's body shows; a note the user changed since keeps its body, and gets none. */
-export async function ensureNote(vault: NoteVault, note: PlannedNote, templateId: string, wanted: WantedImage, before: WrittenFile | undefined, makePrint: () => Promise<void> = () => Promise.resolve()): Promise<NoteOutcome> {
+export async function ensureNote(vault: NoteVault, note: PlannedNote, templateId: string, wanted: WantedImage, before: WrittenFile | undefined): Promise<NoteOutcome> {
   const of = { kind: 'note', id: note.id } as const;
-  const textWith = (image: string | null): string => noteText(note.fields, note.name, templateId, image, note.print?.path ?? null);
+  const textWith = (image: string | null): string => noteText(note.fields, note.name, templateId, image);
   const values = textFingerprint(textWith(null));
   const ours = baseProperties(note.fields, note.name, templateId);
   const now = before ? await vault.read(before.path) : null;
   if (!before || now === null) {
     const image = wanted === UNMADE ? null : wanted;
     const text = textWith(image);
-    await makePrint();
     await vault.create(note.path, text);
     return { file: { of, path: note.path, written: textFingerprint(text), made: values, image, base: ours }, ...UNCHANGED };
   }
@@ -82,7 +80,6 @@ export async function ensureNote(vault: NoteVault, note: PlannedNote, templateId
     const image = wanted === UNMADE ? current : wanted;
     const text = textWith(image);
     const written = textFingerprint(text);
-    await makePrint();
     if (written !== fingerprint) await vault.replace(before.path, text);
     const same = written === before.written && values === before.made && image === before.image && before.base !== undefined && sameProperties(before.base, ours);
     return { file: same ? before : { of, path: before.path, written, made: values, image, base: ours }, ...UNCHANGED };

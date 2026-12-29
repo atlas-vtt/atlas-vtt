@@ -4,7 +4,7 @@ import { collectionsOf, type CollectionSummary, type TokenLibrary } from '../../
 import { t, type MessageKey } from '../../../i18n';
 import { inSaveScope, type SaveScope } from '../../../scanJob/book/bookDraft';
 import { Dialog } from '../../common/Dialog';
-import { Button, LabelTooltip, SegmentedControl, Select, ToggleSwitch } from '../../common/primitives';
+import { Button, SegmentedControl, Select } from '../../common/primitives';
 import { FolderSuggest } from '../../template/FolderSuggest';
 import { useHoldKeys } from '../../read/useHoldKeys';
 import { useAtlas, useBookSession, usePanel } from '../../panel/PanelContext';
@@ -57,24 +57,6 @@ function ScopeField(): React.JSX.Element {
         options={[{ value: 'ticked', label: t('book.saveDialog.scopeTicked', { count: count('ticked') }) }, { value: 'art', label: t('book.saveDialog.scopeArt', { count: count('art') }) }, { value: 'tokens', label: t('book.saveDialog.scopeTokens', { count: draft.tokens.length }) }]}
       />
       <span className="asi-help">{t(SCOPE_HINT[draft.saveScope])}</span>
-    </div>
-  );
-}
-
-/** Whether the notes show the printed statblock, for a book read by its own print: never where Atlas would send it to players, which the switch says. */
-function PrintField(): React.JSX.Element {
-  const work = useBookWork();
-  const kept = useAtlas()?.keepsPrints === true;
-  const { noPrints } = useDraft();
-  const labelId = useId();
-  const toggle = <ToggleSwitch size="s" value={kept && noPrints !== true} labelledBy={labelId} disabled={!kept} onChange={() => work.book.edit({ type: 'choosePrints', prints: noPrints === true })} />;
-  return (
-    <div className="asi-field">
-      <div className="asi-book-save__switch">
-        <span className="asi-field-label" id={labelId}>{t('book.saveDialog.print')}</span>
-        {kept ? toggle : <LabelTooltip label={t('book.saveDialog.printWhy')} describe>{toggle}</LabelTooltip>}
-      </div>
-      {kept && <span className="asi-help">{t('book.saveDialog.printHint')}</span>}
     </div>
   );
 }
@@ -140,7 +122,6 @@ export function SaveDialog({ open, onClose, tokensOnly = false }: { open: boolea
       <div className="asi-book-save">
         {!tokensOnly && <TemplateField />}
         {!tokensOnly && <ScopeField />}
-        {!tokensOnly && draft.schema && <PrintField />}
         {tokens && <CollectionField tokens={tokens} collections={collections} chosen={chosen} hint={tokensOnly ? 'tokens.collectionHint' : 'book.saveDialog.collectionHint'} onMade={(made) => setCollections((before) => [...before.filter((collection) => collection.id !== made.id), made])} />}
         {tokensOnly ? !tokens && <FolderField label="tokens.folder" /> : <FolderField label="book.saveDialog.folder" />}
       </div>

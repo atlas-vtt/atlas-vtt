@@ -7,8 +7,7 @@ import type { StatblockFields } from './scanJobTypes';
 
 /**
  * A statblock note as Atlas reads it: flat frontmatter with the statblock marker, the template's
- * id, the name, the picture and then the values under their keys, and a body that is empty but for a picture of the
- * printed statblock. Empty values
+ * id, the name, the picture and then the values under their keys, and an empty body. Empty values
  * are left out, so their fields prompt in Atlas; a list keeps its places (a score that was not read
  * stays empty).
  */
@@ -38,12 +37,8 @@ export function noteProperties(fields: StatblockFields, name: string, templateId
   return properties;
 }
 
-/** How the picture of a printed statblock is marked in its note: Atlas sends no player a picture so marked. */
-export const PRINT_MARK = 'atlas-print';
-
-/** `print`: the vault path of the picture of the printed statblock. */
-export function noteText(fields: StatblockFields, name: string, templateId: string, image: string | null = null, print: string | null = null): string {
-  return `---\n${stringifyYaml(noteProperties(fields, name, templateId, image))}---\n${print === null ? '' : `![[${print}|${PRINT_MARK}]]\n`}`;
+export function noteText(fields: StatblockFields, name: string, templateId: string, image: string | null = null): string {
+  return `---\n${stringifyYaml(noteProperties(fields, name, templateId, image))}---\n`;
 }
 
 /** The properties a save writes into a note of these values, without the picture. */

@@ -32,7 +32,4 @@ export const print = {
   'mark.hint': 'Qualcosa non va? Trascina sulle parole nella pagina.',
   'mark.changed': { one: 'Modificato in {count} statblock.', other: 'Modificato in {count} statblock.' },
   'mark.nothing': 'Non è cambiato nulla.',
-  'book.saveDialog.print': 'Immagine della pagina in ogni nota',
-  'book.saveDialog.printHint': 'Solo per te. I giocatori non la ricevono mai.',
-  'book.saveDialog.printWhy': 'Aggiorna prima Atlas VTT: questa versione invierebbe l’immagine ai giocatori.',
 } satisfies Translation;

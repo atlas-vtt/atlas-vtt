@@ -1,7 +1,6 @@
 import { freeName, MAX_NAME_LENGTH, pathIn, safeNoteName } from '../noteNames';
 import { statblockName, type StatblockFields } from '../scanJobTypes';
-import { printedParts } from './printedParts';
-import { fileKey, inSaveScope, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type FileOf, type LibraryArt, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
+import { fileKey, inSaveScope, type BookDraft, type Crop, type DraftArt, type FileOf, type LibraryArt, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
 
 /**
  * Where a book's save puts everything: a note per statblock the save writes (every ticked one, or
@@ -16,8 +15,6 @@ import { fileKey, inSaveScope, type BookDraft, type Crop, type DraftArt, type Dr
 
 export const ART_FOLDER = 'art';
 export const TOKEN_FOLDER = 'tokens';
-export const PRINT_FOLDER = 'print';
-export const PRINT_EXTENSION = 'webp';
 export const PICTURE_EXTENSION = 'png';
 
 /** A picture written beside the notes. */
@@ -66,13 +63,6 @@ export interface PlannedVaultImage {
 /** Where a statblock's art or a plain token goes. */
 export type PlannedArt = PlannedPicture | PlannedToken | PlannedChosenToken | PlannedVaultImage;
 
-/** The picture of a printed statblock, every part of it, which its note's body shows. */
-export interface PlannedPrint {
-  readonly of: FileOf;
-  readonly path: string;
-  readonly parts: readonly Crop[];
-}
-
 export interface PlannedNote {
   readonly id: string;
   readonly path: string;
@@ -81,7 +71,6 @@ export interface PlannedNote {
   /** The library template the note names; `null`: the book's. */
   readonly templateId: string | null;
   readonly art: PlannedArt | null;
-  readonly print?: PlannedPrint;
 }
 
 export interface BookPlan {
@@ -145,8 +134,8 @@ function takenSet(names: readonly string[], saved: readonly WrittenFile[], kind:
   return new Set([...names, ...saved.filter((file) => file.of.kind === kind).map((file) => baseName(file.path))].map((name) => name.toLowerCase()));
 }
 
-/** `collectionId` names the collection of Atlas's library the tokens go into; without one they are pictures. `prints`: a note may show the page it was printed on. */
-export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, collectionId: string | null = null, prints = true): BookPlan {
+/** `collectionId` names the collection of Atlas's library the tokens go into; without one they are pictures. */
+export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, collectionId: string | null = null): BookPlan {
   const saved = new Map(draft.saved.map((file) => [fileKey(file.of), file]));
   const notesTaken = takenSet(taken.notes, draft.saved, 'note');
   const artTaken = takenSet(taken.art, draft.saved, 'art');
@@ -154,15 +143,6 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
   const artFolder = pathIn(draft.folder, ART_FOLDER);
   const tokenFolder = pathIn(draft.folder, TOKEN_FOLDER);
   const planned = new Set<string>();
-  /** A note that has its picture keeps it, though later ones get none. */
-  const printOf = (statblock: DraftStatblock, notePath: string): Pick<PlannedNote, 'print'> => {
-    const of: FileOf = { kind: 'print', id: statblock.id };
-    const before = saved.get(fileKey(of));
-    if (!prints || !draft.schema || (draft.noPrints && !before)) return {};
-    planned.add(fileKey(of));
-    // Notes are named each their own, and so are their pictures.
-    return { print: { of, path: before?.path ?? pathIn(pathIn(draft.folder, PRINT_FOLDER), `${baseName(notePath)}.${PRINT_EXTENSION}`), parts: printedParts(statblock) } };
-  };
   const art = (of: LibraryToken['of'], source: DraftArt, name: string, statblockPath: string | null, folder: string, used: Set<string>): PlannedArt => {
     if (source.kind === 'library') {
       if (collectionId === null || statblockPath === null) return { place: 'vault', of, path: source.imagePath };
@@ -190,7 +170,7 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
     const path = before?.path ?? pathIn(draft.folder, `${freeName(safeNoteName(name, names.unnamed), notesTaken)}.md`);
     // A picture is named after its note, a token after its statblock.
     const picture = statblock.art ? art({ kind: 'art', id: statblock.id }, statblock.art, collectionId === null ? baseName(path) : name, path, artFolder, artTaken) : null;
-    return { id: statblock.id, path, name, fields: statblock.fields, templateId: statblock.templateId, art: picture, ...printOf(statblock, path) };
+    return { id: statblock.id, path, name, fields: statblock.fields, templateId: statblock.templateId, art: picture };
   });
   const tokens = draft.tokens.map((token) => art({ kind: 'token', id: token.id }, { kind: 'crop', crop: token.crop }, token.name.trim() || names.token, null, tokenFolder, tokensTaken));
   const library = new Set([...notes.map((note) => note.art), ...tokens].flatMap((each) => (each?.place === 'library' || each?.place === 'chosen' ? [fileKey(each.of)] : [])));

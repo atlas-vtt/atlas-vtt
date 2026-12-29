@@ -168,11 +168,6 @@ describe('Atlas as the importer meets it', () => {
     expect([atlasOf(atlasStandIn({ playerView: false }).api)?.playerView, atlasOf({ ...atlasApi(), playerView: { showImage: 'no call' } })?.playerView]).toEqual([null, null]);
   });
 
-  it('says that an Atlas keeps the picture of a printed page from players only where that Atlas says so itself', () => {
-    const kept = (notes: unknown): unknown => atlasOf({ ...atlasApi(), notes })?.keepsPrints;
-    expect([kept({ keptFromPlayers: ['atlas-print'] }), kept({ keptFromPlayers: ['other'] }), kept({}), kept(undefined)]).toEqual([true, undefined, undefined, undefined]);
-  });
-
   it('rolls dice through Atlas when present, forwards options, and is null when absent or malformed', () => {
     const standIn = atlasStandIn();
     const dice = atlasOf(standIn.api)?.dice;

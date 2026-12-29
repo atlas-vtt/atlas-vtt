@@ -1,6 +1,5 @@
 import { textFingerprint } from '../fingerprint';
 import { inSaveScope, type BookDraft } from './bookDraft';
-import { printedParts } from './printedParts';
 
 /**
  * Whether a book's last save still holds: a fingerprint of what a save is made from (the statblocks
@@ -14,7 +13,7 @@ export type SaveState = 'unsaved' | 'saved' | 'changed';
 export function savedContent(draft: BookDraft): string {
   const statblocks = draft.statblocks
     .filter((statblock) => inSaveScope(statblock, draft.saveScope))
-    .map((statblock) => [statblock.id, statblock.fields, statblock.art, statblock.templateId, ...(draft.schema && !draft.noPrints ? [printedParts(statblock)] : [])]);
+    .map((statblock) => [statblock.id, statblock.fields, statblock.art, statblock.templateId]);
   const tokens = draft.tokens.map((token) => [token.id, token.name, token.crop]);
   return textFingerprint(JSON.stringify([draft.templateId, draft.createMode, draft.folder, draft.collectionId, draft.saveScope, statblocks, tokens]));
 }

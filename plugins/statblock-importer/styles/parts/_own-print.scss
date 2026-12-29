@@ -129,11 +129,6 @@ $held-outside: 12px;
       align-items: center;
     }
 
-    .asi-book-save__switch {
-      @include atlas-flex-row($spacing-s);
-      justify-content: space-between;
-    }
-
     // A drag over the words begins at the first letter of a line, right inside the frame: there its edges and corners are
     // held from outside alone.
     .asi-book-box[data-words] {

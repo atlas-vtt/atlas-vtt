@@ -33,7 +33,4 @@ export const print = {
   'mark.hint': 'Something wrong? Drag over the words on the page.',
   'mark.changed': { one: 'Changed in {count} statblock.', other: 'Changed in {count} statblocks.' },
   'mark.nothing': 'Nothing changed.',
-  'book.saveDialog.print': 'Picture of the page in each note',
-  'book.saveDialog.printHint': 'For you only. Players never get it.',
-  'book.saveDialog.printWhy': 'Update Atlas VTT first: this version would send the picture to players.',
 } satisfies Record<string, Message>;

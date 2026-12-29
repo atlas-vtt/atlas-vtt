@@ -91,7 +91,7 @@ export async function ensureFolder(vault: NoteVault, folder: string): Promise<vo
 }
 
 export function isPicture(file: WrittenFile): boolean {
-  return file.of.kind === 'art' || file.of.kind === 'token' || file.of.kind === 'print';
+  return file.of.kind === 'art' || file.of.kind === 'token';
 }
 
 /** The fingerprint of the file as it is now; `null` where it is gone. */

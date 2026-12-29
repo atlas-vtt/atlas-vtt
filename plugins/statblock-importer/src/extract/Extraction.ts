@@ -6,7 +6,6 @@ import { readStatblocks, type BookDraft, type DraftPdf } from '../scanJob/book/b
 import { heldOf } from '../scanJob/book/ownWork';
 import { watchNotes } from '../scanJob/book/noteWatch';
 import { vaultPicture } from '../scanJob/book/pictures';
-import { printPicture } from '../scanJob/book/printPicture';
 import { messageOf } from '../scanJob/book/bookSave';
 import { ScanBook } from '../scanJob/book/ScanBook';
 import { DrawnBoxes } from './drawnBoxes';
@@ -98,7 +97,6 @@ export class Extraction {
       store: this.state,
       vault: () => obsidianNoteVault(app),
       picture: (crop, side) => document.picture(crop.page, crop.rect, side),
-      print: (parts) => printPicture((page, rect, scale) => document.regionImage(page, rect, scale), parts),
       withPictureHelpers: (pages, use) => (document.withPictureHelpers ? document.withPictureHelpers(pages, use) : use()),
       vaultPicture: (path) => vaultPicture(obsidianNoteVault(app), path),
       edited: (before, after, action) => this.history.drafted(before, after, action),

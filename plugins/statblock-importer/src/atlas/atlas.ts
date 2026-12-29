@@ -1,5 +1,4 @@
 import type { App, EventRef } from 'obsidian';
-import { PRINT_MARK } from '../scanJob/noteText';
 import type { FitTemplate } from '../scanJob/templateFit';
 import { isRecord } from './apiShape';
 import { booksOf, type AtlasBooks } from './atlasBooks';
@@ -43,8 +42,6 @@ export interface Atlas {
   readonly libraryMaps: AtlasMaps | null;
   /** Its dice roller, which the reader rolls dice expressions from the text with. */
   readonly dice: AtlasDice | null;
-  /** It sends no player the picture of a printed page in a note, however marked (`PRINT_MARK`); absent where it would. */
-  readonly keepsPrints?: true;
 }
 
 /** Where the importer finds Atlas as it is now, hears when it comes or goes, and gets the statblock templates. */
@@ -86,14 +83,9 @@ interface Offer {
   readonly listTemplates: (() => readonly TemplateSummary[]) | null;
 }
 
-/** Whether Atlas keeps pictures marked `PRINT_MARK` from players: one that does not say so sends them. */
-function keepsPrints({ notes }: Readonly<Record<string, unknown>>): boolean {
-  return isRecord(notes) && Array.isArray(notes.keptFromPlayers) && notes.keptFromPlayers.includes(PRINT_MARK);
-}
-
 function offerOf(api: unknown): Offer | null {
   if (!isRecord(api) || !versionFits(api.apiVersion)) return null;
-  const atlas: Atlas = { sheet: sheetOf(api), tokens: tokenLibraryOf(api), systems: gameSystemsOf(api), books: booksOf(api), assetManager: assetManagerOf(api), views: viewsOf(api), playerView: playerViewOf(api), libraryMaps: libraryMapsOf(api), dice: diceOf(api), ...(keepsPrints(api) ? { keepsPrints: true } : {}) };
+  const atlas: Atlas = { sheet: sheetOf(api), tokens: tokenLibraryOf(api), systems: gameSystemsOf(api), books: booksOf(api), assetManager: assetManagerOf(api), views: viewsOf(api), playerView: playerViewOf(api), libraryMaps: libraryMapsOf(api), dice: diceOf(api) };
   const listTemplates = templateListOf(api);
   return listTemplates || Object.values(atlas).some((part) => part !== null) ? { atlas, listTemplates } : null;
 }
