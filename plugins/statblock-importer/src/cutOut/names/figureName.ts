@@ -67,6 +67,6 @@ export function figureName(page: FigurePage, frame: Rect, facing: FigurePage | n
     const name = entry(peers, art, page, frame);
     return entries.some((line) => line.name === name) ? name : null;
   }
-  if (page.lines.length <= 10 && other?.entries.length === 1) return other.entries[0]!.name;
+  // An art page takes no name from the page facing it: a map there would bear the name of whatever creature is described beside it.
   return null;
 }

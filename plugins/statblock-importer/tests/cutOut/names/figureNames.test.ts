@@ -35,14 +35,17 @@ async function book(locked = false): Promise<PdfDocument> {
   return result.document;
 }
 
+/** A square below the entry's text. */
+const ENTRY = [60, 200, 260, 400] as const;
+
 describe('figure names through the document worker', () => {
-  it('uses the printed spread, including small capitals and a caption split across two lines', async () => {
+  it('reads small capitals and a caption split across two lines, and names no figure after the page across the gutter', async () => {
     const document = await book();
     const names = figureNames(document);
     try {
       expect(await names.nameFor(0, rect)).toBe('The Marshwalker');
-      expect(await names.nameFor(1, rect)).toBe('Reed Fox');
-      expect(await figureNames(document, true).nameFor(1, rect)).toBeNull();
+      expect(await names.nameFor(1, rect)).toBeNull();
+      expect(await names.nameFor(2, ENTRY)).toBe('Reed Fox');
       expect(await names.nameFor(3, rect)).toBeNull();
     } finally {
       document.close();

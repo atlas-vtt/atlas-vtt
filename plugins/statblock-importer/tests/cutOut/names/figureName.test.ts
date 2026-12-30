@@ -136,13 +136,16 @@ describe('the name a book prints for a figure', () => {
     expect(figureName({ ...page([...lines, ...values(40, 145), body]), scanned: true }, left)).toBe('Moonwalker');
   });
 
-  it('reads an entry across the gutter only with a text layer and a single supported title', () => {
+  it('takes no name from the page across the gutter', () => {
     const portrait = page([line('“You will not see me coming.”', 40, 700)], [left]);
     const facing = page([heading('Moon Fox', 40, 75), line('The moon fox is almost invisible on a winter night.', 40, 110), ...values(40, 145)]);
-    expect(figureName(portrait, left, facing)).toBe('Moon Fox');
-    expect(figureName(page([]), left, facing)).toBeNull();
-    expect(figureName(page([line('72', 32, 780)]), left, facing)).toBeNull();
-    expect(figureName(portrait, left, page([...facing.lines, heading('Sun Fox', 40, 520), line('The sun fox sleeps at night.', 40, 555), ...values(40, 580)]))).toBeNull();
+    expect(figureName(facing, left)).toBe('Moon Fox');
+    expect(figureName(portrait, left, facing)).toBeNull();
+  });
+
+  it('is no line that sorts a creature by several words', () => {
+    expect(figureName(page([heading('Large—Wild—Shy', 40, 75), line('The fox sleeps by day and hunts by night.', 40, 110), ...values(40, 145)]), left)).toBeNull();
+    expect(figureName(page([heading('Fox—Longtail', 40, 75), line('The fox sleeps by day and hunts by night.', 40, 110), ...values(40, 145)]), left)).toBe('Fox—Longtail');
   });
 
   it('rejects sentences, bylines, page furniture and labels for parts of one drawing', () => {
