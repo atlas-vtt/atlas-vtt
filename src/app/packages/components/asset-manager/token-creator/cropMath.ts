@@ -30,7 +30,7 @@ function cropOfArt(art: LookArt, size: ImageAspect, framed: boolean): Crop {
  * An edited token's whole art lies where the token has it, and art a plugin handed over where it laid it.
  */
 export function cropReset(preview: Pick<TokenPreview, 'file' | 'storedRing' | 'storedArt' | 'framing'>, framed: boolean): Crop {
-  if (preview.file && preview.framing?.framed === framed) return preview.framing.crop;
+  if (preview.file && preview.framing && preview.framing.framed === framed) return preview.framing.crop;
   if (!preview.file && preview.storedArt?.size) return cropOfArt(preview.storedArt.art, preview.storedArt.size, framed);
   const storedCrop = framed && !preview.file && preview.storedRing !== false;
   return { imageScale: storedCrop ? STORED_IMAGE_SCALE : 1, imagePosition: { x: 0, y: 0 } };
