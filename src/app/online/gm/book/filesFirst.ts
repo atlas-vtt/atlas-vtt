@@ -1,5 +1,9 @@
+import type { TFile } from 'obsidian';
 import type { Timers } from '../companionTimers.ts';
 import { FileRetry } from './fileRetry.ts';
+
+// A note can move while a save waits, and another note can take its old path.
+type SaveTarget = string | TFile;
 
 interface Waiting {
   readonly books: Set<string>;
@@ -10,7 +14,7 @@ interface Waiting {
 
 /** A file holds back only its books and those joined to them by a change that must land in one write. */
 export class FilesFirst {
-  private readonly files = new Map<string, Waiting>();
+  private readonly files = new Map<SaveTarget, Waiting>();
   private readonly links = new Map<string, Map<string, number>>();
   private turn = 0;
 
@@ -52,11 +56,12 @@ export class FilesFirst {
     };
   }
 
-  add(key: string, path: string, save: () => Promise<void>): void {
-    const file = this.files.get(path) ?? { books: new Set<string>(), retry: new FileRetry(path, this.timers()), save, saving: null };
+  add(key: string, target: SaveTarget, save: () => Promise<void>): void {
+    const path = typeof target === 'string' ? target : target.path;
+    const file = this.files.get(target) ?? { books: new Set<string>(), retry: new FileRetry(path, this.timers()), save, saving: null };
     file.books.add(key);
     file.save = save;
-    this.files.set(path, file);
+    this.files.set(target, file);
   }
 
   private group(key: string): Set<string> {
@@ -80,12 +85,12 @@ export class FilesFirst {
   }
 
   flush(): void {
-    for (const [path, file] of this.files) {
-      if (!file.saving && !file.retry.paused()) file.saving = this.save(path, file);
+    for (const [target, file] of this.files) {
+      if (!file.saving && !file.retry.paused()) file.saving = this.save(target, file);
     }
   }
 
-  private async save(path: string, file: Waiting): Promise<void> {
+  private async save(target: SaveTarget, file: Waiting): Promise<void> {
     try {
       // A newer change may have reached the same editor while the previous save waited.
       for (;;) {
@@ -98,7 +103,7 @@ export class FilesFirst {
       file.retry.failed(() => this.flush());
       return;
     }
-    this.files.delete(path);
+    this.files.delete(target);
     this.ready();
   }
 }

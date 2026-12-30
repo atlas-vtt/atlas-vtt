@@ -1,3 +1,4 @@
+import type { TFile } from 'obsidian';
 import type { CampaignBooks } from '../../../campaigns/players/CampaignBooks';
 import { BOOKS_FILE, bookIn, booksApart, isBookKey, withBook, type StoredBooks } from '../../../campaigns/players/booksFile';
 import { companionTimers, type Timers } from '../companionTimers.ts';
@@ -87,8 +88,8 @@ export class CampaignBookSource implements FlushableBookSource {
     if (keys.some((key) => this.pending.has(key))) this.first.together(keys);
   }
 
-  beforeSave(key: string, path: string, save: () => Promise<void>): void {
-    if (this.pending.has(key)) this.first.add(key, path, save);
+  beforeSave(key: string, path: string, save: () => Promise<void>, file?: TFile): void {
+    if (this.pending.has(key)) this.first.add(key, file ?? path, save);
   }
 
   flush(): void {
@@ -220,8 +221,8 @@ export class BoundBookSource implements FlushableBookSource {
     this.bound?.together?.(keys);
   }
 
-  beforeSave(key: string, path: string, save: () => Promise<void>): void {
-    this.bound?.beforeSave?.(key, path, save);
+  beforeSave(key: string, path: string, save: () => Promise<void>, file?: TFile): void {
+    this.bound?.beforeSave?.(key, path, save, file);
   }
 
   flush(): void {

@@ -72,7 +72,10 @@ export class NoteFieldWriter {
     this.editors = new EditorSaves(app, (file, lost) => this.writeLost(file, lost));
     const typed = app.workspace.on('editor-change', (editor) => this.editors.typed(editor));
     const renamed = vault.on('rename', (file, oldPath) => this.renamed(file, oldPath));
-    const deleted = vault.on('delete', (file) => { for (const path of this.queue.pathsWithin(file.path)) void this.queue.flush(path); });
+    const deleted = vault.on('delete', (file) => {
+      this.editors.deleted(file);
+      for (const path of this.queue.pathsWithin(file.path)) void this.queue.flush(path);
+    });
     this.detachers.push(() => app.workspace.offref(typed), () => vault.offref(renamed), () => vault.offref(deleted));
   }
 
@@ -103,10 +106,10 @@ export class NoteFieldWriter {
   }
 
   /** Writes the note's pending changes and saves the editors written to; all notes without a path. */
-  async flush(path?: string, requireSave = false): Promise<void> {
-    if (path === undefined) return this.flushAll();
-    await this.queue.flush(path);
-    await this.editors.flush(path, requireSave);
+  async flush(file?: string | TFile, requireSave = false): Promise<void> {
+    if (file === undefined) return this.flushAll();
+    await this.queue.flush(typeof file === 'string' ? file : file.path);
+    await this.editors.flush(file, requireSave);
   }
 
   /**

@@ -6,13 +6,14 @@ import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { campaignBookSource } from '../../../../src/app/online/gm/book/campaignBookSource.ts';
 import { setQuestGate } from '../../../../src/app/online/gm/book/questGate.ts';
 import { gatedStatblocks, setStatblockGate } from '../../../../src/app/online/gm/book/statblockGate.ts';
+import { SAVE_END_MS } from '../../../../src/app/online/gm/savedBooks/SavedBooks.ts';
 import { NoteFieldWriter } from '../../../../src/app/statblocks/notes/NoteFieldWriter';
 import * as notices from '../../../../src/app/ui/notice';
 import { CAMPAIGN, partyDevice, type PartyDevice } from '../../../helpers/partyDevice';
 import { requests } from '../../../mocks/obsidian';
 import { noteHarness } from '../../statblocks/notes/noteHarness';
 import { ANA, ANA_OWN, BEN, BEN_OWN, MAP, MIRA, openTable, writable, type OpenTable } from './bookTableHarness.ts';
-import { workspace } from './fakeTable.ts';
+import { app, workspace } from './fakeTable.ts';
 import { advanceSettled as advance } from './settled.ts';
 import { StatblockNotes } from './statblockNotes.ts';
 import { ANA_DEVICE, BEN_DEVICE, BEN_SEQ, BEN_WRITES, HEROES, MIRA_BOOK, MIRA_PATH, NOTE, OWNERS, PLAYERS, TEMPLATE } from './waitingHarness.ts';
@@ -113,32 +114,93 @@ describe('one file that cannot be saved at a running table', () => {
     else expect(notes.text(MIRA_PATH).match(/Sly/g)).toHaveLength(1);
   });
 
-  it('waits for the note on disk after Ben’s editor failed to save and closed', async () => {
+  async function closedAfterFailure(): Promise<ReturnType<typeof noteHarness>> {
     const vault = noteHarness({ [MIRA_PATH]: NOTE });
     const view = vault.open(MIRA_PATH);
+    const lookup = app.vault.getFileByPath;
+    vi.spyOn(app.vault, 'getFileByPath').mockImplementation((name) => name === view.file?.path ? view.file : lookup(name));
     const writer = NoteFieldWriter.forApp(vault.app);
     vi.spyOn(gatedStatblocks, 'write').mockImplementation((path, patches) => writer.write(path, patches));
-    vi.spyOn(gatedStatblocks, 'save').mockImplementation((path) => writer.flush(path, true));
+    vi.spyOn(gatedStatblocks, 'save').mockImplementation((file) => writer.flush(file, true));
     view.save.mockRejectedValueOnce(new Error('disk full'));
     change(MIRA_PATH);
     await advance(2_500);
     expect(view.editor.getValue()).toContain('Sly');
     await onlyAnaSaved();
     vault.close(view);
+    return vault;
+  }
+
+  it('lets a deleted note go without writing Ben’s changes into another note at its path', async () => {
+    const vault = await closedAfterFailure();
+    const file = app.vault.getFileByPath(MIRA_PATH)!;
+    vault.files.delete(MIRA_PATH);
+    vault.vaultEvents.trigger('delete', file);
+    const replacement = NOTE.replace('name: Mira', 'name: Another hero');
+    vault.files.set(MIRA_PATH, replacement);
+    await advance(2_000);
+    expect(relay.settledOf(BEN)).toEqual({ [BEN_SEQ.coins!]: 'taken', [BEN_SEQ.word!]: 'taken' });
+    expect(vault.files.get(MIRA_PATH)).toBe(replacement);
+    NoteFieldWriter.release(vault.app);
+  });
+
+  it.each([MIRA_PATH, 'Moved/Mira.md'])('waits for the note at %s after Ben’s editor failed to save and closed', async (path) => {
+    const vault = await closedAfterFailure();
+    const file = app.vault.getFileByPath(MIRA_PATH)!;
+    if (path !== MIRA_PATH) {
+      vault.files.set(path, vault.files.get(MIRA_PATH)!);
+      vault.files.delete(MIRA_PATH);
+      file.path = path;
+      vault.vaultEvents.trigger('rename', file, MIRA_PATH);
+      vault.files.set(MIRA_PATH, 'A different note.');
+    }
     vi.mocked(vault.app.vault.process).mockRejectedValueOnce(new Error('still full'));
     await advance(2_000);
     await onlyAnaSaved();
-    expect(vault.files.get(MIRA_PATH)).toBe(NOTE);
+    expect(vault.files.get(path)).toBe(NOTE);
 
     const atSettlement: string[] = [];
     relay.step = (step) => {
-      if (step === 'settle-before') atSettlement.push(vault.files.get(MIRA_PATH)!);
+      if (step === 'settle-before') atSettlement.push(vault.files.get(path)!);
     };
     await advance(4_000);
     expect(atSettlement).toHaveLength(1);
     expect(atSettlement[0]?.match(/Sly/g)).toHaveLength(1);
+    if (path !== MIRA_PATH) expect(vault.files.get(MIRA_PATH)).toBe('A different note.');
     expect(relay.settledOf(BEN)).toEqual({ [BEN_SEQ.coins!]: 'taken', [BEN_SEQ.word!]: 'taken' });
     NoteFieldWriter.release(vault.app);
+  });
+
+  it.each([false, true])('waits for Ben’s first write before the final save, within the time left (too late: %s)', async (late) => {
+    const release = notes.hold();
+    const saves: string[] = [];
+    requests.answer = async (request) => {
+      if (request.method === 'PUT' && request.url.endsWith(`/books/${BEN}`) && typeof request.body === 'string') saves.push(request.body);
+      return relay.answer(request) ?? { status: 204, json: null };
+    };
+    relay.put(BEN, BEN_WRITES.filter(({ seq }) => seq === BEN_SEQ.word));
+    table.relay.outbox.waitingEdits();
+    await advance(100);
+    table.online.stop();
+    await advance(SAVE_END_MS - 100);
+    expect(table.online.status()).toBe('stopping');
+    expect(saves).toEqual([]);
+    if (late) {
+      await advance(100);
+      expect(table.online.status()).toBeNull();
+    }
+    release();
+    await advance(200);
+    expect(table.online.status()).toBeNull();
+    if (late) {
+      expect(relay.settledOf(BEN)).toEqual({});
+      expect(saves).toEqual([]);
+    } else {
+      expect(relay.settledOf(BEN)).toEqual({ [BEN_SEQ.word!]: 'taken' });
+      expect(saves).toHaveLength(1);
+      expect(saves[0]).toContain(BEN_DEVICE);
+      expect(saves[0]).toContain('Sly');
+    }
   });
 
   it('backs off while the books file cannot be created and settles only after it is written', async () => {

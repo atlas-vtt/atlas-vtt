@@ -19,7 +19,7 @@ export interface WaitingEditsPorts extends Timers {
 /** A push can pass a collect on its way back. Only the places after the last already handed to a player's line are new. */
 export class WaitingEdits {
   private readonly lines = new Map<string, WaitingLine>();
-  private state: 'idle' | 'collecting' | 'ending' | 'over' = 'idle';
+  private state: 'idle' | 'unavailable' | 'collecting' | 'ending' | 'over' = 'idle';
   private again = false;
   private more = false;
   private timer: number | null = null;
@@ -29,7 +29,7 @@ export class WaitingEdits {
 
   ask(pushed?: PushedWrites): void {
     if (this.state === 'ending' || this.state === 'over') return;
-    if (pushed) {
+    if (pushed && this.state !== 'unavailable') {
       const line = this.lines.get(pushed.player);
       if (line && line.last === pushed.after) {
         line.add(pushed.writes, pushed.writes.at(-1)?.seq ?? pushed.after);
@@ -69,6 +69,12 @@ export class WaitingEdits {
     const answer = await this.ports.collect();
     if (this.state !== 'collecting') return;
     if (answer === 'never') return this.stop();
+    if (answer === 'unavailable') {
+      this.state = 'unavailable';
+      this.more = this.again = false;
+      this.wait = WAITING_AGAIN_MS;
+      return;
+    }
     this.state = 'idle';
     if (answer !== 'later') {
       this.wait = WAITING_AGAIN_MS;
