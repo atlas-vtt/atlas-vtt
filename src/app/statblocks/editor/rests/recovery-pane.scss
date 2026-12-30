@@ -33,54 +33,6 @@ $accent-line: color-mix(in oklch, var(--interactive-accent) 45%, transparent);
   color: var(--text-normal);
 }
 
-.atlas-rc-pane__empty {
-  margin: 0;
-  padding: $spacing-l;
-  border-radius: $radius-m;
-  background: var(--background-modifier-hover);
-  color: var(--text-faint);
-  font-size: $font-ui-small;
-  text-align: center;
-}
-
-// ── Templates: one tab each ────────────────────────────────────────────────
-.atlas-rc-templates .atlas-sb-tabstrip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 $spacing-l;
-  border-bottom: $border-width-s solid var(--background-modifier-border);
-}
-
-// Two classes: above Obsidian's `button:not(.clickable-icon)` look.
-.atlas-rc-templates .atlas-sb-tab.atlas-sb-tab {
-  height: auto;
-  margin: 0 0 (-$border-width-s);
-  padding: $spacing-s 0;
-  border: 0;
-  border-bottom: $border-width-m solid transparent;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--text-muted);
-  font-size: $font-ui-small;
-  font-weight: $font-weight-medium;
-  cursor: pointer;
-  transition: color $transition-fast $transition-ease, border-color $transition-normal $transition-ease;
-
-  &:hover { color: var(--text-normal); }
-
-  &[aria-selected='true'] {
-    border-bottom-color: var(--interactive-accent);
-    color: var(--text-normal);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--background-modifier-border-focus);
-    outline-offset: 2px;
-    border-radius: $radius-s;
-  }
-}
-
 // ── Rail: the template's buttons ───────────────────────────────────────────
 .atlas-rc-editor {
   @include atlas-flex-col($spacing-m);
