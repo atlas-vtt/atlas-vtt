@@ -45,14 +45,16 @@ export function drawStrokes(mask: Mask, strokes: readonly Stroke[]): Mask {
 
 /**
  * `before` where the network leaves it as it is, to the pixel, and `found` where it changed its mind the way the stroke
- * says. `was` and `is` are its masks before and after, `found` the latter as a mask of the image.
+ * says. `was` and `is` are its masks before and after, `found` the latter as a mask of the image. An `exact` outline, the
+ * book's own, is not changed by the breadth of a cell.
  */
-export function changedMask(before: Mask, found: Mask, stroke: Stroke, was: Float32Array, is: Float32Array, view: FigureView): Mask {
+export function changedMask(before: Mask, found: Mask, stroke: Stroke, was: Float32Array, is: Float32Array, view: FigureView, exact: boolean): Mask {
   const { across, down } = cellsOf(view);
   const [left, top, right, bottom] = view.area;
   const data = before.data.slice();
   const side = CELL / view.scale;
-  const cells = meantChanges(stroke, was, is, view);
+  const changed = changedCells(stroke, was, is, view);
+  const cells = exact ? meantChanges(changed, stroke, view) : changed;
   for (let row = 0; row < down; row++) for (let column = 0; column < across; column++) {
     if (!cells[row * MASK_SIZE + column]) continue;
     // A cell more all around, where the new edge runs out.
@@ -68,18 +70,23 @@ export function changedMask(before: Mask, found: Mask, stroke: Stroke, was: Floa
 
 const AROUND_CELL = [-1, 0, 1].flatMap((down) => [-1, 0, 1].map((across) => down * MASK_SIZE + across));
 
-/**
- * The cells that changed the way the stroke says, as ones. The network draws every outline anew each time, a cell further
- * in or out: far from the stroke only what is thicker than that counts, and at the stroke all that hangs together with it.
- */
-function meantChanges(stroke: Stroke, was: Float32Array, is: Float32Array, view: FigureView): Uint8Array {
+/** The cells that changed the way the stroke says, as ones. */
+function changedCells({ keep }: Stroke, was: Float32Array, is: Float32Array, view: FigureView): Uint8Array {
   const { across, down } = cellsOf(view);
   const changed = new Uint8Array(MASK_SIZE * MASK_SIZE);
   for (let row = 0; row < down; row++) for (let column = 0; column < across; column++) {
     const cell = row * MASK_SIZE + column;
     const [then, now] = [(was[cell] ?? 0) > 0, (is[cell] ?? 0) > 0];
-    if (then !== now && now === stroke.keep) changed[cell] = 1;
+    if (then !== now && now === keep) changed[cell] = 1;
   }
+  return changed;
+}
+
+/**
+ * Of the changes those that are no redrawing of an outline, which the network does each time, a cell further in or out:
+ * far from the stroke what is thicker than that, and at the stroke all that hangs together with it.
+ */
+function meantChanges(changed: Uint8Array, stroke: Stroke, view: FigureView): Uint8Array {
   const meant = new Uint8Array(changed.length);
   const spread: number[] = [];
   const mean = (cell: number): void => {

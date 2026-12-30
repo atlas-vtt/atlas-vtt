@@ -83,6 +83,8 @@ interface Step {
   readonly view: FigureView;
   /** `mask` as the network sees it in `view`. */
   readonly logits: Float32Array;
+  /** Whether the outline is the book's own, not the network's. */
+  readonly exact: boolean;
   /** The stroke that led here, written out; the first step has none. */
   readonly stroke: string;
 }
@@ -123,15 +125,15 @@ class Prepared implements PreparedFigure {
   private async look(): Promise<Step> {
     const { image, sights, near, all } = this;
     const logits = await sights.ask(image, near, (network) => firstMask(network, near));
-    if (!runsOut(logits, near, near.area, image)) return { mask: maskOfLogits(image, near, logits), view: near, logits, stroke: '' };
+    if (!runsOut(logits, near, near.area, image)) return { mask: maskOfLogits(image, near, logits), view: near, logits, exact: false, stroke: '' };
     // The figure goes on where the network did not look: it looks at all there is, and is told what it has.
     const part = logitsOfMask(all, maskOfLogits(image, near, logits));
     const whole = await sights.ask(image, all, (network) => seenAgain(network, part, all));
-    return { mask: maskOfLogits(image, all, whole), view: all, logits: whole, stroke: '' };
+    return { mask: maskOfLogits(image, all, whole), view: all, logits: whole, exact: false, stroke: '' };
   }
 
   private start(from: Mask): Step {
-    if (this.given?.mask !== from) this.given = { mask: from, view: this.near, logits: logitsOfMask(this.near, from), stroke: '' };
+    if (this.given?.mask !== from) this.given = { mask: from, view: this.near, logits: logitsOfMask(this.near, from), exact: true, stroke: '' };
     return this.given;
   }
 
@@ -158,7 +160,7 @@ class Prepared implements PreparedFigure {
     const view = past ? this.all : before.view;
     const was = past ? logitsOfMask(view, before.mask) : before.logits;
     const is = await this.sights.ask(image, view, (network) => correctedMask(network, was, strokes, view));
-    const mask = drawStrokes(changedMask(before.mask, maskOfLogits(image, view, is), stroke, was, is, view), strokes);
-    return { mask, view, logits: logitsOfMask(view, mask) };
+    const mask = drawStrokes(changedMask(before.mask, maskOfLogits(image, view, is), stroke, was, is, view, before.exact), strokes);
+    return { mask, view, logits: logitsOfMask(view, mask), exact: before.exact };
   }
 }

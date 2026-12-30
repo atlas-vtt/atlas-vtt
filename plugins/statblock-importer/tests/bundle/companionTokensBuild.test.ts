@@ -41,8 +41,8 @@ describe('the built companion that extracts no statblocks', () => {
 
   it('leaves out the statblock readers, their OCR, templates and texts, which the build that extracts carries', () => {
     const size = statSync(path.join(out, 'main.js')).size;
-    // The OCR's wasm and language model alone are some 5 MB of the build that extracts (~14 MB), which this one lacks (~8.1 MB with 8 locales).
-    expect([size > 5_000_000, size < 9_500_000]).toEqual([true, true]);
+    // The OCR's wasm and language model alone are some 5 MB of the build that extracts (~14 MB), which this one lacks (~15 MB with 8 locales, of which 6.7 MB the network that finds figures).
+    expect([size > 5_000_000, size < 16_500_000]).toEqual([true, true]);
     const code = readFileSync(path.join(out, 'main.js'), 'utf8');
     expect(networkCalls(code)).toEqual([]);
     expect(releaseLeftovers(code)).toEqual([]);

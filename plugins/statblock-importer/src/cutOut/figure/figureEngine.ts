@@ -8,7 +8,7 @@ import { createGlKernels } from './webgl/glKernels';
 /** The network ready to work: on the graphics card where there is one that does, else on the processor. */
 
 export interface EngineOptions {
-  /** The model's bytes (`network/figureModel.ts`); asked for when the first picture comes, and again after a rest. */
+  /** The model's bytes (`network/figureModel.ts`); asked for when the first picture comes. */
   readonly loadModel: () => Promise<Uint8Array>;
   /** Makes the graphics card's kernels, `null` where there is none to use; `half` where memory may have been short. Tests give their own. */
   readonly onCard?: (model: FigureModel, options: { readonly half: boolean }) => Kernels | null;
@@ -72,17 +72,11 @@ export class FigureEngine {
     }
   }
 
-  /** Lets go of the card and the model until the next picture. */
-  rest(): void {
+  dispose(): void {
+    this.ended = true;
     this.card?.dispose();
     this.card = null;
     this.model = null;
-    this.losses = 0;
-  }
-
-  dispose(): void {
-    this.ended = true;
-    this.rest();
   }
 }
 

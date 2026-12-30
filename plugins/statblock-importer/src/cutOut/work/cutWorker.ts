@@ -11,7 +11,7 @@ import { settleEdges } from './steps';
 const finder = createFigureFinder({ loadModel: inlinedFigureModel });
 
 const host = new CutHost({
-  prepare: finder.prepare,
+  prepare: (bare, framed) => finder.prepare(bare, framed),
   settle: settleEdges,
   toBitmap: async (image) => ({ width: image.width, height: image.height, bitmap: await toImageBitmap(image), rgba: null }),
   encode: encodeSquare,

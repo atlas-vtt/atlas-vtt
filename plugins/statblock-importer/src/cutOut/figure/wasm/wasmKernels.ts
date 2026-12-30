@@ -1,3 +1,4 @@
+import { nextTask } from '../../../scan/ocr/gunzipBase64';
 import type { FigureModel } from '../network/figureModel';
 import type { Bend, Kernels, Tensor, Windows } from '../network/kernels';
 import { attendAll, attendWindows, raisedByDistance } from './attention';
@@ -201,7 +202,7 @@ export async function createWasmKernels(model: FigureModel): Promise<Kernels> {
     },
     async pause(): Promise<void> {
       if (performance.now() - turn < TURN_MS) return;
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await nextTask();
       turn = performance.now();
     },
     // A WebAssembly memory never shrinks: it goes when the kernels do.

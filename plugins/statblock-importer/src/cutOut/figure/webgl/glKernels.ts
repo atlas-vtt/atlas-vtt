@@ -1,3 +1,4 @@
+import { nextTask } from '../../../scan/ocr/gunzipBase64';
 import type { FigureModel } from '../network/figureModel';
 import { ContextLost, type Bend, type Kernels, type Look, type Tensor, type Windows } from '../network/kernels';
 import { GlPrograms, type Uniforms } from './glProgram';
@@ -5,18 +6,6 @@ import { GlTextures, WIDEST, type Sheet } from './glTextures';
 import type { ShaderName } from './shaders';
 
 /** The network's operations on the graphics card. */
-
-/** A turn of this thread's other work. Timers would not do: nested ones wait four milliseconds, a fifth of an answer. */
-function turn(): Promise<void> {
-  return new Promise((resolve) => {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = (): void => {
-      port1.close();
-      resolve();
-    };
-    port2.postMessage(null);
-  });
-}
 
 const DEPTH = 32;
 
@@ -86,7 +75,7 @@ export function createGlKernels(model: FigureModel, { software = false, half = f
       const state = gl.clientWaitSync(sync, 0, 0);
       if (state === gl.WAIT_FAILED) throw new ContextLost();
       if (state !== gl.TIMEOUT_EXPIRED) break;
-      await turn();
+      await nextTask();
     }
     gl.deleteSync(sync);
   };
