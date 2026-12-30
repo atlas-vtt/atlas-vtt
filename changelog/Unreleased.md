@@ -14,7 +14,7 @@
 
 ## Fixed
 
-- **Overflow in lists** — Tokens whose art reaches far over the ring no longer look tiny when you choose token art for a statblock, or in the statblock itself.
+- **Overflow in lists and statblocks** — Tokens whose art reaches far over the ring no longer look tiny in lists, and a statblock shows its token as it stands on the map.
 - **Campaigns** — A crash while Atlas saves no longer makes a campaign disappear from your list.
 - **Maps** — A crash while Atlas saves no longer leaves a map empty.
 - **Campaign files** — Atlas now tells you when it cannot read a file of a campaign.

@@ -45,10 +45,11 @@ function teller(onChange: unknown): ((values: Values) => void) | null {
 /** The art another plugin handed in: its address, its collection and its call, which throws nothing into Atlas's editing. */
 function hostArt(art: unknown): HostArt | null {
   if (!isRecord(art)) return null;
-  const { src, collectionId, onChoose } = art;
+  const { src, imagePath, collectionId, onChoose } = art;
   if (typeof onChoose !== 'function') return null;
   return {
     src: typeof src === 'string' && src !== '' ? src : null,
+    imagePath: typeof imagePath === 'string' && imagePath !== '' ? imagePath : null,
     collectionId: typeof collectionId === 'string' && collectionId !== '' ? collectionId : null,
     onChoose: (choice) => {
       try {

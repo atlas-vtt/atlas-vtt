@@ -15,6 +15,8 @@
 $portrait-size: 72px;
 
 .atlas-statblock {
+  // Holds the token art that lies behind the text (`.atlas-sb-portrait`).
+  isolation: isolate;
   @include atlas-elevated-surface;
   // A card that sits in its pane or feed barely lifts; the floating preview keeps the elevated shadow.
   box-shadow: $shadow-sm;
@@ -252,6 +254,8 @@ $portrait-size: 72px;
 // The token, floated top right so the heading and intro text wrap around it.
 .atlas-sb-portrait {
   float: right;
+  // Art reaches past its ring as far as on the map: under the words beside it, never over them.
+  z-index: -1;
   width: $portrait-size;
   margin: 0 0 $spacing-m $spacing-m;
 }

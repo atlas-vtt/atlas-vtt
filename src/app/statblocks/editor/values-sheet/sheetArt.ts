@@ -4,6 +4,8 @@ import type { ArtChoice } from '../../../api/apiTypes';
 /** The art a plugin's sheet shows in its Image block, and where the token panel's choice goes (`statblocks.sheet`'s `art`). */
 export interface HostArt {
   readonly src: string | null;
+  /** The vault file the art is; null for art of none. A library token's is drawn with that token's look. */
+  readonly imagePath: string | null;
   /** The collection whose tokens the panel lists; null for Atlas's default collection. */
   readonly collectionId: string | null;
   /** Never throws: what the plugin throws stays out of Atlas's editing. */

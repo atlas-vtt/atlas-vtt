@@ -32,6 +32,7 @@ import { SelectionResourceEditing } from '../selectionResourceEditor';
 import { holdTokens } from '../../lighting/sightOnDrop';
 import { dropTokensOnStairs, type StairsMenuPlace } from './stairsDrop';
 import type { TokenPreviewAnchor } from '../../services/NotePreviewUIManager';
+import { toTokenVitals } from '../../services/statblockVitalsSync';
 import type { ArtFloors } from '../../levels/levelSurfaces';
 import { levelObjects } from '../../levels/levelObjects';
 import { mapTokens } from '../../tokens/offMap';
@@ -785,16 +786,5 @@ export class InteractionController {
 
 /** What a token's statblock preview is anchored to: the token, with the vitals the preview mirrors. */
 function tokenPreviewAnchor(token: Extract<TokenEntity, { kind: 'character' }>, notePath: string): TokenPreviewAnchor {
-  return {
-    id: token.id,
-    notePath,
-    x: token.x,
-    y: token.y,
-    type: 'token',
-    name: token.name,
-    resources: token.resources,
-    imagePath: token.imagePath,
-    ringColor: token.ringColor,
-    showRing: token.showRing,
-  };
+  return { ...toTokenVitals(token), id: token.id, notePath, x: token.x, y: token.y, type: 'token' };
 }

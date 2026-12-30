@@ -64,6 +64,7 @@ export function AtlasSheet({ mount, template, values, onChange, art = null, mark
   const fixes = onFix !== undefined;
   const shown = art !== null;
   const src = art?.src ?? null;
+  const imagePath = art?.imagePath;
   const collectionId = art?.collectionId;
   const props = useMemo((): StatblockSheetProps => ({
     ...template,
@@ -79,6 +80,7 @@ export function AtlasSheet({ mount, template, values, onChange, art = null, mark
     ...(shown ? {
       art: {
         src,
+        ...(imagePath !== undefined ? { imagePath } : {}),
         ...(collectionId !== undefined ? { collectionId } : {}),
         onChoose: (choice: unknown) => {
           const read = artChoiceOf(choice);
@@ -86,7 +88,7 @@ export function AtlasSheet({ mount, template, values, onChange, art = null, mark
         },
       },
     } : {}),
-  }), [template, values, marks, fixes, shown, src, collectionId]);
+  }), [template, values, marks, fixes, shown, src, imagePath, collectionId]);
   const latest = useRef(props);
   latest.current = props;
 

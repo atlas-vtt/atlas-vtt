@@ -25,6 +25,9 @@
 // an empty box.
 
 .atlas-sb-sheet {
+  // Holds the token art that lies behind the text (`_sheet-media.scss`).
+  isolation: isolate;
+
   // Top-level blocks flow into as many columns as fit, up to the template's
   // most; nothing measures. Padding equals the gap: $spacing-l.
   .atlas-sb-columns {

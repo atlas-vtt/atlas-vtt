@@ -26,12 +26,13 @@ export function StatblockCard({ statblock, template }: { statblock: DraftStatblo
   const { dispatch } = useBookView();
   const { collectionId } = useDraft();
   const src = useArtSrc(statblock.art);
+  const imagePath = statblock.art?.kind === 'vault' ? statblock.art.path : null;
   const onChoose = useArtChoice(statblock.id);
   const actions = useFixActions();
   const teaches = useTeaches();
   const own = useOwnActions();
   // Atlas's panel lists the tokens of the collection the book imports into, else of Atlas's default one.
-  const art = useMemo((): SheetArt => ({ src, ...(collectionId !== null ? { collectionId } : {}), onChoose }), [src, collectionId, onChoose]);
+  const art = useMemo((): SheetArt => ({ src, ...(imagePath !== null ? { imagePath } : {}), ...(collectionId !== null ? { collectionId } : {}), onChoose }), [src, imagePath, collectionId, onChoose]);
   return (
     <article
       className="asi-book-statblock"

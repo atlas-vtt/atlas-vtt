@@ -60,6 +60,8 @@ export interface FieldMark {
 export interface SheetArt {
   /** Any address an image loads from (a vault resource path, a `blob:` or `data:` address); `null`: an empty socket. */
   readonly src: string | null;
+  /** The vault path of the file `src` shows: a library token's art is drawn with the token's look. An older Atlas ignores it. */
+  readonly imagePath?: string;
   /** The collection whose tokens Atlas's panel lists; Atlas's default collection without it. */
   readonly collectionId?: string;
   /** What the user chose in Atlas's token panel; Atlas writes nothing itself. */
