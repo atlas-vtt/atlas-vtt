@@ -276,4 +276,36 @@ describe('a save of character values that failed', () => {
     await expect(party.sync.written()).resolves.toBeUndefined();
     expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 15 } } } } });
   });
+
+  it('is told while one value is off the disk, though a later save of another went through', async () => {
+    const party = device();
+    await party.ready;
+    const view = party.openView();
+    const [ayla, bram] = view.getState().addTokens([placed('pc-ayla', 20), placed('pc-bram', 20, 70)]);
+    await party.sync.flush();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const gate = Promise.withResolvers<void>();
+    vi.mocked(party.vault.app.vault.process).mockImplementationOnce(async () => {
+      await gate.promise;
+      throw new Error('EBUSY');
+    });
+    party.setHp(view, ayla!, 15);
+    party.sync.startSave();
+    party.setHp(view, bram!, 12);
+    const receipts = [party.sync.written(), party.sync.written()];
+    gate.resolve();
+
+    for (const receipt of await Promise.allSettled(receipts)) expect(receipt.status).toBe('rejected');
+    expect(onDisk(party)).toMatchObject({ characters: { 'pc-bram': { resources: { hp: { current: 12 } } } } });
+    await expect(party.sync.written()).resolves.toBeUndefined();
+    expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 15 } } } } });
+  });
+
+  it('is of no concern once the campaign is not played any more', async () => {
+    const { party } = await failedOnce();
+    party.play.play(null);
+    await party.characters.flush();
+    await expect(party.sync.written()).resolves.toBeUndefined();
+    expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 15 } } } } });
+  });
 });

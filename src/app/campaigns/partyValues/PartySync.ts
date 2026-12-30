@@ -71,8 +71,8 @@ export class PartySync {
   private campaignId: string | null = null;
   private values: PartyValues = {};
   private timer: number | null = null;
-  /** Whether the last save failed: every receipt hears of it until a save goes through. */
-  private saveFailed = false;
+  /** The values whose last save failed: every receipt hears of them until each is on disk. */
+  private readonly unsaved = new Set<string>();
 
   private readonly files: PartyFiles;
   private readonly party: PartyCharacters;
@@ -183,16 +183,18 @@ export class PartySync {
   startSave(): void {
     const id = this.campaignId;
     if (id !== null) this.writePending(id, (saved, changes) => {
-      this.saveFailed = !saved;
-      if (saved || this.campaignId !== id) return;
-      for (const [key, value] of changes) if (samePartyValue(this.values[key], value)) this.pending.set(key, value);
+      if (this.campaignId !== id) return;
+      for (const [key, value] of changes) {
+        if (!saved && samePartyValue(this.values[key], value)) this.pending.set(key, value);
+        // One that changed since waits with its new value, or reports for itself.
+        if (saved || !this.pending.has(key)) this.unsaved.delete(key); else this.unsaved.add(key);
+      }
     });
   }
 
   async written(): Promise<void> {
-    this.startSave();
-    await this.deps.characters.flush();
-    if (this.saveFailed) throw new Error('The character values could not be saved.');
+    await this.flush();
+    if (this.unsaved.size > 0) throw new Error('The character values could not be saved.');
   }
 
   destroy(): void {
@@ -238,6 +240,7 @@ export class PartySync {
     if (campaignId === null) return;
     this.campaignId = null;
     this.values = {};
+    this.unsaved.clear();
     for (const { reconciler } of this.views.values()) reconciler.setContext(null);
     this.writePending(campaignId);
     this.changed();
