@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { figureName } from '../../../src/cutOut/names/figureName';
+import type { FigurePage, PrintedLine } from '../../../src/cutOut/names/figurePrint';
+import { printedName } from '../../../src/cutOut/names/printedName';
+import type { Rect } from '../../../src/geometry/rect';
+
+const left: Rect = [35, 205, 275, 445];
+const right: Rect = [325, 205, 565, 445];
+
+function line(text: string, x: number, y: number, size = 10, font = 'Serif'): PrintedLine {
+  return { text, size, font, rect: [x, y, x + size * text.length / 2, y + size] };
+}
+
+function page(lines: PrintedLine[], pictures: Rect[] = [left, right]): FigurePage {
+  return { width: 600, height: 800, lines, pictures };
+}
+
+const prose = line('The lakes are deep and still, the shore is overgrown, and reeds sway in the wind.', 32, 130);
+const heading = (name: string, x: number, y: number): PrintedLine => line(name, x, y, 18, 'Display');
+const caption = (name: string, x: number, y: number): PrintedLine => line(name, x, y, 8, 'Script');
+
+describe('the name a book prints for a figure', () => {
+  it('chooses by the picture when the two captions refer to the opposite columns', () => {
+    const spread = page([
+      heading('HILL GUARD', 40, 90), heading('Silver Weasel', 340, 90), prose,
+      caption('SILVER', 112, 452), caption('HILL', 405, 452),
+      caption('WEASEL', 112, 462), caption('GUARD', 404, 462),
+    ]);
+    expect(figureName(spread, [42, 225, 228, 411])).toBe('Silver Weasel');
+    expect(figureName(spread, right)).toBe('Hill Guard');
+  });
+
+  it('takes an isolated caption above the art, joining a word broken at the line end', () => {
+    const single = page([prose, caption('THE MOON-', 134, 180), caption('WATCHER', 136, 190)]);
+    expect(figureName(single, left)).toBe('The Moonwatcher');
+    expect(figureName(single, right)).toBeNull();
+  });
+
+  it('keeps printed punctuation and deliberate capitals', () => {
+    expect(printedName('STAG OF THE QUEEN’S WOOD')).toBe('Stag of the Queen’s Wood');
+    expect(printedName("O'NEILL'S GHOST")).toBe("O'Neill's Ghost");
+    expect(printedName('Stoneborn—Longhorn')).toBe('Stoneborn—Longhorn');
+    expect(printedName('McRae the Red')).toBe('McRae the Red');
+  });
+
+  it('finds the dominant title above an entry, ignoring a repeated running head', () => {
+    const running = heading('Northern Shores', 160, 36);
+    const single = page([running, line('SILENT STAG', 210, 72, 32, 'Title'), prose, heading('Habits', 45, 490)], [left]);
+    expect(figureName(single, left, page([running, prose]))).toBe('Silent Stag');
+  });
+
+  it('uses the heading of the column, or the one alongside in the same row', () => {
+    const entries = page([heading('Golden Hart', 35, 75), heading('Winter Fox', 325, 75), prose]);
+    expect(figureName(entries, left)).toBe('Golden Hart');
+    expect(figureName(entries, right)).toBe('Winter Fox');
+    const beside = page([prose, heading('Red Hart', 340, 215), heading('Sun Crow', 340, 548)], [left]);
+    expect(figureName(beside, left)).toBe('Red Hart');
+  });
+
+  it('reads an entry across the gutter only with a text layer and a single supported title', () => {
+    const portrait = page([line('“You will not see me coming.”', 40, 700)], [left]);
+    const facing = page([heading('Moon Fox', 40, 75), line('The moon fox is almost invisible on a winter night.', 40, 110)]);
+    expect(figureName(portrait, left, facing)).toBe('Moon Fox');
+    expect(figureName(page([]), left, facing)).toBeNull();
+    expect(figureName(page([line('72', 32, 780)]), left, facing)).toBeNull();
+    expect(figureName(portrait, left, page([...facing.lines, heading('Sun Fox', 40, 520), line('The sun fox sleeps at night.', 40, 555)]))).toBeNull();
+  });
+
+  it('rejects sentences, bylines, page furniture and labels for parts of one drawing', () => {
+    for (const text of ['A grey cat chases a fox', 'ART BY CARA GREEN', 'Chapter Four', '68', 'PLATE 2', 'A HAWK CHASES A MOUSE OUT OF THE TREE']) {
+      expect(figureName(page([prose, caption(text, 100, 435)]), left)).toBeNull();
+    }
+    expect(figureName(page([prose, caption('A Night Fox', 120, 402), caption('hides under the ice.', 120, 412)]), left)).toBeNull();
+    expect(figureName(page([prose, caption('Claws', 50, 261), caption('Tail', 160, 421)]), left)).toBeNull();
+  });
+
+  it('does not break a tie or borrow the name of the other picture', () => {
+    const spread = page([heading('Red Owl', 40, 55), heading('Ice Owl', 320, 55), prose,
+      caption('RED OWL', 80, 310), caption('ICE OWL', 202, 310)]);
+    expect(figureName(spread, left)).toBeNull();
+    expect(figureName(spread, [650, 400, 780, 530])).toBeNull();
+  });
+});
