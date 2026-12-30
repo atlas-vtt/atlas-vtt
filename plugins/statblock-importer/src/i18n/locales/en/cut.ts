@@ -17,7 +17,7 @@ export const cut = {
   'cut.startOver': 'Start over',
   'cut.done': 'Done',
   'cut.none': 'No figure found',
-  'cut.nothing': 'Nothing found here. Drag a square around it.',
+  'cut.nothing': 'Nothing found here. Drag from its middle to draw a square.',
   'cut.again': 'Not quite it? Click it again.',
   'cut.noOther': 'No other figure found here.',
   'cut.finding': 'Finding the figure…',

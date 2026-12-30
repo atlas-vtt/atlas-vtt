@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ExtractionState } from '../../extract/extractionState';
-import { editBox, LEAST_SIDE } from '../../read/boxEdit';
-import { pointIn, squareFrom, type PagePoint } from '../../read/spreads';
+import { editBox } from '../../read/boxEdit';
+import { drawnSquare, squareLetGo } from '../../read/drawnSquare';
+import { pointIn, type PagePoint } from '../../read/spreads';
 import type { DraftToken } from '../../scanJob/book/bookDraft';
 import { CutLayer } from '../cut/TouchUpLayer';
 import { StandingShown } from '../cut/PageTaking';
 import { useCutStage } from '../cut/useCut';
+import { useFromCorner } from '../cut/useFromCorner';
 import { usePagePress } from '../cut/usePagePress';
 import { useStandingPointer } from '../cut/useStandingPointer';
 import { useTaking, type TakeAt } from '../cut/useTaking';
@@ -23,7 +25,7 @@ const PageTokens = React.memo(function PageTokens({ tokens, page, onTake }: { re
 
 /**
  * The token tool over one page of the reader: the page's tokens, each square moved and resized where it stands, and a
- * drag anywhere else draws a new one, the rest of the spread dimmed while it is drawn, a click takes the creature there. After an import
+ * drag anywhere else draws a new one around where it began, the rest of the spread dimmed while it is drawn, a click takes the creature there. After an import
  * either takes the book up again.
  */
 export const TokenLayer = React.memo(function TokenLayer({ page }: { page: number }): React.JSX.Element {
@@ -52,6 +54,7 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
   const size = useMemo(() => job.document.pageSize(page), [job.document, page]);
   const { tool, edit } = viewer;
   const drag = tool.kind === 'crop' && tool.drag?.page === page ? tool.drag : null;
+  const corner = useFromCorner(layer, drag !== null);
   useEffect(() => {
     if (!drag) {
       dragging.current = false;
@@ -86,7 +89,7 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
     standing.leave();
     if (resting) work.book.reopen();
   };
-  const press = usePagePress((at) => {
+  const press = usePagePress(drag !== null, (at) => {
     goOn();
     take(at);
   }, (from) => {
@@ -112,15 +115,16 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
     dragging.current = false;
     dragBounds.current = null;
     setLocalTo(null);
-    const rect = squareFrom(from, end, size);
-    if (rect[2] - rect[0] < LEAST_SIDE || rect[3] - rect[1] < LEAST_SIDE) {
-      // Too small for a square: a click with an unsteady hand.
-      dispatch({ type: 'cancel' });
-      take(from);
-    } else drawn({ page, rect });
+    const rect = squareLetGo(from, end, size, event.altKey);
+    if (rect) {
+      drawn({ page, rect });
+      return;
+    }
+    dispatch({ type: 'cancel' });
+    take(from);
   };
   const dragTo = drag ? (localTo ?? drag.to) : null;
-  const cropping = drag && dragTo ? squareFrom(drag.origin, dragTo, size) : null;
+  const cropping = drag && dragTo ? drawnSquare(drag.origin, dragTo, size, corner.held) : null;
   const drawing = (tool.kind === 'crop' && tool.drag !== null) || edit !== null;
   const framed = useCutStage((state) => state.framed);
   const square = cropping ?? (edit?.page === page ? editBox(edit.rect, edit.grip, edit.from, edit.to, size) : !drawing && framed?.page === page ? framed.rect : null);
@@ -147,6 +151,7 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
           standing.move(event, () => pointAt(event));
           return;
         }
+        corner.follow(event);
         const next = pointAt(event, true);
         setLocalTo((prev) => (prev && prev.x === next.x && prev.y === next.y ? prev : next));
       }}

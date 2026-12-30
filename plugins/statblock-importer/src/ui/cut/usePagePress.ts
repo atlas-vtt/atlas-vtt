@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type React from 'react';
 import type { PagePoint } from '../../read/spreads';
 
@@ -20,10 +20,11 @@ export interface PagePress {
   readonly cancel: () => void;
 }
 
-export function usePagePress(onClick: (at: PagePoint) => void, onDrag: (from: PagePoint) => void): PagePress {
+/** `drawing`: the view shows a drag's square. Once it shows it no more, as after Escape, letting go of the pointer draws none. */
+export function usePagePress(drawing: boolean, onClick: (at: PagePoint) => void, onDrag: (from: PagePoint) => void): PagePress {
   const told = useRef({ onClick, onDrag });
   told.current = { onClick, onDrag };
-  return useMemo((): PagePress => {
+  const press = useMemo((): PagePress => {
     let from: PagePoint | null = null;
     let held: { readonly x: number; readonly y: number; readonly at: PagePoint; readonly since: number } | null = null;
     return {
@@ -54,4 +55,8 @@ export function usePagePress(onClick: (at: PagePoint) => void, onDrag: (from: Pa
       },
     };
   }, []);
+  useEffect(() => {
+    if (!drawing) press.cancel();
+  }, [press, drawing]);
+  return press;
 }

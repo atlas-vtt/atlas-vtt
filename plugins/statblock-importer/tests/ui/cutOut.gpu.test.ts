@@ -67,11 +67,13 @@ function send(target: Element, type: string, at: { clientX: number; clientY: num
   });
 }
 
+/** Draws the square as a hand does, from its middle to its side. */
 function drawSquare(shown: ToolBook, [x0, y0, x1, y1]: Rect): void {
   const layer = element(pageOf(shown), '.asi-token-layer');
-  send(layer, 'pointerdown', onScreen(shown, x0, y0));
-  send(layer, 'pointermove', onScreen(shown, x1, y1));
-  send(layer, 'pointerup', onScreen(shown, x1, y1));
+  const middle = (y0 + y1) / 2;
+  send(layer, 'pointerdown', onScreen(shown, (x0 + x1) / 2, middle));
+  send(layer, 'pointermove', onScreen(shown, x1, middle));
+  send(layer, 'pointerup', onScreen(shown, x1, middle));
 }
 
 const cropNow = (shown: ToolBook): Crop => {

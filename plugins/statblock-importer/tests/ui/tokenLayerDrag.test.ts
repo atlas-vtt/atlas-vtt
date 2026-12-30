@@ -83,14 +83,14 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
     getRect.mockClear();
 
     act(() => {
-      layer.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 20, clientY: 20 }));
+      layer.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 150, clientY: 150 }));
     });
     // The press becomes a drag as it moves.
     act(() => {
-      layer.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, button: 0, clientX: 24, clientY: 28 }));
+      layer.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, button: 0, clientX: 154, clientY: 158 }));
     });
     act(() => {
-      layer.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, button: 0, clientX: 26, clientY: 28 }));
+      layer.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, button: 0, clientX: 156, clientY: 158 }));
     });
     const rectsAfterDown = getRect.mock.calls.length;
     const sideAfterDown = sideRenders;
@@ -98,7 +98,7 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
 
     for (let step = 1; step <= 30; step++) {
       act(() => {
-        layer.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, button: 0, clientX: 20 + step * 4, clientY: 20 + step * 4 }));
+        layer.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, button: 0, clientX: 150 + step * 2, clientY: 150 }));
       });
     }
 
@@ -113,10 +113,10 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
     expect(siblingLayerRenders).toBe(siblingAfterDown);
 
     act(() => {
-      layer.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 140, clientY: 140 }));
+      layer.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 210, clientY: 150 }));
     });
 
-    expect(committed).toEqual([{ page: 0, rect: [40, 40, 280, 280] }]);
+    expect(committed).toEqual([{ page: 0, rect: [180, 180, 420, 420] }]);
     expect(host.querySelector('.asi-book-crop')).toBeNull();
     Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
   });
@@ -242,11 +242,76 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
     currentBox = { ...PAGE_BOX, top: -100, bottom: 300, y: -100 };
     act(() => {
       window.dispatchEvent(new Event('scroll'));
-      layer.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, button: 0, clientX: 120, clientY: 20 }));
-      layer.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 120, clientY: 20 }));
+      layer.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, button: 0, clientX: 120, clientY: -80 }));
+      layer.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 120, clientY: -80 }));
     });
     expect(getRect).toHaveBeenCalledTimes(2);
-    expect(committed).toEqual([{ page: 0, rect: [40, 40, 240, 240] }]);
+    expect(committed).toEqual([{ page: 0, rect: [0, 0, 400, 400] }]);
+    Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
+  });
+
+  it('draws from the corner while Alt is held, at once, and draws nothing once Escape has let go of the square', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(PAGE_BOX);
+    Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined });
+    const draft = draftOf(bookPdf('alt-sha', 'Bestiary.pdf', 4), [], { templateId: null, createMode: 'new', folder: 'Bestiary' });
+    const { session } = sessionStandIn({
+      document: { info: { pageCount: 4 }, pageSize: () => ({ width: 600, height: 800 }), cachedPageImage: () => null, pageImage: () => new Promise(() => undefined) },
+      atlas: { subscribe: () => () => undefined, getSnapshot: () => null },
+    }, { state: { draft }, extraction: { book: { busy: false, coming: new ComingEdits() } } });
+    const committed: (readonly number[])[] = [];
+    const still = {
+      art: new ArtSources({ vaultSrc: () => null, cropPicture: () => new Promise(() => undefined) }), keys: new ScanKeys(), words: new WordCache(async () => []), stage: createCutStage(),
+    };
+    let cancel: () => void = () => undefined;
+    function Harness(): React.JSX.Element {
+      const [viewer, dispatch] = React.useReducer(viewerReducer, undefined, () => viewerReducer(initialViewer(0), { type: 'mode', mode: 'tokens' }));
+      cancel = () => dispatch({ type: 'cancel' });
+      const drawn = (crop: { rect: readonly number[] }): void => {
+        committed.push(crop.rect);
+        dispatch({ type: 'dragEnd' });
+      };
+      return React.createElement(PanelProvider, {
+        value: panelOf(session),
+        children: React.createElement(BookViewProvider, { value: { ...still, viewer, dispatch, drawn }, children: React.createElement(TokenLayer, { page: 0 }) }),
+      });
+    }
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root?.render(React.createElement(Harness)));
+    const send = (type: string, clientX: number, altKey = false): void => act(() => {
+      host.querySelector('.asi-token-layer')?.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX, clientY: 150, altKey }));
+    });
+    const alt = (type: string): boolean => {
+      const event = new KeyboardEvent(type, { key: 'Alt', bubbles: true, cancelable: true });
+      act(() => void document.body.dispatchEvent(event));
+      return event.defaultPrevented;
+    };
+    const shown = (): (string | undefined)[] => {
+      const style = host.querySelector<HTMLElement>('.asi-book-crop')?.style;
+      return [style?.left, style?.width];
+    };
+
+    expect(alt('keydown')).toBe(false);
+    send('pointerdown', 150);
+    send('pointermove', 160);
+    send('pointermove', 180);
+    const middle = shown();
+    const kept = alt('keydown');
+    const corner = shown();
+    alt('keyup');
+    expect([middle, kept, corner, shown()]).toEqual([['40%', '20%'], true, ['50%', '10%'], middle]);
+    send('pointermove', 180, true);
+    expect(shown()).toEqual(corner);
+    send('pointerup', 180, true);
+    expect(committed).toEqual([[300, 300, 360, 360]]);
+
+    send('pointerdown', 150);
+    send('pointermove', 160);
+    send('pointermove', 180);
+    act(cancel);
+    send('pointerup', 180);
+    expect([shown(), committed.length]).toEqual([[undefined, undefined], 1]);
     Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
   });
 });
