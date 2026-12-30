@@ -14,7 +14,7 @@
 
 ## Fixed
 
-- **Character sheets** — When the GM deletes a character or gives it to someone else between sessions, the former player loses the sheet and its pending changes but keeps their notes and pins.
+- **Character sheets** — Deleting a character, or giving it to someone else, now removes its sheet from the old player right away.
 - **Overflow in lists and statblocks** — Tokens whose art reaches far over the ring no longer look tiny in lists, and a statblock shows its token as it stands on the map.
 - **Campaigns** — A crash while Atlas saves no longer makes a campaign disappear from your list.
 - **Maps** — A crash while Atlas saves no longer leaves a map empty.
@@ -30,7 +30,6 @@
 
 ## Atlas Online Fixes
 
-- **Character sheets** — Players’ changes come through again after a server update. Atlas follows a character note when you move it and gives a change in progress time to finish when you stop the table.
 - **Music** — Plays through in Firefox instead of stopping after two seconds.
 - **Animated tokens** — Players see a token's picture even when its video cannot play.
 - **Graphics** — The table comes back by itself when a player's browser briefly loses its graphics.
