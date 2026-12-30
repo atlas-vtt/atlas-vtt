@@ -103,7 +103,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
   const isCropEditable = mode === 'token';
   const ringDefaults = useCardRingDefaults(app);
   const framed = isCropEditable && cardFramed(preview, ringDefaults);
-  const aspect = useImageAspect(preview.previewUrl, preview.storedArt?.size);
+  const aspect = useImageAspect(preview.previewUrl, preview.file ? preview.framing?.size : preview.storedArt?.size);
   const wellSize = useWellSize(artElement);
 
   const clampPosition = useCallback(

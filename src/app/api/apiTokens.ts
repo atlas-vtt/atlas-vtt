@@ -22,9 +22,8 @@ import { trashReplacedLookPictures } from '../services/tokenLooks/replacedLookPi
 const CREATE = 'libraryTokens.create';
 const UPDATE = 'libraryTokens.update';
 
-/** A token to make as Atlas uses it: checked, and the art's bytes copied. */
-interface TokenInput {
-  collectionId: string;
+/** What a token is to be made of, as Atlas uses it: checked, and the art's bytes copied. */
+export interface TokenParts {
   name: string;
   art: File;
   whole?: WholeInput;
@@ -41,23 +40,28 @@ function readStatblockPath(call: string, value: unknown): string {
   return statblockPath;
 }
 
-/** The input of `libraryTokens.create` as Atlas uses it; throws, with what is wrong, for one that is no token. */
-function readTokenInput(app: App, value: unknown): TokenInput {
-  if (!isRecord(value)) throw apiError(CREATE, 'the token is no object.');
-  const collectionId = nonEmpty(Reflect.get(value, 'collectionId'));
+/** A token handed to `call`; throws, with what is wrong, for one that is none. */
+export function readTokenParts(app: App, call: string, value: unknown): TokenParts {
+  if (!isRecord(value)) throw apiError(call, 'the token is no object.');
   const name = nonEmpty(Reflect.get(value, 'name'));
   const statblock: unknown = Reflect.get(value, 'statblockPath');
-  if (!collectionId) throw apiError(CREATE, NO_COLLECTION);
-  if (!name) throw apiError(CREATE, 'the token has no name.');
+  if (!name) throw apiError(call, 'the token has no name.');
   const image: unknown = Reflect.get(value, 'image');
-  const art = readArt(CREATE, image, name);
-  const whole = readWholeArt(CREATE, Reflect.get(value, 'whole'), image, name);
-  const tags = readTags(CREATE, Reflect.get(value, 'tags'));
+  const art = readArt(call, image, name);
+  const whole = readWholeArt(call, Reflect.get(value, 'whole'), image, name);
+  const tags = readTags(call, Reflect.get(value, 'tags'));
   const look: unknown = Reflect.get(value, 'look');
   return {
-    collectionId, name, art, ...(whole && { whole }), ...(tags && { tags }), ...(statblock !== undefined && { statblockPath: readStatblockPath(CREATE, statblock) }),
-    ...(look !== undefined && { look: readLookInput(app, CREATE, look) }),
+    name, art, ...(whole && { whole }), ...(tags && { tags }), ...(statblock !== undefined && { statblockPath: readStatblockPath(call, statblock) }),
+    ...(look !== undefined && { look: readLookInput(app, call, look) }),
   };
+}
+
+/** The input of `libraryTokens.create` as Atlas uses it; throws, with what is wrong, for one that is no token. */
+function readTokenInput(app: App, value: unknown): TokenParts & { collectionId: string } {
+  const collectionId = isRecord(value) ? nonEmpty(Reflect.get(value, 'collectionId')) : null;
+  if (isRecord(value) && !collectionId) throw apiError(CREATE, NO_COLLECTION);
+  return { ...readTokenParts(app, CREATE, value), collectionId: collectionId! };
 }
 
 /** A change of `libraryTokens.update` as Atlas uses it: what it changes, at least one thing; throws for input that is no change. */

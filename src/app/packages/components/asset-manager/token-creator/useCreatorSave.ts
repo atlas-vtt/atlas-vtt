@@ -5,12 +5,13 @@ import type { AssetService } from '../../../../services/AssetService';
 import type { FrameProgress } from '../../primitives/frameProgress';
 import { useProgressSource } from '../../primitives/useFrameProgress';
 import { saveTokenPreviews } from './saveTokenPreviews';
-import { hasUnsettledPreviews, keepCreatorSave, keepUnsettledPreviews } from './creatorDraft';
+import { hasUnsettledPreviews, keepCreatorSave } from './creatorDraft';
 import { useSettledDraft } from './useSettledDraft';
 import type { SavedToken } from './tokenStatblocks';
 import type { useTokenPreviews } from './useTokenPreviews';
 import type { useStatblockRow } from './useStatblockRow';
-import type { CreatorMode, EditTokenInput } from './types';
+import { useDoubtedCards } from './useDoubtedCards';
+import type { CreatedCard, CreatorMode, EditTokenInput } from './types';
 import { t } from '../../../../i18n';
 import { REFRESH_ASSETS } from '../../../../services/assetEvents';
 
@@ -25,6 +26,10 @@ interface CreatorSaveOptions {
   staysInCollection: boolean;
   /** The assets edited; null while creating. */
   editTokens: readonly EditTokenInput[] | null;
+  /** The previews are the draft a closed creator left, and are one again when this creator closes. */
+  keepsDraft: boolean;
+  /** Hears of the tokens made of cards a plugin handed over. */
+  onCreated: ((created: readonly CreatedCard[]) => void) | undefined;
   playerCharacters: boolean;
   previews: ReturnType<typeof useTokenPreviews>;
   statblockRow: ReturnType<typeof useStatblockRow>;
@@ -55,14 +60,15 @@ export interface CreatorSave {
 }
 
 /** Saving the creator's previews: one at a time, with progress, and what is left after a failure staying in place. */
-export function useCreatorSave({ app, assetService, libraryFailed, mode, collection, staysInCollection, editTokens, playerCharacters, previews, statblockRow, signal, allowed, onStored, onSaved }: CreatorSaveOptions): CreatorSave {
+export function useCreatorSave({ app, assetService, libraryFailed, mode, collection, staysInCollection, editTokens, keepsDraft, onCreated, playerCharacters, previews, statblockRow, signal, allowed, onStored, onSaved }: CreatorSaveOptions): CreatorSave {
   const [saveError, setSaveError] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const progress = useProgressSource();
   const { report, clear: clearProgress } = progress;
   // Creating opens with the draft a closed creator left, which the saves before may have stored some of.
-  const draft = useSettledDraft(mode, !editTokens, { app, assetService, failed: libraryFailed }, previews.removeMany);
+  const doubted = useDoubtedCards(mode, previews.removeMany, onCreated);
+  const draft = useSettledDraft(mode, keepsDraft, { app, assetService, failed: libraryFailed }, doubted.stored);
   const { settle } = draft;
 
   const submit = useCallback(async (): Promise<void> => {
@@ -85,9 +91,10 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
         staysInCollection,
         tags: [],
         onSaved: (ids) => { registered += ids.length; previews.removeMany(ids); },
-        onUnsettled: (unsettled) => keepUnsettledPreviews(mode, unsettled),
+        onUnsettled: doubted.keep,
         signal,
         editTokens,
+        onCreated,
         playerCharacters,
         waitForOptimized: previews.waitForOptimized,
         preparedSave: previews.preparedSave,
@@ -95,7 +102,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
         onTokensSaved: (tokens) => savedTokens.push(...tokens),
       });
       // A creator open through a save in doubt ends as one opened after it does: the previews the library holds count as saved.
-      const saved = await (editTokens ? run : keepCreatorSave(mode, run)).catch(async (error: unknown) => {
+      const saved = await (keepsDraft ? keepCreatorSave(mode, run) : run).catch(async (error: unknown) => {
         if (!(error instanceof AssetRegistrationUncertainError)) throw error;
         return registered + await settle();
       });
@@ -121,7 +128,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
       setIsSubmitting(false);
       clearProgress();
     }
-  }, [allowed, isSubmitting, draft.phase, settle, app, assetService, collection, staysInCollection, editTokens, mode, playerCharacters, onStored, onSaved, previews, signal, report, clearProgress, statblockRow]);
+  }, [allowed, isSubmitting, draft.phase, settle, app, assetService, collection, staysInCollection, editTokens, keepsDraft, onCreated, doubted.keep, mode, playerCharacters, onStored, onSaved, previews, signal, report, clearProgress, statblockRow]);
 
   const clear = useCallback((): void => {
     setIsSubmitting(false);

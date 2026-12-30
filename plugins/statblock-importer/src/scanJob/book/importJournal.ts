@@ -90,7 +90,19 @@ export class ImportJournal {
   /** `tokens`, writing down what the Import makes, changes and takes out. */
   tokens(tokens: TokenLibrary | null): TokenLibrary | null {
     if (!tokens) return null;
+    const { makeWithUser } = tokens;
     return {
+      ...(makeWithUser ? {
+        makeWithUser: async (asked, collectionId) => {
+          const answers = await makeWithUser(asked, collectionId);
+          for (const token of answers) {
+            if (!token) continue;
+            this.made.push(token.id);
+            this.madeIn.set(token.id, token.collectionId);
+          }
+          return answers;
+        },
+      } : {}),
       collections: () => tokens.collections(),
       defaultCollection: () => tokens.defaultCollection(),
       newCollection: () => tokens.newCollection(),

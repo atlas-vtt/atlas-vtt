@@ -2,6 +2,7 @@ import type { App } from 'obsidian';
 import { headerOf } from '../imageProcessing/imageDimensions';
 import { REFRESH_ASSETS } from '../services/assetEvents';
 import type { AssetService } from '../services/AssetService';
+import { registeredTagNames } from '../services/registeredTags';
 import type { TagGroup } from '../services/tagGroups';
 import { isArrayBuffer, isStringArray } from '../utils/guards';
 import { apiError } from './apiError';
@@ -32,9 +33,7 @@ export function readTags(call: string, value: unknown): readonly string[] | unde
 
 /** Tags as the asset creators give them: trimmed, none empty, registered in the collection, in its spelling, once each. */
 export async function registeredTags(assets: AssetService, collectionId: string, group: TagGroup, tags: readonly string[]): Promise<string[]> {
-  const names = new Set<string>();
-  for (const tag of tags) if (tag.trim()) names.add((await assets.createTag(collectionId, group, tag.trim())).name);
-  return [...names];
+  return [...new Set((await registeredTagNames(assets, collectionId, group, tags)).values())];
 }
 
 export async function requireCollection(call: string, assets: AssetService, collectionId: string): Promise<void> {

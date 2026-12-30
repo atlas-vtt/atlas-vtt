@@ -6,7 +6,7 @@ import { takesVideo } from './creatorKeptArt';
 import { convertForPreview } from './tokenImages';
 import type { CreatorMode, EditTokenInput, PreviewImage, TokenPreview, TokenPreviewPatch } from './types';
 import type { ShownRing } from '../../../../tokenLooks/shownLook';
-import { previewFromEdit, previewFromFile, releasePreview, revokeIfBlob, updatedPreview, withQueuedPatches } from './previewItems';
+import { previewFromEdit, previewFromImage, releasePreview, revokeIfBlob, updatedPreview, withQueuedPatches } from './previewItems';
 import { useBatchProgress } from './useBatchProgress';
 import type { ProgressCount } from '../../primitives/useLingeringTask';
 import type { App } from 'obsidian';
@@ -70,9 +70,9 @@ interface PendingOptimization {
  * preview is removed or on unmount. With `keepsDraft` (creating, not editing)
  * the list starts from the draft a closed creator left and is kept as the draft
  * when this one closes (`creatorDraft.ts`), conversions that had not finished
- * starting again on the next open. Whether a card is framed follows the ring it shows, by `app`'s default ring.
+ * starting again on the next open. With `creates`, what a save of new tokens needs is made ahead of it. Whether a card is framed follows the ring it shows, by `app`'s default ring.
  */
-export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App | null = null): TokenPreviewsApi {
+export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App | null = null, creates = keepsDraft): TokenPreviewsApi {
   const [restored] = useState(() => (keepsDraft ? creatorDraft(mode) : undefined));
   const [previews, setPreviews] = useState<TokenPreview[]>(() => [...(restored?.previews ?? [])]);
   const previewsRef = useRef(previews);
@@ -198,7 +198,7 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
       if (!takes || (source && paths.has(source))) return false;
       if (source) paths.add(source);
       return true;
-    }).map(image => ({ ...previewFromFile(image.file), ...image, tags: image.tags ?? [], showRing: image.showRing ?? true }));
+    }).map(previewFromImage);
     if (fresh.length === 0) return;
     // An image for a card that is there takes its place, where it stands.
     const replacing = new Map(fresh.filter(p => liveIds.current.has(p.id)).map(p => [p.id, p]));
@@ -268,7 +268,7 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
     return pending?.kind === kind ? pending.result : undefined;
   }, []);
   const optimizedKindOf = useCallback((id: string): PreviewConversionKind | undefined => pendingRef.current.get(id)?.kind, []);
-  const preparedSave = useSavePreparation(app, mode, keepsDraft, previews, optimization !== null, waitForOptimized, optimizedKindOf);
+  const preparedSave = useSavePreparation(app, mode, creates, previews, optimization !== null, waitForOptimized, optimizedKindOf);
 
   const selectedIds = useMemo(() => previews.filter((p) => p.isSelected).map((p) => p.id), [previews]);
 

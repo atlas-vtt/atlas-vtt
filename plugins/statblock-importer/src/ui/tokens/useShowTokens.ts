@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
-import type { ExtractionState, SaveSummary } from '../../extract/extractionState';
+import { useMemo } from 'react';
 import type { AtlasAssetManager } from '../../atlas/atlasViews';
 import { useAtlas } from '../panel/PanelContext';
 import { useExtractionState } from '../scan/useExtraction';
@@ -25,7 +24,7 @@ function useImported(): { readonly all: readonly string[]; readonly withArt: rea
   }, [last, library]);
 }
 
-/** The asset managers whose token editor is open: it opens by itself and from the card, once at a time. */
+/** The asset managers whose token editor is open, once at a time. */
 const editing = new WeakSet<AtlasAssetManager>();
 
 function edit(manager: AtlasAssetManager, ids: readonly string[]): void {
@@ -43,19 +42,4 @@ export function useShowTokens(): TokensInAtlas | null {
     if (!manager || !made) return null;
     return manager.editTokens && withArt.length > 0 ? { edits: true, open: () => edit(manager, withArt) } : { edits: false, open: () => manager.openTokens(all) };
   }, [manager, made, all, withArt]);
-}
-
-/** What the last import made, once it has ended: another for each. */
-const savedSummary = (state: ExtractionState): SaveSummary | null => (state.step === 'saved' ? state.summary : null);
-
-/** As an import ends, Atlas's token editor opens on what it made: ring, background and name are chosen there. */
-export function useEditAfterImport(): void {
-  const saved = useExtractionState(savedSummary);
-  const tokens = useShowTokens();
-  const before = useRef(saved);
-  useEffect(() => {
-    const ended = saved !== null && saved !== before.current;
-    before.current = saved;
-    if (ended && tokens?.edits) tokens.open();
-  }, [saved, tokens]);
 }

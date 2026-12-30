@@ -6,7 +6,7 @@
 - Token squares now grow from the middle of the creature, where you start to drag. Hold Alt (Option on a Mac) to draw from a corner.
 - **Touch up** adds or erases parts of a figure with a brush, and **Keep background** takes the square as printed.
 - Tokens get the name the book prints for a creature, where it is certain.
-- After an import, Atlas's token editor opens on the new tokens, where you choose ring, background, Overflow and 3D (needs the next version of Atlas VTT).
+- **Import** opens Atlas's token creator with your new tokens, where you choose names, ring, background, Overflow and 3D. They are in your library once you press Create there (needs the next version of Atlas VTT).
 - PDFs import and open again on older Obsidian installers, and PDFs that were skipped before are tried once more.
 - Books says so when it cannot read a PDF, and opens it by itself once the file is there.
 - Two-digit bonuses such as +16 can be rolled in books that print them with a hidden space.

@@ -61,17 +61,16 @@ describe('the tokens an import made', () => {
     expect(book.show()).toBeNull();
   });
 
-  it('open in Atlas\'s token editor as the import ends, and again from the card once that was closed', async () => {
+  it('open in Atlas\'s token editor from the card alone, once at a time', async () => {
     const editor = { close: (): void => undefined };
     const book = await imported(true, editor);
     const atOnce = [...book.opened];
+    act(() => book.show()?.click());
     // While it is open a press opens no second one.
     act(() => book.show()?.click());
     const during = [...book.opened];
     await act(async () => editor.close());
     act(() => book.show()?.click());
-    await act(async () => editor.close());
-    await book.again();
-    expect([atOnce, during, book.opened]).toEqual([['editor t1'], ['editor t1'], ['editor t1', 'editor t1', 'editor t1']]);
+    expect([atOnce, during, book.opened]).toEqual([[], ['editor t1'], ['editor t1', 'editor t1']]);
   });
 });

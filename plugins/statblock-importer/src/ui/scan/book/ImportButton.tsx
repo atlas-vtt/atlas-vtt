@@ -5,7 +5,8 @@ import { t, type MessageKey } from '../../../i18n';
 import type { SaveScope } from '../../../scanJob/book/bookDraft';
 import { Button, LabelTooltip } from '../../common/primitives';
 import { WhyButton } from './WhyButton';
-import { collectionGone } from '../../../atlas/atlasLibrary';
+import { collectionGone, collectionsOf } from '../../../atlas/atlasLibrary';
+import { chosenOf } from '../../../extract/importCollection';
 import { useAtlas } from '../../panel/PanelContext';
 import { useBookWork, useExtractionState } from '../useExtraction';
 import { useDraft } from './BookContext';
@@ -37,7 +38,10 @@ export function ImportButton({ onOptions, onUndo, tokensOnly = false, bare = fal
   const start = (scope: SaveScope): void => {
     if (!tokensOnly) work.book.edit({ type: 'chooseScope', scope });
     const gone = library !== null && draft.collectionId !== null && collectionGone(library, draft.collectionId);
-    if (asksOptionsFirst(draft, hasLibrary, lacks, gone)) onOptions();
+    // Atlas's token creator asks for the collection itself, with the likely one chosen.
+    const likely = tokensOnly && library?.makeWithUser && (gone || draft.collectionId === null) ? chosenOf(draft, collectionsOf(library), library, null) : null;
+    if (likely !== null) work.book.edit({ type: 'chooseCollection', collectionId: likely });
+    if (likely === null && asksOptionsFirst(draft, hasLibrary, lacks, gone)) onOptions();
     else void work.book.save();
   };
   const openMenu = (anchor: HTMLElement): void => {

@@ -20,6 +20,8 @@ interface TokenCreatorRailProps {
   sourceDisabled: boolean;
   /** The library's tokens are edited, one alone or several; null while creating. */
   editing: 'one' | 'several' | null;
+  /** The cards are a plugin's: no others are added to them. */
+  handed: boolean;
   /** It is clear which edited token a new picture would be for. */
   replaceable: boolean;
   previews: TokenPreviewsApi;
@@ -63,7 +65,7 @@ export function TokenCreatorRail(props: TokenCreatorRailProps): React.JSX.Elemen
   return (
     // A plain group, not a landmark: the window behind already has the page's one sidebar (axe landmark-unique).
     <div className={cn('atlas-token-creator__rail', one && 'atlas-token-creator__rail--edit')} inert={props.sourceDisabled}>
-      {editing !== 'several' && (
+      {editing !== 'several' && !props.handed && (
         <section className="atlas-token-creator__group">
           {!one && <div className="atlas-token-creator__group-title">{t('creator.addImages')}</div>}
           {sources}

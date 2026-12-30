@@ -91,7 +91,7 @@ async function recordPendingCreates(
 }
 
 /** Distinct PDF pages whose crops need to be rendered in this batch. */
-function pagesToRender(work: readonly ActiveTokenWork[]): number {
+export function pagesToRender(work: readonly ActiveTokenWork[]): number {
   const pages = new Set<number>();
   for (const item of work) {
     const page = cropPageOf(item);

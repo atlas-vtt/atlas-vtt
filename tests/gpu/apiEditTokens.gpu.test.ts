@@ -177,4 +177,32 @@ describe('the token editor over a plugin\'s panel', () => {
     expect(look!.art!.picture).toBe(before.look!.art!.picture);
     expect(look!.art!.scale).toBeLessThan(1);
   });
+
+  it('makes a token in the token creator as libraryTokens.create would, once Create is pressed', async () => {
+    const { api, app, collection } = await atlas();
+    const { image, whole } = await figure();
+    // Framed on its head, on its middle, and so closely that the figure is longer than a token holds.
+    const frames = [{ x: 1 / 6, y: 0, side: 2 / 3 }, { x: 0.2, y: 0.6, side: 0.6 }, { x: 0.35, y: 0.1, side: 0.3 }];
+    const tokens = [...frames.map((frame, at) => ({ name: `Orc ${at}`, image, whole: { image: whole, frame }, tags: ['Deep Dwellers'] })), { name: 'Square', image }];
+    let answer!: ReturnType<AtlasApi['assetManager']['createTokens']>;
+    await act(async () => { answer = api.assetManager.createTokens(tokens, collection); });
+    await expect.poll(() => document.querySelectorAll('.atlas-token-card__look').length).toBe(tokens.length);
+    const assets = AssetService.getInstance(app);
+    expect(await assets.getTokenAssets()).toEqual([]);
+    await expect.poll(() => document.querySelector<HTMLButtonElement>('.atlas-token-creator__actions button:last-child')!.disabled).toBe(false);
+    await userEvent.click(document.querySelector<HTMLButtonElement>('.atlas-token-creator__actions button:last-child')!);
+    const made = await answer;
+    expect(made.map((token) => token?.name)).toEqual(tokens.map(({ name }) => name));
+
+    type Stored = { look?: { art?: { scale: number; x: number; y: number }; background?: unknown; depth?: unknown }; tags: string[]; showRing?: boolean };
+    const stored = async (id: string): Promise<Stored> => (await assets.getAssetById(id)) as Stored;
+    for (const [at, token] of tokens.entries()) {
+      const direct = await stored((await api.libraryTokens.create({ ...token, collectionId: collection })).id);
+      const creator = await stored(made[at]!.id);
+      const art = ({ look, tags, showRing }: Stored): unknown => ({ tags, showRing, vellum: look?.background !== undefined });
+      expect(art(creator), token.name).toEqual(art(direct));
+      if (!('whole' in token)) continue;
+      for (const part of ['scale', 'x', 'y'] as const) expect(creator.look!.art![part], `${token.name} ${part}`).toBeCloseTo(direct.look!.art![part], 3);
+    }
+  });
 });

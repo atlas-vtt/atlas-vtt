@@ -4,7 +4,7 @@ import { NEW_TOKEN_LOOK } from '../../../../tokenLooks/newTokenLook';
 import { takesAutoVellum } from '../../../../tokenLooks/lookVellum';
 import type { ShownRing } from '../../../../tokenLooks/shownLook';
 import { cropReset } from './cropMath';
-import type { EditTokenInput, TokenPreview, TokenPreviewPatch } from './types';
+import type { EditTokenInput, PreviewImage, TokenPreview, TokenPreviewPatch } from './types';
 
 export function revokeIfBlob(url: string): void {
   if (url.startsWith('blob:')) URL.revokeObjectURL(url);
@@ -28,6 +28,11 @@ export function previewFromFile(file: File): TokenPreview {
     isSelected: true,
     isOptimizing: true,
   };
+}
+
+/** The card of an image added to the creator. */
+export function previewFromImage(image: PreviewImage): TokenPreview {
+  return { ...previewFromFile(image.file), ...image, tags: image.tags ?? [], showRing: image.showRing ?? true, ...image.framing?.crop };
 }
 
 /** An edited token's card, `ringOf` giving the ring it shows as it is opened (null for none). */

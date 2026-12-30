@@ -2,8 +2,9 @@ import { App, TFile } from 'obsidian';
 import { AssetRegistrationUncertainError } from '../../../../services/assetRegistrationRecovery';
 import { withStatblockImportLock } from '../../../../services/statblockImportLock';
 import { requireResolvedBestiary, statblockImportCandidate, statblockLookup, type StatblockLookup } from '../../../../services/statblockImportCandidates';
-import { AssetService, type NewAsset } from '../../../../services/AssetService';
+import { AssetService, type Asset, type NewAsset } from '../../../../services/AssetService';
 import { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
+import { registeredTagNames } from '../../../../services/registeredTags';
 import { t } from '../../../../i18n';
 import { ArtBatch, REGISTER_BATCH } from '../../../../services/storedArt';
 import { keptArtOf, takesVideo } from './creatorKeptArt';
@@ -21,7 +22,7 @@ import { prepareSaveImage, type SaveImageContext } from './prepareSaveImages';
 import { SAVE_BYTES, SAVE_CONCURRENCY } from './saveLimits';
 import { saveEditedPreviews } from './saveEditedPreviews';
 import { cardFramed, ringDefaultsOf } from '../../../../ringPanel/cardFrame';
-import type { EditTokenInput, TokenPreview } from './types';
+import type { CreatedCard, EditTokenInput, TokenPreview } from './types';
 import type { UnsettledPreview } from './creatorDraft';
 import type { PreparedSaveLookup } from './preparedSave';
 import type { SavedToken } from './tokenStatblocks';
@@ -44,6 +45,11 @@ export interface SaveTokenPreviewsOptions extends SaveImageContext {
   editTokens?: readonly EditTokenInput[] | null;
   /** New tokens become player characters; an edited token keeps what it is. */
   playerCharacters?: boolean;
+  /**
+   * The cards come from a plugin, which hears of the tokens made of them. A note they link may still be to come, and
+   * their tags new to the collection.
+   */
+  onCreated?: ((created: readonly CreatedCard[]) => void) | undefined;
   /** Pre-computed artifacts (whole art, settled crops, stored vellum) ready to reuse when still current. */
   preparedSave?: PreparedSaveLookup | undefined;
   /** Called with every batch of previews once their assets are registered. */
@@ -87,10 +93,12 @@ async function checkStatblock(app: App, preview: TokenPreview, lookup: Statblock
 export async function saveTokenPreviews(options: SaveTokenPreviewsOptions): Promise<number> {
   // Edited cards leave no draft that would hold their pictures once their creator closes.
   if (options.editTokens) return whileHeld(() => picturesOfLooks(options.previews), () => savePreviews(options));
-  return options.previews.some(p => p.statblockPath)
+  return checksStatblocks(options)
     ? withStatblockImportLock(options.app, () => savePreviews(options))
     : savePreviews(options);
 }
+
+const checksStatblocks = ({ previews, onCreated }: SaveTokenPreviewsOptions): boolean => !onCreated && previews.some(p => p.statblockPath);
 
 async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> {
   const { app, assetService, mode, previews, collection, tags, editTokens } = options;
@@ -100,7 +108,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const thumbnails = AssetThumbnailService.getInstance(app, assetService);
   const defaults = ringDefaultsOf(app);
   const framed = (preview: TokenPreview): boolean => mode === 'token' && cardFramed(preview, defaults);
-  const hasStatblocks = previews.some(p => p.statblockPath);
+  const hasStatblocks = checksStatblocks(options);
   if (hasStatblocks) await assetService.refreshMetadata();
 
   if (editTokens) return saveEditedPreviews({ ...options, thumbnails, editTokens, collectionId: options.staysInCollection ? null : destination.id, framed });
@@ -109,6 +117,11 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const lookup = hasStatblocks
     ? statblockLookup(await assetService.getTokenAssets(), requireResolvedBestiary(), { collection: destination.id, collections: destinations })
     : null;
+  const tagNames = options.onCreated && !options.signal?.aborted ? await registeredTagNames(assetService, destination.id, 'tokens', previews.flatMap(p => p.tags ?? tags)) : null;
+  const tagsOf = (preview: TokenPreview): string[] => {
+    const own = preview.tags ?? tags;
+    return tagNames ? [...new Set(own.flatMap(tag => tagNames.get(tag) ?? []))] : own;
+  };
   const conversion = new AbortController();
   const stopConversion = (): void => conversion.abort();
   options.signal?.addEventListener('abort', stopConversion, { once: true });
@@ -124,8 +137,9 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const register = async (): Promise<void> => {
     const written = batch.pending;
     if (written.length === 0) return;
+    let assets: readonly Asset[];
     try {
-      await batch.register((items) => assetService.addAssets(items.map(w => w.asset)));
+      assets = await batch.register((items) => assetService.addAssets(items.map(w => w.asset)));
     } catch (error) {
       if (error instanceof AssetRegistrationUncertainError) {
         options.onUnsettled?.(written.map(({ id, art }) => {
@@ -144,6 +158,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
       if (asset.type === 'map') prebuildMosaicCanvasAt(app, asset.mapFilePath);
     }
     options.onSaved?.(written.map(w => w.id));
+    options.onCreated?.(written.flatMap(({ id }, at) => { const token = assets[at]; return token?.type === 'token' ? [{ id, token }] : []; }));
     options.onTokensSaved?.(written.flatMap(({ asset }) => (asset.type === 'token' ? [{ name: asset.name, imagePath: asset.imagePath, statblockPath: asset.statblockPath }] : [])));
   };
 
@@ -234,7 +249,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
           ? (() => { const rest = withoutLookBackground(chosenLook); return vellumBackground ? { ...rest, background: vellumBackground } : rest; })()
           : (vellumWaits(chosenLook?.background) ? withoutLookBackground(chosenLook) : chosenLook))
         : undefined;
-      const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };
+      const metadata = { collection: destination.id, tags: tagsOf(preview), ...(thumbnailPath && { thumbnailPath }) };
       const asset: NewAsset = mode === 'map'
         ? { type: 'map', name: preview.name, mapFilePath: imagePath, ...metadata }
         : {

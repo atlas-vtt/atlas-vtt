@@ -3,6 +3,7 @@ import type { SheetHandle, StatblockSheetProps, TemplateSummary } from './apiShe
 import type { BookProvider, BookSummary, BookUpsert } from './apiBookTypes';
 import type { RingsApi } from './apiRingTypes';
 import type { CompanionsApi } from './apiCompanionTypes';
+import type { AssetManagerApi } from './apiAssetManagerTypes';
 
 export type * from './apiLibraryTypes';
 export type * from './apiLookTypes';
@@ -10,6 +11,7 @@ export type * from './apiRingTypes';
 export type * from './apiSheetTypes';
 export type * from './apiBookTypes';
 export type * from './apiCompanionTypes';
+export type * from './apiAssetManagerTypes';
 
 export interface ApiVersion {
   readonly major: number;
@@ -21,27 +23,6 @@ export type Remove = () => void;
 
 /** Fills `el`, a row of Appearance settings, while the panel shows it; what it returns runs when the panel goes. */
 export type SettingMount = (el: HTMLElement) => (() => void) | void;
-
-/** A tab of the asset manager that `assetManager.open` can open on. */
-export type AssetManagerTabId = 'scenes' | 'maps' | 'encounters' | 'tokens' | 'party' | 'books';
-
-/** What `assetManager.open` shows as the manager opens, over the place it was left at. */
-export interface AssetManagerShow {
-  /**
-   * Library assets (tokens, maps, encounters, scenes) by id: the manager shows the collection that holds the first one it
-   * knows, with those of them in that collection selected and scrolled to, and no search or tag filter hiding them.
-   * Ids it does not know are left out; with none it knows, it opens as without them.
-   */
-  readonly ids?: readonly string[];
-  /** Text for the search field, as the GM would type it. */
-  readonly search?: string;
-}
-
-/** How the token editor of `assetManager.editTokens` closed. */
-export interface EditedTokens {
-  /** Whether the GM saved: at least one of the tokens was stored. */
-  readonly saved: boolean;
-}
 
 /** The layer over one Atlas view where plugins put panels of their own. */
 export interface ViewOverlayHost {
@@ -230,23 +211,7 @@ export interface AtlasApi {
     /** The library's books, of every provider, once Atlas has read them: an empty list means the library holds none. */
     readonly list: () => Promise<readonly BookSummary[]>;
   };
-  readonly assetManager: {
-    /**
-     * Opens the asset manager over the window on `tab`, or where it was left.
-     * `show` names assets to show selected, or text for its search field.
-     */
-    readonly open: (tab?: AssetManagerTabId, show?: AssetManagerShow) => void;
-    /**
-     * Since API 0.5. Opens Atlas's token editor on the library tokens `ids` names, in that order and all selected, so a
-     * ring, background or depth chosen there goes to all of them. It lies over everything in Atlas's window, plugins'
-     * panels included, without the asset manager, and closing it leaves the GM where they were. Resolves once it has
-     * closed. Ids that name no token are left out; with none left, or while such an editor is open already, nothing opens
-     * and it resolves with `saved` false. Rejects what is no list of ids.
-     */
-    readonly editTokens: (ids: readonly string[]) => Promise<EditedTokens>;
-    /** Closes the asset manager where it is open. */
-    readonly close: () => void;
-  };
+  readonly assetManager: AssetManagerApi;
   readonly playerView: {
     /**
      * Shows a picture to the players as Atlas's "Display on player view" shows an image of the vault: in the player

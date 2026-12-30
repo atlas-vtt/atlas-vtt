@@ -73,6 +73,15 @@ export interface NewToken {
   readonly look?: LookInput;
 }
 
+/** A token for the token creator (`assetManager.createTokens`): what `libraryTokens.create` takes, but for the collection, which the GM chooses there. */
+export type TokenForCreator = Omit<NewToken, 'collectionId'>;
+
+/** A token the GM made in the token creator, as they left it there. */
+export interface TokenMadeByGm extends CreatedToken {
+  readonly name: string;
+  readonly collectionId: string;
+}
+
 /** What to change on a library token; a field left out stays. */
 export interface TokenChange {
   readonly name?: string;

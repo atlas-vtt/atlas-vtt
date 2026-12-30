@@ -238,9 +238,17 @@ export class ScanBook {
         await this.kept({ type: 'clearPending' });
         return;
       }
+      if (result.declined) {
+        this.deps.store.setState({ saving: { kind: 'idle' } });
+        await this.kept({ type: 'clearPending' });
+        return;
+      }
       this.journal = null;
+      const collectionId = result.madeIn ?? draft.collectionId;
+      this.edit({ type: 'chooseCollection', collectionId });
       const lastImport = wroteAnything(journal) ? await endedImport(vault, journal) : this.state.lastImport;
-      this.edit({ type: 'savedAll', from: draft });
+      // What the user left out in Atlas's token creator is still to be imported.
+      this.edit(result.left > 0 ? { type: 'clearPending' } : { type: 'savedAll', from: { ...draft, collectionId } });
       await this.deps.autosave.flush();
       this.deps.store.setState((state) => ({ saving: { kind: 'idle' }, undone: null, step: 'saved', lastImport, summary: state.draft ? saveSummary(journal.before, state.draft, tokens, result, journal.madeIn, answered?.leaveOut) : null }));
     } catch (error: unknown) {

@@ -104,6 +104,11 @@ export interface CreatedToken {
   readonly imagePath: string;
 }
 
+/** A token the user made in Atlas's token creator, in the collection they chose there. */
+export interface MadeToken extends CreatedToken {
+  readonly collectionId: string;
+}
+
 /** A token of a collection as Atlas lists it. */
 export interface LibraryTokenSummary {
   readonly id: string;
@@ -137,6 +142,11 @@ export interface TokenLibrary {
   list(collectionId: string): Promise<readonly LibraryTokenSummary[]>;
   create(token: NewToken): Promise<CreatedToken>;
   /**
+   * Opens Atlas's token creator on `tokens`, with `collectionId` chosen, and answers once the user closed it: what they
+   * made of each, in the order given, `null` for one they did not make. Absent where Atlas has none to open.
+   */
+  readonly makeWithUser?: (tokens: readonly Omit<NewToken, 'collectionId'>[], collectionId: string) => Promise<readonly (MadeToken | null)[]>;
+  /**
    * Changes a token and keeps its id, so maps that placed it keep it. New art goes over the same
    * picture file where its format stays. `null`: Atlas has no token of that id (the user deleted it).
    */
@@ -152,7 +162,9 @@ export interface TokenLibrary {
 /** `tokens` with its ring read once, now: a save that crops for a ring records that ring, whatever the user changes meanwhile. */
 export function holdingRing(tokens: TokenLibrary): TokenLibrary {
   const ring = tokens.ring();
+  const { makeWithUser } = tokens;
   return {
+    ...(makeWithUser ? { makeWithUser } : {}),
     collections: () => tokens.collections(),
     defaultCollection: () => tokens.defaultCollection(),
     newCollection: () => tokens.newCollection(),
@@ -224,6 +236,14 @@ function createdOf(value: unknown): CreatedToken {
   return { id: value.id, imagePath: value.imagePath };
 }
 
+function madeOf(value: unknown): MadeToken | null {
+  if (value === null || value === undefined) return null;
+  const token = createdOf(value);
+  const { collectionId } = value as Record<string, unknown>;
+  if (!isString(collectionId)) throw new Error('Atlas made a token in no collection.');
+  return { ...token, collectionId };
+}
+
 function tokenSummaryOf(value: unknown): LibraryTokenSummary | null {
   if (!isRecord(value) || !isString(value.id) || !isString(value.name) || !isString(value.imagePath)) return null;
   const { statblockPath } = value;
@@ -241,6 +261,7 @@ export function tokenLibraryOf(api: Record<string, unknown>): TokenLibrary | nul
   const create = callOf(api.libraryTokens, 'create');
   const update = callOf(api.libraryTokens, 'update');
   const remove = callOf(api.libraryTokens, 'remove');
+  const createTokens = callOf(api.assetManager, 'createTokens');
   if (!list || !defaultId || !createWithDialog || !listTokens || !create || !update || !remove) return null;
   return {
     collections: () => listOf(list(), collectionOf),
@@ -256,6 +277,12 @@ export function tokenLibraryOf(api: Record<string, unknown>): TokenLibrary | nul
       return listOf(listed, tokenSummaryOf);
     },
     create: async (token) => createdOf(await create(token)),
+    ...(createTokens ? {
+      makeWithUser: async (tokens, collectionId) => {
+        const made: unknown = await createTokens([...tokens], collectionId);
+        return tokens.map((_, at) => madeOf(Array.isArray(made) ? made[at] : null));
+      },
+    } : {}),
     update: async (id, change) => {
       const updated: unknown = await update(id, change);
       return updated === null ? null : createdOf(updated);
