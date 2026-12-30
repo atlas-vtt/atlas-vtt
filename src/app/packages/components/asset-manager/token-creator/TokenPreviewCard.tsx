@@ -30,6 +30,11 @@ interface TokenPreviewCardProps {
   onToggleSelected: (id: string) => void;
   /** Left out, the card cannot be taken out. */
   onRemove?: ((id: string) => void) | undefined;
+  /** Its overflow area is being set, one card's at a time; `leaving`: the handles are away and it goes back to its place. */
+  stage?: 'open' | 'leaving' | null;
+  /** It grows out of the grid for that. */
+  lifted?: boolean;
+  onHandles?: (id: string, open: boolean) => void;
 }
 
 /** How much smaller a token whose art comes over its ring stands in its well (`--over` in `_card.scss`), so a drag moves the art as far as the hand. */
@@ -88,7 +93,7 @@ function ScaledDownBadge({ scaledDown }: { scaledDown: ScaleDown }): React.JSX.E
  * import changes a few cards at a time, and rendering every card for each
  * change made thousands of previews crawl.
  */
-export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, mode, enterIndex = 0, onChange: onChangePreview, onToggleSelected, onRemove }: TokenPreviewCardProps): React.JSX.Element {
+export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, mode, enterIndex = 0, onChange: onChangePreview, onToggleSelected, onRemove, stage = null, lifted = false, onHandles }: TokenPreviewCardProps): React.JSX.Element {
   const onChange = (patch: TokenPreviewPatch): void => onChangePreview(preview.id, patch);
   // Decided once, at mount: switching it later would cut the enter animation short
   const [entrance] = useState(enterIndex);
@@ -133,9 +138,11 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
 
   const over = framed && app && aspect ? arcOf(preview.look?.over) : null;
   // Which part comes over the ring is chosen with the handles out, and the token seen as it will be with them away.
-  const [arcAsked, setArcOpen] = useState(false);
-  const arcOpen = arcAsked && over !== null;
-  if (arcAsked && !over) setArcOpen(false);
+  const arcOpen = stage === 'open' && over !== null;
+  const setArcOpen = (open: boolean): void => onHandles?.(preview.id, open);
+  // Its art put back inside the ring, by the ring sidebar or with the ring itself, there is no area left to set.
+  const nothingToSet = stage === 'open' && !over;
+  useEffect(() => { if (nothingToSet) onHandles?.(preview.id, false); }, [nothingToSet, onHandles, preview.id]);
   const setScale = (scale: number): void => onChange(zoomedTo(preview, framed, scale));
   const leastZoom = zoomMin(preview, framed);
   const initialCrop = cropReset(preview, framed);
@@ -194,7 +201,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       {/* The card never shows the upload itself: its place is held until the converted image is there. */}
       {preview.isOptimizing && <Skeleton className="atlas-token-card__pending" live />}
       {preview.refused !== undefined && <p className="atlas-token-card__refused" role="alert">{preview.refused}</p>}
-      {drawsLook && aspect && !preview.isOptimizing && preview.refused === undefined && <CardFigure app={app} preview={preview} size={aspect} lean={!arcOpen} />}
+      {drawsLook && aspect && !preview.isOptimizing && preview.refused === undefined && <CardFigure app={app} preview={preview} size={aspect} lean={!arcOpen} sharp={stage !== null} />}
       {drawsLook && aspect && <CardArc size={aspect} preview={preview} arc={over} framed={framed} open={arcOpen} onOpen={setArcOpen} onChange={(change) => onChange(previewLookPatch(preview, change))} />}
 
       <LabelTooltip label={t('creator.select', { name: preview.name })}>
@@ -225,7 +232,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
 
   return (
     <div
-      className={cn('atlas-token-card', `atlas-token-card--${mode}`, preview.isSelected && 'atlas-selected', !framed && 'atlas-token-card--unframed', over && 'atlas-token-card--over', arcOpen && 'atlas-token-card--arc', entrance === null && 'atlas-token-card--settled')}
+      className={cn('atlas-token-card', `atlas-token-card--${mode}`, preview.isSelected && 'atlas-selected', !framed && 'atlas-token-card--unframed', over && 'atlas-token-card--over', arcOpen && 'atlas-token-card--arc', lifted && stage !== null && 'atlas-token-card--staged', entrance === null && 'atlas-token-card--settled')}
       style={{ '--atlas-enter-index': Math.min(entrance ?? 0, ENTER_STAGGER_CAP) } as React.CSSProperties}
       onKeyDown={arcOpen ? (e) => {
         if (e.key !== 'Escape') return;

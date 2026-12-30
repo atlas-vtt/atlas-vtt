@@ -242,7 +242,7 @@ export function TokenCreator({ isOpen, onClose, onStored, mode = 'token', select
           <StatblockImportContent app={app} collection={collection} queuedPaths={queuedPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
         ) : usingVault ? (
           <VaultImageContent app={app} mode={mode} queuedPaths={queuedVaultPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
-        ) : <CreatorRingContext.Provider value={ringHost}><CreatorPreviewPane mode={mode} previews={shown} removes={creating || editsOne} formats={formats.label} inert={isSubmitting} settling={save.settling} /></CreatorRingContext.Provider>}
+        ) : <CreatorRingContext.Provider value={ringHost}><CreatorPreviewPane mode={mode} previews={shown} removes={creating || editsOne} alone={mode === 'token' && editsOne} formats={formats.label} inert={isSubmitting} settling={save.settling} /></CreatorRingContext.Provider>}
 
         {mode === 'token' && app && (
           <CreatorRingContext.Provider value={ringHost}>

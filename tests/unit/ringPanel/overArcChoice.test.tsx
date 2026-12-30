@@ -38,10 +38,12 @@ it('brings out a card\'s handles by its own button, shows the token without them
   let ask = (_change: PanelChange): void => undefined;
   function Card(): React.JSX.Element {
     const [preview, setPreview] = useState(wolf);
+    // The grid knows whose handles are out: one card's at a time.
+    const [open, setOpen] = useState(false);
     card = preview;
     const change = (patch: TokenPreviewPatch): void => setPreview((now) => ({ ...now, ...patch }));
     ask = (asked) => change(previewLookPatch(card, asked));
-    return <TokenPreviewCard preview={preview} mode="token" onChange={(_id, patch) => change(patch)} onToggleSelected={() => undefined} onRemove={() => undefined} />;
+    return <TokenPreviewCard preview={preview} mode="token" onChange={(_id, patch) => change(patch)} onToggleSelected={() => undefined} onRemove={() => undefined} stage={open ? 'open' : null} onHandles={(_id, next) => setOpen(next)} />;
   }
   render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TooltipProvider><Card /></TooltipProvider></AtlasUIContext.Provider>);
   await React.act(async () => { await Promise.resolve(); });

@@ -176,6 +176,22 @@ describe('a token drawn with depth', () => {
     expect(row).toEqual([...row].sort((a, b) => b - a));
   });
 
+  it('keeps fine detail of art far larger than it is drawn', async () => {
+    // Stripes that come out about four pixels a pair: copies of the picture too coarse for them turn them grey.
+    view.looks.files.set('stripes.png', picture(1024, 1024, (context) => {
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, 1024, 1024);
+      context.fillStyle = '#000000';
+      for (let x = 0; x < 1024; x += 20) context.fillRect(x, 0, 10, 1024);
+    }));
+    await view.deepToken('stripes', look({ over: null, art: { picture: { kind: 'vault', path: 'stripes.png' }, scale: 1, x: 0, y: 0 } }), (pixel) => hasRing(pixel) && pixel(0, 0)[2] > 20);
+    const pixel = view.at(400, 400);
+    const row = Array.from({ length: 81 }, (_, i) => pixel(i - 40, 0)[1]);
+    const mean = row.reduce((sum, value) => sum + value, 0) / row.length;
+    const contrast = Math.sqrt(row.reduce((sum, value) => sum + (value - mean) ** 2, 0) / row.length) / mean;
+    expect(contrast).toBeGreaterThan(0.72);
+  });
+
   it('lets go of all it held', async () => {
     const held = composedPictureCount();
     await view.deepToken('held', look({ background: { kind: 'gradient', colours: ['#000000', '#ffffff'] } }), hasRing);

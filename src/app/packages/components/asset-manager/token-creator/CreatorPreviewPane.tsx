@@ -13,6 +13,8 @@ interface CreatorPreviewPaneProps {
   formats: string;
   /** The cards can be taken out of the creator. */
   removes: boolean;
+  /** An edited token's one card has the pane to itself. */
+  alone?: boolean;
   /** Saving: the previews stay in view and take no input. */
   inert: boolean;
   /** Which previews are still to be saved is not known yet: none is shown until it is. */
@@ -20,7 +22,7 @@ interface CreatorPreviewPaneProps {
 }
 
 /** The creator's previews, or what to add while it holds none. */
-export function CreatorPreviewPane({ mode, previews, formats, removes, inert, settling }: CreatorPreviewPaneProps): React.JSX.Element {
+export function CreatorPreviewPane({ mode, previews, formats, removes, alone = false, inert, settling }: CreatorPreviewPaneProps): React.JSX.Element {
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const count = previews.previews.length;
   return (
@@ -40,6 +42,7 @@ export function CreatorPreviewPane({ mode, previews, formats, removes, inert, se
           onChange={previews.update}
           onToggleSelected={previews.toggleSelected}
           onRemove={removes ? previews.remove : undefined}
+          alone={alone}
         />
       )}
     </div>

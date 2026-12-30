@@ -61,6 +61,9 @@ uniform float uMeets, uSunShare;
 uniform vec3 uRingTint, uBackTint, uPaintedBy;
 uniform vec4 uHues[${MAX_LAMPS}];
 const int SLICES = 12;
+// The art is read from finer copies of its picture than its size asks for: blended between two of them it lost a fifth of
+// its fine detail. Measured on painted figures 130 to 300 pixels large, less gains nothing in calm and more flickers as the map moves.
+const float SHARP = 0.6;
 
 vec4 over(vec4 top, vec4 under) { return top + under * (1.0 - top.a); }
 
@@ -113,7 +116,7 @@ void main() {
     if (hole > 0.0 || above > 0.0) {
       vec2 uv = within(uArtBox, p);
       if (all(greaterThanEqual(uv, -pixel / uArtBox.zw)) && all(lessThanEqual(uv, 1.0 + pixel / uArtBox.zw))) {
-        art = textureGrad(uArt, uv, dx / uArtBox.zw, dy / uArtBox.zw) * inside(uv, pixel / uArtBox.zw);
+        art = textureGrad(uArt, uv, SHARP * dx / uArtBox.zw, SHARP * dy / uArtBox.zw) * inside(uv, pixel / uArtBox.zw);
         if (art.a > 0.0) art.rgb = shadeArt(art, p, uv);
       }
     }
