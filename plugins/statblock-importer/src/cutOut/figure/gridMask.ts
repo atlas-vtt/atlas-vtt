@@ -57,3 +57,14 @@ export function figureAt(logits: Float32Array, x: number, y: number): boolean {
   const cell = (value: number): number => Math.min(MASK_SIZE - 1, Math.max(0, Math.floor(value / CELL)));
   return (logits[cell(y) * MASK_SIZE + cell(x)] ?? 0) > 0;
 }
+
+/** Cells of the figure along an edge of the view that are more than a stray one. */
+const RUN = 4;
+
+/** Whether the figure reaches an edge of the view where the image goes on. */
+export function runsOut(logits: Float32Array, view: ViewSize, area: Rect, image: ViewSize): boolean {
+  const { across, down } = cellsOf(view);
+  const along = (count: number, cell: (index: number) => number): boolean => Array.from({ length: count }, (_, index) => logits[cell(index)] ?? 0).filter((logit) => logit > 0).length >= RUN;
+  return (area[0] > 0 && along(down, (y) => y * MASK_SIZE)) || (area[1] > 0 && along(across, (x) => x))
+    || (area[2] < image.width && along(down, (y) => y * MASK_SIZE + across - 1)) || (area[3] < image.height && along(across, (x) => (down - 1) * MASK_SIZE + x));
+}

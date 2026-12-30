@@ -34,7 +34,11 @@ export interface MaskDecoder {
 }
 
 /** One number of every four. */
-const everyFourth = (numbers: Float32Array, from: number): Float32Array => Float32Array.from({ length: numbers.length / 4 }, (_, i) => numbers[i * 4 + from] ?? 0);
+function everyFourth(numbers: Float32Array, from: number): Float32Array {
+  const picked = new Float32Array(numbers.length / 4);
+  for (let i = 0; i < picked.length; i++) picked[i] = numbers[i * 4 + from] ?? 0;
+  return picked;
+}
 
 /** Takes the encoded picture over: `free` frees it. */
 export function createMaskDecoder(kernels: Kernels, model: FigureModel, image: ImageFeatures): MaskDecoder {

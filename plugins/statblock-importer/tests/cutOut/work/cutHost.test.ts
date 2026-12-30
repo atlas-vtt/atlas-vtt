@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { Mask, PageArt } from '../../../src/cutOut/cutOut';
 import { CutHost, type CutSteps } from '../../../src/cutOut/work/CutHost';
 import type { CutRequest, Stroke } from '../../../src/cutOut/work/cutProtocol';
@@ -25,10 +25,18 @@ const PAINTED: PageArt = { source: 'painted', bare: PAGE, art: null, known: mask
 const FRAMED: Rect = [5, 5, 35, 35];
 
 /** Strokes as squares around their points; an edge as sharp as the likelihood. */
-function steps(over: Partial<CutSteps> = {}): CutSteps {
+function steps(over: Partial<CutSteps> = {}, found = (): Mask => mask((x, y) => (FIGURE(x, y) ? 255 : 0))): CutSteps & { readonly look: Mock<() => Mask> } {
+  const look = vi.fn(found);
   return {
-    find: vi.fn(() => Promise.resolve(mask((x, y) => (FIGURE(x, y) ? 255 : 0)))),
-    steer: (_image, likely, strokes) => ({ ...likely, data: likely.data.map((value, at) => strokes.reduce((now, { keep, radius, points }) => (Math.max(Math.abs((at % SIDE) - points[0]!), Math.abs(Math.floor(at / SIDE) - points[1]!)) <= radius ? (keep ? 255 : 0) : now), value)) }),
+    look,
+    prepare: () => {
+      let likely: Mask | null = null;
+      const once = (): Mask => (likely ??= look());
+      return {
+        mask: () => Promise.resolve(once()),
+        steer: (strokes, from = once()) => Promise.resolve({ ...from, data: from.data.map((value, at) => strokes.reduce((now, { keep, radius, points }) => (Math.max(Math.abs((at % SIDE) - points[0]!), Math.abs(Math.floor(at / SIDE) - points[1]!)) <= radius ? (keep ? 255 : 0) : now), value)) }),
+      };
+    },
     settle: (bare, likely, known) => ({ ...bare, rgba: bare.rgba.map((value, at) => (at % 4 === 3 ? (known.data[at >> 2] === 0 ? 0 : likely.data[at >> 2]!) : value)) }),
     toBitmap: ({ width, height, rgba }) => Promise.resolve({ width, height, bitmap: null, rgba }),
     encode: (_image, square, side) => Promise.resolve(Float64Array.from([...square, side]).buffer),
@@ -51,7 +59,7 @@ describe('cutting figures', () => {
     const figure = await figureOf(new CutHost(made), asked({ from: { art: STORED, framed: FRAMED } }));
     expect([alphaAt(figure, 20, 20), alphaAt(figure, 5, 5)]).toEqual([255, 0]);
     expect(figure.rgba!.slice((20 * SIDE + 20) * 4, (20 * SIDE + 20) * 4 + 3)).toEqual(new Uint8ClampedArray([10, 20, 30]));
-    expect(made.find).not.toHaveBeenCalled();
+    expect(made.look).not.toHaveBeenCalled();
   });
 
   it('erases from a stored figure where told to, and leaves the rest as the book has it', async () => {
@@ -72,7 +80,7 @@ describe('cutting figures', () => {
     await figureOf(host, asked({ from: { art: PAINTED, framed: FRAMED } }));
     const corrected = await figureOf(host, asked({ strokes: [stroke(false, 12, 12), stroke(true, 35, 35)] }));
     expect([alphaAt(corrected, 12, 12), alphaAt(corrected, 35, 35), alphaAt(corrected, 20, 20)]).toEqual([0, 255, 255]);
-    expect(made.find).toHaveBeenCalledTimes(1);
+    expect(made.look).toHaveBeenCalledTimes(1);
   });
 
   it('lets a stroke add what the page rules out', async () => {
@@ -82,7 +90,7 @@ describe('cutting figures', () => {
   });
 
   it('says that it found nothing rather than hand over a speck', async () => {
-    const speck = steps({ find: () => Promise.resolve(mask((x, y) => (x === 20 && y === 20 ? 255 : 0))) });
+    const speck = steps({}, () => mask((x, y) => (x === 20 && y === 20 ? 255 : 0)));
     expect(await new CutHost(speck).answer(asked({ from: { art: PAINTED, framed: FRAMED } }))).toEqual({ kind: 'figure', figure: null });
     expect(await new CutHost(speck).answer(asked({ from: { art: PAINTED, framed: FRAMED }, wish: { kind: 'token', square: FRAMED, side: 500 } }))).toEqual({ kind: 'token', pictures: null });
   });

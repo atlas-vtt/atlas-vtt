@@ -139,6 +139,46 @@ void main() {
   result = sum / total;
 }`;
 
+/**
+ * `MIX` for few queries and many keys: a card is fast at much at once, not at one long sum. Each row of keys is mixed by
+ * itself first, `part` 0 its highest score, 1 its shares' total, 2 its mixed values; the pixel's `y` is the row. Shares are
+ * relative to the row's highest score, so none is too large for a half float.
+ */
+const MIX_ROWS = `${ASKING}
+uniform sampler2D scores; uniform ivec3 scoreSize; uniform int part;
+vec4 scoresAt(int head, int g) { return cell(scores, scoreSize, ivec2(pixel.x, 0), head * (count / 4) + pixel.y * (keySize.x / 4) + g); }
+void main() {
+  place(pixel, layer);
+  int groups = keySize.x / 4; vec4 found = vec4(0.);
+  for (int lane = 0; lane < (part == 2 ? 1 : 4); lane++) {
+    int head = part == 2 ? layer / depth : layer * 4 + lane;
+    float top = ${UNWANTED}; float total = 0.;
+    for (int g = 0; g < groups; g++) { vec4 s = scoresAt(head, g); top = max(top, max(max(s.x, s.y), max(s.z, s.w))); }
+    if (part == 0) { found[lane] = top; continue; }
+    for (int g = 0; g < groups; g++) {
+      vec4 share = exp(scoresAt(head, g) - top);
+      total += dot(share, vec4(1.));
+      if (part == 2) for (int i = 0; i < 4; i++) found += share[i] * cell(keys, keySize, ivec2(g * 4 + i, pixel.y), layer);
+    }
+    if (part == 1) found[lane] = total;
+  }
+  result = found;
+}`;
+
+const GATHER = `
+uniform sampler2D tops; uniform sampler2D totals; uniform ivec3 headSize; uniform sampler2D x; uniform ivec3 xSize; uniform int depth;
+void main() {
+  ivec2 pixel; int layer; place(pixel, layer);
+  int head = layer / depth; float top = ${UNWANTED}; float total = 0.; result = vec4(0.);
+  for (int y = 0; y < xSize.y; y++) top = max(top, cell(tops, headSize, ivec2(pixel.x, y), head / 4)[head % 4]);
+  for (int y = 0; y < xSize.y; y++) {
+    float share = exp(cell(tops, headSize, ivec2(pixel.x, y), head / 4)[head % 4] - top);
+    total += share * cell(totals, headSize, ivec2(pixel.x, y), head / 4)[head % 4];
+    result += share * cell(x, xSize, ivec2(pixel.x, y), layer);
+  }
+  result /= total;
+}`;
+
 const MATCH = `
 uniform sampler2D x; uniform ivec3 xSize; uniform int layers; uniform ivec4 rows; uniform ivec3 lookSize;
 uniform sampler2D look0; uniform sampler2D look1; uniform sampler2D look2; uniform sampler2D look3;
@@ -163,6 +203,8 @@ const BODIES = {
   windowMix: MIX('windows'),
   scores: SCORES('all'),
   mix: MIX('all'),
+  mixRows: MIX_ROWS,
+  gather: GATHER,
   match: MATCH,
 } as const;
 

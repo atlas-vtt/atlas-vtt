@@ -1,11 +1,13 @@
 import { rectCentre, rectWidth, type Rect } from '../../geometry/rect';
+import type { Stroke } from '../work/cutProtocol';
 import { chooseReading } from './chooseReading';
-import { boxAround, figureAt, figureCells, type ViewSize } from './gridMask';
-import { boxWithMark, heldToMarks, hintPoints, type PlacedMark } from './marks';
+import type { FigureView } from './figureView';
+import { boxAround, figureAt, figureCells } from './gridMask';
+import type { HintPoint } from './network/hints';
 import type { Answer, MaskDecoder } from './network/maskDecoder';
-import type { HintPoint, Hints } from './network/hints';
+import { hintPoints } from './strokes';
 
-/** The questions asked of the network for a square, and for a mark on what it found. Masks are logits (`gridMask.ts`). */
+/** The questions asked of the network for a square, and for a stroke on what it found. Masks are logits (`gridMask.ts`). */
 
 type Asked = Pick<MaskDecoder, 'answer'>;
 
@@ -24,40 +26,47 @@ function settled({ sure, fine }: Answer): Float32Array {
   return fine.map((logit, cell) => logit + (sure[cell] ?? 0));
 }
 
-export async function firstMask(network: Asked, framed: Rect, view: ViewSize): Promise<Float32Array> {
+export async function firstMask(network: Asked, view: FigureView): Promise<Float32Array> {
+  const { framed } = view;
   const [x0, y0, x1, y1] = framed;
   const within = (across: number, down: number): { x: number; y: number } => ({ x: x0 + (x1 - x0) * across, y: y0 + (y1 - y0) * down });
-  const middle: HintPoint = { ...within(0.5, 0.5), figure: true };
   const looser = (LOOSER - 1) / 2;
   const start = within(-looser, -looser);
   const end = within(1 + looser, 1 + looser);
   const box: Rect = [Math.max(0, start.x), Math.max(0, start.y), Math.min(view.width, end.x), Math.min(view.height, end.y)];
-  const byBox = await network.answer({ points: [middle], box, mask: null });
+  const byBox = await network.answer({ points: [{ ...within(0.5, 0.5), figure: true }], box, mask: null });
   const byPoints = await network.answer({
     points: [...MIDLINE.map(([across, down]) => ({ ...within(across, down), figure: true })), ...CORNERS.map(([across, down]) => ({ ...within(across, down), figure: false }))],
     box: null, mask: null,
   });
-  const chosen = chooseReading([byBox, byPoints], framed, view);
-  // The network looks again at what was chosen, now as something it is sure of.
-  const hints: Hints = { points: figureAt(chosen, middle.x, middle.y) ? [middle] : [], box: boxAround(figureCells(chosen, view)) ?? box, mask: bounded(chosen) };
-  return settled(await network.answer(hints));
+  return seenAgain(network, chooseReading([byBox, byPoints], framed, view), view, box);
+}
+
+/** What the network makes of its own mask, now as something it is told. */
+export async function seenAgain(network: Asked, mask: Float32Array, view: FigureView, otherwise: Rect | null = null): Promise<Float32Array> {
+  const [x, y] = rectCentre(view.framed);
+  const points: HintPoint[] = figureAt(mask, x, y) ? [{ x, y, figure: true }] : [];
+  return settled(await network.answer({ points, box: boxAround(figureCells(mask, view)) ?? otherwise, mask: bounded(mask) }));
 }
 
 /** A "not this" so near the middle of the square, of its side, is about what lies there. */
 const NEAR_MIDDLE = 0.15;
+/** The box around the figure takes a stroke in with this much around it, in the network's pixels. */
+const AROUND = 16;
 
-/** The mask after the last of `marks`, made on `before`. The middle of the square stays a hint as long as nothing speaks against it. */
-export async function markedMask(network: Asked, before: Float32Array, marks: readonly PlacedMark[], framed: Rect, view: ViewSize): Promise<Float32Array> {
-  const last = marks[marks.length - 1];
-  if (!last) return before;
-  const [x, y] = rectCentre(framed);
+/** The mask after the last of `strokes`, made on `before`. The middle of the square stays a hint as long as nothing speaks against it. */
+export async function correctedMask(network: Asked, before: Float32Array, strokes: readonly Stroke[], view: FigureView): Promise<Float32Array> {
+  const told = strokes.map((stroke) => hintPoints(stroke, view));
+  const [x, y] = rectCentre(view.framed);
   const doubted = !figureAt(before, x, y)
-    || marks.some((mark) => !mark.figure && mark.points.some((point) => Math.hypot(point[0] - x, point[1] - y) < rectWidth(framed) * NEAR_MIDDLE));
-  const points = [...(doubted ? [] : [{ x, y, figure: true }]), ...marks.flatMap(hintPoints)];
-  const around = boxAround(figureCells(before, view)) ?? [0, 0, view.width, view.height];
-  const box = boxWithMark(around, last);
+    || told.flat().some((point) => !point.figure && Math.hypot(point.x - x, point.y - y) < rectWidth(view.framed) * NEAR_MIDDLE);
+  const points = [...(doubted ? [] : [{ x, y, figure: true }]), ...told.flat()];
+  const added = (told[told.length - 1] ?? []).filter(({ figure }) => figure);
+  const box = added.reduce<Rect>(
+    ([x0, y0, x1, y1], point) => [Math.min(x0, point.x - AROUND), Math.min(y0, point.y - AROUND), Math.max(x1, point.x + AROUND), Math.max(y1, point.y + AROUND)],
+    boxAround(figureCells(before, view)) ?? [0, 0, view.width, view.height],
+  );
   const once = settled(await network.answer({ points, box, mask: bounded(before) }));
-  // Marks far from what was found need the second look: the first only begins to follow them.
-  const twice = settled(await network.answer({ points, box, mask: bounded(once) }));
-  return heldToMarks(twice, before, marks);
+  // A stroke far from what was found needs the second look: the first only begins to follow it.
+  return settled(await network.answer({ points, box, mask: bounded(once) }));
 }

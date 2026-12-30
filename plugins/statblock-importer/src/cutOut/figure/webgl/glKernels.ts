@@ -6,26 +6,43 @@ import type { ShaderName } from './shaders';
 
 /** The network's operations on the graphics card. */
 
+/** A turn of this thread's other work. Timers would not do: nested ones wait four milliseconds, a fifth of an answer. */
+function turn(): Promise<void> {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = (): void => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
+}
+
 const DEPTH = 32;
 
 export interface GlOptions {
   /** Also a context the browser draws with the processor: slower than `wasm/`, and all a test may have. */
   readonly software?: boolean;
+  /**
+   * Numbers of sixteen bits though the card draws to thirty-two: half the memory, and the mask as good. But a close
+   * choice between two readings may then go another way than on the processor, whose masks are else the same.
+   */
+  readonly half?: boolean;
 }
 
 /** `null` where there is no graphics card to use, or one that cannot hold the network's numbers. */
-export function createGlKernels(model: FigureModel, { software = false }: GlOptions = {}): Kernels | null {
+export function createGlKernels(model: FigureModel, { software = false, half = false }: GlOptions = {}): Kernels | null {
   if (typeof OffscreenCanvas === 'undefined') return null;
   const canvas = new OffscreenCanvas(1, 1);
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: !software, powerPreference: 'high-performance' });
   if (!gl) return null;
   const release = (): void => gl.getExtension('WEBGL_lose_context')?.loseContext();
-  const renderable = gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float');
-  if (!renderable || Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) < WIDEST) {
+  const full = gl.getExtension('EXT_color_buffer_float') !== null;
+  if (!(full || gl.getExtension('EXT_color_buffer_half_float')) || Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) < WIDEST) {
     release();
     return null;
   }
-  const textures = new GlTextures(gl, model);
+  const textures = new GlTextures(gl, model, half || !full);
   const programs = new GlPrograms(gl);
   const sheets = new WeakMap<Tensor, Sheet>();
   const framebuffer = gl.createFramebuffer();
@@ -50,12 +67,14 @@ export function createGlKernels(model: FigureModel, { software = false }: GlOpti
   };
   const whole = (x: Tensor): Uniforms => ({ x: own(x).texture, xSize: own(x).size, layers: x.channels / 4 });
 
-  /** `scoring` and `mixing` are the two shaders; the scores go between them. */
-  const attention = (scoring: ShaderName, mixing: ShaderName, asking: Tensor, out: Sheet, heads: number, uniforms: Uniforms & { readonly count: number }, forScores: Uniforms, forMix: Uniforms): Sheet => {
-    const scores = make(asking.width, asking.height, heads * Math.ceil(uniforms.count / 4) * 4);
-    draw(scoring, 'none', scores, { ...uniforms, ...forScores });
-    draw(mixing, 'none', out, { ...uniforms, ...forMix, scores: scores.texture, scoreSize: scores.size });
-    textures.give(scores);
+  const drop = (...used: readonly Sheet[]): void => used.forEach((sheet) => textures.give(sheet));
+
+  /** Mixes row by row and then the rows (`MIX_ROWS`). */
+  const mixedByRows = (scores: Sheet, keys: Sheet, out: Sheet, heads: number, uniforms: Uniforms): Sheet => {
+    const part = (index: number, channels: number): Sheet => draw('mixRows', 'none', make(out.width, keys.height, channels), { ...uniforms, part: index, scores: scores.texture, scoreSize: scores.size, keys: keys.texture, keySize: keys.size });
+    const [tops, totals, sums] = [part(0, heads), part(1, heads), part(2, out.channels)];
+    draw('gather', 'none', out, { tops: tops.texture, totals: totals.texture, headSize: tops.size, x: sums.texture, xSize: sums.size, depth: out.channels / 4 / heads });
+    drop(tops, totals, sums);
     return out;
   };
 
@@ -67,7 +86,7 @@ export function createGlKernels(model: FigureModel, { software = false }: GlOpti
       const state = gl.clientWaitSync(sync, 0, 0);
       if (state === gl.WAIT_FAILED) throw new ContextLost();
       if (state !== gl.TIMEOUT_EXPIRED) break;
-      await new Promise((resolve) => setTimeout(resolve, 1));
+      await turn();
     }
     gl.deleteSync(sync);
   };
@@ -86,14 +105,22 @@ export function createGlKernels(model: FigureModel, { software = false }: GlOpti
     sum: (a, b, bend = 'none') => draw('sum', bend, make(a.width, a.height, a.channels), { x: own(a).texture, y: own(b).texture }),
     attendInWindows(x, { heads, size, width, height, bias }: Windows): Tensor {
       const { texture, size: xSize } = own(x);
-      const out = make(width, height, heads * DEPTH);
       const uniforms = { keys: texture, keySize: xSize, count: size * size, depth: DEPTH / 4, window: size };
-      return attention('windowScores', 'windowMix', out, out, heads, uniforms, { queries: texture, querySize: xSize, raise: textures.table(bias, heads) }, {});
+      const scores = draw('windowScores', 'none', make(width, height, heads * Math.ceil(uniforms.count / 4) * 4), { ...uniforms, queries: texture, querySize: xSize, raise: textures.table(bias, heads) });
+      const out = draw('windowMix', 'none', make(width, height, heads * DEPTH), { ...uniforms, scores: scores.texture, scoreSize: scores.size });
+      drop(scores);
+      return out;
     },
     attend(queries, keys, values, heads): Tensor {
+      const [asking, asked, mixed] = [own(queries), own(keys), own(values)];
+      const count = keys.width * keys.height;
+      const uniforms = { count, depth: queries.channels / 4 / heads };
+      const scores = draw('scores', 'none', make(queries.width, queries.height, heads * Math.ceil(count / 4) * 4), { ...uniforms, queries: asking.texture, querySize: asking.size, keys: asked.texture, keySize: asked.size });
       const out = make(queries.width, queries.height, values.channels);
-      const uniforms = { count: keys.width * keys.height, depth: queries.channels / 4 / heads };
-      return attention('scores', 'mix', queries, out, heads, uniforms, { queries: own(queries).texture, querySize: own(queries).size, keys: own(keys).texture, keySize: own(keys).size }, { keys: own(values).texture, keySize: own(values).size });
+      if (queries.height === 1 && keys.height > 1 && keys.width % 4 === 0) mixedByRows(scores, mixed, out, heads, uniforms);
+      else draw('mix', 'none', out, { ...uniforms, keys: mixed.texture, keySize: mixed.size, scores: scores.texture, scoreSize: scores.size });
+      drop(scores);
+      return out;
     },
     unfold: (x, bend = 'none') => draw('unfold', bend, make(x.width * 2, x.height * 2, x.channels / 4), whole(x)),
     match(x, looks: readonly Look[]): Tensor {
@@ -121,7 +148,10 @@ export function createGlKernels(model: FigureModel, { software = false }: GlOpti
       gl.deleteBuffer(buffer);
       if (gl.isContextLost()) throw new ContextLost();
       const problem = gl.getError();
-      if (problem !== gl.NO_ERROR || !texels.every(Number.isFinite)) throw new Error(`The graphics card gave no numbers (${problem}).`);
+      let total = 0;
+      for (const number of texels) total += number;
+      if (problem !== gl.NO_ERROR || !Number.isFinite(total)) throw new Error(`The graphics card gave no numbers (${problem}).`);
+      if (channels === 4) return texels;
       const numbers = new Float32Array(width * height * channels);
       for (let layer = 0; layer < channels / 4; layer++) {
         const corner = (Math.floor(layer / size[2]) * height * sheetWidth + (layer % size[2]) * width) * 4;

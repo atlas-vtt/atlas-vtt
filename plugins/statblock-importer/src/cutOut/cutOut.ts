@@ -4,7 +4,7 @@ import type { RenderedImage } from '../source/pdfTypes';
 /**
  * A figure cut out of a book's page for a token: the page's art without its text and without what lies behind it. Three
  * steps, each a pure function over plain pixels in the PDF's worker: what the page itself says of the square
- * (`PageArt`), which pixels are the figure where the page does not say (`FindFigure`), and the clean edge (`SettleEdges`).
+ * (`PageArt`), which pixels are the figure where the page does not say (`PreparedFigure`, `figure/figureFinder.ts`), and the clean edge (`SettleEdges`).
  */
 
 /** How much of each pixel is the figure, 0 to 255, row by row. */
@@ -35,9 +35,6 @@ export interface PageArt {
 
 /** The part of an image the user framed as the token, in its pixels: the figure meant is the one it is about. */
 export type Framed = Rect;
-
-/** How likely each pixel belongs to the figure framed. */
-export type FindFigure = (image: RenderedImage, framed: Framed) => Promise<Mask>;
 
 /** The figure with a clean edge: straight alpha, and colours in which the ground no longer shows. */
 export type SettleEdges = (bare: RenderedImage, likely: Mask, known: Mask) => RenderedImage;

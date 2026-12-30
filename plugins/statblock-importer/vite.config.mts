@@ -25,6 +25,7 @@ const BANNER = extracts
  * SPDX-License-Identifier: AGPL-3.0-only
  * Contains MuPDF (AGPL-3.0-or-later, Artifex Software, Inc.): the unmodified wasm of the npm
  * package mupdf, gzipped and base64-encoded.
+ * Contains the weights of MobileSAM and HQ-SAM light (Apache-2.0), rounded, gzipped and base64-encoded.
  * Contains Tesseract OCR with Leptonica (Apache-2.0 and BSD-2-Clause): the unmodified wasm of the
  * npm package tesseract.js-core, and the LSTM part of Tesseract's English language data
  * (Apache-2.0) from the npm package @tesseract.js-data/eng, both gzipped and base64-encoded.
@@ -33,13 +34,14 @@ const BANNER = extracts
  * SPDX-License-Identifier: AGPL-3.0-only
  * Contains MuPDF (AGPL-3.0-or-later, Artifex Software, Inc.): the unmodified wasm of the npm
  * package mupdf, gzipped and base64-encoded.
+ * Contains the weights of MobileSAM and HQ-SAM light (Apache-2.0), rounded, gzipped and base64-encoded.
  */`;
 
 export default defineConfig({
   root,
-  plugins: [mupdfBundle(), figureModelBundle(), tesseractBundle(), reactDomScripts(), react(), bundleChecks(path.join(root, 'manifest.json'), extracts ? EXTRACTS_DESCRIPTION : null, !extracts)],
+  plugins: [mupdfBundle(), tesseractBundle(), reactDomScripts(), react(), bundleChecks(path.join(root, 'manifest.json'), extracts ? EXTRACTS_DESCRIPTION : null, !extracts)],
   // The workers are ES module workers: MuPDF's module awaits its wasm at the top level.
-  worker: { format: 'es', plugins: () => [mupdfBundle(), tesseractBundle()], rollupOptions: { treeshake, output: { inlineDynamicImports: true } } },
+  worker: { format: 'es', plugins: () => [mupdfBundle(), figureModelBundle(), tesseractBundle()], rollupOptions: { treeshake, output: { inlineDynamicImports: true } } },
   define: {
     'process.env.NODE_ENV': JSON.stringify(isProduction ? 'production' : 'development'),
     __ASI_EXTRACTS__: JSON.stringify(extracts),

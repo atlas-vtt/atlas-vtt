@@ -10,11 +10,11 @@ import { createGlKernels } from './webgl/glKernels';
 export interface EngineOptions {
   /** The model's bytes (`network/figureModel.ts`); asked for when the first picture comes, and again after a rest. */
   readonly loadModel: () => Promise<Uint8Array>;
-  /** Makes the graphics card's kernels, `null` where there is none to use. Tests give their own. */
-  readonly onCard?: (model: FigureModel) => Kernels | null;
+  /** Makes the graphics card's kernels, `null` where there is none to use; `half` where memory may have been short. Tests give their own. */
+  readonly onCard?: (model: FigureModel, options: { readonly half: boolean }) => Kernels | null;
 }
 
-/** How often a card may be lost (sleep, a driver's reset) before the processor takes over. */
+/** How often a card may be lost (sleep, a driver's reset, too little memory) before the processor takes over. */
 const MOST_LOSSES = 2;
 
 export class FigureEngine {
@@ -37,7 +37,7 @@ export class FigureEngine {
       throw error;
     });
     while (!this.refused && this.losses < MOST_LOSSES) {
-      this.card ??= (this.options.onCard ?? createGlKernels)(model);
+      this.card ??= (this.options.onCard ?? createGlKernels)(model, { half: this.losses > 0 });
       const { card } = this;
       if (!card) break;
       try {
@@ -66,7 +66,10 @@ export class FigureEngine {
     if (this.card !== card) return;
     this.card = null;
     if (error instanceof ContextLost) this.losses++;
-    else this.refused = true;
+    else {
+      this.refused = true;
+      console.warn('Atlas Books finds figures on the processor: the graphics card failed.', error);
+    }
   }
 
   /** Lets go of the card and the model until the next picture. */

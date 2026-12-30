@@ -24,13 +24,14 @@ export class GlTextures {
   private readonly spare = new Map<string, WebGLTexture[]>();
   private readonly weights = new Map<string, WebGLTexture>();
 
-  constructor(private readonly gl: WebGL2RenderingContext, private readonly model: FigureModel) {}
+  /** `half`: numbers of sixteen bits, which every card can draw to, in place of thirty-two. */
+  constructor(private readonly gl: WebGL2RenderingContext, private readonly model: FigureModel, private readonly half: boolean) {}
 
   take(width: number, height: number, channels: number): Sheet {
     const { gl } = this;
     const layout = tiled(width, height, channels);
     const texture = this.spare.get(`${layout.sheetWidth} ${layout.sheetHeight}`)?.pop()
-      ?? this.texture(gl.RGBA16F, layout.sheetWidth, layout.sheetHeight, gl.RGBA, gl.HALF_FLOAT, null);
+      ?? this.texture(this.half ? gl.RGBA16F : gl.RGBA32F, layout.sheetWidth, layout.sheetHeight, gl.RGBA, this.half ? gl.HALF_FLOAT : gl.FLOAT, null);
     return { width, height, channels, texture, ...layout };
   }
 

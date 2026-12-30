@@ -1,15 +1,15 @@
 import type { Rect } from '../../geometry/rect';
 import type { RenderedImage } from '../../source/pdfTypes';
 import type { PageBitmap } from '../../worker/protocol';
-import type { FindFigure, Mask, PageArt, SettleEdges } from '../cutOut';
+import type { Mask, PageArt, SettleEdges } from '../cutOut';
+import type { PreparedFigure } from '../figure/figureFinder';
 import type { CutAnswer, CutRequest, Stroke, TokenPictures } from './cutProtocol';
 import { boundsOf, dropped, joined, maskOf } from './figurePixels';
 
 /** The steps a cut takes, and how its pixels leave the worker. */
 export interface CutSteps {
-  readonly find: FindFigure;
-  /** The likelihood as the user's strokes correct it: a stroke wins where it was made. */
-  readonly steer: (image: RenderedImage, likely: Mask, strokes: readonly Stroke[]) => Mask;
+  /** The figure framed in an image, looked for when it is first asked for; a stroke of the user's wins where it was made. */
+  readonly prepare: (bare: RenderedImage, framed: Rect) => PreparedFigure;
   readonly settle: SettleEdges;
   readonly toBitmap: (image: RenderedImage) => Promise<PageBitmap>;
   /** `square` of the image, `side` pixels wide, or the whole of it as it is, as a picture's bytes; clear where the image ends. */
@@ -24,8 +24,9 @@ const LEAST_SHARE = 0.01;
 interface Held {
   readonly art: PageArt;
   readonly framed: Rect;
-  /** Found once: corrections start from it. */
-  likely: Promise<Mask> | null;
+  readonly figure: PreparedFigure;
+  /** The outline of the book's own art, which corrections of it start from. */
+  readonly stored: Mask | null;
   last: { readonly of: string; readonly figure: RenderedImage | null } | null;
 }
 
@@ -37,12 +38,16 @@ export class CutHost {
 
   async answer(request: CutRequest): Promise<CutAnswer> {
     const { key, from, strokes, wish } = request;
-    const held: Held | undefined = from ? { ...from, likely: null, last: null } : this.held.get(key);
+    const held: Held | undefined = from ? this.taken(from) : this.held.get(key);
     if (!held) return { kind: 'gone' };
     this.hold(key, held);
     const figure = await this.figure(held, strokes);
     if (wish.kind === 'token') return { kind: 'token', pictures: figure && (await this.pictures(figure, wish.square, wish.side)) };
     return { kind: 'figure', figure: figure && (await this.steps.toBitmap(figure)) };
+  }
+
+  private taken({ art, framed }: NonNullable<CutRequest['from']>): Held {
+    return { art, framed, figure: this.steps.prepare(art.bare, framed), stored: art.art && maskOf(art.art), last: null };
   }
 
   /** `held` as the art last asked for; the one asked for longest ago goes. */
@@ -65,19 +70,18 @@ export class CutHost {
   }
 
   private async cut(held: Held, strokes: readonly Stroke[]): Promise<RenderedImage> {
+    const { figure, stored } = held;
     const { bare, art, known } = held.art;
-    if (art) {
+    if (art && stored) {
       if (strokes.length === 0) return art;
       // The book's own edge stays wherever the user leaves the figure as it is; what they add is cut from the page.
-      const steered = this.steps.steer(bare, maskOf(art), strokes);
+      const steered = await figure.steer(strokes, stored);
       const added = strokes.some(({ keep }) => keep) ? this.steps.settle(bare, steered, unsaid(bare)) : null;
       return added ? joined(dropped(art, steered), added) : dropped(art, steered);
     }
-    held.likely ??= this.steps.find(bare, held.framed);
-    const likely = await held.likely;
-    if (strokes.length === 0) return this.steps.settle(bare, likely, known);
+    if (strokes.length === 0) return this.steps.settle(bare, await figure.mask(), known);
     // What the page says for certain is a guess about what the user meant: their strokes come over it.
-    const steered = this.steps.steer(bare, likely, strokes);
+    const steered = await figure.steer(strokes);
     return this.steps.settle(bare, steered, overKnown(known, strokes));
   }
 

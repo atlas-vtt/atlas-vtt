@@ -1,127 +1,164 @@
 import type { RenderedImage } from '../../source/pdfTypes';
-import type { FindFigure, Framed, Mask } from '../cutOut';
+import type { Framed, Mask } from '../cutOut';
+import type { Stroke } from '../work/cutProtocol';
 import { FigureEngine, type EngineOptions } from './figureEngine';
-import { viewFigure, type FigureView } from './figureView';
-import type { FigureMark, PlacedMark } from './marks';
+import { logitsOfMask, maskOfLogits, pixelsOfView, viewAround, viewOfAll, type FigureView } from './figureView';
+import { runsOut } from './gridMask';
 import type { MaskDecoder } from './network/maskDecoder';
-import { firstMask, markedMask } from './searchFigure';
+import { correctedMask, firstMask, seenAgain } from './searchFigure';
+import { changedMask, drawStrokes, reachesPast } from './strokes';
 
 /**
  * Finds the figure framed in a painted scene or a flattened page, where only its look tells, with a network that ships in
- * the plugin and runs in this thread: slow once for a square, then fast for each mark the user makes on the result.
+ * the plugin and runs in this thread: slow once for a square, then fast for each stroke the user makes on the result.
  */
 export interface FigureFinder {
-  readonly findFigure: FindFigure;
-  /** Looks at the square and keeps what was seen, so marks can put the result right. Close it when the user is done. */
-  look(image: RenderedImage, framed: Framed): Promise<FigureSearch>;
+  /** Nothing is looked for until it is asked for. */
+  prepare(image: RenderedImage, framed: Framed): PreparedFigure;
   dispose(): void;
 }
 
-export interface FigureSearch {
-  /** The figure as first found. */
-  readonly mask: Mask;
+export interface PreparedFigure {
+  /** The figure as the network finds it; found once. */
+  mask(): Promise<Mask>;
   /**
-   * The figure with the marks made since, all of them in order. A list that starts like the one before goes on from there,
-   * and a shorter one takes marks back.
+   * `from`, or else `mask()`, with all strokes made on it, in order. A list that starts as the one before goes on from
+   * there, and a shorter one takes strokes back.
    */
-  withMarks(marks: readonly FigureMark[]): Promise<Mask>;
-  close(): void;
+  steer(strokes: readonly Stroke[], from?: Mask): Promise<Mask>;
 }
 
-/** How long the card and the model are kept for the next square. */
-const KEEP_MS = 60_000;
+/** Pictures the network keeps in mind: more would fill a small card, and one forgotten is only looked at again. */
+const REMEMBERED = 2;
 
 export function createFigureFinder(options: EngineOptions): FigureFinder {
   const engine = new FigureEngine(options);
-  let open = 0;
-  let resting: ReturnType<typeof setTimeout> | undefined;
-  const closed = (): void => {
-    open--;
-    if (open === 0) resting = setTimeout(() => engine.rest(), KEEP_MS);
-  };
-
-  const look = async (image: RenderedImage, framed: Framed): Promise<FigureSearch> => {
-    clearTimeout(resting);
-    open++;
-    try {
-      return await Search.start(engine, viewFigure(image, framed), closed);
-    } catch (error: unknown) {
-      closed();
-      throw error;
-    }
-  };
+  const sights = new Sights(engine);
   return {
-    look,
-    async findFigure(image, framed): Promise<Mask> {
-      const search = await look(image, framed);
-      search.close();
-      return search.mask;
-    },
-    dispose(): void {
-      clearTimeout(resting);
-      engine.dispose();
-    },
+    prepare: (image, framed) => new Prepared(sights, image, framed),
+    dispose: () => engine.dispose(),
   };
+}
+
+/** What the network has seen of late, by the view it saw. */
+class Sights {
+  private readonly decoders = new Map<FigureView, MaskDecoder>();
+  private turn: Promise<unknown> = Promise.resolve();
+
+  constructor(private readonly engine: FigureEngine) {}
+
+  /** Asks about a view, one question after the other. Where what the network kept of a view was lost, it looks again. */
+  ask(image: RenderedImage, view: FigureView, question: (network: MaskDecoder) => Promise<Float32Array>): Promise<Float32Array> {
+    const answer = this.turn.then(() => this.answer(image, view, question));
+    this.turn = answer.catch(() => undefined);
+    return answer;
+  }
+
+  private async answer(image: RenderedImage, view: FigureView, question: (network: MaskDecoder) => Promise<Float32Array>): Promise<Float32Array> {
+    for (;;) {
+      const decoder = this.decoders.get(view) ?? await this.engine.decoderFor(pixelsOfView(image, view));
+      this.decoders.delete(view);
+      this.decoders.set(view, decoder);
+      this.forget();
+      try {
+        return await question(decoder);
+      } catch (error: unknown) {
+        this.decoders.delete(view);
+        if (!this.engine.gaveUpOn(decoder, error)) throw error;
+      }
+    }
+  }
+
+  private forget(): void {
+    for (const [view, decoder] of this.decoders) {
+      if (this.decoders.size <= REMEMBERED) return;
+      this.decoders.delete(view);
+      decoder.free();
+    }
+  }
 }
 
 interface Step {
-  readonly mark: FigureMark;
-  readonly placed: PlacedMark;
+  readonly mask: Mask;
+  readonly view: FigureView;
+  /** `mask` as the network sees it in `view`. */
   readonly logits: Float32Array;
+  /** The stroke that led here, written out; the first step has none. */
+  readonly stroke: string;
 }
 
-class Search implements FigureSearch {
-  readonly mask: Mask;
+class Prepared implements PreparedFigure {
+  /** The square and a little around it, and all of the image. */
+  private readonly near: FigureView;
+  private readonly all: FigureView;
+  private found: Promise<Step> | null = null;
+  /** The mask the user's strokes were last made on, where it is not the network's. */
+  private given: Step | null = null;
   private steps: readonly Step[] = [];
   private turn: Promise<unknown> = Promise.resolve();
-  private isClosed = false;
 
-  private constructor(private readonly engine: FigureEngine, private readonly view: FigureView, private decoder: MaskDecoder, private readonly first: Float32Array, private readonly closed: () => void) {
-    this.mask = view.toMask(first);
+  constructor(private readonly sights: Sights, private readonly image: RenderedImage, framed: Framed) {
+    this.near = viewAround(image, framed);
+    this.all = viewOfAll(image, framed);
   }
 
-  static async start(engine: FigureEngine, view: FigureView, closed: () => void): Promise<Search> {
-    const { made, decoder } = await answered(engine, view, await engine.decoderFor(view.pixels), (network) => firstMask(network, view.framed, view));
-    return new Search(engine, view, decoder, made, closed);
+  async mask(): Promise<Mask> {
+    return (await this.first()).mask;
   }
 
-  withMarks(marks: readonly FigureMark[]): Promise<Mask> {
-    const result = this.turn.then(() => this.follow(marks));
+  steer(strokes: readonly Stroke[], from?: Mask): Promise<Mask> {
+    const result = this.turn.then(() => this.follow(strokes, from));
     this.turn = result.catch(() => undefined);
     return result;
   }
 
-  close(): void {
-    if (this.isClosed) return;
-    this.isClosed = true;
-    this.turn = this.turn.then(() => this.decoder.free());
-    this.closed();
+  private first(): Promise<Step> {
+    this.found ??= this.look().catch((error: unknown) => {
+      this.found = null;
+      throw error;
+    });
+    return this.found;
   }
 
-  private async follow(marks: readonly FigureMark[]): Promise<Mask> {
-    if (this.isClosed) throw new Error('This search was closed.');
-    const changed = this.steps.findIndex(({ mark }, index) => mark !== marks[index]);
-    this.steps = this.steps.slice(0, changed < 0 ? marks.length : changed);
-    for (const mark of marks.slice(this.steps.length)) {
-      const placed: PlacedMark = { figure: mark.figure, points: mark.points.map(([x, y]) => this.view.toView(x, y)) };
-      const before = this.steps[this.steps.length - 1]?.logits ?? this.first;
-      const { made, decoder } = await answered(this.engine, this.view, this.decoder, (network) => markedMask(network, before, [...this.steps.map((step) => step.placed), placed], this.view.framed, this.view));
-      this.decoder = decoder;
-      this.steps = [...this.steps, { mark, placed, logits: made }];
-    }
-    return this.view.toMask(this.steps[this.steps.length - 1]?.logits ?? this.first);
+  private async look(): Promise<Step> {
+    const { image, sights, near, all } = this;
+    const logits = await sights.ask(image, near, (network) => firstMask(network, near));
+    if (!runsOut(logits, near, near.area, image)) return { mask: maskOfLogits(image, near, logits), view: near, logits, stroke: '' };
+    // The figure goes on where the network did not look: it looks at all there is, and is told what it has.
+    const part = logitsOfMask(all, maskOfLogits(image, near, logits));
+    const whole = await sights.ask(image, all, (network) => seenAgain(network, part, all));
+    return { mask: maskOfLogits(image, all, whole), view: all, logits: whole, stroke: '' };
   }
-}
 
-/** Asks `decoder`, or, where what it holds was lost, one made anew. */
-async function answered(engine: FigureEngine, view: FigureView, decoder: MaskDecoder, ask: (network: MaskDecoder) => Promise<Float32Array>): Promise<{ readonly made: Float32Array; readonly decoder: MaskDecoder }> {
-  let asked = decoder;
-  for (;;) {
-    try {
-      return { made: await ask(asked), decoder: asked };
-    } catch (error: unknown) {
-      if (!engine.gaveUpOn(asked, error)) throw error;
-      asked = await engine.decoderFor(view.pixels);
+  private start(from: Mask): Step {
+    if (this.given?.mask !== from) this.given = { mask: from, view: this.near, logits: logitsOfMask(this.near, from), stroke: '' };
+    return this.given;
+  }
+
+  private async follow(strokes: readonly Stroke[], from?: Mask): Promise<Mask> {
+    const start = from ? this.start(from) : await this.first();
+    if (this.steps[0] !== start) this.steps = [start];
+    const written = strokes.map((stroke) => JSON.stringify(stroke));
+    const other = written.findIndex((stroke, index) => this.steps[index + 1]?.stroke !== stroke);
+    this.steps = this.steps.slice(0, (other < 0 ? strokes.length : other) + 1);
+    let last = this.steps[this.steps.length - 1] ?? start;
+    for (let count = this.steps.length; count <= strokes.length; count++) {
+      last = { ...await this.step(last, strokes.slice(0, count)), stroke: written[count - 1] ?? '' };
+      this.steps = [...this.steps, last];
     }
+    return last.mask;
+  }
+
+  /** The last of `strokes`, made on what the ones before it left. */
+  private async step(before: Step, strokes: readonly Stroke[]): Promise<Omit<Step, 'stroke'>> {
+    const { image } = this;
+    const stroke = strokes[strokes.length - 1];
+    if (!stroke) return before;
+    const past = before.view !== this.all && reachesPast(stroke, before.view);
+    const view = past ? this.all : before.view;
+    const was = past ? logitsOfMask(view, before.mask) : before.logits;
+    const is = await this.sights.ask(image, view, (network) => correctedMask(network, was, strokes, view));
+    const mask = drawStrokes(changedMask(before.mask, maskOfLogits(image, view, is), stroke, was, is, view), strokes);
+    return { mask, view, logits: logitsOfMask(view, mask) };
   }
 }
