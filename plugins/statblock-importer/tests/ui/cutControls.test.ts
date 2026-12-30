@@ -114,6 +114,20 @@ describe('a click on a page', () => {
     expect([asked, waiting, panel.host.querySelectorAll('.asi-token-row').length, row().dataset.token]).toEqual([[[0, { x: 400, y: 500 }]], 1, 2, 't1']);
   });
 
+  it('in a token\'s square takes another creature that stands there, and the token\'s own no second time', async () => {
+    const { panel, frames } = await drawn(NONE);
+    const square = panel.host.querySelector('.asi-book-token');
+    let found: readonly [number, number, number, number] = [62, 62, 222, 222];
+    frames(async () => found);
+    panel.drag(square, [60, 60], [60, 60]);
+    await panel.settle();
+    const own = [panel.host.querySelectorAll('.asi-token-row').length, line(panel)];
+    found = [70, 70, 130, 130];
+    panel.drag(square, [60, 60], [60, 60]);
+    await panel.settle();
+    expect([own, panel.host.querySelectorAll('.asi-token-row').length]).toEqual([[1, [t('book.tokenHint')]], 2]);
+  });
+
   it('that finds nothing makes no token, and the line over the pages says so', async () => {
     const { panel, frames } = await drawn(NONE);
     frames(async () => null);

@@ -21,6 +21,9 @@ function alike(a: Rect, b: Rect): boolean {
   return shared / Math.max(1, rectArea(a) + rectArea(b) - shared) > ALIKE;
 }
 
+/** Once what is there now is on the screen: a click is answered before anything is made of it. */
+const painted = (): Promise<void> => new Promise((resolve) => void window.requestAnimationFrame(() => window.setTimeout(resolve, 0)));
+
 let keys = 0;
 
 const change = (stage: CutStage, key: number, to: Partial<Take>): void => stage.setState(({ takes }) => ({ takes: takes.map((take) => (take.key === key ? { ...take, ...to } : take)) }));
@@ -53,7 +56,7 @@ export function useTaking(page: number): TakeAt {
     stage.setState(({ takes }) => ({ takes: [...takes, { key, page, at, rect: null, nothing: false }], nothing: false }));
     const standing = stage.getState().standing.get(page) ?? [];
     const known = figureUnder(within ? standing.filter(({ rect }) => !alike(rect, within)) : standing, at);
-    const answer = known ? Promise.resolve(known.rect) : frames.frameAt(page, at, signal);
+    const answer = known ? painted().then(() => known.rect) : frames.frameAt(page, at, signal);
     answer.catch((error: unknown) => {
       if (!signal.aborted) console.error('[Atlas Books] What was clicked could not be found', error);
       return null;

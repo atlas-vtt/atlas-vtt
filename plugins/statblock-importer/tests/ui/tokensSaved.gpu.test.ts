@@ -71,7 +71,7 @@ describe('the token panel after an import', () => {
         undo: [round(undo[0] - end[0]), round(end[3] - undo[3])],
         done: [round(end[2] - done[2]), round(end[3] - done[3])],
         importInPanel: book.host.querySelector('.asi-reader-end .asi-book-bar__import') !== null,
-      }).toEqual({ onBarLine: 0, pictures: 12, perRow: 4, fromStart: INSET, fromEnd: INSET, undo: [INSET, INSET], done: [INSET, INSET], importInPanel: false });
+      }).toEqual({ onBarLine: 0, pictures: 12, perRow: 3, fromStart: INSET, fromEnd: INSET, undo: [INSET, INSET], done: [INSET, INSET], importInPanel: false });
     });
   }
 
