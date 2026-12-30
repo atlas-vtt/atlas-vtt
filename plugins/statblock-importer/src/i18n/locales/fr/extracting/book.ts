@@ -32,7 +32,6 @@ export const book = {
   'list.takeOff': 'Retirer de la liste',
   'list.putOn': 'Mettre sur la liste',
   'list.openNote': 'Ouvrir la note',
-  'list.open': 'Afficher {name}',
   'book.art.fromPage': 'Choisir une image du livre',
   'book.saved.mergedTitle': { one: '{count} note mise à jour', other: '{count} notes mises à jour' },
   'book.saved.noneTitle': 'Rien n’a été écrit',

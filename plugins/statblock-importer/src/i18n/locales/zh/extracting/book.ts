@@ -32,7 +32,6 @@ export const book: Translation = {
   'list.takeOff': '从列表中移除',
   'list.putOn': '放入列表',
   'list.openNote': '打开笔记',
-  'list.open': '显示 {name}',
   'book.art.fromPage': '从书中选取图片',
   'book.saved.mergedTitle': { other: '已更新 {count} 篇笔记' },
   'book.saved.noneTitle': '没有写入任何内容',

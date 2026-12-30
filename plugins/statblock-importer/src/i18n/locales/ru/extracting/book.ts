@@ -33,7 +33,6 @@ export const book: Translation = {
   'list.takeOff': 'Убрать из списка',
   'list.putOn': 'Добавить в список',
   'list.openNote': 'Открыть заметку',
-  'list.open': 'Показать: {name}',
   'book.art.fromPage': 'Выбрать изображение из книги',
   'book.saved.mergedTitle': { one: 'Обновлена {count} заметка', few: 'Обновлены {count} заметки', many: 'Обновлено {count} заметок', other: 'Обновлено {count} заметки' },
   'book.saved.noneTitle': 'Ничего не записано',

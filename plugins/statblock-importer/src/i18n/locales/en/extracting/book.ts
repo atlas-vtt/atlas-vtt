@@ -33,7 +33,6 @@ export const book = {
   'list.takeOff': 'Take off the list',
   'list.putOn': 'Put on the list',
   'list.openNote': 'Open note',
-  'list.open': 'Show {name}',
   'book.art.fromPage': 'Pick art from the book',
   'book.saved.mergedTitle': { one: '{count} note updated', other: '{count} notes updated' },
   'book.saved.noneTitle': 'Nothing was written',

@@ -38,6 +38,11 @@ function TokensOn({ viewer, dispatch, end }: ToolProps): React.JSX.Element {
   const { compact, setOpen } = end;
   // The list is a sheet over the pages there.
   const closeSheet = useCallback(() => { if (compact) setOpen(false); }, [compact, setOpen]);
+  // A list put away, or in whose place an import is told, comes back as the list.
+  const saved = useExtractionState((state) => state.step === 'saved');
+  useEffect(() => {
+    if (!end.open || saved) dispatch({ type: 'back' });
+  }, [end.open, saved, dispatch]);
   const pageHosts = useMemo(() => [...hosts.pages], [hosts.pages]);
   useEndRoom(!end.compact);
   useLeaveWithImport();

@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { t } from '../../../i18n';
 import type { DraftToken } from '../../../scanJob/book/bookDraft';
 import type { FieldValue } from '../../../atlasModel/statblocks/model/templateTypes';
@@ -20,6 +20,11 @@ interface TokenNameProps {
 export function TokenName({ token, className, onRename, onNaming, onDone }: TokenNameProps): React.JSX.Element {
   // The name is kept with every key.
   const before = useRef(token);
+  const typing = useRef(false);
+  const told = useRef(onNaming);
+  told.current = onNaming;
+  // Scrolled out of the grid it goes without a word: the typing has ended all the same.
+  useEffect(() => () => { if (typing.current) told.current?.(null); }, []);
   const rename = (name: string, statblock?: string): void => onRename(token.id, name, statblock);
   return (
     <LooseText
@@ -33,9 +38,13 @@ export function TokenName({ token, className, onRename, onNaming, onDone }: Toke
       onChange={(name) => rename(typeof name === 'string' ? name : '')}
       onFocus={() => {
         before.current = token;
+        typing.current = true;
         onNaming?.(token.id);
       }}
-      onBlur={() => onNaming?.(null)}
+      onBlur={() => {
+        typing.current = false;
+        onNaming?.(null);
+      }}
       onKeyDown={(event) => {
         if (event.key !== 'Enter' && event.key !== 'Escape') return;
         // Escape here gives the typing up; it closes no book.

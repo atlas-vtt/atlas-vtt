@@ -129,7 +129,7 @@ describe('the tokens in the strip', () => {
     expect([view?.viewer().mode, view?.viewer().shown]).toEqual(['statblocks', 'statblock-3']);
   });
 
-  it('close with the token that is removed, and give the grid back for one drawn', () => {
+  it('close with the token that is removed or taken back, and give the grid back for one drawn', () => {
     const host = list(dressed());
     view?.click(tab(host, 'Tokens'));
     view?.click(host.querySelector('[aria-label="Show Ogre"]'));
@@ -137,8 +137,21 @@ describe('the tokens in the strip', () => {
     expect([host.querySelector('.asi-open-token'), cells(host).length]).toEqual([null, 2]);
     view?.click(host.querySelector('[aria-label="Show Cave bat"]'));
     expect(host.querySelector('.asi-open-token')).not.toBeNull();
+    // Made off the pages, by a click on its creature or beside the grid, it closes nothing.
     view?.edit({ type: 'addToken', name: 'Newt', crop: ART });
+    expect(host.querySelector('.asi-open-token')).not.toBeNull();
+    view?.dispatch({ type: 'dragEnd' });
     expect([host.querySelector('.asi-open-token'), cells(host)]).toEqual([null, expect.arrayContaining(['Newt'])]);
+    view?.click(host.querySelector('[aria-label="Show Newt"]'));
+    const newt = view?.draft().tokens.find(({ name }) => name === 'Newt');
+    view?.edit({ type: 'removeToken', id: newt?.id ?? '' });
+    expect([view?.viewer().token, host.querySelector('.asi-open-token')]).toEqual([null, null]);
+  });
+
+  it('each say the statblock they belong to, also where two are of one', () => {
+    const host = list(apply(dressed(), { type: 'addToken', name: 'Ogre chief', statblock: 'statblock-5', crop: ART }));
+    view?.click(tab(host, 'Tokens'));
+    expect([...host.querySelectorAll('.asi-token-cell__of')].map((sign) => sign.getAttribute('aria-label')).sort()).toEqual(['Statblock: Goblin', 'Statblock: Ogre', 'Statblock: Ogre']);
   });
 });
 
@@ -165,5 +178,15 @@ describe('a token named in the list', () => {
     expect([view.draft().tokens[0]?.name, heads(), document.activeElement === field]).toEqual(['Bat swarm', ['Imported'], true]);
     React.act(() => field?.blur());
     expect(heads()).toEqual([]);
+  });
+
+  it('keeps its place among the tokens of its page', () => {
+    const host = document.body;
+    view = renderInBook(React.createElement(TokenList), apply(later(), { type: 'addToken', name: 'Newt', crop: ART }, { type: 'addToken', name: 'Toad', crop: ART }), null, {}, 4);
+    const order = (): (string | undefined)[] => [...host.querySelectorAll<HTMLTextAreaElement>('[data-token] textarea')].map((field) => field.value);
+    const before = order();
+    const field = [...host.querySelectorAll<HTMLTextAreaElement>('[data-token] textarea')].find((each) => each.value === 'Newt');
+    React.act(() => field?.focus());
+    expect([order(), before.indexOf('Toad') - before.indexOf('Newt')]).toEqual([before, 1]);
   });
 });
