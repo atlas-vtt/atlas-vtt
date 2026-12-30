@@ -4,6 +4,7 @@
 
 ## Improved
 
+- **Online play** — What players change in their book between sessions is kept on the server and shows on all their devices, even if they clear their browser.
 - **Dynamic lighting** — Maps with torches run faster, most of all on weaker graphics and with many tokens.
 - **Edit token** — Select several tokens and edit them all at once.
 - **Token zoom** — Zooming a token's art in Create tokens and Edit token keeps what is in the middle of the ring there.

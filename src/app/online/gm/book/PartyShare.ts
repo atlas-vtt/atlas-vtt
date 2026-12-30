@@ -71,6 +71,7 @@ export class PartyShare {
     if (typeof outcome === 'string') return this.refuse(player, outcome, item);
     this.shelf.keep(key, outcome.bag);
     this.shelf.keep(PARTY_BOOK, outcome.party);
+    this.shelf.together([key, PARTY_BOOK]);
     // Two whole books wait: another device's change of either that comes meanwhile would be written over.
     this.shelf.writeDown();
     this.sendBag(player, key);

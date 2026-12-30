@@ -79,7 +79,7 @@ describe('a stamped write', () => {
   it('is known by the device it was made on with what became of it, never by one before it, and the device that wrote longest ago is forgotten', () => {
     const device = (count: number): string => count.toString(16).padStart(8, '0');
     let taken: TakenWrites = [];
-    for (let count = 0; count < 16; count += 1) taken = withWrite(taken, [device(count), 5, 'taken']);
+    for (let count = 0; count < 64; count += 1) taken = withWrite(taken, [device(count), 5, 'taken']);
     taken = withWrite(withWrite(taken, [device(0), 6, 'refused']), [device(99), 1, 'both']);
     // An answer that took long comes after the one to a later write.
     taken = withWrite(taken, [device(0), 4, 'taken']);

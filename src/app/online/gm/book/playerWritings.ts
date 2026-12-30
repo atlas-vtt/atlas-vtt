@@ -73,6 +73,7 @@ export function writeWriting(shelf: BookShelf, keys: readonly string[], message:
       const book = applyBookMessage(shelf.of(key), message, now, quests);
       if (book !== null) shelf.keep(key, book);
     }
+    shelf.together(keys);
     return 'taken';
   }
   const { id, list, puts } = aboutOf(message);
@@ -84,6 +85,7 @@ export function writeWriting(shelf: BookShelf, keys: readonly string[], message:
     written.push([key, book]);
   }
   for (const [key, book] of written) shelf.keep(key, book);
+  if (holding.length) shelf.together([...keys.slice(0, 1), ...holding]);
   if (!puts || holding.length > 0) return 'taken';
   const books = keys.map((key) => shelf.of(key));
   const held = new Set(books.flatMap((book) => book[list].map((entry) => entry.id))).size;

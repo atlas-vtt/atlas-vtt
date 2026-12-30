@@ -42,6 +42,7 @@ export interface SceneStore {
 
 /** A store that tells of its changes: Atlas's own, and the presented scene's (`PresentedStore`). */
 export interface ObservedStore extends SceneStore {
+  flushStorage?(required?: string): Promise<void>;
   subscribe(listener: (state: SceneState) => void): () => void;
 }
 

@@ -1,5 +1,5 @@
 import {
-  ALL_PLAYERS, MAX_GM_FRAME, FINAL_CLOSE_CODES, PROTOCOL_VERSION, type CampaignSeat, type ConnectionStats, type GmMessage, type PlayerInfo, type YourCodeMessage,
+  ALL_PLAYERS, MAX_GM_FRAME, FINAL_CLOSE_CODES, PROTOCOL_VERSION, type CampaignSeat, type ConnectionStats, type GmMessage, type PlayerInfo, type PushedWrites, type YourCodeMessage,
 } from '../../../../src/app/online/protocol/index.ts';
 import { messageWriter } from '../../../../src/app/online/gm/assetServe.ts';
 import type { CreatedTable } from '../../../../src/app/online/gm/createdTable.ts';
@@ -183,6 +183,12 @@ export class RelayOutbox implements TableOutbox {
     this.events.access(null);
     this.gate?.welcomed(welcome.waiting ?? []);
     this.events.welcome(players);
+    this.events.waiting?.();
+  }
+
+  /** The relay says that something waits for the table's players (`waiting-writes`). */
+  waitingEdits(pushed?: PushedWrites): void {
+    this.events.waiting?.(pushed);
   }
 
   /** A player's page connects. */

@@ -38,6 +38,7 @@ export function characterStatblockGate(app: App): StatblockGate {
     diceSet: (path) => templateDiceSet(app, path),
     read: (path) => readStatblock(app, path),
     readLink: (path, link) => readOwnSection(app, link, path),
+    save: (path) => NoteFieldWriter.forApp(app).flush(path, true),
     write: async (path, patches) => {
       const { applied, conflicts, problem } = await NoteFieldWriter.forApp(app).write(path, patches);
       return { applied, conflicts, problem };

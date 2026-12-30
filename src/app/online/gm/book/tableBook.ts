@@ -1,5 +1,5 @@
 import { normalizePath, type App } from 'obsidian';
-import { isRecord, MAX_SAVED_NOTES, type GmMessage } from '../../protocol/index.ts';
+import { isRecord, MAX_SAVED_NOTES, type GmMessage, type PushedWrites } from '../../protocol/index.ts';
 import { setLootRecipientSource } from '../../../loot/lootRecipients';
 import type { ArmedCards } from '../armedCards.ts';
 import { companionTimers, type Timers } from '../companionTimers.ts';
@@ -29,6 +29,8 @@ import { storedLast } from '../assets/assetUses.ts';
 import { obsidianHttp } from '../../../account/obsidianHttp.ts';
 import { Sha256 } from '../../../utils/hashing';
 import { BookRoutes, type BookAccount } from '../savedBooks/bookRoutes.ts';
+import { WaitingRoutes } from '../savedBooks/waitingRoutes.ts';
+import { tableWaiting } from './waiting/tableWaiting.ts';
 import { SavedBooks } from '../savedBooks/SavedBooks.ts';
 import type { BuiltBook } from '../savedBooks/savedBookOf.ts';
 import { gatedQuestAsset, gatedQuestLinks, gatedQuests, onQuestsChange } from './questGate.ts';
@@ -81,6 +83,8 @@ export interface TableBook {
   playerLeft(player: string): void;
   /** A player was removed from the campaign: their book is saved no more. */
   playerRemoved(player: string): void;
+  /** Each welcome and each word from the relay about the players' waiting writes. */
+  collectWaiting(pushed?: PushedWrites): void;
   /** The players of a character (a library token's id): the campaign's player it was given to, and whoever plays it at the table now. */
   playersOf(characterId: string): string[];
   /** The table is stopped and runs on until this settles, while every player's book that changed is saved (`SavedBooks.end`); null where none changed. */
@@ -204,10 +208,12 @@ export function tableBook(ports: TableBookPorts): TableBook {
   const routes = saving && new BookRoutes(obsidianHttp, saving.origin, saving.account);
   // The relay takes a book only for the running table this names. Worked out at once: a save that waited for Web Crypto would hold up a table's end.
   const table = saving && new Sha256().update(new TextEncoder().encode(saving.secret)).hex();
+  const waiting = saving === undefined || routes === undefined || table === undefined ? null : tableWaiting(share, { ...ports, timers: timed, routes: new WaitingRoutes(routes, saving.code), table });
   const saved = saving === undefined || reads === undefined || routes === undefined || table === undefined ? null : new SavedBooks({
     ...timed,
     players: () => ownership.list().map(({ id }) => id),
-    build: builtBook,
+    // A saved book settles the writes it holds too.
+    build: (player) => (waiting?.unwritten(player) ? undefined : builtBook(player)),
     notes: (sent, span) => links.reachable(sent, MAX_SAVED_NOTES, (place) => reads.read(place, span)),
     noteChanges: () => reads.changes,
     save: (player, book) => routes.save(saving.code, player, { table, book }),
@@ -235,12 +241,13 @@ export function tableBook(ports: TableBookPorts): TableBook {
       saved?.playerLeft(player);
     },
     playerRemoved: (player) => saved?.playerRemoved(player),
+    collectWaiting: (pushed) => waiting?.ask(pushed),
     playersOf: (characterId) => {
       const owner = ownership.ownerOfCharacter(characterId);
       return [...new Set([...(owner === undefined ? [] : [owner]), ...share.playersOf(characterId)])];
     },
-    saveAll: () => saved?.end() ?? null,
-    close: () => saved?.close(),
+    saveAll: () => saved?.end(waiting?.end()) ?? null,
+    close: () => void (waiting?.stop(), saved?.close()),
     linksChanged: () => links.changed(),
     refreshAssets: () => {
       storedQuests.clear();
@@ -258,6 +265,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
         () => links.stop(),
         () => reads?.stop(),
         () => saved?.stop(),
+        () => waiting?.stop(),
       ];
       share.start();
       setLootRecipientSource(share.recipients);

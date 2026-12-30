@@ -1,5 +1,5 @@
 import {
-  ALL_PLAYERS, FINAL_CLOSE_CODES, GM_LEVEL, KEEPALIVE_PONG, PROTOCOL_VERSION, parseRelayFrame, type CampaignSeat, type ConnectionStats, type GmMessage, type PlayerInfo, type YourCodeMessage,
+  ALL_PLAYERS, FINAL_CLOSE_CODES, GM_LEVEL, KEEPALIVE_PONG, PROTOCOL_VERSION, parseRelayFrame, type CampaignSeat, type ConnectionStats, type GmMessage, type PlayerInfo, type PushedWrites, type YourCodeMessage,
 } from '../protocol/index.ts';
 import { randomHex } from '../../utils/randomHex';
 import { messageWriter } from './assetServe.ts';
@@ -23,6 +23,8 @@ export interface TableEvents {
   time?(t1: number, t2: number): void;
   /** A frame of the relay came, the keep-alive's answer among them: the relay holds the connection now. */
   heard?(): void;
+  /** The relay may hold what players changed while no table was open: after every welcome, and at its word. */
+  waiting?(pushed?: PushedWrites): void;
 }
 
 /** The table's gates as the connection needs them: what the relay is told, and what it says back. */
@@ -304,7 +306,9 @@ export class TableConnection {
       this.events.access(null);
       this.gate?.welcomed(frame.waiting ?? []);
       this.events.welcome(frame.players);
-    } else if (frame.t === 'knock') this.gate?.knocked({ id: frame.id, name: frame.name });
+      this.events.waiting?.();
+    } else if (frame.t === 'waiting-writes') this.events.waiting?.(frame.pushed);
+    else if (frame.t === 'knock') this.gate?.knocked({ id: frame.id, name: frame.name });
     else if (frame.t === 'knock-gone') this.gate?.gone(frame.id, frame.full === true);
     else if (frame.t === 'gate-paused') this.gate?.paused(frame.until);
     else if (frame.t === 'access') this.events.access(frame.closesAt);

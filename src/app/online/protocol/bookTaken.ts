@@ -35,7 +35,7 @@ export type TakenWrites = readonly LastWrite[];
 /** The highest number a page gives a write; its device goes by another name after it. */
 export const MAX_WRITE_NUMBER = 9_999_999;
 /** How many devices of a player are remembered. */
-export const MAX_WRITERS = 16;
+export const MAX_WRITERS = 64;
 /** A device's name for its writes: eight hexadecimal digits. */
 const WRITER = /^[0-9a-f]{8}$/;
 const BASE = /^[0-9a-z]{1,8}~0$/;

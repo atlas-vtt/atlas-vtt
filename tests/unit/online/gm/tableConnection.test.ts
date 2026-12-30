@@ -1,4 +1,4 @@
-import { CLOSE, GM_LEVEL, KEEPALIVE_MS, KEEPALIVE_PING, KEEPALIVE_PONG, PART_BYTES, type GmMessage, type SharedScene } from '../../../../src/app/online/protocol/index.ts';
+import { CLOSE, GM_LEVEL, KEEPALIVE_MS, KEEPALIVE_PING, KEEPALIVE_PONG, PART_BYTES, type GmMessage, type PushedWrites, type SharedScene } from '../../../../src/app/online/protocol/index.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Timers } from '../../../../src/app/online/gm/companionTimers.ts';
 import { BATCH_MS, BURST } from '../../../../src/app/online/gm/sendQueue.ts';
@@ -101,13 +101,13 @@ const last = (): FakeSocket => {
   return socket;
 };
 
-function table(): { connection: TableConnection; timers: ReturnType<typeof fakeTimers>; statuses: TableStatus[]; welcomes: number[]; closing: (number | null)[] } {
+function table(waiting?: (pushed?: PushedWrites) => void): { connection: TableConnection; timers: ReturnType<typeof fakeTimers>; statuses: TableStatus[]; welcomes: number[]; closing: (number | null)[] } {
   const timers = fakeTimers();
   const statuses: TableStatus[] = [];
   const welcomes: number[] = [];
   const closing: (number | null)[] = [];
   const connection = new TableConnection('https://relay.example', 'abcdefghijklmnopqrstuvwxyz', 'host-secret-0123456789abcdefABCDEF', {
-    status: (status) => statuses.push(status), welcome: (players) => welcomes.push(players.length), joined: () => undefined, left: () => undefined, message: () => undefined, access: (closesAt) => closing.push(closesAt),
+    ...(waiting && { waiting }), status: (status) => statuses.push(status), welcome: (players) => welcomes.push(players.length), joined: () => undefined, left: () => undefined, message: () => undefined, access: (closesAt) => closing.push(closesAt),
   }, null, timers);
   connection.start();
   return { connection, timers, statuses, welcomes, closing };
@@ -121,6 +121,16 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the GM\'s try to reach the table', () => {
+  it('asks for waiting writes on welcome and passes on a push or word to collect', () => {
+    const heard: (PushedWrites | undefined)[] = [];
+    table((pushed) => heard.push(pushed));
+    last().welcome();
+    const pushed = { player: 'a'.repeat(20), after: 12, writes: [{ seq: 14, edit: { t: 'book-resource', key: 'hp', add: -1, by: '12345678', n: 1 } }] };
+    last().receive(JSON.stringify({ v: 1, t: 'waiting-writes', pushed }));
+    last().receive(JSON.stringify({ v: 1, t: 'waiting-writes' }));
+    expect(heard).toEqual([undefined, pushed, undefined]);
+  });
+
   it('gives up a socket that never opens after 10 s and tries again, where it waited for good', () => {
     expect(OPEN_TIMEOUT_MS).toBe(10_000);
     const { timers, statuses } = table();

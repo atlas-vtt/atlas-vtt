@@ -145,6 +145,7 @@ export const online: Translation = {
   'online.seats.noCampaign': 'Сначала выберите кампанию.',
   'online.seats.noFolder': 'У этой кампании нет папки в хранилище.',
   'online.seats.noTable': 'Сначала запустите онлайн-стол.',
+  'online.saveAgain': 'Atlas не удалось сохранить «{file}». Попытки будут продолжаться.',
   'online.selectTokensFirst': 'Сначала выделите токены на карте.',
   'online.selected': 'Выделено: {count}',
   'online.server.badAnswer': 'Сервер ответил чем-то, что не является столом.',
