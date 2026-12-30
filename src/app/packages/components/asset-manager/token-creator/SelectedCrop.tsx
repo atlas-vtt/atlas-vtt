@@ -4,7 +4,7 @@ import { Button } from '../../primitives/button';
 import { Slider } from '../../primitives/slider';
 import { LabelTooltip } from '../../primitives/tooltip';
 import { TokenSizeSelect } from './TokenSizeSelect';
-import { cropReset, zoomedTo, zoomRange } from './cropMath';
+import { cropReset, zoomedTo, zoomMin } from './cropMath';
 import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, type TokenPreview } from './types';
 import type { TokenPreviewsApi } from './useTokenPreviews';
 import { t } from '../../../../i18n';
@@ -25,9 +25,7 @@ export function SelectedCrop({ chosen, previews }: { chosen: readonly TokenPrevi
   const scale = chosen[0]?.imageScale ?? 1;
   const mixed = !off && shared(chosen.map((preview) => preview.imageScale)) === null;
   const said = (value: number): string => (mixed ? t('ringPanel.mixed') : `${Math.round(value * 100)}%`);
-  const ranges = chosen.map((preview) => zoomRange(preview, previews.framed(preview)));
-  const min = Math.min(ZOOM_MIN, ...ranges.map((range) => range.min));
-  const max = Math.max(ZOOM_MAX, ...ranges.map((range) => range.max));
+  const min = Math.min(ZOOM_MIN, ...chosen.map((preview) => zoomMin(preview, previews.framed(preview))));
   const zoom = (next: number): void => previews.updateSelected((preview) => zoomedTo(preview, previews.framed(preview), next));
   const reset = (): void => { for (const preview of chosen) previews.update(preview.id, cropReset(preview, previews.framed(preview))); };
 
@@ -52,9 +50,9 @@ export function SelectedCrop({ chosen, previews }: { chosen: readonly TokenPrevi
               <Minus />
             </Button>
           </LabelTooltip>
-          <Slider value={[scale]} min={min} max={max} step={0.01} disabled={off} onValueChange={(v) => zoom(v[0] ?? scale)} aria-labelledby={zoomLabelId} getValueText={said} />
+          <Slider value={[scale]} min={min} max={ZOOM_MAX} step={0.01} disabled={off} onValueChange={(v) => zoom(v[0] ?? scale)} aria-labelledby={zoomLabelId} getValueText={said} />
           <LabelTooltip label={t('creator.zoomInSelected')}>
-            <Button variant="ghost" size="icon" className="atlas-collection-header-btn" onClick={() => zoom(scale + ZOOM_STEP)} disabled={off || scale >= max}>
+            <Button variant="ghost" size="icon" className="atlas-collection-header-btn" onClick={() => zoom(scale + ZOOM_STEP)} disabled={off || scale >= ZOOM_MAX}>
               <Plus />
             </Button>
           </LabelTooltip>

@@ -50,7 +50,7 @@ describe('the rest of a token\'s look', () => {
     );
     expect(look).toMatchObject({
       colour: '#aa0000', over: { kind: 'arc', arc: { at: 0, width: 180 } }, background: { kind: 'colour', colour: '#000000' },
-      art: { picture: { kind: 'vault', path: 'atlas-vtt/assets/whole.webp' }, scale: 6, x: 0.1, y: 0 },
+      art: { picture: { kind: 'vault', path: 'atlas-vtt/assets/whole.webp' }, scale: 3, x: 0.1, y: 0 },
     });
   });
 

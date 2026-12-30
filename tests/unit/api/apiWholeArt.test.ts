@@ -9,7 +9,7 @@ import { cardArt } from '../../../src/app/ringPanel/cardArt';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../../src/app/pixi/token-renderer/tokenSizing';
 import { IRON_RING_ID, shownBuiltInRing } from '../../../src/app/tokenLooks/builtInRings';
 import { layOutLook, type LookBox } from '../../../src/app/tokenLooks/lookLayout';
-import type { LookArt, TokenLook } from '../../../src/app/tokenLooks/lookTypes';
+import type { TokenLook } from '../../../src/app/tokenLooks/lookTypes';
 import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
 import { TokenLookResolver } from '../../../src/app/services/tokenLooks/TokenLookResolver';
 import { installLookSource } from '../../../src/app/tokenLooks/lookSource';
@@ -104,7 +104,7 @@ function expectSameBox(actual: LookBox, wanted: LookBox): void {
 }
 
 const WIDE = { width: 400, height: 200 };
-const TALL = { width: 300, height: 900 };
+const TALL = { width: 300, height: 700 };
 const whole = (size: { width: number; height: number }, frame: WholeArt['frame']): WholeArt => ({ image: png(size.width, size.height, 7), frame });
 
 describe('a token made with the whole art its picture is a square of', () => {
@@ -118,7 +118,7 @@ describe('a token made with the whole art its picture is a square of', () => {
     });
     expect(look!.art!.picture).not.toBe(imagePath);
     expect(lookFiles(files)).toHaveLength(2);
-    expect(work.fit).toHaveBeenCalledWith(expect.any(Blob), expect.objectContaining({ maxWidth: 1024, maxHeight: 1024 }));
+    expect(work.fit).toHaveBeenCalledWith(expect.any(Blob), expect.objectContaining({ maxWidth: 1024, maxHeight: 1024 }), expect.anything());
     // The vellum is painted from the whole art, not from the square one.
     expect(new Uint8Array(await (work.vellum.mock.calls[0]![0] as Blob).arrayBuffer())[33]).toBe(7);
   });
@@ -135,25 +135,24 @@ describe('a token made with the whole art its picture is a square of', () => {
     expectSameBox(squareIn(artBox(look!, size), frame), pictureOf(artBox(plain, { width: 1, height: 1 })));
   });
 
-  it('framed on its head keeps the whole figure, with the detail a token needs, and zooms out in Edit token until all of it is in the ring', async () => {
+  it('as long as a look can say zooms out in Edit token about the middle of the ring, until all of it is in there', async () => {
     const { api, collection, token } = await atlas();
-    const size = { width: 1000, height: 3000 };
-    await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), whole: whole(size, { x: 0.2, y: 0, side: 0.6 }) });
+    const side = 200;
+    const size = { width: 200, height: 541 };
+    // 542 px of it would be 3 token diameters, which 200 px of the frame make 1.107 of; the frame lies on the figure's head.
+    await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), whole: whole(size, { x: 0, y: 0, side: side / size.width }) });
     const { art } = token('Imp').look!;
-    expect(work.frame).not.toHaveBeenCalled();
-    expect(art!.scale).toBeGreaterThan(5);
-    expect((work.fit.mock.calls[0]![1] as { maxHeight: number }).maxHeight / art!.scale).toBeCloseTo(1024 / 3, 0);
+    expect(art!.scale).toBeGreaterThan(2.99);
 
     const stored = { file: null, storedRing: true, storedArt: { art: art!, url: 'app://whole', size } };
     const card = { ...stored, ...cropReset(stored, true) };
-    // As it opened, it stays within the range: the wheel's first notch is no jump.
-    expect(zoomedTo(card, true, card.imageScale)).toEqual({ imageScale: card.imageScale, imagePosition: card.imagePosition });
-    // The head keeps its place in the ring while the rest of the figure comes in under it.
     const out = zoomedTo(card, true, 0);
-    const head = (crop: typeof out): number => crop.imagePosition.y - (crop.imageScale * 3) / 2 + crop.imageScale * 0.3;
+    const aspect = size.height / size.width;
+    const head = (crop: typeof out): number => crop.imagePosition.y - (crop.imageScale * aspect) / 2 + crop.imageScale / 2;
     expect(head(card)).toBeCloseTo(0, 3);
     expect(head(out)).toBeCloseTo(0, 3);
-    expect(out.imageScale * 3).toBeLessThan(0.8);
+    // The well is 1 wide, the ring's opening some 0.63 of it.
+    expect(out.imageScale * aspect).toBeCloseTo(0.5, 3);
   });
 
   it('opens in Edit token where it lies, and is saved there again', async () => {
@@ -192,35 +191,45 @@ describe('a token made with the whole art its picture is a square of', () => {
 });
 
 describe('whole art longer or shorter than a look can say', () => {
-  /** What was drawn into the square that stands for the whole art, as the map shows it: the box of all of the art. */
-  function drawnBox(look: TokenLook): { art: LookArt; box: LookBox } {
-    const { centerX, centerY, width } = work.frame.mock.calls[0]![1] as FramePlacement;
-    const square = artBox(look, { width: 1, height: 1 });
-    const aspect = WIDE.height / WIDE.width;
-    const side = width * square.width;
-    return { art: look.art!, box: { x: square.x + centerX * square.width - side / 2, y: square.y + centerY * square.width - (side * aspect) / 2, width: side, height: side * aspect } };
-  }
+  const tall = (times: number): WholeArt => whole({ width: 1000, height: 1000 * times }, { x: 0, y: 0, side: 1 });
 
-  it.each([
-    { art: 'a long spear, the token at its left end', frame: { x: 0, y: 0.1, side: 0.1 }, scale: 6 },
-    { art: 'a long spear, the token at its middle', frame: { x: 0.4, y: 0.1, side: 0.1 }, scale: 6 },
-    { art: 'a figure far smaller than its frame', frame: { x: -1, y: -1.2, side: 3 }, scale: 0.5 },
-  ])('keeps its size and place in the ring ($art)', async ({ frame, scale }) => {
-    const { api, collection, token } = await atlas();
-    await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), whole: whole(WIDE, frame) });
-    const { look } = token('Imp');
-    const { art, box } = drawnBox(look!);
-    expect(art.scale).toBe(scale);
+  it('is refused where it is longer, writing nothing, and taken at the limit give or take a pixel', async () => {
+    const { api, files, collection, token } = await atlas();
+    // As a companion works it out: 3 token diameters in sides of the frame, for a ring of span 1.
+    const longest = 3 * 2 * api.libraryTokens.ring().outer.radius;
+    const { id } = await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png() });
+    const before = assetFiles(files);
+    const long = tall(longest * 1.02);
+    await expect(api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png(), whole: long })).rejects.toThrow('libraryTokens.create: whole.image would be 3.06 token diameters long in the ring, more than 3.');
+    await expect(api.libraryTokens.update(id, { image: png(1), whole: long })).rejects.toThrow('libraryTokens.update: whole.image would be 3.06');
+    expect(assetFiles(files)).toEqual(before);
+
+    const limit = tall(longest * 1.002);
+    await api.libraryTokens.create({ collectionId: collection, name: 'Ogre', image: png(), whole: limit });
+    const { look } = token('Ogre');
+    expect(look!.art!.scale).toBe(3);
     const { art: _art, ...plain } = look!;
-    expectSameBox(squareIn(box, frame), pictureOf(artBox(plain, { width: 1, height: 1 })));
-    expect(work.fit).not.toHaveBeenCalled();
+    const frame = squareIn(artBox(look!, { width: 1000, height: 1000 * longest * 1.002 }), limit.frame);
+    const picture = pictureOf(artBox(plain, { width: 1, height: 1 }));
+    // Smaller by that hair, and still about the middle of the ring.
+    expect(Math.abs(frame.width - picture.width)).toBeLessThan(0.2);
+    expect(Math.abs(frame.y + frame.height / 2 - (picture.y + picture.height / 2))).toBeLessThan(0.05);
   });
 
-  it('leaves out what lies farthest from the token, and no empty room beside it', async () => {
+  it('keeps its size and place where it is far smaller than its frame', async () => {
     const { api, collection, token } = await atlas();
-    await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), whole: whole(WIDE, { x: 0, y: 0.1, side: 0.1 }) });
+    const frame = { x: -1, y: -1.2, side: 3 };
+    await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), whole: whole(WIDE, frame) });
     const { look } = token('Imp');
-    expect(artBox(look!, { width: 1, height: 1 }).x).toBeCloseTo(drawnBox(look!).box.x, 1);
+    expect(look!.art!.scale).toBe(0.5);
+    expect(work.fit).not.toHaveBeenCalled();
+    const { centerX, centerY, width } = work.frame.mock.calls[0]![1] as FramePlacement;
+    const square = artBox(look!, { width: 1, height: 1 });
+    const side = width * square.width;
+    const height = (side * WIDE.height) / WIDE.width;
+    const box = { x: square.x + centerX * square.width - side / 2, y: square.y + centerY * square.width - height / 2, width: side, height };
+    const { art: _art, ...plain } = look!;
+    expectSameBox(squareIn(box, frame), pictureOf(artBox(plain, { width: 1, height: 1 })));
   });
 });
 

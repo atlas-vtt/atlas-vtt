@@ -35,17 +35,15 @@ export function cropReset(preview: Pick<TokenPreview, 'file' | 'storedRing' | 's
   return { imageScale: storedCrop ? STORED_IMAGE_SCALE : 1, imagePosition: { x: 0, y: 0 } };
 }
 
-/** How far a card zooms: an edited token's whole art from all of it in the ring to at least as close as it was opened. */
-export function zoomRange(preview: Pick<TokenPreview, 'file' | 'storedRing' | 'storedArt'>, framed: boolean): { readonly min: number; readonly max: number } {
+/** How far out a card zooms: an edited token's whole art until all of it fits the ring, however tall it is. */
+export function zoomMin(preview: Pick<TokenPreview, 'file' | 'storedArt'>, framed: boolean): number {
   const size = preview.file ? undefined : preview.storedArt?.size;
-  if (!size) return { min: ZOOM_MIN, max: ZOOM_MAX };
-  return { min: framed ? ZOOM_MIN * Math.min(1, size.width / size.height) : ZOOM_MIN, max: Math.max(ZOOM_MAX, cropReset(preview, framed).imageScale) };
+  return size && framed ? ZOOM_MIN * Math.min(1, size.width / size.height) : ZOOM_MIN;
 }
 
 /** A card zoomed to `scale`, within its range: what lies in the middle of the ring stays there. */
-export function zoomedTo(preview: Pick<TokenPreview, 'file' | 'storedRing' | 'storedArt' | 'imageScale' | 'imagePosition'>, framed: boolean, scale: number): Crop {
-  const { min, max } = zoomRange(preview, framed);
-  const imageScale = Math.min(max, Math.max(min, scale));
+export function zoomedTo(preview: Pick<TokenPreview, 'file' | 'storedArt' | 'imageScale' | 'imagePosition'>, framed: boolean, scale: number): Crop {
+  const imageScale = Math.min(ZOOM_MAX, Math.max(zoomMin(preview, framed), scale));
   const by = imageScale / preview.imageScale;
   return { imageScale, imagePosition: { x: preview.imagePosition.x * by, y: preview.imagePosition.y * by } };
 }

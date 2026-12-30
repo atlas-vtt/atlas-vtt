@@ -48,8 +48,9 @@ export interface WholeArt {
   readonly image: ArrayBuffer;
   /**
    * The square of this picture that the token's `image` shows. Atlas lays the art so that it lies in the ring as `image`
-   * alone would, by `libraryTokens.ring()`. Of a picture more than some five times as long as that square, what lies
-   * farthest from it is left out.
+   * alone would, by `libraryTokens.ring()`. Refused where the picture's longer side would then be more than 3 token
+   * diameters, give or take a pixel. A token diameter is `2 * ring().outer.radius` sides of this square, divided by the
+   * ring's `span` (`rings.list`), which is 1 for the rings that come with Atlas.
    */
   readonly frame: PictureSquare;
 }

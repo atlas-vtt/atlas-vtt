@@ -60,23 +60,16 @@ function sharedBackground(background: ShownBackground | null, pictures: Pictures
   return picture && { picture };
 }
 
-/** Whether whole art is longer than a page draws: held to its range, it would lie at another size and place than on the GM's map. */
-const isTooLong = ({ art }: ShownLook): boolean => art.picture !== null && art.scale > SHARED_LOOK_SCALE.max;
-
 /** The art where it is not the token's own at its own size; null where a whole picture cannot be sent, so the token's own art shows. */
-function sharedArt(look: ShownLook, pictures: Pictures): SharedLookArt | null {
-  const { art } = look;
-  if (isTooLong(look)) return null;
+function sharedArt({ art }: ShownLook, pictures: Pictures): SharedLookArt | null {
   const picture = pictures.get(art.picture);
   if (art.picture !== null && picture === null) return null;
   if (picture === null && art.scale === 1 && art.x === 0 && art.y === 0) return null;
   return { ...(picture && { picture }), scale: scale(art.scale), x: offset(art.x), y: offset(art.y) };
 }
 
-function sharedOver(look: ShownLook, pictures: Pictures): SharedLookOver | null {
-  const { over } = look;
-  // Said of art that is not sent, it would raise the corners of the token's own.
-  if (over === null || isTooLong(look)) return null;
+function sharedOver({ over }: ShownLook, pictures: Pictures): SharedLookOver | null {
+  if (over === null) return null;
   if (over.kind === 'arc') return { at: over.arc.at, width: over.arc.width, ...(over.arc.erasures && { erasures: over.arc.erasures }) };
   const mask = pictures.get(over.mask);
   return mask && { mask };

@@ -2,16 +2,15 @@ import type { App } from 'obsidian';
 import { isAnimatedImage } from '../imageProcessing/animatedImages';
 import { headerOf } from '../imageProcessing/imageDimensions';
 import type { Size } from '../imageProcessing/imageLayout';
-import { optimizeImage, renderFramedImage } from '../imageProcessing/imageProcessing';
+import { renderFramedImage } from '../imageProcessing/imageProcessing';
 import { CARD_TOKEN_FRACTION } from '../packages/components/asset-manager/token-creator/cropMath';
 import { cardArt } from '../ringPanel/cardArt';
 import { ringDefaultsOf } from '../ringPanel/cardFrame';
-import { WHOLE_ART_PRESET } from '../ringPanel/wholeArt';
+import { convertWholeArt, WHOLE_ART_PRESET } from '../ringPanel/wholeArt';
 import { RingLibrary } from '../services/rings/RingLibrary';
-import { ART_SCALE, LOOK_SCALE, type LookArt, type LookHolder } from '../tokenLooks/lookTypes';
+import { LOOK_SCALE, type LookArt, type LookHolder } from '../tokenLooks/lookTypes';
 import { resolveShownLook } from '../tokenLooks/resolveLook';
 import { isArrayBuffer, isFiniteNumber, isRecord } from '../utils/guards';
-import { clamp } from '../utils/math';
 import { apiError } from './apiError';
 import { readArt } from './apiLibraryShared';
 import type { PictureSquare } from './apiLibraryTypes';
@@ -63,41 +62,33 @@ export function readWholeArt(call: string, value: unknown, image: unknown, name:
   return { art, size, frame: readFrame(call, value.frame, size) };
 }
 
-/** The middle of a stretch `side` long that holds art `length` long around `middle`; of longer art, the part nearest the token's middle, 0. */
-function held(middle: number, length: number, side: number): number {
-  const spare = Math.max(0, (length - side) / 2);
-  return clamp(0, middle - spare, middle + spare);
-}
+/** How much longer than `LOOK_SCALE.max` art may come out for whole pixels at its edges; it is drawn that much smaller. */
+const ROUNDING = 1.005;
 
 /**
  * Converts `whole` for `token`, laid so that its frame lies where the token's square picture lies in the ring it wears.
- * Art longer or shorter than a look can say (`ART_SCALE`) is drawn into a square of the nearest length: a scale held to
- * the range would draw it at another size than the picture, and out of the ring's opening.
+ * Art too long for a look to say is refused: held to the range, it would lie at another size than the picture. Art too
+ * short for one is drawn in the middle of an empty square of the least length, so it keeps its size.
  */
-export async function convertWhole(app: App, { art, size, frame }: WholeInput, token: LookHolder): Promise<ConvertedWhole> {
+export async function convertWhole(app: App, call: string, { art, size, frame }: WholeInput, token: LookHolder): Promise<ConvertedWhole> {
   await RingLibrary.forApp(app).load();
   const { defaultRing, ringOf } = ringDefaultsOf(app);
-  const width = pictureSpan(resolveShownLook(token, null, defaultRing, ringOf).ring) / frame.side;
   const aspect = size.height / size.width;
-  const height = width * aspect;
-  const x = (0.5 - frame.x - frame.side / 2) * width;
-  const y = (aspect / 2 - frame.y - frame.side / 2) * width;
+  const asked = pictureSpan(resolveShownLook(token, null, defaultRing, ringOf).ring) / frame.side;
+  const longest = asked * Math.max(1, aspect);
+  if (longest > LOOK_SCALE.max * ROUNDING) throw apiError(call, `whole.image would be ${longest.toFixed(2)} token diameters long in the ring, more than ${LOOK_SCALE.max}.`);
+  const width = asked * Math.min(1, LOOK_SCALE.max / longest);
   // Through the crop editor's units, as Create tokens stores a card.
-  const laid = (path: string, across: number, at: { x: number; y: number }, shape: Size | null): LookArt =>
-    cardArt(path, across * CARD_TOKEN_FRACTION, { x: at.x * CARD_TOKEN_FRACTION, y: at.y * CARD_TOKEN_FRACTION }, shape, true);
-
-  const longest = Math.max(width, height);
-  const side = clamp(longest, ART_SCALE.min, ART_SCALE.max);
-  // Art framed closely keeps as much detail on the token as the longest art Create tokens makes.
-  const pixels = Math.round(WHOLE_ART_PRESET.maxWidth * Math.max(1, side / LOOK_SCALE.max));
-  if (side === longest) {
-    const { image } = await optimizeImage(art, { ...WHOLE_ART_PRESET, maxWidth: pixels, maxHeight: pixels });
-    return { bytes: await image.arrayBuffer(), art: (path) => laid(path, width, { x, y }, size) };
+  const position = {
+    x: (0.5 - frame.x - frame.side / 2) * width * CARD_TOKEN_FRACTION,
+    y: (aspect / 2 - frame.y - frame.side / 2) * width * CARD_TOKEN_FRACTION,
+  };
+  if (longest >= LOOK_SCALE.min) {
+    const { bytes } = await convertWholeArt(art);
+    return { bytes, art: (path) => cardArt(path, width * CARD_TOKEN_FRACTION, position, size, true) };
   }
-  const middle = { x: held(x, width, side), y: held(y, height, side) };
-  const placement = { centerX: 0.5 + (x - middle.x) / side, centerY: 0.5 + (y - middle.y) / side, width: width / side };
-  const { image } = await renderFramedImage(art, placement, { minSize: 1, maxSize: pixels, quality: WHOLE_ART_PRESET.quality });
-  return { bytes: await image.arrayBuffer(), art: (path) => laid(path, side, middle, null) };
+  const { image } = await renderFramedImage(art, { centerX: 0.5, centerY: 0.5, width: width / LOOK_SCALE.min }, { minSize: 1, maxSize: WHOLE_ART_PRESET.maxWidth, quality: WHOLE_ART_PRESET.quality });
+  return { bytes: await image.arrayBuffer(), art: (path) => cardArt(path, LOOK_SCALE.min * CARD_TOKEN_FRACTION, position, null, true) };
 }
 
 /** Writes `whole` as a picture of the look of the token `name`; the art as the look names it. */

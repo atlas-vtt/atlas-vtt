@@ -58,11 +58,11 @@ async function atlas(): Promise<{ api: AtlasApi; app: App; collection: string; l
   return { api: createAtlasApi(app, () => app, '1.0.0'), app, collection, load };
 }
 
-/** A figure 300 by 900 on nothing: a red head at its top, a blue body, green feet. */
+/** A figure 300 by 540 on nothing, which framed on its head is as long as whole art may be: a red head at its top, a blue body, green feet. */
 async function figure(): Promise<{ image: ArrayBuffer; whole: ArrayBuffer }> {
-  const canvas = new OffscreenCanvas(300, 900);
+  const canvas = new OffscreenCanvas(300, 540);
   const context = canvas.getContext('2d')!;
-  for (const [colour, from, to] of [['#ff2000', 0, 180], ['#2040ff', 180, 750], ['#00c040', 750, 900]] as const) {
+  for (const [colour, from, to] of [['#ff2000', 0, 180], ['#2040ff', 180, 450], ['#00c040', 450, 540]] as const) {
     context.fillStyle = colour;
     context.fillRect(60, from, 180, to - from);
   }

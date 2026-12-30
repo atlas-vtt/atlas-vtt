@@ -13,10 +13,10 @@ import { Button } from '../../primitives/button';
 import { Slider } from '../../primitives/slider';
 import { LabelTooltip } from '../../primitives/tooltip';
 import { Skeleton } from '../../primitives/Skeleton';
-import { clampImagePosition, cropReset, renderedImageRect, zoomedTo, zoomRange } from './cropMath';
+import { clampImagePosition, cropReset, renderedImageRect, zoomedTo, zoomMin } from './cropMath';
 import type { ImageAspect } from './cropMath';
 import type { ScaleDown } from '../../../../imageProcessing/imageJob';
-import { ZOOM_STEP } from './types';
+import { ZOOM_MAX, ZOOM_STEP } from './types';
 import type { CreatorMode, ImagePosition, TokenPreview, TokenPreviewPatch } from './types';
 import { t } from '../../../../i18n';
 
@@ -137,7 +137,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
   const arcOpen = arcAsked && over !== null;
   if (arcAsked && !over) setArcOpen(false);
   const setScale = (scale: number): void => onChange(zoomedTo(preview, framed, scale));
-  const zoom = zoomRange(preview, framed);
+  const leastZoom = zoomMin(preview, framed);
   const initialCrop = cropReset(preview, framed);
   const resetCrop = (): void => onChange(initialCrop);
 
@@ -252,21 +252,21 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       {isCropEditable && (
         <div className="atlas-token-card__zoom">
           <LabelTooltip label={t('creator.zoomOut')}>
-            <Button variant="ghost" size="icon" className="atlas-token-card__zoom-btn" onClick={() => setScale(preview.imageScale - ZOOM_STEP)} disabled={preview.imageScale <= zoom.min}>
+            <Button variant="ghost" size="icon" className="atlas-token-card__zoom-btn" onClick={() => setScale(preview.imageScale - ZOOM_STEP)} disabled={preview.imageScale <= leastZoom}>
               <ZoomOut />
             </Button>
           </LabelTooltip>
           <LabelTooltip label={t('creator.zoom')}>
             <Slider
               value={[preview.imageScale]}
-              min={zoom.min}
-              max={zoom.max}
+              min={leastZoom}
+              max={ZOOM_MAX}
               step={0.01}
               onValueChange={(v) => setScale(v[0] ?? preview.imageScale)}
             />
           </LabelTooltip>
           <LabelTooltip label={t('creator.zoomIn')}>
-            <Button variant="ghost" size="icon" className="atlas-token-card__zoom-btn" onClick={() => setScale(preview.imageScale + ZOOM_STEP)} disabled={preview.imageScale >= zoom.max}>
+            <Button variant="ghost" size="icon" className="atlas-token-card__zoom-btn" onClick={() => setScale(preview.imageScale + ZOOM_STEP)} disabled={preview.imageScale >= ZOOM_MAX}>
               <ZoomIn />
             </Button>
           </LabelTooltip>

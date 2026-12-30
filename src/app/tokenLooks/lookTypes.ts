@@ -100,14 +100,8 @@ export interface TokenLook {
   effects?: LookEffect[];
 }
 
-/** The range of a ring's span and an effect's span, in token diameters. */
+/** The range of a ring's span, an effect's span and the art's scale, in token diameters. */
 export const LOOK_SCALE = { min: 0.5, max: 3 } as const;
-
-/**
- * The range of whole art's scale, in token diameters, and the farthest its middle lies from the token's: wider than a
- * ring's span, since a head that fills the ring brings a whole figure along, which the ring cuts.
- */
-export const ART_SCALE = { min: 0.5, max: 6 } as const;
 
 export const MAX_EFFECTS = 4;
 

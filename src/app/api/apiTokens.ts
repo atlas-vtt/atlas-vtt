@@ -114,7 +114,7 @@ export async function createToken(app: App, running: Running, value: unknown): P
   const showRing = ringSwitch(chosen, true);
   const [converted, whole] = await stillRunning(running, Promise.all([
     convertTokenArt(token.art, true),
-    token.whole && convertWhole(app, token.whole, { look: chosen, showRing }),
+    token.whole && convertWhole(app, CREATE, token.whole, { look: chosen, showRing }),
   ]));
   const pictures = new WrittenPictures(app);
   try {
@@ -167,7 +167,7 @@ export async function updateToken(app: App, running: Running, id: unknown, value
   if (before?.type !== 'token') return null;
   const [converted, whole] = await stillRunning(running, Promise.all([
     change.art && convertTokenArt(change.art, true),
-    change.whole && convertWhole(app, change.whole, givenLook(before, change.look)),
+    change.whole && convertWhole(app, UPDATE, change.whole, givenLook(before, change.look)),
   ]));
   // Apart: a vellum the GM's own change outdates is dropped while the whole art still waits for its token.
   const [pictures, vellums] = [new WrittenPictures(app), new WrittenPictures(app)];
