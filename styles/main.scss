@@ -770,26 +770,6 @@ body.theme-light {
   /* Pin overlay styles - REPLACED WITH PIXI-BASED PIN RENDERER */
   // .atlas-pin-icon styles removed - now rendered in PIXI
 
-  /* Map picker modal styles */
-  .atlas-map-picker-list {
-    margin-top: 1rem;
-    max-height: 400px;
-    overflow-y: auto;
-  }
-
-  .atlas-map-picker-item {
-    padding: 0.5rem 1rem;
-    margin: 0.25rem 0;
-    border-radius: $radius-s;
-    cursor: pointer;
-    
-    @media (hover: hover) {
-      &:hover {
-        background-color: var(--background-modifier-hover);
-      }
-    }
-  }
-
   // Buttons in the toolbar's menus that keep their own look: the dice tray's Roll and Clear,
   // the options of a segmented control, which is filled where it is chosen, and the editor tray's Done.
   $own-look: '.atlas-dice-tray *, .atlas-segmented__option, .atlas-toolbar-tray__done';
