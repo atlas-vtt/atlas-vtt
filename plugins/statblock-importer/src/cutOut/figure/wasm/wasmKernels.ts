@@ -5,8 +5,9 @@ import { attendAll, attendWindows, raisedByDistance } from './attention';
 import { PackedLayers } from './packedLayers';
 import { simdKernels } from './simdKernels';
 import { WasmMemory } from './wasmMemory';
+import type { WasmPool } from './wasmPool';
 
-/** The network's operations on the processor, in this thread: for machines without a graphics card the plugin may use. */
+/** The network's operations on the processor: single-threaded in Node/tests, or sharded across `pool` workers in the app. */
 
 interface Placed extends Tensor {
   /** In bytes. */
@@ -15,15 +16,19 @@ interface Placed extends Tensor {
 
 /** Pixels multiplied before the next weights: their numbers fit the processor's second cache. */
 const TOGETHER = 64;
+/** How many rows of 3x3 im2col are gathered at once before `multiply`. */
+const CONV_BATCH = 4;
+/** Minimum pixel count before fanning out across helper workers pays over message-passing overhead. */
+const PARALLEL_MIN_PIXELS = 1024;
 /** How long the thread is held at a time. */
 const TURN_MS = 40;
-const STEADY = 1e-6;
 
-export async function createWasmKernels(model: FigureModel): Promise<Kernels> {
+export async function createWasmKernels(model: FigureModel, pool: WasmPool | null = null): Promise<Kernels> {
   const memory = new WasmMemory();
   const simd = await simdKernels(memory.memory);
   const layers = new PackedLayers(model, memory);
   const raised = new Map<string, number>();
+  const normVecs = new Map<string, { readonly stretchArr: Float32Array; readonly shiftArr: Float32Array }>();
   const placed = new WeakMap<Tensor, Placed>();
   let turn = performance.now();
 
@@ -42,8 +47,82 @@ export async function createWasmKernels(model: FigureModel): Promise<Kernels> {
     else if (bend === 'relu') simd.relu(at, at + count * 4);
   };
   const size = (x: Tensor): number => x.width * x.height * x.channels;
+  const normLayer = (layer: string): { readonly stretchArr: Float32Array; readonly shiftArr: Float32Array } => {
+    const known = normVecs.get(layer);
+    if (known) return known;
+    const entry = { stretchArr: layers.vector(`${layer}.weight`), shiftArr: layers.vector(`${layer}.bias`) };
+    normVecs.set(layer, entry);
+    return entry;
+  };
 
-  return {
+  const projectRange = (from: number, outAt: number, channels: number, at: number, end: number, outputs: number, bend: Bend, firstPixel: number, total: number): void => {
+    for (let done = 0; done < total; done += TOGETHER) {
+      const count = Math.min(TOGETHER, total - done);
+      const p = firstPixel + done;
+      const to = outAt + p * outputs * 4;
+      simd.multiply(from + p * channels * 4, count, channels * 4, at, end, to, outputs * 4);
+      bent(to, count * outputs, bend);
+    }
+  };
+
+  const spatialRange = (
+    kind: 'convolve' | 'filter',
+    x: Placed,
+    out: Placed,
+    step: 1 | 2,
+    bend: Bend,
+    y0: number,
+    y1: number,
+    weights: { readonly at: number; readonly end: number; readonly outputs: number } | number,
+  ): void => {
+    const { channels } = x;
+    const rowSize = (x.width + 2) * channels;
+    const rows = [memory.take(rowSize), memory.take(rowSize), memory.take(rowSize)] as const;
+    const from = x.at / 4;
+    const fillRow = (slot: number, y: number): number => {
+      const { numbers } = memory;
+      const room = rows[slot]!;
+      const r4 = room / 4;
+      numbers.fill(0, r4, r4 + channels);
+      numbers.fill(0, r4 + (x.width + 1) * channels, r4 + rowSize);
+      if (y >= 0 && y < x.height) numbers.copyWithin(r4 + channels, from + y * x.width * channels, from + (y + 1) * x.width * channels);
+      else numbers.fill(0, r4 + channels, r4 + (x.width + 1) * channels);
+      return room;
+    };
+    if (kind === 'filter') {
+      const wAt = weights as number;
+      for (let oy = y0; oy < y1; oy++) {
+        const sy = oy * step;
+        const to = out.at + oy * out.width * channels * 4;
+        simd.filterRow(fillRow(0, sy - 1), fillRow(1, sy), fillRow(2, sy + 1), out.width, step * channels * 4, channels * 4, wAt, to);
+        bent(to, out.width * channels, bend);
+      }
+    } else {
+      const { at, end, outputs } = weights as { readonly at: number; readonly end: number; readonly outputs: number };
+      const batchRows = Math.min(CONV_BATCH, y1 - y0);
+      const gathered = memory.take(batchRows * out.width * 9 * channels);
+      for (let yStart = y0; yStart < y1; yStart += batchRows) {
+        const countRows = Math.min(batchRows, y1 - yStart);
+        for (let b = 0; b < countRows; b++) {
+          const sy = (yStart + b) * step;
+          simd.gatherRow(fillRow(0, sy - 1), fillRow(1, sy), fillRow(2, sy + 1), out.width, step * channels * 4, channels * 4, gathered + b * out.width * 9 * channels * 4);
+        }
+        const to = out.at + yStart * out.width * outputs * 4;
+        simd.multiply(gathered, countRows * out.width, 9 * channels * 4, at, end, to, outputs * 4);
+        bent(to, countRows * out.width * outputs, bend);
+      }
+      memory.give(gathered, batchRows * out.width * 9 * channels);
+    }
+    for (const room of rows) memory.give(room, rowSize);
+  };
+
+  const raiseOf = (windows: Windows): number => {
+    let raise = raised.get(windows.bias);
+    if (raise === undefined) raised.set(windows.bias, raise = raisedByDistance(memory, layers.vector(windows.bias), windows));
+    return raise;
+  };
+
+  const kernels: Kernels = {
     kind: 'wasm',
     input(numbers, width, height, channels): Tensor {
       const x = make(width, height, channels);
@@ -53,92 +132,78 @@ export async function createWasmKernels(model: FigureModel): Promise<Kernels> {
     project(x, layer, bend = 'none'): Tensor {
       const { at, end, outputs } = layers.matrix(layer);
       const out = make(x.width, x.height, outputs);
-      const from = own(x).at;
+      projectRange(own(x).at, out.at, x.channels, at, end, outputs, bend, 0, x.width * x.height);
+      return out;
+    },
+    async projectAsync(x, layer, bend = 'none'): Promise<Tensor> {
       const pixels = x.width * x.height;
-      for (let first = 0; first < pixels; first += TOGETHER) {
-        const count = Math.min(TOGETHER, pixels - first);
-        const to = out.at + first * outputs * 4;
-        simd.multiply(from + first * x.channels * 4, count, x.channels * 4, at, end, to, outputs * 4);
-        bent(to, count * outputs, bend);
-      }
+      if (!pool || pixels < PARALLEL_MIN_PIXELS) return kernels.project(x, layer, bend);
+      const { at, end, outputs } = layers.matrix(layer);
+      const out = make(x.width, x.height, outputs);
+      const from = own(x).at;
+      await pool.project(() => memory.numbers, from / 4, out.at / 4, pixels, x.channels, outputs, layer, bend, (first, count) => {
+        projectRange(from, out.at, x.channels, at, end, outputs, bend, first, count);
+      });
       return out;
     },
     convolve(x, layer, step, bend = 'none'): Tensor {
-      const { at, end, outputs } = layers.matrix(layer);
-      const out = make(x.width / step, x.height / step, outputs);
-      const { channels } = x;
-      const gathered = memory.take(out.width * 9 * channels);
-      const { numbers } = memory;
-      const from = own(x).at / 4;
-      for (let y = 0; y < out.height; y++) {
-        numbers.fill(0, gathered / 4, gathered / 4 + out.width * 9 * channels);
-        for (let line = 0; line < 3; line++) {
-          const row = y * step + line - 1;
-          if (row < 0 || row >= x.height) continue;
-          for (let column = 0; column < out.width; column++) {
-            const left = column * step - 1;
-            const first = Math.max(0, left);
-            const last = Math.min(x.width, left + 3);
-            const source = from + (row * x.width + first) * channels;
-            numbers.copyWithin(gathered / 4 + ((column * 3 + line) * 3 + first - left) * channels, source, source + (last - first) * channels);
-          }
-        }
-        const to = out.at + y * out.width * outputs * 4;
-        simd.multiply(gathered, out.width, 9 * channels * 4, at, end, to, outputs * 4);
-        bent(to, out.width * outputs, bend);
-      }
-      memory.give(gathered, out.width * 9 * channels);
+      const weights = layers.matrix(layer);
+      const out = make(x.width / step, x.height / step, weights.outputs);
+      spatialRange('convolve', own(x), out, step, bend, 0, out.height, weights);
+      return out;
+    },
+    async convolveAsync(x, layer, step, bend = 'none'): Promise<Tensor> {
+      if (!pool || (x.width / step) * (x.height / step) < PARALLEL_MIN_PIXELS) return kernels.convolve(x, layer, step, bend);
+      const weights = layers.matrix(layer);
+      const src = own(x);
+      const out = make(x.width / step, x.height / step, weights.outputs);
+      await pool.spatial3x3('convolve', () => memory.numbers, src.at / 4, out.at / 4, x.width, x.height, x.channels, weights.outputs, step, layer, bend, (y0, y1) => {
+        spatialRange('convolve', src, out, step, bend, y0, y1, weights);
+      });
       return out;
     },
     filter(x, layer, step, bend = 'none'): Tensor {
       const weights = layers.filter(layer);
-      const { channels } = x;
-      const out = make(x.width / step, x.height / step, channels);
-      const rowSize = (x.width + 2) * channels;
-      const rows = [memory.take(rowSize), memory.take(rowSize), memory.take(rowSize)] as const;
-      const { numbers } = memory;
-      const from = own(x).at / 4;
-      /** Row `y` with an empty pixel at both ends, kept until three rows on. */
-      const edged = (y: number): number => {
-        const room = rows[(y + 3) % 3] ?? rows[0];
-        numbers.fill(0, room / 4, room / 4 + rowSize);
-        if (y >= 0 && y < x.height) numbers.copyWithin(room / 4 + channels, from + y * x.width * channels, from + (y + 1) * x.width * channels);
-        return room;
-      };
-      edged(-1);
-      edged(0);
-      for (let y = 0; y < x.height; y++) {
-        edged(y + 1);
-        if (y % step !== 0) continue;
-        const [above, middle, below] = [y - 1, y, y + 1].map((line) => rows[(line + 3) % 3] ?? rows[0]);
-        const to = out.at + (y / step) * out.width * channels * 4;
-        simd.filterRow(above ?? 0, middle ?? 0, below ?? 0, out.width, step * channels * 4, channels * 4, weights, to);
-        bent(to, out.width * channels, bend);
-      }
-      for (const room of rows) memory.give(room, rowSize);
+      const out = make(x.width / step, x.height / step, x.channels);
+      spatialRange('filter', own(x), out, step, bend, 0, out.height, weights);
+      return out;
+    },
+    async filterAsync(x, layer, step, bend = 'none'): Promise<Tensor> {
+      if (!pool || (x.width / step) * (x.height / step) < PARALLEL_MIN_PIXELS) return kernels.filter(x, layer, step, bend);
+      const weights = layers.filter(layer);
+      const src = own(x);
+      const out = make(x.width / step, x.height / step, x.channels);
+      await pool.spatial3x3('filter', () => memory.numbers, src.at / 4, out.at / 4, x.width, x.height, x.channels, x.channels, step, layer, bend, (y0, y1) => {
+        spatialRange('filter', src, out, step, bend, y0, y1, weights);
+      });
       return out;
     },
     normalise(x, layer, bend = 'none', filled = x): Tensor {
       const { channels } = x;
-      const stretch = layers.vector(`${layer}.weight`);
-      const shift = layers.vector(`${layer}.bias`);
+      const { stretchArr, shiftArr } = normLayer(layer);
       const out = make(filled.width, filled.height, channels);
       const { numbers } = memory;
       const from = own(x).at / 4;
-      for (let y = 0; y < filled.height; y++) for (let column = 0; column < filled.width; column++) {
-        const to = out.at / 4 + (y * filled.width + column) * channels;
-        if (y >= x.height || column >= x.width) {
-          numbers.set(shift, to);
-          continue;
+      const dst = out.at / 4;
+      for (let y = 0; y < filled.height; y++) {
+        for (let col = 0; col < filled.width; col++) {
+          const to = dst + (y * filled.width + col) * channels;
+          if (y >= x.height || col >= x.width) {
+            numbers.set(shiftArr, to);
+            continue;
+          }
+          const at = from + (y * x.width + col) * channels;
+          let mean = 0;
+          for (let i = 0; i < channels; i++) mean += numbers[at + i]!;
+          mean /= channels;
+          let variance = 0;
+          for (let i = 0; i < channels; i++) {
+            const d = numbers[at + i]! - mean;
+            variance += d * d;
+          }
+          const factor = 1 / Math.sqrt(variance / channels + 1e-6);
+          for (let i = 0; i < channels; i++) numbers[to + i] = (numbers[at + i]! - mean) * factor * stretchArr[i]! + shiftArr[i]!;
         }
-        const at = from + (y * x.width + column) * channels;
-        let mean = 0;
-        for (let i = 0; i < channels; i++) mean += numbers[at + i] ?? 0;
-        mean /= channels;
-        let variance = 0;
-        for (let i = 0; i < channels; i++) variance += ((numbers[at + i] ?? 0) - mean) ** 2;
-        const factor = 1 / Math.sqrt(variance / channels + STEADY);
-        for (let i = 0; i < channels; i++) numbers[to + i] = ((numbers[at + i] ?? 0) - mean) * factor * (stretch[i] ?? 0) + (shift[i] ?? 0);
       }
       bent(out.at, size(out), bend);
       return out;
@@ -152,9 +217,17 @@ export async function createWasmKernels(model: FigureModel): Promise<Kernels> {
     },
     attendInWindows(x, windows: Windows): Tensor {
       const out = make(windows.width, windows.height, x.channels / 3);
-      let raise = raised.get(windows.bias);
-      if (raise === undefined) raised.set(windows.bias, raise = raisedByDistance(memory, layers.vector(windows.bias), windows));
-      attendWindows(simd, memory, own(x).at / 4, out.at / 4, windows, raise);
+      attendWindows(simd, memory, own(x).at / 4, out.at / 4, windows, raiseOf(windows));
+      return out;
+    },
+    async attendInWindowsAsync(x, windows: Windows): Promise<Tensor> {
+      if (!pool || windows.width * windows.height < PARALLEL_MIN_PIXELS) return kernels.attendInWindows(x, windows);
+      const out = make(windows.width, windows.height, x.channels / 3);
+      const raise = raiseOf(windows);
+      const from = own(x).at / 4;
+      await pool.attendInWindows(() => memory.numbers, from, out.at / 4, windows, (_wy0, wy1) => {
+        attendWindows(simd, memory, from, out.at / 4, { ...windows, height: Math.min(windows.height, wy1 * windows.size) }, raise);
+      });
       return out;
     },
     attend(queries, keys, values, heads): Tensor {
@@ -169,27 +242,32 @@ export async function createWasmKernels(model: FigureModel): Promise<Kernels> {
       const out = make(x.width * 2, x.height * 2, channels);
       const { numbers } = memory;
       const from = own(x).at / 4;
-      for (let y = 0; y < out.height; y++) for (let column = 0; column < out.width; column++) {
-        const at = from + ((y >> 1) * x.width + (column >> 1)) * x.channels + ((y & 1) * 2 + (column & 1)) * channels;
-        const to = out.at / 4 + (y * out.width + column) * channels;
-        for (let i = 0; i < channels; i++) numbers[to + i] = numbers[at + i] ?? 0;
+      const outBase = out.at / 4;
+      for (let y = 0; y < out.height; y++) {
+        const srcRow = (y >> 1) * x.width * x.channels + (y & 1) * 2 * channels;
+        const dstRow = outBase + y * out.width * channels;
+        for (let col = 0; col < out.width; col++) {
+          const at = from + srcRow + (col >> 1) * x.channels + (col & 1) * channels;
+          numbers.copyWithin(dstRow + col * channels, at, at + channels);
+        }
       }
       bent(out.at, size(out), bend);
       return out;
     },
     match(x, looks): Tensor {
+      const { channels } = x;
       const out = make(x.width, x.height, 4);
+      const packed = memory.take(channels * 4);
       const { numbers } = memory;
-      const from = own(x).at / 4;
-      numbers.fill(0, out.at / 4, out.at / 4 + size(out));
-      looks.forEach(({ vectors, row }, index) => {
-        const vector = numbers.slice(own(vectors).at / 4 + row * x.channels, own(vectors).at / 4 + (row + 1) * x.channels);
-        for (let pixel = 0; pixel < x.width * x.height; pixel++) {
-          let total = 0;
-          for (let i = 0; i < x.channels; i++) total += (numbers[from + pixel * x.channels + i] ?? 0) * (vector[i] ?? 0);
-          numbers[out.at / 4 + pixel * 4 + index] = total;
-        }
-      });
+      const p4 = packed / 4;
+      numbers.fill(0, p4, p4 + channels * 4);
+      for (let k = 0; k < looks.length && k < 4; k++) {
+        const { vectors, row } = looks[k]!;
+        const vAt = own(vectors).at / 4 + row * channels;
+        for (let c = 0; c < channels; c++) numbers[p4 + c * 4 + k] = numbers[vAt + c]!;
+      }
+      simd.match4(own(x).at, x.width * x.height, channels * 4, packed, out.at);
+      memory.give(packed, channels * 4);
       return out;
     },
     read: (x) => Promise.resolve(memory.numbers.slice(own(x).at / 4, own(x).at / 4 + size(x))),
@@ -205,10 +283,11 @@ export async function createWasmKernels(model: FigureModel): Promise<Kernels> {
       await nextTask();
       turn = performance.now();
     },
-    // A WebAssembly memory never shrinks: it goes when the kernels do.
     rest: (): void => undefined,
     dispose(): void {
       raised.clear();
+      normVecs.clear();
     },
   };
+  return kernels;
 }

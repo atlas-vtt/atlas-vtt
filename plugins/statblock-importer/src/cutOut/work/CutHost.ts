@@ -1,14 +1,16 @@
 import type { Rect } from '../../geometry/rect';
 import type { RenderedImage } from '../../source/pdfTypes';
+import { outlineOfRgba } from '../../tokens/figureOutline';
 import type { PageBitmap } from '../../worker/protocol';
 import type { Mask, PageArt, SettleEdges } from '../cutOut';
 import type { PreparedFigure } from '../figure/figureFinder';
-import type { CutAnswer, CutRequest, Stroke, TokenPictures } from './cutProtocol';
-import { boundsOf, corrected, maskOf, shareFilled } from './figurePixels';
+import type { CutAnswer, CutRequest, CutWish, Stroke, TokenPictures } from './cutProtocol';
+import { cutAgain, cutFigure, givenOf, type FoundFigure, type GivenFigure } from './cutting';
+import { boundsOf, shareFilled } from './figurePixels';
 
 /** The steps a cut takes, and how its pixels leave the worker. */
 export interface CutSteps {
-  /** The figure framed in an image, looked for when it is first asked for; a stroke of the user's wins where it was made. */
+  /** The figure framed in an image, looked for when it is first asked for, and not where the page's `print` is; a stroke of the user's wins where it was made. */
   readonly prepare: (bare: RenderedImage, framed: Rect, print: readonly Rect[]) => PreparedFigure;
   /** A figure placed on paper, by its page alone; `null` where it must be looked for. */
   readonly paper: (bare: RenderedImage, known: Mask) => RenderedImage | null;
@@ -16,75 +18,107 @@ export interface CutSteps {
   readonly toBitmap: (image: RenderedImage) => Promise<PageBitmap>;
   /** `square` of the image, `side` pixels wide, or the whole of it as it is, as a picture's bytes; clear where the image ends. */
   readonly encode: (image: RenderedImage, square: Rect, side: number) => Promise<ArrayBuffer>;
+  /** Makes ready what the first cut would have to wait for. */
+  readonly warm?: () => Promise<void>;
 }
 
-/** Art kept for corrections: some 15 MB each at the size tokens are cut at. */
+/** Art kept for corrections: some 15 MB each at the size figures are looked for. */
 const KEPT = 4;
+/** What figures were found to be, kept for their import: some 15 KB each. */
+const KEPT_FOUND = 200;
 /** A figure that fills less than this share of the square framed is a speck in it, or a neighbour beside it. */
 const LEAST_SHARE = 0.01;
-/** How far around a stroke that keeps, by its radius, the page's word is open again: the figure is wider than the stroke. */
-const OPEN_AROUND = 3;
-/** The share of a stroke's radius that is certain; towards its rim the edge finds its own way. */
-const CERTAIN = 0.7;
 
 interface Held {
   readonly art: PageArt;
   readonly framed: Rect;
   readonly figure: PreparedFigure;
-  /** The figure as the page itself gives it, and its outline, which corrections start from; `null` where it must be looked for. */
-  readonly given: { readonly image: RenderedImage; readonly outline: Mask } | null;
+  readonly given: GivenFigure | null;
   last: { readonly of: string; readonly figure: RenderedImage | null } | null;
 }
+
+/** A figure cut, whose pixels are still to be handed over, or an answer without any. */
+export type Resolved = { readonly kind: 'answered'; readonly answer: CutAnswer } | { readonly kind: 'cut'; readonly figure: RenderedImage | null };
+
+/** Puts `value` last in `map`, which holds at most `most`: the one used longest ago goes. */
+function keep<V>(map: Map<string, V>, key: string, value: V, most: number): void {
+  map.delete(key);
+  map.set(key, value);
+  const oldest = map.keys().next().value;
+  if (map.size > most && oldest !== undefined) map.delete(oldest);
+}
+
+const foundKey = (key: string, strokes: readonly Stroke[]): string => `${key}|${JSON.stringify(strokes)}`;
 
 /** Cuts figures out of page art handed to it, and keeps the last few for the user's corrections. */
 export class CutHost {
   private readonly held = new Map<string, Held>();
+  private readonly found = new Map<string, FoundFigure>();
 
   constructor(private readonly steps: CutSteps) {}
 
   async answer(request: CutRequest): Promise<CutAnswer> {
-    const { key, from, strokes, wish } = request;
-    const held: Held | undefined = from ? this.taken(from) : this.held.get(key);
-    if (!held) return { kind: 'gone' };
-    this.hold(key, held);
-    const figure = await this.figure(held, strokes);
+    const resolved = await this.resolve(request);
+    return resolved.kind === 'answered' ? resolved.answer : this.finish(resolved.figure, request.wish);
+  }
+
+  /** The cut itself, one after the other: each takes the graphics card or a whole core. */
+  async resolve({ key, from, strokes, wish }: CutRequest): Promise<Resolved> {
+    if (wish.kind === 'warm') {
+      await this.steps.warm?.();
+      return { kind: 'answered', answer: { kind: 'warmed' } };
+    }
+    if (from?.finer) {
+      const figure = this.finer(from.art, from.framed, foundKey(from.finer.key, from.finer.strokes), strokes);
+      return figure ? { kind: 'cut', figure } : { kind: 'answered', answer: { kind: 'gone' } };
+    }
+    const held = from ? this.taken(from) : this.held.get(key);
+    if (!held) return { kind: 'answered', answer: { kind: 'gone' } };
+    keep(this.held, key, held, KEPT);
+    const figure = await this.figure(key, held, strokes);
+    if (wish.kind !== 'find') return { kind: 'cut', figure };
+    const bounds = figure && boundsOf(figure);
+    return { kind: 'answered', answer: { kind: 'found', side: bounds && Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]) } };
+  }
+
+  /** Hands a cut's pixels over; several may be under way beside the next cut. */
+  async finish(figure: RenderedImage | null, wish: CutWish): Promise<CutAnswer> {
     if (wish.kind === 'token') return { kind: 'token', pictures: figure && (await this.pictures(figure, wish.square, wish.side)) };
-    return { kind: 'figure', figure: figure && (await this.steps.toBitmap(figure)) };
+    if (!figure) return { kind: 'figure', figure: null };
+    const outline = wish.kind === 'figure' && wish.area ? { outline: outlineOfRgba(figure.rgba, figure.width, figure.height, wish.area) } : {};
+    return { kind: 'figure', figure: await this.steps.toBitmap(figure), ...outline };
   }
 
   private taken({ art, framed }: NonNullable<CutRequest['from']>): Held {
-    const image = art.art ?? (art.source === 'ground' ? this.steps.paper(art.bare, art.known) : null);
-    return { art, framed, figure: this.steps.prepare(art.bare, framed, art.print), given: image && { image, outline: maskOf(image) }, last: null };
+    return { art, framed, figure: this.steps.prepare(art.bare, framed, art.print), given: this.given(art), last: null };
   }
 
-  /** `held` as the art last asked for; the one asked for longest ago goes. */
-  private hold(key: string, held: Held): void {
-    this.held.delete(key);
-    this.held.set(key, held);
-    const oldest = this.held.keys().next().value;
-    if (this.held.size > KEPT && oldest !== undefined) this.held.delete(oldest);
+  private given(art: PageArt): GivenFigure | null {
+    return givenOf(art.art ?? (art.source === 'ground' ? this.steps.paper(art.bare, art.known) : null));
   }
 
-  private async figure(held: Held, strokes: readonly Stroke[]): Promise<RenderedImage | null> {
-    const of = JSON.stringify(strokes);
+  /** The figure found under `of`, from finer art of its square; `null` where that is not known any more, or cannot be cut the same. */
+  private finer(art: PageArt, framed: Rect, of: string, strokes: readonly Stroke[]): RenderedImage | null {
+    const found = this.found.get(of);
+    const figure = found && cutAgain(art, this.given(art), found, strokes, this.steps.settle);
+    return figure && shareFilled(figure, framed) >= LEAST_SHARE ? figure : null;
+  }
+
+  private async figure(key: string, held: Held, strokes: readonly Stroke[]): Promise<RenderedImage | null> {
+    const of = foundKey(key, strokes);
     if (held.last?.of === of) return held.last.figure;
-    const cut = await this.cut(held, strokes);
-    const figure = shareFilled(cut, held.framed) >= LEAST_SHARE ? cut : null;
+    const known = this.found.get(of);
+    const again = known && cutAgain(held.art, held.given, known, strokes, this.steps.settle);
+    const image = again ?? await this.cut(of, held, strokes);
+    const figure = shareFilled(image, held.framed) >= LEAST_SHARE ? image : null;
     held.last = { of, figure };
     return figure;
   }
 
-  private async cut({ art: { bare, known }, figure, given }: Held, strokes: readonly Stroke[]): Promise<RenderedImage> {
-    const { settle } = this.steps;
-    if (given) {
-      if (strokes.length === 0) return given.image;
-      const steered = await figure.steer(strokes, given.outline);
-      return corrected(given.image, given.outline, steered, settle(bare, steered, unsaid(bare)));
-    }
-    // A figure its page does not give stands in a painting, also where paper shows around that: its ground is not the paper.
-    if (strokes.length === 0) return settle(bare, await figure.mask(), known);
-    // What the page says for certain is a guess about what the user meant: their strokes come over it.
-    return settle(bare, await figure.steer(strokes), overKnown(known, strokes));
+  private async cut(of: string, { art, given, figure }: Held, strokes: readonly Stroke[]): Promise<RenderedImage> {
+    const { image, found } = await cutFigure(art, given, figure, strokes, this.steps.settle);
+    keep(this.found, of, found, KEPT_FOUND);
+    return image;
   }
 
   private async pictures(figure: RenderedImage, square: Rect, side: number): Promise<TokenPictures | null> {
@@ -96,30 +130,4 @@ export class CutHost {
     const frame = { x: (square[0] - x0) / width, y: (square[1] - y0) / width, side: (square[2] - square[0]) / width };
     return { image, whole: { image: whole, frame } };
   }
-}
-
-/** Nothing said for certain of an image. */
-function unsaid({ width, height }: RenderedImage): Mask {
-  return { width, height, data: new Uint8Array(width * height).fill(128) };
-}
-
-/** `known`, with the middle of each stroke certain as the user said, and open around those that keep what it ruled out. */
-function overKnown(known: Mask, strokes: readonly Stroke[]): Mask {
-  const { width, height } = known;
-  const data = known.data.slice();
-  const around = ({ points }: Stroke, reach: number, mark: (at: number) => void): void => {
-    for (let point = 0; point + 1 < points.length; point += 2) {
-      const [px, py] = [points[point]!, points[point + 1]!];
-      for (let y = Math.max(0, Math.ceil(py - reach)); y <= Math.min(height - 1, py + reach); y++) {
-        for (let x = Math.max(0, Math.ceil(px - reach)); x <= Math.min(width - 1, px + reach); x++) {
-          if ((x - px) ** 2 + (y - py) ** 2 <= reach * reach) mark(y * width + x);
-        }
-      }
-    }
-  };
-  for (const stroke of strokes) {
-    if (stroke.keep) around(stroke, stroke.radius * OPEN_AROUND, (at) => { if (data[at] === 0) data[at] = 128; });
-    around(stroke, stroke.radius * CERTAIN, (at) => { data[at] = stroke.keep ? 255 : 0; });
-  }
-  return { width, height, data };
 }

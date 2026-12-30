@@ -81,7 +81,7 @@ export class TokenWork {
       store: this.state,
       vault: () => obsidianNoteVault(app),
       picture: (crop, side) => document.picture(crop.page, crop.rect, side),
-      cutOut: (crop, ring, side) => deps.cutOuts?.token(crop, ring, side) ?? Promise.resolve(null),
+      cutOut: (crop, ring, side) => deps.cutOuts?.fineToken(crop, ring, side) ?? Promise.resolve(null),
       withPictureHelpers: (pages, use) => (document.withPictureHelpers ? document.withPictureHelpers(pages, use) : use()),
       vaultPicture: (path) => Promise.reject(new Error(`A token is drawn from the book's pages, not from ${path}.`)),
       readBox: () => Promise.resolve(null),

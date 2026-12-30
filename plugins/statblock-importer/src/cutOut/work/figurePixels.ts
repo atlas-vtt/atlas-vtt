@@ -75,3 +75,27 @@ function joined(over: RenderedImage, under: RenderedImage): RenderedImage {
   }
   return { ...over, rgba };
 }
+
+/** The part `[x0, y0, x1, y1]` (whole pixels) of a picture of `channels` numbers a pixel. */
+function cropped<A extends Uint8Array | Uint8ClampedArray>(from: A, width: number, channels: number, [x0, y0, x1, y1]: Rect, to: A): A {
+  const row = (x1 - x0) * channels;
+  for (let y = y0; y < y1; y++) to.set(from.subarray((y * width + x0) * channels, (y * width + x0) * channels + row), (y - y0) * row);
+  return to;
+}
+
+export function croppedPixels({ width, rgba }: RenderedImage, area: Rect): RenderedImage {
+  const [w, h] = [area[2] - area[0], area[3] - area[1]];
+  return { width: w, height: h, rgba: cropped(rgba, width, 4, area, new Uint8ClampedArray(w * h * 4)) };
+}
+
+export function croppedMask({ width, data }: Mask, area: Rect): Mask {
+  const [w, h] = [area[2] - area[0], area[3] - area[1]];
+  return { width: w, height: h, data: cropped(data, width, 1, area, new Uint8Array(w * h)) };
+}
+
+/** `part`, which was `area` of an image of `size`, back in its place on a clear one. */
+export function onSize(part: RenderedImage, area: Rect, { width, height }: { readonly width: number; readonly height: number }): RenderedImage {
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < part.height; y++) rgba.set(part.rgba.subarray(y * part.width * 4, (y + 1) * part.width * 4), ((area[1] + y) * width + area[0]) * 4);
+  return { width, height, rgba };
+}

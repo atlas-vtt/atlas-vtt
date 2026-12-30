@@ -32,9 +32,15 @@ function SaidOf({ crop }: { readonly crop: NonNullable<ReturnType<typeof cropOf>
  * one to the other, and in words for a screen reader. `onTouch`: a figure is touched up from now on.
  */
 export function CutOutShown({ onTouch }: { readonly onTouch?: () => void }): React.JSX.Element | null {
-  const { figures } = useBookSession();
+  const { figures, cutOuts } = useBookSession();
   const touching = useCutStage((state) => state.touching !== null);
   const latest = useCutStage((state) => state.latest);
+  useEffect(() => {
+    if (!cutOuts) return undefined;
+    // Warm up the cut worker and GPU shaders only when the token/cut-out UI is open, never during plain reading.
+    const timer = window.setTimeout(() => cutOuts.warm(), 80);
+    return () => window.clearTimeout(timer);
+  }, [cutOuts]);
   useEffect(() => {
     if (touching) onTouch?.();
   }, [touching, onTouch]);

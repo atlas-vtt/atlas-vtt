@@ -1,4 +1,4 @@
-import type { Kernels, Tensor } from './kernels';
+import type { Bend, Kernels, Tensor, Windows } from './kernels';
 
 /**
  * TinyViT, the image half of MobileSAM (Zhang et al. 2023): a square picture of `INPUT_SIZE` pixels becomes a grid of
@@ -22,42 +22,47 @@ export interface ImageFeatures {
   readonly early: Tensor;
 }
 
+const project = (k: Kernels, x: Tensor, layer: string, bend?: Bend): Promise<Tensor> => (k.projectAsync ? k.projectAsync(x, layer, bend) : Promise.resolve(k.project(x, layer, bend)));
+const convolve = (k: Kernels, x: Tensor, layer: string, step: 1 | 2, bend?: Bend): Promise<Tensor> => (k.convolveAsync ? k.convolveAsync(x, layer, step, bend) : Promise.resolve(k.convolve(x, layer, step, bend)));
+const filter = (k: Kernels, x: Tensor, layer: string, step: 1 | 2, bend?: Bend): Promise<Tensor> => (k.filterAsync ? k.filterAsync(x, layer, step, bend) : Promise.resolve(k.filter(x, layer, step, bend)));
+const attendWin = (k: Kernels, x: Tensor, windows: Windows): Promise<Tensor> => (k.attendInWindowsAsync ? k.attendInWindowsAsync(x, windows) : Promise.resolve(k.attendInWindows(x, windows)));
+
 /** The result of `step`, with its input freed. */
-function replacing(kernels: Kernels, x: Tensor, step: (x: Tensor) => Tensor): Tensor {
-  const next = step(x);
+async function replacing(kernels: Kernels, x: Tensor, step: (x: Tensor) => Promise<Tensor> | Tensor): Promise<Tensor> {
+  const next = await step(x);
   kernels.free(x);
   return next;
 }
 
-function convolutionBlock(kernels: Kernels, x: Tensor, name: string): Tensor {
-  let inner = kernels.project(x, `${name}.conv1`, 'gelu');
-  inner = replacing(kernels, inner, (y) => kernels.filter(y, `${name}.conv2`, 1, 'gelu'));
-  inner = replacing(kernels, inner, (y) => kernels.project(y, `${name}.conv3`));
+async function convolutionBlock(kernels: Kernels, x: Tensor, name: string): Promise<Tensor> {
+  let inner = await project(kernels, x, `${name}.conv1`, 'gelu');
+  inner = await replacing(kernels, inner, (y) => filter(kernels, y, `${name}.conv2`, 1, 'gelu'));
+  inner = await replacing(kernels, inner, (y) => project(kernels, y, `${name}.conv3`));
   const joined = kernels.sum(x, inner, 'gelu');
   kernels.free(x, inner);
   return joined;
 }
 
 /** From one stage to the next: other channels and, but for the last, half the width and height. */
-function merge(kernels: Kernels, x: Tensor, name: string, step: 1 | 2): Tensor {
-  let next = replacing(kernels, x, (y) => kernels.project(y, `${name}.conv1`, 'gelu'));
-  next = replacing(kernels, next, (y) => kernels.filter(y, `${name}.conv2`, step, 'gelu'));
-  return replacing(kernels, next, (y) => kernels.project(y, `${name}.conv3`));
+async function merge(kernels: Kernels, x: Tensor, name: string, step: 1 | 2): Promise<Tensor> {
+  let next = await replacing(kernels, x, (y) => project(kernels, y, `${name}.conv1`, 'gelu'));
+  next = await replacing(kernels, next, (y) => filter(kernels, y, `${name}.conv2`, step, 'gelu'));
+  return replacing(kernels, next, (y) => project(kernels, y, `${name}.conv3`));
 }
 
-function attendingBlock(kernels: Kernels, x: Tensor, name: string, heads: number, size: number): Tensor {
+async function attendingBlock(kernels: Kernels, x: Tensor, name: string, heads: number, size: number): Promise<Tensor> {
   const { width, height } = x;
   const whole = (length: number): number => Math.ceil(length / size) * size;
   let inner = kernels.normalise(x, `${name}.attn.norm`, 'none', { width: whole(width), height: whole(height) });
-  inner = replacing(kernels, inner, (y) => kernels.project(y, `${name}.attn.qkv`));
-  inner = replacing(kernels, inner, (y) => kernels.attendInWindows(y, { heads, size, width, height, bias: `${name}.attn.attention_biases` }));
-  inner = replacing(kernels, inner, (y) => kernels.project(y, `${name}.attn.proj`));
+  inner = await replacing(kernels, inner, (y) => project(kernels, y, `${name}.attn.qkv`));
+  inner = await replacing(kernels, inner, (y) => attendWin(kernels, y, { heads, size, width, height, bias: `${name}.attn.attention_biases` }));
+  inner = await replacing(kernels, inner, (y) => project(kernels, y, `${name}.attn.proj`));
   let next = kernels.sum(x, inner);
   kernels.free(x, inner);
-  next = replacing(kernels, next, (y) => kernels.filter(y, `${name}.local_conv`, 1));
+  next = await replacing(kernels, next, (y) => filter(kernels, y, `${name}.local_conv`, 1));
   inner = kernels.normalise(next, `${name}.mlp.norm`);
-  inner = replacing(kernels, inner, (y) => kernels.project(y, `${name}.mlp.fc1`, 'gelu'));
-  inner = replacing(kernels, inner, (y) => kernels.project(y, `${name}.mlp.fc2`));
+  inner = await replacing(kernels, inner, (y) => project(kernels, y, `${name}.mlp.fc1`, 'gelu'));
+  inner = await replacing(kernels, inner, (y) => project(kernels, y, `${name}.mlp.fc2`));
   const joined = kernels.sum(next, inner);
   kernels.free(next, inner);
   return joined;
@@ -65,29 +70,29 @@ function attendingBlock(kernels: Kernels, x: Tensor, name: string, heads: number
 
 /** `pixels`: red, green, blue and a zero for each, as `figureView.ts` brings them to the network's range. */
 export async function encodeImage(kernels: Kernels, pixels: Float32Array): Promise<ImageFeatures> {
-  let x = replacing(kernels, kernels.input(pixels, INPUT_SIZE, INPUT_SIZE, 4), (y) => kernels.convolve(y, 'patch_embed.seq.0', 2, 'gelu'));
-  x = replacing(kernels, x, (y) => kernels.convolve(y, 'patch_embed.seq.2', 2));
+  let x = await replacing(kernels, kernels.input(pixels, INPUT_SIZE, INPUT_SIZE, 4), (y) => convolve(kernels, y, 'patch_embed.seq.0', 2, 'gelu'));
+  x = await replacing(kernels, x, (y) => convolve(kernels, y, 'patch_embed.seq.2', 2));
   for (const block of [0, 1]) {
-    x = convolutionBlock(kernels, x, `layers.0.blocks.${block}`);
+    x = await convolutionBlock(kernels, x, `layers.0.blocks.${block}`);
     await kernels.pause();
   }
-  x = merge(kernels, x, 'layers.0.downsample', 2);
+  x = await merge(kernels, x, 'layers.0.downsample', 2);
   let early: Tensor | null = null;
   for (const [index, stage] of STAGES.entries()) {
     const name = `layers.${index + 1}`;
     for (let block = 0; block < stage.blocks; block++) {
-      x = attendingBlock(kernels, x, `${name}.blocks.${block}`, stage.heads, stage.window);
+      x = await attendingBlock(kernels, x, `${name}.blocks.${block}`, stage.heads, stage.window);
       await kernels.pause();
     }
     if (index === STAGES.length - 1) break;
     // The second merge keeps the size: the grid of the last stage is the grid of the answer.
-    x = merge(kernels, x, `${name}.downsample`, index === 0 ? 2 : 1);
-    if (index === 0) early = kernels.project(x, 'compress_vit_feat.0');
+    x = await merge(kernels, x, `${name}.downsample`, index === 0 ? 2 : 1);
+    if (index === 0) early = await project(kernels, x, 'compress_vit_feat.0');
   }
-  x = replacing(kernels, x, (y) => kernels.project(y, 'neck.0'));
-  x = replacing(kernels, x, (y) => kernels.normalise(y, 'neck.1'));
-  x = replacing(kernels, x, (y) => kernels.convolve(y, 'neck.2', 1));
-  x = replacing(kernels, x, (y) => kernels.normalise(y, 'neck.3'));
+  x = await replacing(kernels, x, (y) => project(kernels, y, 'neck.0'));
+  x = await replacing(kernels, x, (y) => kernels.normalise(y, 'neck.1'));
+  x = await replacing(kernels, x, (y) => convolve(kernels, y, 'neck.2', 1));
+  x = await replacing(kernels, x, (y) => kernels.normalise(y, 'neck.3'));
   if (!early) throw new Error('The network has no early features.');
   return { embedding: x, early };
 }
