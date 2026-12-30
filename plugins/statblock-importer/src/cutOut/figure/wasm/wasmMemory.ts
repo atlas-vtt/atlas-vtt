@@ -6,6 +6,8 @@
 const PAGE = 65536;
 /** Two gigabytes: addresses stay positive in the kernels' signed comparisons. */
 const MOST_PAGES = 32767;
+/** Default cap (256 MiB): keeps virtual address reservations reasonable on mobile WebViews instead of reserving 2 GiB per instance. */
+const DEFAULT_MAX_PAGES = 4096;
 const ALIGNED = 16;
 
 interface Block {
@@ -14,10 +16,15 @@ interface Block {
 }
 
 export class WasmMemory {
-  readonly memory = new WebAssembly.Memory({ initial: 16, maximum: MOST_PAGES });
+  readonly memory: WebAssembly.Memory;
   private end = ALIGNED;
   private readonly freeList: Block[] = [];
-  private view = new Float32Array(this.memory.buffer);
+  private view: Float32Array;
+
+  constructor(maxPages = DEFAULT_MAX_PAGES) {
+    this.memory = new WebAssembly.Memory({ initial: 16, maximum: Math.min(MOST_PAGES, Math.max(16, maxPages)) });
+    this.view = new Float32Array(this.memory.buffer);
+  }
 
   /** All of the memory; asked for anew after every `take`, which may replace the buffer. */
   get numbers(): Float32Array {

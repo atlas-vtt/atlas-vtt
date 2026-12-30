@@ -1,5 +1,6 @@
+import { wasmHelperCount } from '../deviceBudget';
 import type { Bend, Windows } from '../network/kernels';
-import { simdModule } from './simdKernels';
+import { simdBytes } from './simdKernels';
 import type { WasmPoolOp, WasmPoolReply, WasmPoolRequest } from './wasmPoolProtocol';
 
 /** Helper worker interface so tests can inject fakes without real browser Workers. */
@@ -15,12 +16,12 @@ interface Pending {
   readonly reject: (err: Error) => void;
 }
 
-/** At most 3 helpers beside the main cut worker (4 cores total, bounded RAM). */
-const MAX_HELPERS = 3;
+/** Bounded handshake wait so a blocked or OOM nested worker degrades to single-threaded WASM instead of hanging. */
+const INIT_TIMEOUT_MS = 5_000;
 
 /**
  * Pool of helper WebAssembly workers for multi-core CPU inference when WebGL2 is unavailable.
- * Shares one compiled SIMD module across helpers and dispatches row strips in parallel with the caller's own strip.
+ * Sends raw WASM bytes (~2 KB) for full cross-browser portability and dispatches row strips beside the caller's own strip.
  */
 export class WasmPool {
   private readonly helpers: WasmHelperLike[] = [];
@@ -33,21 +34,45 @@ export class WasmPool {
   }
 
   static async create(modelBytes: Uint8Array, makeHelper: () => WasmHelperLike, count?: number): Promise<WasmPool | null> {
-    const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4;
-    const total = count ?? Math.min(MAX_HELPERS, Math.max(1, cores - 1));
+    const total = count ?? wasmHelperCount();
     if (total <= 0) return null;
-    const wasm = await simdModule();
+    const wasm = simdBytes();
     const helpers: WasmHelperLike[] = [];
     const pool = new WasmPool(helpers);
     try {
+      const readyPromises: Promise<void>[] = [];
       for (let i = 0; i < total; i++) {
         const helper = makeHelper();
-        helper.addEventListener('message', ({ data }) => pool.onReply(data));
-        helper.addEventListener('error', () => pool.failAll(new Error('WASM helper worker crashed.')));
-        const copy = modelBytes.slice().buffer;
-        helper.postMessage({ kind: 'init', modelBytes: copy, wasm }, { transfer: [copy] });
         helpers.push(helper);
+        readyPromises.push(new Promise<void>((resolve, reject) => {
+          let settled = false;
+          const finish = (fn: () => void): void => {
+            if (settled) return;
+            settled = true;
+            fn();
+          };
+          if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+            AbortSignal.timeout(INIT_TIMEOUT_MS).addEventListener('abort', () => finish(() => reject(new Error('WASM helper init timed out.'))), { once: true });
+          }
+          helper.addEventListener('message', ({ data }) => {
+            if ('kind' in data) {
+              if (data.kind === 'ready') finish(resolve);
+              else finish(() => reject(new Error(data.error)));
+              return;
+            }
+            pool.onReply(data);
+          });
+          helper.addEventListener('error', () => {
+            const err = new Error('WASM helper worker crashed.');
+            finish(() => reject(err));
+            pool.failAll(err);
+          });
+          const modelCopy = modelBytes.slice().buffer;
+          const wasmCopy = wasm.slice().buffer;
+          helper.postMessage({ kind: 'init', modelBytes: modelCopy, wasmBytes: wasmCopy }, { transfer: [modelCopy, wasmCopy] });
+        }));
       }
+      await Promise.all(readyPromises);
       return pool;
     } catch {
       pool.dispose();
@@ -185,7 +210,7 @@ export class WasmPool {
     for (let i = 0; i < results.length; i++) numbers.set(new Float32Array(results[i]!), jobs[i]!.dst);
   }
 
-  private onReply(reply: WasmPoolReply): void {
+  private onReply(reply: Extract<WasmPoolReply, { readonly id: number }>): void {
     const wait = this.pending.get(reply.id);
     if (!wait) return;
     this.pending.delete(reply.id);

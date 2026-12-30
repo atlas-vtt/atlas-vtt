@@ -21,6 +21,16 @@ export interface GlOptions {
 
 const arr = (texture: WebGLTexture): ArrayTex => ({ array: texture });
 
+/** Decodes an IEEE-754 binary16 word into a JS number, for `EXT_color_buffer_half_float`-only readback (e.g. iOS WKWebView). */
+export function halfToFloat(bits: number): number {
+  const sign = (bits & 0x8000) !== 0 ? -1 : 1;
+  const exp = (bits >> 10) & 0x1f;
+  const frac = bits & 0x03ff;
+  if (exp === 0) return sign * 2 ** -14 * (frac / 1024);
+  if (exp === 31) return frac === 0 ? sign * Infinity : NaN;
+  return sign * 2 ** (exp - 15) * (1 + frac / 1024);
+}
+
 /** `null` where there is no graphics card to use, or one that cannot hold the network's numbers. */
 export function createGlKernels(model: FigureModel, { software = false, half = false }: GlOptions = {}): Kernels | null {
   if (typeof OffscreenCanvas === 'undefined') return null;
@@ -29,16 +39,23 @@ export function createGlKernels(model: FigureModel, { software = false, half = f
   if (!gl) return null;
   const release = (): void => gl.getExtension('WEBGL_lose_context')?.loseContext();
   const full = gl.getExtension('EXT_color_buffer_float') !== null;
-  if (!(full || gl.getExtension('EXT_color_buffer_half_float')) || Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) < WIDEST) {
+  const hasHalf = full || gl.getExtension('EXT_color_buffer_half_float') !== null;
+  if (!hasHalf || Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) < WIDEST || Number(gl.getParameter(gl.MAX_DRAW_BUFFERS)) < 4 || Number(gl.getParameter(gl.MAX_COLOR_ATTACHMENTS)) < 4) {
     release();
     return null;
   }
-  const textures = new GlTextures(gl, model, half || !full);
+  const useHalf = half || !full;
+  const readHalf = useHalf && !full;
+  const textures = new GlTextures(gl, model, useHalf);
   const programs = new GlPrograms(gl);
   const sheets = new WeakMap<Tensor, Sheet>();
   // One framebuffer per attachment count with `drawBuffers` configured once: prevents feedback loops and redundant state changes.
   const fb1 = gl.createFramebuffer();
   const fb4 = gl.createFramebuffer();
+  if (!fb1 || !fb4) {
+    release();
+    return null;
+  }
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb1);
   gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb4);
@@ -104,13 +121,13 @@ export function createGlKernels(model: FigureModel, { software = false, half = f
     pendingFence = Promise.resolve().then(async () => {
       pendingFence = null;
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      for (;;) {
+      for (let polls = 0; ; polls++) {
         if (!sync || gl.isContextLost()) throw new ContextLost();
-        const state = gl.clientWaitSync(sync, 0, 0);
+        const state = gl.clientWaitSync(sync, polls === 0 ? gl.SYNC_FLUSH_COMMANDS_BIT : 0, 0);
         if (state === gl.WAIT_FAILED) throw new ContextLost();
         if (state !== gl.TIMEOUT_EXPIRED) break;
-        await nextTask();
+        if (polls < 2 || typeof self === 'undefined') await nextTask();
+        else await new Promise<void>((resolve) => self.setTimeout(resolve, 1));
       }
       gl.deleteSync(sync);
     });
@@ -118,10 +135,12 @@ export function createGlKernels(model: FigureModel, { software = false, half = f
   };
 
   const readSlice = async (texture: WebGLTexture, slice: number, sheetWidth: number, sheetHeight: number): Promise<Float32Array> => {
-    const bytes = sheetWidth * sheetHeight * 16;
+    const count = sheetWidth * sheetHeight * 4;
+    const bytes = count * (readHalf ? 2 : 4);
     let slot = freePbos.pop();
     if (!slot) {
       const buffer = gl.createBuffer();
+      if (!buffer) throw new ContextLost();
       allPbos.push(buffer);
       slot = { buffer, bytes: 0 };
     }
@@ -135,11 +154,20 @@ export function createGlKernels(model: FigureModel, { software = false, half = f
       gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ);
       slot.bytes = bytes;
     }
-    gl.readPixels(0, 0, sheetWidth, sheetHeight, gl.RGBA, gl.FLOAT, 0);
+    gl.readPixels(0, 0, sheetWidth, sheetHeight, gl.RGBA, readHalf ? gl.HALF_FLOAT : gl.FLOAT, 0);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     try {
       await finished();
-      const texels = new Float32Array(sheetWidth * sheetHeight * 4);
+      if (readHalf) {
+        const raw = new Uint16Array(count);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, slot.buffer);
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, raw);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        const texels = new Float32Array(count);
+        for (let i = 0; i < count; i++) texels[i] = halfToFloat(raw[i]!);
+        return texels;
+      }
+      const texels = new Float32Array(count);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, slot.buffer);
       gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, texels);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
@@ -197,6 +225,7 @@ export function createGlKernels(model: FigureModel, { software = false, half = f
       for (let s = 0; s < depth; s++) slices.push(await readSlice(texture, s, sheetWidth, sheetHeight));
       if (gl.isContextLost()) throw new ContextLost();
       const problem = gl.getError();
+      if (problem === gl.OUT_OF_MEMORY) throw new ContextLost();
       let total = 0;
       for (const texels of slices) for (let i = 0; i < texels.length; i++) total += texels[i]!;
       if (problem !== gl.NO_ERROR || !Number.isFinite(total)) throw new Error(`The graphics card gave no numbers (${problem}).`);

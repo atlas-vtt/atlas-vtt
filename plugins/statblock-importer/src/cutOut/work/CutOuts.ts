@@ -4,6 +4,7 @@ import type { PdfDocument } from '../../book/pdfDocument';
 import type { Rect } from '../../geometry/rect';
 import type { Crop } from '../../scanJob/book/bookDraft';
 import type { PageBitmap } from '../../worker/protocol';
+import { constrainedDevice } from '../figure/deviceBudget';
 import type { CutClient } from './CutClient';
 import type { CutAnswer, CutRequest, CutWish, TokenPictures } from './cutProtocol';
 import { pixelsOf } from './figurePixels';
@@ -84,6 +85,8 @@ export class CutOuts {
    * is the one the user saw, and then cut from a finer picture of its page.
    */
   async fineToken(crop: Crop, ring: TokenRing | null, side: number): Promise<TokenPictures | null> {
+    // On constrained mobile WebViews (~300–400 MB page limit), skip 2x upsampling to avoid 4x transient RGBA/matte spikes.
+    if (constrainedDevice()) return this.token(crop, ring, side);
     const place = this.place(crop);
     const found = await this.asked(crop, place, { kind: 'find' });
     if (found.kind !== 'found' || found.side === null) return null;
@@ -91,11 +94,15 @@ export class CutOuts {
     const { pageArt } = this.document;
     if (finer >= WORTH_FINER && pageArt) {
       const fine: PagePlace = { area: place.area, scale: place.scale * finer };
-      const art = await pageArt.call(this.document, crop.page, fine.area, crop.rect, fine.scale);
-      const { key, strokes } = this.request(crop, place);
-      const square = within(ring ? ringCrop(crop.rect, ring) : crop.rect, fine);
-      const answer = await this.client.ask({ ...this.request(crop, fine), wish: { kind: 'token', square, side }, from: { art, framed: within(crop.rect, fine), finer: { key, strokes } } }, pixelsOf(art));
-      if (answer.kind === 'token' && answer.pictures) return answer.pictures;
+      try {
+        const art = await pageArt.call(this.document, crop.page, fine.area, crop.rect, fine.scale);
+        const { key, strokes } = this.request(crop, place);
+        const square = within(ring ? ringCrop(crop.rect, ring) : crop.rect, fine);
+        const answer = await this.client.ask({ ...this.request(crop, fine), wish: { kind: 'token', square, side }, from: { art, framed: within(crop.rect, fine), finer: { key, strokes } } }, pixelsOf(art));
+        if (answer.kind === 'token' && answer.pictures) return answer.pictures;
+      } catch {
+        // Fall back to the 1024 px cut if finer page rendering or settling fails (e.g. tight memory).
+      }
     }
     return this.token(crop, ring, side);
   }
