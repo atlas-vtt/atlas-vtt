@@ -130,6 +130,11 @@ describe('cutting figures', () => {
     expect(await new CutHost(speck).answer(asked({ from: { art: PAINTED, framed: FRAMED }, wish: { kind: 'token', square: FRAMED, side: 500 } }))).toEqual({ kind: 'token', pictures: null });
   });
 
+  it('takes no neighbour beside the square for its figure', async () => {
+    const beside: PageArt = { ...STORED, art: image([10, 20, 30], within([0, 0, 40, 4])) };
+    expect(await new CutHost(steps()).answer(asked({ from: { art: beside, framed: FRAMED } }))).toEqual({ kind: 'figure', figure: null });
+  });
+
   it('hands a token its square and the whole figure, with the square\'s place on it', async () => {
     const answer = await new CutHost(steps()).answer(asked({ from: { art: STORED, framed: FRAMED }, wish: { kind: 'token', square: [0, 5, 30, 35], side: 500 } }));
     if (answer.kind !== 'token' || !answer.pictures) throw new Error('No token.');

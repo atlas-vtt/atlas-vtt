@@ -10,6 +10,7 @@ import { placesOf } from '../fieldRegions';
 import type { CreateMode } from '../../extract/extractionState';
 import type { OfferedPart } from '../../textReader/teach/boxes/boxTypes';
 import { cutChoiceOf } from '../../cutOut/cutChoice';
+import { sayingUncut, withLostCuts } from './lostCuts';
 import type { Place } from './ground';
 import type { BookDraft, Crop, DraftArt, DraftStatblock, DraftToken, FileOf, LibraryToken, PendingToken, PendingTokens, SaveScope, TokenMade, WrittenFile } from './bookDraft';
 
@@ -137,7 +138,16 @@ function pendingOf(value: unknown): Pick<BookDraft, 'pending'> {
 
 /** The draft as its file keeps it. */
 export function draftFile(draft: BookDraft): unknown {
-  return { ...draft, statblocks: storedStatblocks(draft.statblocks) };
+  const said = sayingUncut(draft);
+  return { ...said, statblocks: storedStatblocks(said.statblocks) };
+}
+
+/** The square of the token or statblock `id` as its file has it. */
+function rawCropOf(list: unknown, id: string): Record<string, unknown> | null {
+  const owner: unknown = Array.isArray(list) ? list.find((each: unknown) => isPlainRecord(each) && each.id === id) : null;
+  if (!isPlainRecord(owner)) return null;
+  const crop = isPlainRecord(owner.crop) ? owner.crop : isPlainRecord(owner.art) ? owner.art.crop : null;
+  return isPlainRecord(crop) ? crop : null;
 }
 
 export function parseDraft(text: string, sha256: string): BookDraft | null {
@@ -164,7 +174,7 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
   const schema = raw.schema === undefined ? null : bookSchemaOf(raw.schema);
   const through = listOf(raw.through, (each) => bookCorrectionOf(each, frameOf));
   if (!createMode || !isString(raw.folder) || !(raw.templateId === null || isString(raw.templateId)) || !statblocks || !tokens || !saved || !library || !(collectionId === null || isString(collectionId))) return null;
-  return {
+  const draft: BookDraft = {
     version: 1,
     pdf,
     templateId: raw.templateId,
@@ -183,4 +193,5 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
     ...(schema ? { schema } : {}),
     ...(through && through.length > 0 ? { through } : {}),
   };
+  return withLostCuts(draft, (kind, id) => rawCropOf(kind === 'token' ? raw.tokens : raw.statblocks, id)?.cut === undefined);
 }

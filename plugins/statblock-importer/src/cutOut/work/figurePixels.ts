@@ -18,20 +18,27 @@ export function maskOf({ width, height, rgba }: RenderedImage): Mask {
   return { width, height, data };
 }
 
-/** The part of the image the figure fills, and by how many pixels; `null` for a clear image. */
-export function boundsOf({ width, height, rgba }: RenderedImage): { readonly rect: Rect; readonly filled: number } | null {
-  let [x0, y0, x1, y1, filled] = [width, height, 0, 0, 0];
+/** The part of the image the figure fills; `null` for a clear image. */
+export function boundsOf({ width, height, rgba }: RenderedImage): Rect | null {
+  let [x0, y0, x1, y1] = [width, height, 0, 0];
   for (let y = 0, at = 3; y < height; y++) {
     for (let x = 0; x < width; x++, at += 4) {
       if (rgba[at]! < SEEN) continue;
-      filled++;
       if (x < x0) x0 = x;
       if (x >= x1) x1 = x + 1;
       if (y < y0) y0 = y;
       y1 = y + 1;
     }
   }
-  return filled > 0 ? { rect: [x0, y0, x1, y1], filled } : null;
+  return x1 > x0 ? [x0, y0, x1, y1] : null;
+}
+
+/** The share of `area` the figure fills. */
+export function shareFilled({ width, height, rgba }: RenderedImage, area: Rect): number {
+  const [x0, y0, x1, y1] = [Math.max(0, Math.floor(area[0])), Math.max(0, Math.floor(area[1])), Math.min(width, Math.ceil(area[2])), Math.min(height, Math.ceil(area[3]))];
+  let filled = 0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (rgba[(y * width + x) * 4 + 3]! >= SEEN) filled++;
+  return filled / Math.max(1, (x1 - x0) * (y1 - y0));
 }
 
 /** A change of outline smaller than this is none. */

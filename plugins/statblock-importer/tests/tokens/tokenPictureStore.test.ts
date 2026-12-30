@@ -158,4 +158,18 @@ describe('a token\'s picture in the list', () => {
     pictures.follow([{ ...touched, crop: { ...touched.crop } }]);
     expect(drawn.map(({ crop }) => crop.cut)).toEqual([undefined, {}, touched.crop.cut]);
   });
+
+  it('stays as it is where a change is taken back before its picture was drawn', async () => {
+    const { pictures, drawn } = rig();
+    const wight = token('wight', 2);
+    pictures.follow([wight]);
+    pictures.want(wight, 90);
+    drawn[0]?.finish();
+    await settled();
+    pictures.follow([{ ...wight, crop: { ...wight.crop, cut: {} } }]);
+    pictures.follow([wight]);
+    drawn[1]?.finish();
+    await settled();
+    expect([drawn[1]?.signal.aborted, pictures.picture('wight') === drawn[0]?.picture, drawn[1]?.picture.closed]).toEqual([true, true, true]);
+  });
 });

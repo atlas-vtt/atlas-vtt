@@ -1,3 +1,4 @@
+import { maskOfImage } from './mupdfBorrowed';
 import type { Font, Image, Matrix, Point, Quad, Rect as MupdfRect, StructuredText } from 'mupdf';
 import type { Rect } from '../geometry/rect';
 import type { FontRef, ImagePlacement, RawSpan, VectorShape } from './pdfTypes';
@@ -171,7 +172,7 @@ export function walkText(stext: StructuredText): TextWalkResult {
 }
 
 function describeImage(image: Image): Pick<ImagePlacement, 'width' | 'height' | 'hasMask' | 'isStencil'> {
-  const mask = image.getMask();
+  const mask = maskOfImage(image);
   try {
     return { width: image.getWidth(), height: image.getHeight(), hasMask: mask !== null, isStencil: image.getImageMask() };
   } finally {

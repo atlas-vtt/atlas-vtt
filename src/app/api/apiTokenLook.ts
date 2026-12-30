@@ -1,32 +1,63 @@
 import type { App } from 'obsidian';
+import type { ProcessedImage } from '../imageProcessing/imageProcessing';
 import { ringSwitch } from '../ringPanel/ringPanelModel';
 import { libraryLookSettled } from '../ringPanel/vellum/libraryVellum';
 import { AssetService, type TokenAsset } from '../services/AssetService';
-import { setLibraryTokenLook } from '../services/tokenRingSync';
+import { bytesAt, updateConvertedToken, type TokenRecordChange } from '../services/convertedToken';
+import { syncPlacedRingSwitches } from '../services/tokenRingSync';
 import type { LookArt, LookHolder, TokenLook } from '../tokenLooks/lookTypes';
+import { sameBytes } from '../utils/sameBytes';
 import { lookWithInput } from './apiLooks';
 import type { LookInput } from './apiLookTypes';
 import { stillRunning, type Running } from './apiRunning';
 import { apiLookWithVellum } from './apiVellum';
 import type { WrittenPictures } from './apiWrittenPictures';
 
-/** A library token as a call found it, and the look it left it with. */
-export interface ChangedLook {
+/** A library token as a call found it, and as it left it. */
+export interface ChangedToken {
   readonly before: TokenAsset;
-  readonly look: TokenLook | undefined;
+  readonly after: TokenAsset;
 }
 
-/** New art a call gave a token, and the whole of it where it brought that along. */
-export interface NewTokenArt {
-  readonly whole: LookArt | null;
-}
+const wholeArtOf = (token: LookHolder): string => JSON.stringify(token.look?.art ?? null);
 
 /**
- * `look` with `art` in place of the whole art of `old`, as a new picture in Edit token takes it: its own whole art, or
- * none. Whole art the GM gave the token since stays.
+ * The art a token had when a call came: what new art of that call replaces. Art the GM saved since is newer than what
+ * the plugin asked for, and gone for good once replaced, where the plugin can call again: so it stays.
  */
-function withNewArt(old: TokenLook | undefined, look: TokenLook | undefined, { whole }: NewTokenArt): TokenLook | undefined {
-  if (look?.art?.picture !== old?.art?.picture) return look;
+export class ArtAtCall {
+  private constructor(private readonly app: App, private readonly whole: string, private readonly picture: ArrayBuffer | null) {}
+
+  static async of(app: App, token: TokenAsset): Promise<ArtAtCall> {
+    // Before the first wait: the record as the call found it.
+    const whole = wholeArtOf(token);
+    return new ArtAtCall(app, whole, await bytesAt(app, token.imagePath));
+  }
+
+  /** Whether `token` has that art still. By its bytes, since the token editor writes a new picture over the old one's file. */
+  async isOf(token: TokenAsset): Promise<boolean> {
+    if (wholeArtOf(token) !== this.whole) return false;
+    const now = await bytesAt(this.app, token.imagePath);
+    return now === null || this.picture === null ? now === this.picture : sameBytes(new Uint8Array(now), new Uint8Array(this.picture));
+  }
+}
+
+/** New art a call gives a token: its square picture, the whole of it where it brought that along, and what it replaces. */
+export interface NewTokenArt {
+  readonly converted: ProcessedImage;
+  readonly whole: LookArt | null;
+  readonly replaces: ArtAtCall;
+}
+
+/** What a call changes on a token; `look` as `LookInput` says it (null: Atlas's default, undefined: as it is). */
+export interface AskedChange {
+  readonly record: TokenRecordChange;
+  readonly look: LookInput | null | undefined;
+  readonly art: NewTokenArt | null;
+}
+
+/** `look` with `whole` in place of the whole art it had, as a new picture in Edit token takes it: its own, or none. */
+function withNewArt(look: TokenLook | undefined, whole: LookArt | null): TokenLook | undefined {
   if (whole) return { ...look, art: whole };
   if (!look?.art) return look;
   const { art: _replaced, ...rest } = look;
@@ -46,31 +77,42 @@ const switchBefore = (token: LookHolder, read: LookInput | null | undefined): bo
 const lookNow = (token: TokenAsset): string => JSON.stringify([token.look ?? null, token.showRing !== false, token.imagePath]);
 
 /**
- * Stores the ring and colour `read` gives (null: Atlas's default, undefined: as they are) on `token`, with its vellum
- * made anew where they or its new art (`art`, null for none), which takes the place of the whole art its look kept, ask
- * for it. The GM's own changes do not wait for a call of the API, so where the token's look changed while the vellum was
- * painted, that vellum is dropped and `read` laid over the look it has now.
+ * Changes the library token `id` as a call asks, its vellum made anew where its new art or ring asks for it. All that
+ * takes a while comes first; then art and record are stored in one step (`updateConvertedToken`), so a call that fails
+ * leaves the token as it was. The GM's own changes do not wait for a call of the API: where the token changed meanwhile,
+ * the change is worked out again over what it is now, without the new art where the GM gave it other art (`ArtAtCall`).
  */
-export async function changeTokenLook(app: App, running: Running, token: TokenAsset, read: LookInput | null | undefined, art: NewTokenArt | null, vellums: WrittenPictures): Promise<ChangedLook> {
+export async function changeToken(app: App, running: Running, id: string, { record, look: read, art: asked }: AskedChange, vellums: WrittenPictures): Promise<ChangedToken> {
   const assets = AssetService.getInstance(app);
+  const loaded = (): TokenAsset | undefined => assets.loadedTokenAssets().find((token) => token.id === id);
   /** The token as it is once no panel is writing its look any more. */
   const settled = async (): Promise<TokenAsset> => {
-    await stillRunning(running, libraryLookSettled(app, token.id));
-    const now = assets.loadedTokenAssets().find(({ id }) => id === token.id);
-    if (!now) throw new Error(`The token ${token.id} went while it was changed.`);
+    await stillRunning(running, libraryLookSettled(app, id));
+    const now = loaded();
+    if (!now) throw new Error(`The token ${id} went while it was changed.`);
     return now;
   };
-  for (let before = await settled(); ;) {
-    const own = { look: before.look, showRing: before.showRing !== false };
-    const given = givenLook({ ...before, look: art ? withNewArt(token.look, before.look, art) : before.look }, read);
-    const look = await stillRunning(running, apiLookWithVellum(app, { name: before.name, before: art?.whole ? null : own, ...given, picture: before.imagePath, artChanged: art !== null }, vellums, running));
-    const now = await settled();
-    if (lookNow(now) === lookNow(before)) {
-      // Through the ring sync, which keeps the switch older versions read true on the token and its placed copies.
-      if (read !== undefined || look !== before.look) await setLibraryTokenLook(app, before, look, ringSwitch(look, switchBefore(before, read)));
-      return { before, look };
+  for (;;) {
+    const before = await settled();
+    const art = asked && await stillRunning(running, asked.replaces.isOf(before)) ? asked : null;
+    const given = givenLook({ showRing: before.showRing, look: art ? withNewArt(before.look, art.whole) : before.look }, read);
+    const look = await stillRunning(running, apiLookWithVellum(app, {
+      name: record.name ?? before.name, before: art?.whole ? null : { look: before.look, showRing: before.showRing !== false }, ...given,
+      picture: art ? art.converted.image : before.imagePath, artChanged: art !== null,
+    }, vellums, running));
+    const asRead = lookNow(before);
+    const isCurrent = (): boolean => { const now = loaded(); return now !== undefined && lookNow(now) === asRead; };
+    await settled();
+    if (isCurrent() && (!art || await stillRunning(running, art.replaces.isOf(before)))) {
+      const showRing = ringSwitch(look, switchBefore(before, read));
+      const change: TokenRecordChange = { ...record, ...(look !== before.look && { look }), ...((read !== undefined || look !== before.look) && { showRing }) };
+      const after = await updateConvertedToken(app, assets, before, change, art && art.converted, isCurrent);
+      if (after) {
+        // Older versions read a copy of the switch on every placed token.
+        if ((before.showRing !== false) !== (after.showRing !== false)) await syncPlacedRingSwitches(app, assets, [{ id, showRing: after.showRing !== false }]);
+        return { before, after };
+      }
     }
     await vellums.discard();
-    before = now;
   }
 }

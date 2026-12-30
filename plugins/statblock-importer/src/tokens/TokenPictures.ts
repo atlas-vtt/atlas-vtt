@@ -120,6 +120,11 @@ export class TokenPictures<P extends HeldPicture = ImageBitmap> {
       return;
     }
     const key = keyOf(crop, targetSide);
+    if (entry.key === key && entry.making) {
+      // Back to the square whose picture shows: what was being drawn meanwhile would come over it.
+      entry.making.controller.abort();
+      entry.making = null;
+    }
     if (entry.key === key || entry.making?.key === key || (!fromWant && entry.failedKey === key)) {
       entry.crop = crop;
       entry.side = targetSide;

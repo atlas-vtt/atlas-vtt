@@ -56,7 +56,15 @@ export function useBackground(owner: CutOwner): (remove: boolean) => void {
   return useCallback((remove: boolean): void => {
     const { draft } = work.store.getState();
     const cut = (draft && cropOf(draft, owner))?.cut;
-    if (!remove && cut) stage.corrections.set(ownerName(owner), cut);
+    if (!remove && cut) {
+      stage.corrections.set(ownerName(owner), cut);
+      // A square's name is given again once it is gone.
+      const off = work.store.subscribe((state) => {
+        if (state.draft && cropOf(state.draft, owner)) return;
+        stage.corrections.delete(ownerName(owner));
+        off();
+      });
+    }
     setCut(work, owner, remove ? stage.corrections.get(ownerName(owner)) ?? CUT : null);
     settings.setRemoveBackground(remove);
   }, [work, stage, settings, owner]);

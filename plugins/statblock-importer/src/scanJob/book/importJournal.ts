@@ -27,6 +27,11 @@ export interface RecordBefore extends SavedRecord {
   readonly savedContent: string | null;
 }
 
+/** `change` as the journal remembers it: that it brought a picture, not the picture, which would stay in memory until the next import. */
+function withoutBytes({ whole: _whole, ...change }: TokenChange): TokenChange {
+  return change.image ? { ...change, image: new ArrayBuffer(0) } : change;
+}
+
 export class ImportJournal {
   private readonly touched = new Map<string, JournalFile>();
   /** Tokens the Import made. */
@@ -99,7 +104,7 @@ export class ImportJournal {
       },
       update: async (id, change) => {
         const updated = await tokens.update(id, change);
-        if (updated && !this.made.includes(id)) this.changed.set(id, { ...this.changed.get(id), ...change });
+        if (updated && !this.made.includes(id)) this.changed.set(id, { ...this.changed.get(id), ...withoutBytes(change) });
         return updated;
       },
       remove: async (ids) => {

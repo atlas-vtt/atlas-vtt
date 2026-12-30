@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import type { App } from 'obsidian';
 import { getDomHost } from '../host/dom';
 import { TokenCreator } from '../packages/components/asset-manager/TokenCreator';
@@ -23,13 +23,10 @@ interface TokenEditorProps {
   tokens: readonly EditTokenInput[];
   collection: string;
   onStored: () => void;
-  /** The editor went, also without being closed: taken away with its window or with Atlas. */
-  onGone: () => void;
   onClose: () => void;
 }
 
-function TokenEditor({ app, tokens, collection, onStored, onGone, onClose }: TokenEditorProps): React.JSX.Element {
-  useEffect(() => onGone, [onGone]);
+function TokenEditor({ app, tokens, collection, onStored, onClose }: TokenEditorProps): React.JSX.Element {
   return (
     <AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}>
       <TokenCreator isOpen editTokens={tokens} selectedCollection={collection} onStored={onStored} onClose={onClose} />
@@ -60,11 +57,11 @@ export async function editTokens(app: App, running: Running, ids: unknown): Prom
     return await new Promise<EditedTokens>((resolve) => {
       let saved = false;
       const stored = (): void => { saved = true; };
-      // As the editor closes, not after its exit motion, which a window out of view never plays to its end.
+      // As the editor closes, not only once its host goes: a window out of view never plays its exit motion to the end.
       const gone = (): void => resolve(Object.freeze({ saved }));
       showHostedDialog(getDomHost().mainDocument(), 'atlas-vtt-plugin', (close) => (
-        <TokenEditor key="edit-tokens" app={app} {...found} onStored={stored} onGone={gone} onClose={() => { gone(); close(); }} />
-      ));
+        <TokenEditor key="edit-tokens" app={app} {...found} onStored={stored} onClose={() => { gone(); close(); }} />
+      ), gone);
     });
   } finally {
     editing.delete(app);

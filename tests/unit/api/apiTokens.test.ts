@@ -131,18 +131,19 @@ describe('libraryTokens while the library changes', () => {
     expect(storedArt(files).filter((path) => !path.includes('thumbnail'))).toEqual([stored?.imagePath]);
   });
 
-  it('keeps new art whose record failed to save, since the record still names it and is written later', async () => {
+  it('leaves a token the user\'s own picture, and no file of its own, where the record fails to save', async () => {
     const { api, assets, app, files, collection } = await setup();
     const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() });
     files.set('Art/hag.png', 'the user\'s picture');
     await assets.updateAsset(made.id, { imagePath: 'Art/hag.png' });
+    const before = storedArt(files);
     interceptWrites(app.vault.adapter, 'write', (path) => {
       if (path.includes('assets-metadata.json')) throw new Error('disk full');
     });
     await expect(api.libraryTokens.update(made.id, { image: png() })).rejects.toThrow('disk full');
-    const named = (await token(assets, made.id))?.imagePath;
-    expect(named).toMatch(/^atlas-vtt\/assets\/Hag/);
-    expect(files.has(named!)).toBe(true);
+    expect((await token(assets, made.id))?.imagePath).toBe('Art/hag.png');
+    expect(files.get('Art/hag.png')).toBe('the user\'s picture');
+    expect(storedArt(files)).toEqual(before);
   });
 
   it('deletes the tokens it is given as one delete, so a failed save deletes none and a good one all', async () => {

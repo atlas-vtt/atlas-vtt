@@ -1,9 +1,10 @@
 import type { App } from 'obsidian';
 import type { ProcessedImage } from '../imageProcessing/imageProcessing';
-import type { AssetService, TokenAsset } from './AssetService';
+import { sameBytes } from '../utils/sameBytes';
+import type { AssetService, AssetUpdates, TokenAsset } from './AssetService';
 import { AssetThumbnailService } from './AssetThumbnailService';
 import { GLOBAL_ASSETS_DIR } from './assetPaths';
-import { ArtBatch, replaceStoredArt } from './storedArt';
+import { ArtBatch, replaceStoredArt, type StoredArt } from './storedArt';
 
 /** A library token whose art is converted already (`convertTokenArt`); the art's paths come from writing it. */
 export type ConvertedTokenRecord = Omit<TokenAsset, 'id' | 'createdAt' | 'modifiedAt' | 'type' | 'imagePath' | 'thumbnailPath'>;
@@ -15,28 +16,90 @@ export async function saveConvertedToken(app: App, assets: AssetService, token: 
   return batch.register(() => assets.addTokenAsset({ ...token, imagePath: art.imagePath, ...(art.thumbnailPath && { thumbnailPath: art.thumbnailPath }) }));
 }
 
-/** What `updateConvertedToken` changes on a token besides its art. */
-export type TokenRecordChange = Partial<Pick<TokenAsset, 'name' | 'statblockPath' | 'tags'>>;
+/** A change of a token's record beside its art: an explicit `undefined` takes a field away. */
+export type TokenRecordChange = { [K in 'name' | 'statblockPath' | 'tags' | 'look' | 'showRing']?: TokenAsset[K] | undefined };
+
+/** The token is not as its change was worked out for any more. */
+class TokenChangedMeanwhile extends Error {}
+
+/** The bytes of the vault file at `path`; null where there is none. */
+export async function bytesAt(app: App, path: string | undefined): Promise<ArrayBuffer | null> {
+  const file = path === undefined ? null : app.vault.getFileByPath(path);
+  return file && app.vault.readBinary(file);
+}
+
+/** The files a token's art was in before new art was written over it. */
+interface ArtBefore {
+  readonly path: string | undefined;
+  readonly image: ArrayBuffer | null;
+  readonly thumbnail: ArrayBuffer | null;
+}
+
+/** Takes art back that was written for a record that could not be stored: the art before it lies under its old name again. */
+async function putArtBack(app: App, thumbnails: AssetThumbnailService, token: TokenAsset, before: ArtBefore, written: { readonly stored: StoredArt; readonly bytes: ArrayBuffer }): Promise<void> {
+  const { imagePath, thumbnailPath } = written.stored;
+  const file = app.vault.getFileByPath(imagePath);
+  // Art someone stored over it since is theirs, and so is its thumbnail.
+  if (!file || !sameBytes(new Uint8Array(await app.vault.readBinary(file)), new Uint8Array(written.bytes))) return;
+  if (before.path !== undefined && before.image) {
+    await app.vault.modifyBinary(file, before.image);
+    if (file.path !== before.path) await app.fileManager.renameFile(file, before.path);
+  } else {
+    await app.fileManager.trashFile(file);
+  }
+  if (thumbnailPath === undefined) return;
+  const thumbnail = thumbnailPath === token.thumbnailPath && before.thumbnail ? app.vault.getFileByPath(thumbnailPath) : null;
+  if (thumbnail && before.thumbnail) await app.vault.modifyBinary(thumbnail, before.thumbnail);
+  else await thumbnails.tryDiscard(thumbnailPath);
+}
 
 /**
  * Changes a library token in place, keeping its id, with `converted` as its new art written over
  * its art file as the token editor writes it (`replaceStoredArt`), so placed tokens and notes that
  * name the file show the new art. Art outside Atlas's assets folder is the user's own picture and
  * is never written over: the new art goes to a file of its own.
+ *
+ * One step: where the record cannot be stored, the token has its art and its record as before. Null, changing nothing,
+ * where the token is not as the change was worked out for (`isCurrent`, asked right before the record is stored).
  */
-export async function updateConvertedToken(app: App, assets: AssetService, token: TokenAsset, change: TokenRecordChange, converted: ProcessedImage | null): Promise<TokenAsset> {
-  if (converted) {
-    const thumbnails = AssetThumbnailService.getInstance(app, assets);
-    const storedPath = token.imagePath.startsWith(`${GLOBAL_ASSETS_DIR}/`) ? token.imagePath : undefined;
-    const art = { storedPath, name: change.name ?? token.name, bytes: await converted.image.arrayBuffer(), thumbnail: converted.thumbnail };
-    await replaceStoredArt(app, thumbnails, art, async (stored) => {
-      await assets.updateAsset(token.id, { ...change, imagePath: stored.imagePath, thumbnailPath: stored.thumbnailPath });
-      return token.thumbnailPath;
-    });
-  } else {
-    await assets.updateAsset(token.id, change);
+export async function updateConvertedToken(app: App, assets: AssetService, token: TokenAsset, change: TokenRecordChange, converted: ProcessedImage | null, isCurrent: () => boolean): Promise<TokenAsset | null> {
+  const record = async (update: AssetUpdates): Promise<void> => {
+    if (!isCurrent()) throw new TokenChangedMeanwhile();
+    try {
+      await assets.updateAsset(token.id, update);
+    } catch (error) {
+      // The index in memory has the change by then, though its save failed.
+      const before = Object.fromEntries(Object.keys(update).map((key) => [key, token[key as keyof TokenAsset]]));
+      await assets.updateAsset(token.id, before).catch((undo: unknown) => console.error('[Atlas] Could not save a token as it was before a change that failed:', undo));
+      throw error;
+    }
+  };
+  try {
+    if (converted) await storeWithArt(app, assets, token, change, converted, record);
+    else await record(change);
+  } catch (error) {
+    if (error instanceof TokenChangedMeanwhile) return null;
+    throw error;
   }
   const updated = await assets.getAssetById(token.id);
   if (updated?.type !== 'token') throw new Error(`The token ${token.id} went while it was changed.`);
   return updated;
+}
+
+async function storeWithArt(app: App, assets: AssetService, token: TokenAsset, change: TokenRecordChange, converted: ProcessedImage, record: (update: AssetUpdates) => Promise<void>): Promise<void> {
+  const thumbnails = AssetThumbnailService.getInstance(app, assets);
+  const storedPath = token.imagePath.startsWith(`${GLOBAL_ASSETS_DIR}/`) ? token.imagePath : undefined;
+  const bytes = await converted.image.arrayBuffer();
+  const before: ArtBefore = { path: storedPath, image: await bytesAt(app, storedPath), thumbnail: await bytesAt(app, token.thumbnailPath) };
+  let written: StoredArt | null = null;
+  try {
+    await replaceStoredArt(app, thumbnails, { storedPath, name: change.name ?? token.name, bytes, thumbnail: converted.thumbnail }, async (stored) => {
+      written = stored;
+      await record({ ...change, imagePath: stored.imagePath, thumbnailPath: stored.thumbnailPath });
+      return token.thumbnailPath;
+    });
+  } catch (error) {
+    if (written) await putArtBack(app, thumbnails, token, before, { stored: written, bytes }).catch((undo: unknown) => console.error('[Atlas] Could not put a token\'s art back after a change that failed:', undo));
+    throw error;
+  }
 }
