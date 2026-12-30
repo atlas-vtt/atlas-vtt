@@ -3,7 +3,7 @@ import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { BookHistory } from '../../src/teach/BookHistory';
-import { nameFromBook } from '../../src/tokens/figureNames';
+import { nameFromBook } from '../../src/tokens/nameFromBook';
 import { bookPdf } from '../scanJob/scanFixtures';
 
 const RECT = [10, 10, 110, 110] as const;

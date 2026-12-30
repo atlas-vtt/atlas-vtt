@@ -3,7 +3,7 @@ import { useCallback, useRef } from 'react';
 import { CUT } from '../../../cutOut/cutChoice';
 import { t } from '../../../i18n';
 import type { Crop } from '../../../scanJob/book/bookDraft';
-import { nameFromBook } from '../../../tokens/figureNames';
+import { nameFromBook } from '../../../tokens/nameFromBook';
 import { drawnFor, freeTokenName } from '../../../scanJob/book/tokenName';
 import { arrive, seek, type CutStage } from '../../cut/cutStage';
 import { useBookName, usePanel } from '../../panel/PanelContext';

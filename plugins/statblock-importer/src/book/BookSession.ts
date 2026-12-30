@@ -7,7 +7,7 @@ import type { SystemMemory } from '../extract/bookSystem';
 import type { Extraction } from '../extract/Extraction';
 import type { TokenWork } from '../tokens/TokenWork';
 import { storedFrames, type FrameFinder } from '../cutOut/frameFinder';
-import type { FigureNamer } from '../tokens/figureNames';
+import type { FigureNamer } from '../tokens/nameFromBook';
 import { Figures } from '../tokens/Figures';
 import { TokenPictures } from '../tokens/TokenPictures';
 import { drawTokenPicture } from '../tokens/drawTokenPicture';
