@@ -8,7 +8,7 @@ import { StandingShown } from '../cut/PageTaking';
 import { useCutStage } from '../cut/useCut';
 import { usePagePress } from '../cut/usePagePress';
 import { useStandingPointer } from '../cut/useStandingPointer';
-import { useTaking } from '../cut/useTaking';
+import { useTaking, type TakeAt } from '../cut/useTaking';
 import { useBookSession } from '../panel/PanelContext';
 import type { PageSize } from '../read/placed';
 import { useBookWork, useExtractionState } from '../scan/useExtraction';
@@ -17,8 +17,8 @@ import { CropPreview, SquareDim, TokenBox } from '../scan/book/PageOverlays';
 
 const NO_TOKENS: readonly DraftToken[] = [];
 
-const PageTokens = React.memo(function PageTokens({ tokens, page }: { readonly tokens: readonly DraftToken[]; readonly page: PageSize }): React.JSX.Element {
-  return <>{tokens.map((token) => <TokenBox key={token.id} token={token} page={page} />)}</>;
+const PageTokens = React.memo(function PageTokens({ tokens, page, onTake }: { readonly tokens: readonly DraftToken[]; readonly page: PageSize; readonly onTake: TakeAt }): React.JSX.Element {
+  return <>{tokens.map((token) => <TokenBox key={token.id} token={token} page={page} onTake={onTake} />)}</>;
 });
 
 /**
@@ -165,7 +165,7 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
       }}
     >
       {standing.over && <StandingShown figure={standing.over} page={size} />}
-      <PageTokens tokens={pageTokens} page={size} />
+      <PageTokens tokens={pageTokens} page={size} onTake={take} />
       <SquareDim rect={square} active={squareInSpread} page={size} />
       <CutLayer page={page} size={size} />
       {cropping && <CropPreview rect={cropping} page={size} />}

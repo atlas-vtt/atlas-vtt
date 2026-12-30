@@ -1,4 +1,6 @@
 import type { MupdfRuntime } from '../source/mupdfLoader';
+import { figureName } from '../cutOut/names/figureName';
+import { figurePrint } from '../cutOut/names/figurePrint';
 import { pixelsOf } from '../cutOut/work/figurePixels';
 import { MAX_FILE_BYTES, openMupdf } from '../source/mupdfSource';
 import { openByteSource, PdfSourceGoneError } from '../source/pdfByteSource';
@@ -118,6 +120,13 @@ export class WorkerHost {
         const images = source.renderRegions ? source.renderRegions(request.page, specs) : specs.map(({ rect, scale }) => source.renderRegion(request.page, rect, scale));
         const encoded = await Promise.all(images.map((image, index) => encode(image, request.pictures[index]!)));
         return { result: encoded, transfer: encoded };
+      }
+      case 'figure-name': {
+        if (!this.mayExtract) return { result: { name: null }, transfer: [] };
+        const source = this.readable();
+        const page = figurePrint(source.page(request.page));
+        const other = request.facing === null || !page.lines.length ? null : figurePrint(source.page(request.facing));
+        return { result: { name: figureName(page, request.rect, other) }, transfer: [] };
       }
       case 'page-art': {
         const source = this.opened();

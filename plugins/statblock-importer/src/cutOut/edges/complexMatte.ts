@@ -1,4 +1,4 @@
-import type { PreparedEdgePicture, SolveStats } from './edgeTypes';
+import type { PreparedEdgePicture } from './preparePicture';
 import { pullPushHalf } from './pullPush';
 
 // Precomputed exp(-d2 / (2 * 20^2)) for d2 = 0..8192 in steps of 16.
@@ -13,17 +13,8 @@ function fastAffinity(dr: number, dg: number, db: number): number {
   return bin < EXP_LUT_SIZE ? EXP_LUT[bin]! : 0;
 }
 
-/**
- * Solves soft alpha on complex painted scenes where no uniform page ground exists.
- * Builds a locally adaptive trimap band, extrapolates half-resolution local FG/BG color models,
- * evaluates multi-sample color-line projections, and runs a compact precomputed-weight narrow-band polish.
- */
-export function solveComplexMatte(
-  prep: PreparedEdgePicture,
-  known: Uint8Array,
-): SolveStats {
-  const { width: w, height: h, rgba, pyramid, scratch } = prep;
-  const { cleanP, alpha, bfsQ: unknownIdx } = scratch;
+export function solveComplexMatte(prep: PreparedEdgePicture, known: Uint8Array): void {
+  const { width: w, height: h, rgba, pyramid, cleanP, alpha, unknownIdx } = prep;
   const l0 = pyramid[0]!;
   const sw = l0.width;
   const sh = l0.height;
@@ -40,7 +31,6 @@ export function solveComplexMatte(
   }
 
   const unkHalf = new Uint8Array(sn);
-  let contourCount = 0;
   for (let y = 1; y < sh - 1; y++) {
     const row = y * sw;
     for (let x = 1; x < sw - 1; x++) {
@@ -56,7 +46,6 @@ export function solveComplexMatte(
         (pHalf[i - sw]! >= 128) !== isFg ||
         (pHalf[i + sw]! >= 128) !== isFg
       ) {
-        contourCount++;
         const gx = Math.abs(l0.r[i + 1]! - l0.r[i - 1]!) + Math.abs(l0.g[i + 1]! - l0.g[i - 1]!) + Math.abs(l0.b[i + 1]! - l0.b[i - 1]!);
         const gy = Math.abs(l0.r[i + sw]! - l0.r[i - sw]!) + Math.abs(l0.g[i + sw]! - l0.g[i - sw]!) + Math.abs(l0.b[i + sw]! - l0.b[i - sw]!);
         const rad = gx + gy > 140 ? 2 : 3;
@@ -92,7 +81,6 @@ export function solveComplexMatte(
 
   alpha.fill(0);
   let uCount = 0;
-  let confSum = 0;
   const probeStep = 4;
   const inv255 = 1 / 255;
 
@@ -166,7 +154,6 @@ export function solveComplexMatte(
       const bestConf = Math.min(1, bestSep / 3200) * Math.exp(-bestError / (0.28 * bestSep + 700));
       alpha[i] = bestConf * bestA + (1 - bestConf) * p;
       unknownIdx[uCount++] = i;
-      confSum += bestConf;
     }
   }
 
@@ -212,8 +199,4 @@ export function solveComplexMatte(
       alpha[i] = num * invSum[idx]!;
     }
   }
-
-  const edgeConfidence = uCount > 0 ? confSum / uCount : 0.7;
-  const bandWidth = contourCount > 0 ? Math.max(2, Math.min(32, uCount / (contourCount * 2))) : 6;
-  return { edgeConfidence, bandWidth };
 }

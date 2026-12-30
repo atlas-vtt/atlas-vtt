@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { overlapArea, rectArea, type Rect } from '../../geometry/rect';
 import type { PagePoint } from '../../read/spreads';
 import { useBookSession } from '../panel/PanelContext';
 import { useBookView } from '../scan/book/BookContext';
@@ -12,15 +13,26 @@ const RING_GOES_MS = 320;
 /** How long the line over the pages says that nothing was found. */
 const NOTHING_MS = 3200;
 
+/** Two squares that share this much of their ground are around the same creature. */
+const ALIKE = 0.6;
+
+function alike(a: Rect, b: Rect): boolean {
+  const shared = overlapArea(a, b);
+  return shared / Math.max(1, rectArea(a) + rectArea(b) - shared) > ALIKE;
+}
+
 let keys = 0;
 
 const change = (stage: CutStage, key: number, to: Partial<Take>): void => stage.setState(({ takes }) => ({ takes: takes.map((take) => (take.key === key ? { ...take, ...to } : take)) }));
 
 /**
  * Takes the creature at a point of `page`, as if the user had drawn the square around it. The place answers at once with
- * a ring (`TakenRings`), and says so where nothing is there. A click no page shows any more takes nothing.
+ * a ring (`TakenRings`), and says so where nothing is there. A click no page shows any more takes nothing. `within`: the
+ * click fell into the square of a token there, whose own creature it takes no second time.
  */
-export function useTaking(page: number): (at: PagePoint) => void {
+export type TakeAt = (at: PagePoint, within?: Rect) => void;
+
+export function useTaking(page: number): TakeAt {
   const { frames } = useBookSession();
   const { stage, drawn } = useBookView();
   const draw = useRef(drawn);
@@ -34,21 +46,23 @@ export function useTaking(page: number): (at: PagePoint) => void {
       stage.setState(({ takes }) => ({ takes: takes.filter((take) => take.page !== page) }));
     };
   }, [stage, page]);
-  return useCallback((at: PagePoint): void => {
+  return useCallback((at: PagePoint, within?: Rect): void => {
     const { signal } = gone.current;
     if (!frames || stage.getState().takes.some((take) => take.page === page && !take.rect && !take.nothing && Math.hypot(take.at.x - at.x, take.at.y - at.y) < SAME_PLACE)) return;
     const key = ++keys;
     stage.setState(({ takes }) => ({ takes: [...takes, { key, page, at, rect: null, nothing: false }], nothing: false }));
-    const known = figureUnder(stage.getState().standing.get(page) ?? [], at);
+    const standing = stage.getState().standing.get(page) ?? [];
+    const known = figureUnder(within ? standing.filter(({ rect }) => !alike(rect, within)) : standing, at);
     const answer = known ? Promise.resolve(known.rect) : frames.frameAt(page, at, signal);
     answer.catch((error: unknown) => {
       if (!signal.aborted) console.error('[Atlas Books] What was clicked could not be found', error);
       return null;
-    }).then((rect) => {
+    }).then((found) => {
       if (signal.aborted) return;
+      const rect = found && within && alike(found, within) ? null : found;
       change(stage, key, rect ? { rect } : { nothing: true });
       if (rect) draw.current({ page, rect });
-      else {
+      else if (!within) {
         stage.setState({ nothing: true });
         window.setTimeout(() => {
           // Another click may have found nothing since: the line goes with the last of them.

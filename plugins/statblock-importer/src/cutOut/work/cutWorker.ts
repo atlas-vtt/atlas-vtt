@@ -2,13 +2,19 @@ import { toImageBitmap } from '../../worker/imageBitmap';
 import { cutFromPaper, settleEdges } from '../edges';
 import { createFigureFinder } from '../figure/figureFinder';
 import { inlinedFigureModel } from '../figure/inlinedFigureModel';
+import WasmPoolWorker from '../figure/wasm/wasmPoolWorker?worker&inline';
 import { CutHost } from './CutHost';
-import type { CutAnswerMessage, CutRequestMessage } from './cutProtocol';
+import type { CutAnswer, CutAnswerMessage, CutRequestMessage } from './cutProtocol';
 import { encodeSquare } from './encodeSquare';
 
-/** Entry of the worker that cuts figures out of page art. Bundled inline into main.js and started with the first cut. */
+/** Entry of the worker that cuts figures out of page art. Bundled inline into main.js and started with the first cut or warm-up. */
 
-const finder = createFigureFinder({ loadModel: inlinedFigureModel });
+let warmEngine: (() => Promise<void>) | null = null;
+const finder = createFigureFinder({
+  loadModel: inlinedFigureModel,
+  makeWasmWorker: () => new WasmPoolWorker({ name: 'atlas-books-cut-wasm' }),
+  onEngine: (engine) => { warmEngine = () => engine.warm(); },
+});
 
 const host = new CutHost({
   prepare: (bare, framed, print) => finder.prepare(bare, framed, print),
@@ -16,23 +22,52 @@ const host = new CutHost({
   settle: settleEdges,
   toBitmap: async (image) => ({ width: image.width, height: image.height, bitmap: await toImageBitmap(image), rgba: null }),
   encode: encodeSquare,
+  warm: () => warmEngine?.() ?? Promise.resolve(),
 });
 
-function reply(message: CutAnswerMessage, transfer: Transferable[] = []): void {
+function reply(id: number, answer: CutAnswer): void {
+  const transfer: Transferable[] = answer.kind === 'token' && answer.pictures
+    ? [answer.pictures.image, answer.pictures.whole.image]
+    : answer.kind === 'figure' && answer.figure?.bitmap ? [answer.figure.bitmap] : [];
+  const message: CutAnswerMessage = { id, answer };
   self.postMessage(message, { transfer });
 }
 
-// One after the other: each cut takes a whole core or the graphics card.
+/** Max concurrent PNG encodes so Chromium's libpng pool runs in parallel without unbounded transient RAM. */
+const MAX_ENCODES = 4;
+let activeEncodes = 0;
+const encodeWaiters: (() => void)[] = [];
+const acquireEncode = (): Promise<void> => (activeEncodes < MAX_ENCODES ? (activeEncodes++, Promise.resolve()) : new Promise((r) => encodeWaiters.push(r)));
+const releaseEncode = (): void => {
+  const next = encodeWaiters.shift();
+  if (next) next();
+  else activeEncodes--;
+};
+
+// Cuts serialize on the GPU/WASM queue; PNG encoding and bitmap creation pipeline concurrently off-queue.
 let queue: Promise<void> = Promise.resolve();
 
 self.addEventListener('message', ({ data: { id, request } }: MessageEvent<CutRequestMessage>) => {
   queue = queue.then(async () => {
     try {
-      const answer = await host.answer(request);
-      const transfer: Transferable[] = answer.kind === 'token' && answer.pictures ? [answer.pictures.image, answer.pictures.whole.image] : answer.kind === 'figure' && answer.figure?.bitmap ? [answer.figure.bitmap] : [];
-      reply({ id, answer }, transfer);
+      const resolved = await host.resolve(request);
+      if (resolved.kind === 'answered') {
+        reply(id, resolved.answer);
+        return;
+      }
+      // Run PNG encoding / ImageBitmap conversion off the GPU queue so the next cut can begin immediately.
+      void (async () => {
+        await acquireEncode();
+        try {
+          reply(id, await host.finish(resolved.figure, request.wish));
+        } catch (error: unknown) {
+          reply(id, { kind: 'failed', message: error instanceof Error ? error.message : String(error) });
+        } finally {
+          releaseEncode();
+        }
+      })();
     } catch (error: unknown) {
-      reply({ id, answer: { kind: 'failed', message: error instanceof Error ? error.message : String(error) } });
+      reply(id, { kind: 'failed', message: error instanceof Error ? error.message : String(error) });
     }
   });
 });

@@ -1,7 +1,9 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import type { Rect } from '../../../geometry/rect';
+import type { PagePoint } from '../../../read/spreads';
 import { TouchUpButton } from '../../cut/CutButtons';
+import type { TakeAt } from '../../cut/useTaking';
 import { t } from '../../../i18n';
 import type { Crop, DraftStatblock, DraftToken } from '../../../scanJob/book/bookDraft';
 import { Button, LabelTooltip } from '../../common/primitives';
@@ -33,7 +35,7 @@ export function ArtMark({ statblock, crop, page }: { statblock: DraftStatblock; 
 }
 
 /** A token's square on its page, with its name and the ways to touch its figure up and to remove it; it is moved and resized. */
-export function TokenBox({ token, page }: { token: DraftToken; page: PageSize }): React.JSX.Element {
+export function TokenBox({ token, page, onTake }: { token: DraftToken; page: PageSize; onTake?: TakeAt }): React.JSX.Element {
   const work = useBookWork();
   const session = useBookSession();
   const remove = t('book.token.remove');
@@ -44,6 +46,7 @@ export function TokenBox({ token, page }: { token: DraftToken; page: PageSize })
       size={page}
       className="asi-book-token"
       onCommit={(rect) => work.book.edit({ type: 'moveToken', id: token.id, rect })}
+      {...(onTake && { onClick: (at: PagePoint) => onTake(at, token.crop.rect) })}
     >
       <span className="asi-book-token__name">{token.name}</span>
       <span className="asi-book-token__acts">

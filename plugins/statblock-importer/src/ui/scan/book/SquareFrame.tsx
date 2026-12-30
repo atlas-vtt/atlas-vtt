@@ -8,6 +8,7 @@ import { useCutStage } from '../../cut/useCut';
 import { BoxFrame } from '../../read/BoxFrame';
 import type { PageSize } from '../../read/placed';
 import { useBookView } from './BookContext';
+import type { PagePoint } from '../../../read/spreads';
 import { RingPreview } from './RingPreview';
 import { sameOwner } from './viewerState';
 
@@ -21,6 +22,8 @@ interface SquareFrameProps {
   readonly onHover?: (inside: boolean) => void;
   /** The square as it was let go, where it changed. */
   readonly onCommit: (rect: Rect) => void;
+  /** A click on it, at a point of its page: another creature may stand in it. */
+  readonly onClick?: (at: PagePoint) => void;
   readonly children?: React.ReactNode;
 }
 
@@ -28,7 +31,7 @@ interface SquareFrameProps {
  * A square on a page, whose figure's outline shows while it is pointed at, as a circle in it in Atlas's token ring, moved and resized as a box is (`BoxFrame`), held in the
  * book view's state; Escape (the book's `cancel`) puts it back.
  */
-export function SquareFrame({ of, crop, size, className, hovered, onHover, onCommit, children }: SquareFrameProps): React.JSX.Element {
+export function SquareFrame({ of, crop, size, className, hovered, onHover, onCommit, onClick, children }: SquareFrameProps): React.JSX.Element {
   const { viewer, dispatch, stage } = useBookView();
   const { page, rect } = crop;
   const edit = viewer.edit && viewer.edit.page === page && sameOwner(viewer.edit.of, of) ? viewer.edit : null;
@@ -52,6 +55,7 @@ export function SquareFrame({ of, crop, size, className, hovered, onHover, onCom
       onHold={(grip, at) => dispatch({ type: 'editStart', of, page, grip, rect, at })}
       onMove={(at) => dispatch({ type: 'editMove', at })}
       onLetGo={(next) => {
+        if (!next && edit?.grip === 'move' && edit.from.x === edit.to.x && edit.from.y === edit.to.y) onClick?.(edit.from);
         if (next) {
           seek(stage, of);
           onCommit(next);

@@ -1,29 +1,11 @@
 import { expand } from './expand';
-import { halve } from './preparePicture';
-import type { PreparedEdgePicture } from './edgeTypes';
+import { halve, type PreparedEdgePicture } from './preparePicture';
 
-/** Optional half-resolution smooth ground color anchor used to eliminate halos on paper/white grounds. */
-export interface BackgroundAnchor {
-  readonly r: Float32Array;
-  readonly g: Float32Array;
-  readonly b: Float32Array;
-  readonly weight: number;
-}
-
-/**
- * Fast Multi-Level Foreground Estimation (Germer et al. 2020) reusing `prep.pyramid` and `prep.fgScratch`.
- * Preserves lossless original RGB on solid interior pixels (`alpha >= 254/255`), skips transparent
- * pixels, and solves decontaminated straight foreground RGB only on semi-transparent edge pixels.
- */
-export function estimateForeground(
-  prep: PreparedEdgePicture,
-  alpha: Float32Array,
-  anchor?: BackgroundAnchor,
-): Uint8ClampedArray {
-  const { width: w, height: h, rgba, pyramid, fgScratch } = prep;
+/** Fast Multi-Level Foreground Estimation (Germer et al. 2020). */
+export function estimateForeground(prep: PreparedEdgePicture): Uint8ClampedArray {
+  const { width: w, height: h, rgba, pyramid, fgScratch, alpha } = prep;
   const n = w * h;
   const out = new Uint8ClampedArray(n * 4);
-  if (n === 0 || pyramid.length === 0) return out;
 
   const numLevels = pyramid.length;
   for (let li = 0; li < numLevels; li++) {
@@ -111,8 +93,6 @@ export function estimateForeground(
   const sw = pyramid[0]!.width;
   const sh = pyramid[0]!.height;
   const regFull = 0.045;
-  const kw = anchor ? anchor.weight : 0;
-  const ikw = 1 - kw;
 
   for (let y = 0; y < h; y++) {
     const row = y * w;
@@ -142,18 +122,9 @@ export function estimateForeground(
       const mfg = 0.5625 * fg[i00]! + 0.1875 * (fg[i01]! + fg[i10]!) + 0.0625 * fg[i11]!;
       const mfb = 0.5625 * fb[i00]! + 0.1875 * (fb[i01]! + fb[i10]!) + 0.0625 * fb[i11]!;
 
-      let mbr = 0.5625 * br[i00]! + 0.1875 * (br[i01]! + br[i10]!) + 0.0625 * br[i11]!;
-      let mbg = 0.5625 * bg[i00]! + 0.1875 * (bg[i01]! + bg[i10]!) + 0.0625 * bg[i11]!;
-      let mbb = 0.5625 * bb[i00]! + 0.1875 * (bb[i01]! + bb[i10]!) + 0.0625 * bb[i11]!;
-
-      if (anchor) {
-        const abr = 0.5625 * anchor.r[i00]! + 0.1875 * (anchor.r[i01]! + anchor.r[i10]!) + 0.0625 * anchor.r[i11]!;
-        const abg = 0.5625 * anchor.g[i00]! + 0.1875 * (anchor.g[i01]! + anchor.g[i10]!) + 0.0625 * anchor.g[i11]!;
-        const abb = 0.5625 * anchor.b[i00]! + 0.1875 * (anchor.b[i01]! + anchor.b[i10]!) + 0.0625 * anchor.b[i11]!;
-        mbr = ikw * mbr + kw * abr;
-        mbg = ikw * mbg + kw * abg;
-        mbb = ikw * mbb + kw * abb;
-      }
+      const mbr = 0.5625 * br[i00]! + 0.1875 * (br[i01]! + br[i10]!) + 0.0625 * br[i11]!;
+      const mbg = 0.5625 * bg[i00]! + 0.1875 * (bg[i01]! + bg[i10]!) + 0.0625 * bg[i11]!;
+      const mbb = 0.5625 * bb[i00]! + 0.1875 * (bb[i01]! + bb[i10]!) + 0.0625 * bb[i11]!;
 
       const p = i << 2;
       const b = 1 - a;

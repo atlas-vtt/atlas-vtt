@@ -1,4 +1,4 @@
-import type { RgbPyramidLevel } from './edgeTypes';
+import type { RgbPyramidLevel } from './preparePicture';
 
 // Pixel centres stay aligned even when either side of the source level is odd.
 // A sparse colour field keeps its own samples wherever it has full weight.

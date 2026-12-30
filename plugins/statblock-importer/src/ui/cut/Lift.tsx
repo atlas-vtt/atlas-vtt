@@ -40,18 +40,22 @@ interface LiftProps {
   readonly onDone: () => void;
 }
 
-function Picture({ of, className }: { readonly of: ImageBitmap; readonly className: string }): React.JSX.Element {
+/** Shows `of`, which it takes; with `copied` it leaves it for the next one that shows it. */
+function Picture({ of, className, copied = false }: { readonly of: ImageBitmap; readonly className: string; readonly copied?: boolean }): React.JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const element = canvas.current;
     if (!element || of.width === 0) return undefined;
     element.width = of.width;
     element.height = of.height;
-    element.getContext('2d')?.drawImage(of, 0, 0);
+    // Taken, not drawn again: nothing holds the page up as the lift begins.
+    const renderer = copied ? null : element.getContext('bitmaprenderer');
+    if (renderer) renderer.transferFromImageBitmap(of);
+    else element.getContext('2d')?.drawImage(of, 0, 0);
     return () => {
       element.width = 0;
     };
-  }, [of]);
+  }, [of, copied]);
   return <canvas ref={canvas} className={className} />;
 }
 
@@ -140,7 +144,7 @@ export function Lift({ plan, target, aside, onLeave, onLand, onDone }: LiftProps
               {hidden && <Picture of={hidden.rest} className="asi-cut-lift__hidden-rest" />}
               <Picture of={pictures.token} className="asi-cut-lift__token" />
               {hidden && <Picture of={hidden.token} className="asi-cut-lift__hidden-token" />}
-              <Picture of={pictures.light} className="asi-cut-lift__edge" />
+              <Picture of={pictures.light} copied className="asi-cut-lift__edge" />
               <div className="asi-cut-lift__run"><div className="asi-cut-lift__run-in"><Picture of={pictures.light} className="asi-cut-lift__light" /></div></div>
             </div>
           </div>

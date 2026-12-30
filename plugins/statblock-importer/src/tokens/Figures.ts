@@ -19,6 +19,8 @@ export type FigureOutcome = 'found' | 'none';
 
 /** Pictures of figures kept after use: some 4 MB each. */
 const KEPT = 4;
+/** Upper bound on retained metadata/outline entries so huge sessions stay bounded. */
+const MAX_HELD = 256;
 /** Figures cut at once: the worker cuts one after another, and one drawn just now waits for no more than these. */
 const AT_ONCE = 2;
 /** The longer side, in pixels, an outline is traced at. */
@@ -138,6 +140,7 @@ export class Figures {
       }
       held.picture = picture;
       held.outcome = picture ? 'found' : 'none';
+      if (picture?.outline !== undefined) held.outline = picture.outline;
       this.tell();
       return picture;
     }).catch((error: unknown) => {
@@ -178,14 +181,19 @@ export class Figures {
     return held.outline;
   }
 
-  /** Lets the pictures go that nobody uses, but the last few. */
+  /** Lets the pictures go that nobody uses, but the last few, and caps metadata entries. */
   private trim(): void {
     let over = [...this.held.values()].filter(({ picture }) => picture !== null).length - KEPT;
     for (const held of this.held.values()) {
-      if (over <= 0) return;
+      if (over <= 0) break;
       if (held.picture === null || held.users > 0) continue;
       this.release(held);
       over--;
+    }
+    if (this.held.size <= MAX_HELD) return;
+    for (const [key, held] of this.held) {
+      if (this.held.size <= MAX_HELD) return;
+      if (held.picture === null && held.users === 0 && held.figure === null) this.held.delete(key);
     }
   }
 

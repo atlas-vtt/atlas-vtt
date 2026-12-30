@@ -53,9 +53,8 @@ export function useDrawn(tool: Tool, dispatch: React.Dispatch<ViewerAction>, wor
       work.book.edit({ type: 'addToken', crop, name: statblock?.name ?? fromPage, ...(statblock ? { statblock: statblock.id } : {}) });
       const id = work.store.getState().draft?.tokens.at(-1)?.id;
       if (id !== undefined && crop.cut) arrive(stage, id, crop);
-      const { figureNames } = session;
-      if (id !== undefined && !statblock && figureNames) {
-        nameFromBook(figureNames, work.book, () => work.store.getState().draft, { id, name: fromPage, page: crop.page, rect: crop.rect }, (name, count) => t('book.token.counted', { name, count })).then(
+      if (id !== undefined && !statblock) {
+        nameFromBook(session.figureNames, work.book, () => work.store.getState().draft, { id, name: fromPage, page: crop.page, rect: crop.rect }, (name, count) => t('book.token.counted', { name, count })).then(
           (given) => { if (given) stage.setState({ named: id }); },
           (error: unknown) => console.error('[Atlas Books] The name of a figure could not be read', error),
         );

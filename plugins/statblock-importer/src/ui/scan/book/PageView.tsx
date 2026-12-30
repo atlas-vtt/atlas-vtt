@@ -169,7 +169,7 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
       <FieldHighlight rects={highlight} page={size} />
       {viewer.mode === 'statblocks' && draft.statblocks.flatMap((statblock) => (statblock.art?.kind === 'crop' && statblock.art.crop.page === page ? [<ArtMark key={`art-${statblock.id}`} statblock={statblock} crop={statblock.art.crop} page={size} />] : []))}
       {viewer.mode === 'statblocks' && adding.filter((box) => box.page === page).map((box) => <ReadingBox key={box.key} rect={box.rect} page={size} />)}
-      {viewer.mode === 'tokens' && draft.tokens.filter((token) => token.crop.page === page).map((token) => <TokenBox key={token.id} token={token} page={size} />)}
+      {viewer.mode === 'tokens' && draft.tokens.filter((token) => token.crop.page === page).map((token) => <TokenBox key={token.id} token={token} page={size} onTake={take} />)}
       <TeachOverlay page={page} size={size} />
       {drag && tool.kind === 'box' && <BoxPreview rect={rectFrom(drag.origin, drag.to, size)} page={size} />}
       {drag && pointed && <PointPreview drag={rectFrom(drag.origin, drag.to, size)} words={pointed.words} text={chip} page={size} />}

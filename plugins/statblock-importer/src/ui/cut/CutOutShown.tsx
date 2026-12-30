@@ -34,9 +34,15 @@ function SaidOf({ crop }: { readonly crop: NonNullable<ReturnType<typeof cropOf>
  */
 export function CutOutShown({ onTouch }: { readonly onTouch?: () => void }): React.JSX.Element | null {
   const { viewer } = useBookView();
-  const { figures } = useBookSession();
+  const { figures, cutOuts } = useBookSession();
   const touching = useCutStage((state) => state.touching !== null);
   const latest = useCutStage((state) => state.latest);
+  useEffect(() => {
+    if (!cutOuts) return undefined;
+    // The cutter makes itself ready once figures can be asked for here, never for a book that is only read.
+    const timer = window.setTimeout(() => cutOuts.warm(), 80);
+    return () => window.clearTimeout(timer);
+  }, [cutOuts]);
   useEffect(() => {
     if (touching) onTouch?.();
   }, [touching, onTouch]);

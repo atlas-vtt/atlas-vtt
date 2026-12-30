@@ -1,5 +1,14 @@
+import { cutFromPaper } from '../../../src/cutOut/edges';
+import { ground } from '../../../src/cutOut/page/ground';
 import type { RenderedImage } from '../../../src/source/pdfTypes';
 import type { Mask } from '../../../src/cutOut/cutOut';
+
+export function placedFigure(bare: RenderedImage) {
+  const { known } = ground(bare, bare, [0, 0, bare.width, bare.height], true);
+  const image = cutFromPaper(bare, known);
+  if (!image) throw new Error('Expected a figure on paper');
+  return { image, known };
+}
 
 export type Rgb = readonly [number, number, number];
 

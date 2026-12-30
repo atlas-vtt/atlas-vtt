@@ -20,16 +20,17 @@ export interface LiftPictures {
 
 /** Device pixels to a CSS pixel the pictures are drawn at, at most, and their longest side: more is lost in the flight. */
 const MOST_RATIO = 2;
-const MOST_SIDE = 1400;
-/** The shadows are drawn this much smaller, as they are soft, and blurred by this many of their own pixels. */
+const MOST_SIDE = 1024;
+/** The shadows are drawn this much smaller, as they are soft. */
 const SHADOW_SHARE = 0.25;
-const CONTACT_BLUR = 1.5;
-const SHADOW_BLUR = 5;
+/** What is soft is drawn very small and then larger again, in a millisecond: a canvas's own blur holds the page up for dozens. The sizes, in pixels to a CSS pixel. */
+const CONTACT_TINY = 0.16;
+const SHADOW_TINY = 0.06;
+const GLOW_TINY = 0.14;
 /** Two parts that meet overlap by this many CSS pixels: edges that only meet would let the page through between them. */
 const OVERLAP = 0.75;
-/** The edge's light: a line this wide, in CSS pixels, and the glow around it. Both are the figure drawn larger, less the figure, so they are as wide everywhere and one where two edges meet. */
+/** The edge's light: a line this wide, in CSS pixels, in a glow. Both are the figure drawn larger, less the figure, so they are as wide everywhere and one where two edges meet. */
 const LINE = 1.6;
-const GLOW = 7;
 const LIGHT = 'oklch(0.985 0.045 92)';
 /** How much of that light lies on the figure itself. */
 const SHINE = 0.2;
@@ -85,17 +86,25 @@ function fadeCuts(pen: Pen, cut: Cut, share: number, room = 0): void {
   pen.globalCompositeOperation = 'source-over';
 }
 
+/** `picture` with `room` CSS pixels around it, softened: drawn at `tiny` pixels to one of the CSS's, then at `sharp`. */
+function soft(pen: Pen, picture: ImageBitmap, box: Box, tiny: number, room: number, times: number): void {
+  const small = drawn((box.width + 2 * room) * tiny, (box.height + 2 * room) * tiny, (little) => {
+    little.imageSmoothingQuality = 'high';
+    little.drawImage(picture, room * tiny, room * tiny, box.width * tiny, box.height * tiny);
+  });
+  pen.imageSmoothingQuality = 'high';
+  for (let time = 0; time < times; time++) pen.drawImage(small, 0, 0, pen.canvas.width, pen.canvas.height);
+  small.close();
+}
+
 /** `seen`: the part of the figure's box the view shows, past which the light would lie over the bars and the list. */
-function edgeLight(figure: ImageBitmap, sharp: number, cut: Cut, seen: DOMRectInit | null): ImageBitmap {
+function edgeLight(figure: ImageBitmap, box: Box, sharp: number, cut: Cut, seen: DOMRectInit | null): ImageBitmap {
   const lit = silhouette(figure, 1, LIGHT);
   const room = ROOM * sharp;
   const light = drawn(figure.width + 2 * room, figure.height + 2 * room, (pen) => {
-    pen.filter = `blur(${(GLOW / 2) * sharp}px)`;
-    pen.drawImage(lit, room, room);
-    pen.drawImage(lit, room, room);
-    pen.filter = 'none';
-    for (let step = 0; step < 16; step++) {
-      const angle = (step / 16) * 2 * Math.PI;
+    soft(pen, lit, box, GLOW_TINY, ROOM, 2);
+    for (let step = 0; step < 12; step++) {
+      const angle = (step / 12) * 2 * Math.PI;
       pen.drawImage(lit, room + Math.cos(angle) * LINE * sharp, room + Math.sin(angle) * LINE * sharp);
     }
     pen.globalCompositeOperation = 'destination-out';
@@ -113,13 +122,27 @@ function edgeLight(figure: ImageBitmap, sharp: number, cut: Cut, seen: DOMRectIn
   return light;
 }
 
-/** `square` is where the token's square stands in the window, `view` the pages' room there; `null` where the view shows nothing of the figure. */
-export function liftPictures({ bitmap, area }: Pick<Figure, 'bitmap' | 'area'>, rect: Rect, page: { readonly width: number; readonly height: number }, square: Box, view: Box, ratio: number): LiftPictures | null {
+export interface LiftSource {
+  readonly figure: Pick<Figure, 'bitmap' | 'area'>;
+  readonly rect: Rect;
+  readonly page: { readonly width: number; readonly height: number };
+  /** Where the token's square stands in the window, and the pages' room there. */
+  readonly square: Box;
+  readonly view: Box;
+  readonly ratio: number;
+}
+
+/**
+ * The pictures, made between frames (`pause`), so nothing the page does meanwhile waits for them; `null` where the view
+ * shows nothing of the figure, or nobody waits for them any more.
+ */
+export async function liftPictures({ figure: { bitmap, area }, rect, page, square, view, ratio }: LiftSource, pause: () => Promise<void>, signal: AbortSignal): Promise<LiftPictures | null> {
   const scale = square.width / (rect[2] - rect[0]);
   const box: Box = { left: square.left + (area[0] - rect[0]) * scale, top: square.top + (area[1] - rect[1]) * scale, width: (area[2] - area[0]) * scale, height: (area[3] - area[1]) * scale };
   const seen = { left: Math.max(0, view.left - box.left), top: Math.max(0, view.top - box.top), right: Math.min(box.width, view.left + view.width - box.left), bottom: Math.min(box.height, view.top + view.height - box.top) };
   if (seen.right - seen.left < 1 || seen.bottom - seen.top < 1) return null;
-  const sharp = Math.min(ratio, MOST_RATIO, MOST_SIDE / Math.max(box.width, box.height));
+  // Never finer than the figure is: that would only be work.
+  const sharp = Math.min(ratio, MOST_RATIO, bitmap.width / box.width, MOST_SIDE / Math.max(box.width, box.height));
   const [width, height] = [box.width * sharp, box.height * sharp];
   const cut: Cut = { left: area[0] > 0, top: area[1] > 0, right: area[2] < page.width, bottom: area[3] < page.height };
   const figure = drawn(width, height, (pen) => {
@@ -146,24 +169,35 @@ export function liftPictures({ bitmap, area }: Pick<Figure, 'bitmap' | 'area'>, 
     });
   });
   const whole = seen.left === 0 && seen.top === 0 && seen.right === box.width && seen.bottom === box.height;
-  const dark = silhouette(figure, SHADOW_SHARE / sharp, '#000');
   const room = ROOM * SHADOW_SHARE;
-  const blurred = (by: number): ImageBitmap => drawn(dark.width + 2 * room, dark.height + 2 * room, (pen) => {
-    pen.filter = `blur(${by}px)`;
-    pen.drawImage(dark, room, room);
-  });
-  const pictures: LiftPictures = {
-    box,
-    token: part(true, whole ? null : true),
-    rest: part(false, whole ? null : true),
-    hidden: whole ? null : { token: part(true, false), rest: part(false, false) },
-    contact: blurred(CONTACT_BLUR),
-    shadow: blurred(SHADOW_BLUR),
-    light: edgeLight(figure, sharp, cut, whole ? null : { x: seen.left, y: seen.top, width: seen.right - seen.left, height: seen.bottom - seen.top }),
+  const dark = (tiny: number): ImageBitmap => {
+    const shade = silhouette(figure, SHADOW_SHARE / sharp, '#000');
+    const softened = drawn(shade.width + 2 * room, shade.height + 2 * room, (pen) => soft(pen, shade, box, tiny, ROOM, 1));
+    shade.close();
+    return softened;
   };
+  const made: ImageBitmap[] = [];
+  const steps: (() => ImageBitmap)[] = [
+    () => part(true, whole ? null : true),
+    () => part(false, whole ? null : true),
+    () => edgeLight(figure, box, sharp, cut, whole ? null : { x: seen.left, y: seen.top, width: seen.right - seen.left, height: seen.bottom - seen.top }),
+    () => dark(CONTACT_TINY),
+    () => dark(SHADOW_TINY),
+    ...(whole ? [] : [() => part(true, false), () => part(false, false)]),
+  ];
+  // Two to a frame: each is a few canvas calls.
+  for (const [at, step] of steps.entries()) {
+    if (at > 0 && at % 2 === 0) await pause();
+    if (signal.aborted) break;
+    made.push(step());
+  }
   figure.close();
-  dark.close();
-  return pictures;
+  const [token, rest, light, contact, shadow, hiddenToken, hiddenRest] = made;
+  if (!token || !rest || !light || !contact || !shadow || signal.aborted) {
+    for (const picture of made) picture.close();
+    return null;
+  }
+  return { box, token, rest, light, contact, shadow, hidden: hiddenToken && hiddenRest ? { token: hiddenToken, rest: hiddenRest } : null };
 }
 
 export function letGo({ token, rest, hidden, contact, shadow, light }: LiftPictures): void {

@@ -7,7 +7,7 @@ import type { SystemMemory } from '../extract/bookSystem';
 import type { Extraction } from '../extract/Extraction';
 import type { TokenWork } from '../tokens/TokenWork';
 import { storedFrames, type FrameFinder } from '../cutOut/frameFinder';
-import type { FigureNamer } from '../tokens/nameFromBook';
+import { figureNames, type FigureNames } from '../cutOut/names/figureNames';
 import { Figures } from '../tokens/Figures';
 import { TokenPictures } from '../tokens/TokenPictures';
 import { drawTokenPicture } from '../tokens/drawTokenPicture';
@@ -34,8 +34,6 @@ interface SessionParts {
   readonly document: PdfDocument;
   /** Cuts the figures out of squares that ask for it; `null` where nothing can. */
   readonly cutOuts?: CutOuts | null;
-  /** Reads the names the book prints for its figures; `null` where nothing does. */
-  readonly figureNames?: FigureNamer | null;
   /** The PDF allows its text to be copied, so its statblocks may be read; a book that does not is only read. */
   readonly extractable: boolean;
   /** The game system chosen for the book, and the one offered before it is read. */
@@ -87,8 +85,8 @@ export class BookSession {
   readonly figures: Figures | null;
   /** Finds the square a click on a page stands for; `null` where nothing can be cut out. */
   readonly frames: FrameFinder | null;
-  /** Reads the names the book prints for its figures; `null` where nothing does. */
-  readonly figureNames: FigureNamer | null;
+  /** Reads the names the book prints for its figures, over the spreads as they are paired now. */
+  readonly figureNames: FigureNames;
   readonly sessionId: string;
   readonly fileName: string;
   readonly source: BookSource;
@@ -134,7 +132,7 @@ export class BookSession {
     const { cutOuts } = this;
     this.figures = cutOuts && new Figures((crop) => cutOuts.figure(crop), () => document.renderRevision?.() ?? 0);
     this.frames = cutOuts && storedFrames(document);
-    this.figureNames = deps.figureNames ?? null;
+    this.figureNames = { nameFor: (page, rect) => figureNames(document, this.reader.store.getState().firstPagePaired === true).nameFor(page, rect) };
     this.tokenPictures = new TokenPictures(drawTokenPicture(document, this.figures));
     this.searchIndex = new BookSearchIndex({
       sha256: document.info.sha256,
