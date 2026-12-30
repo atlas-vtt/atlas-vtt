@@ -1,7 +1,8 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { LucideIcon } from 'lucide-react';
 import { usePanelKeys } from '../panel/PanelContext';
+import { DialogLayer } from './dialogLayer';
 import { usePanelModal } from './panelModal';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { CloseButton, EASE_OUT_CONTROL_POINTS, handledByAnotherControl, PANEL_ENTER_MS, PANEL_EXIT_MS } from './primitives';
@@ -35,6 +36,7 @@ interface DialogProps {
 export function Dialog({ open, title, icon: Icon, onClose, closeLabel, closeOnBackdrop = false, returnFocus, className, children, footer }: DialogProps): React.JSX.Element {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
+  const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const reduced = usePrefersReducedMotion();
   const modal = usePanelModal();
   const closeRef = useRef(onClose);
@@ -68,7 +70,8 @@ export function Dialog({ open, title, icon: Icon, onClose, closeLabel, closeOnBa
     const around = element?.closest('.asi-panel, .asi-book-window, .asi-screen-book');
     const onKeyAround = (event: KeyboardEvent): void => {
       const target = event.target as Node | null;
-      if (event.key !== 'Escape' || !closeRef.current || !element || element.contains(target)) return;
+      // A select's list lies beside the dialog in its layer, and closes by itself.
+      if (event.key !== 'Escape' || !closeRef.current || !element || element.parentElement?.contains(target)) return;
       if (target !== doc?.body && !around?.contains(target)) return;
       event.preventDefault();
       event.stopPropagation();
@@ -89,6 +92,7 @@ export function Dialog({ open, title, icon: Icon, onClose, closeLabel, closeOnBa
     <AnimatePresence>
       {open && (
         <motion.div
+          ref={setLayer}
           className="asi-dialog-layer"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -116,7 +120,7 @@ export function Dialog({ open, title, icon: Icon, onClose, closeLabel, closeOnBa
               </h2>
               {onClose && <CloseButton onClick={onClose} {...(closeLabel ? { 'aria-label': closeLabel } : {})} />}
             </header>
-            <div className={`asi-dialog__body ${SCROLL_AREA}`}>{children}</div>
+            <div className={`asi-dialog__body ${SCROLL_AREA}`}><DialogLayer value={layer}>{children}</DialogLayer></div>
             {footer && <footer className="asi-dialog__foot">{footer}</footer>}
           </motion.div>
         </motion.div>

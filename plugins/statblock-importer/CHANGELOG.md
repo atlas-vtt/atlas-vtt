@@ -8,6 +8,7 @@
 - Tokens get the name the book prints for a creature, where it is certain.
 - **Import** opens Atlas's token creator with your new tokens, where you choose names, ring, background, Overflow and 3D. They are in your library once you press Create there, and the asset manager shows them (needs the next version of Atlas VTT).
 - **Imported** tokens stand under those still to import, with the day they were, and Import takes only what is new or changed. **Import again** makes one anew, for a token you deleted in Atlas.
+- Drop-down lists look as they do in Atlas, show long lists whole and open over the dialog they are in.
 - PDFs import and open again on older Obsidian installers, and PDFs that were skipped before are tried once more.
 - Books says so when it cannot read a PDF, and opens it by itself once the file is there.
 - Pressing Escape while you draw a token square no longer leaves a token behind.
