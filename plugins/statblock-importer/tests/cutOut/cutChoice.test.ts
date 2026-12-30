@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { cutChoiceOf, cutKey, type CutChoice } from '../../src/cutOut/cutChoice';
+import { cropKey } from '../../src/scanJob/book/bookPlan';
+
+const MARKED: CutChoice = { marks: [{ keep: true, radius: 3, points: [10, 20, 11.5, 21] }, { keep: false, radius: 5, points: [1, 2] }] };
+
+describe('how a square is cut, as a draft keeps it', () => {
+  it('comes back from a file as it went in', () => {
+    expect(cutChoiceOf(JSON.parse(JSON.stringify(MARKED)))).toEqual(MARKED);
+    expect(cutChoiceOf({})).toEqual({});
+  });
+
+  it('is no choice where the draft has none, so its square stays as printed', () => {
+    for (const none of [undefined, null, true, 'cut', [1]]) expect(cutChoiceOf(none)).toBeNull();
+  });
+
+  it('leaves out marks that are none and keeps the others', () => {
+    const broken = [{ keep: 'yes', radius: 3, points: [1, 2] }, { keep: true, radius: 0, points: [1, 2] }, { keep: true, radius: 3, points: [1] }, { keep: true, radius: 3, points: [1, 'a'] }, { keep: true, radius: 3, points: [] }];
+    expect(cutChoiceOf({ marks: [...broken, MARKED.marks![1]] })).toEqual({ marks: [MARKED.marks![1]] });
+  });
+
+  it('makes another picture than the printed square, and another for each correction', () => {
+    const crop = { page: 1, rect: [0, 0, 10, 10] as const };
+    const keys = [undefined, {}, MARKED, { marks: [MARKED.marks![0]!] }, { marks: [...MARKED.marks!].reverse() }].map((cut) => cropKey({ ...crop, rect: [0, 0, 10, 10], ...(cut ? { cut } : {}) }));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys[0]).toBe('1|0.00,0.00,10.00,10.00');
+    expect(cutKey(cutChoiceOf(JSON.parse(JSON.stringify(MARKED)))!)).toBe(cutKey(MARKED));
+  });
+});
