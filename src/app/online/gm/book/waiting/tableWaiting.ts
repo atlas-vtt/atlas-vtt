@@ -1,3 +1,4 @@
+import { normalizePath } from 'obsidian';
 import { PartySync } from '../../../../campaigns/partyValues/PartySync';
 import { CHARACTERS_FILE } from '../../../../campaigns/partyValues/charactersFile';
 import { ownBookOf } from '../playerWritings.ts';
@@ -42,6 +43,7 @@ export function tableWaiting(share: BookShare, ports: TableWaitingPorts): Waitin
       const scene = resource ? ports.scene() : null;
       const writes = character && scene?.tokens[character.tokenId] ? ports.tokenWrites() : null;
       const path = character?.statblockPath;
+      const file = note && path ? ports.app.vault.getFileByPath(normalizePath(path)) ?? path : null;
       share.writes.waiting(player, edit, (outcome) => {
         if (outcome === 'taken' && character) {
           const own = ownBookOf(player);
@@ -51,7 +53,7 @@ export function tableWaiting(share: BookShare, ports: TableWaitingPorts): Waitin
             if (values) shelf.beforeSave(own, CHARACTERS_FILE, () => values.written());
             if (scene && writes) shelf.beforeSave(own, scene.mapPath, () => writes.written(scene.mapPath));
           }
-          if (note && path) shelf.beforeSave(own, path, async () => gatedStatblocks.save?.(path));
+          if (file) shelf.beforeSave(own, file, async () => gatedStatblocks.save?.(file));
         }
         done(outcome);
       });

@@ -1,3 +1,4 @@
+import type { TFile } from 'obsidian';
 import type { BookChange } from './campaignBookSource.ts';
 import { EMPTY_BOOK, isEmptyBook, type StoredBook } from './bookStore.ts';
 
@@ -19,7 +20,7 @@ export interface BookSource {
   /** Books that must reach disk in the same write. */
   together?(keys: readonly string[]): void;
   /** Save a note or scene before the book remembers the write into it. */
-  beforeSave?(key: string, path: string, save: () => Promise<void>): void;
+  beforeSave?(key: string, path: string, save: () => Promise<void>, file?: TFile): void;
   /** Settles once this book is on disk. */
   written?(key: string): Promise<void>;
 }
@@ -69,8 +70,9 @@ export class BookShelf {
     this.source.together?.(keys);
   }
 
-  beforeSave(key: string, path: string, save: () => Promise<void>): void {
-    this.source.beforeSave?.(key, path, save);
+  beforeSave(key: string, target: string | TFile, save: () => Promise<void>): void {
+    if (typeof target === 'string') this.source.beforeSave?.(key, target, save);
+    else this.source.beforeSave?.(key, target.path, save, target);
   }
 
   written(key: string): Promise<void> {

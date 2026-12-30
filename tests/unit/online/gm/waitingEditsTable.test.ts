@@ -208,7 +208,23 @@ describe('what players changed in their saved books while no table was open, as 
     expect(relay.settledOf(BEN)).toEqual({ 1: 'taken', 2: 'taken' });
   });
 
-  it.each([404, 405, 409])('ends without a word for this table where the relay answers %i', async (status) => {
+  it.each(['welcome', 'waiting-writes'])('stays quiet after a 404 and collects again on %s', async (signal) => {
+    relay.status = 404;
+    const opened = await open();
+    await advance(WAITING_AGAIN_MAX);
+    expect(waitingAsks).toBe(1);
+    relay.status = null;
+    const writes = [{ seq: 1, edit: anaNote(1) }];
+    if (signal === 'welcome') {
+      relay.put(ANA, writes);
+      opened.relay.outbox.welcome(PLAYERS.slice(0, 1));
+    } else opened.relay.outbox.waitingEdits(relay.push(ANA, writes));
+    await advance(3_000);
+    expect(relay.asked).toEqual(['collect', `settle ${ANA} 1:taken`]);
+    expect(notesOf(disk.get(ownBookOf(ANA)))).toEqual(['Note 1']);
+  });
+
+  it.each([405, 409])('ends without a word for this table where the relay answers %i', async (status) => {
     relay.status = status;
     const opened = await open();
     expect(waitingAsks).toBe(1);
@@ -254,14 +270,14 @@ describe('what players changed in their saved books while no table was open, as 
       expect(counted(disk, notes.text(MIRA_PATH), hp(opened))).toMatchObject({ speed: '40 ft.', sly: 0, roar: 0 });
     });
 
-    it('settles only the finished writes when the GM stops the table', async () => {
+    it('finishes the write under way with the preceding ones and leaves the rest for next time', async () => {
       const { opened, release } = await halfWay();
       opened.online.stop();
       release();
       await advance(WAITING_AGAIN_MAX);
-      expect(relay.settledOf(BEN)).toEqual({ 1: 'taken', 2: 'taken', 3: 'taken', 4: 'taken', 5: 'taken', 6: 'taken' });
+      expect(relay.settledOf(BEN)).toEqual({ 1: 'taken', 2: 'taken', 3: 'taken', 4: 'taken', 5: 'taken', 6: 'taken', 7: 'taken' });
       expect(notes.writes).toHaveLength(1);
-      expect(relay.players.get(BEN)?.handed).toHaveLength(BEN_WRITES.length - 6);
+      expect(relay.players.get(BEN)?.handed).toHaveLength(BEN_WRITES.length - 7);
     });
   });
 

@@ -1,8 +1,8 @@
 import { parseCollectedWaiting, type CollectedWaiting, type CollectWaitingRequest, type SettleWaitingRequest } from '../../protocol/index.ts';
 import { answerOf, type BookAnswer, type BookRoutes } from './bookRoutes.ts';
 
-/** What players changed while no table was open, as the table server hands it over; else as a saved book's answer (`BookAnswer`), where `never` is a server from before it. */
-export type CollectAnswer = CollectedWaiting | Exclude<BookAnswer, 'taken'>;
+/** A relay without the list may gain it while the same table is running. */
+export type CollectAnswer = CollectedWaiting | 'unavailable' | Exclude<BookAnswer, 'taken'>;
 
 /** The table server's routes for what players changed in their saved books while no table was open (`waitingRequests.ts`), with the account a saved book is sent with. */
 export class WaitingRoutes {
@@ -12,6 +12,7 @@ export class WaitingRoutes {
   async collect(request: CollectWaitingRequest): Promise<CollectAnswer> {
     const answer = await this.routes.call('POST', `/api/tables/${this.code}/waiting/collect`, { ...request });
     if (answer === null) return 'later';
+    if (answer.status === 404) return 'unavailable';
     const got = answerOf(answer);
     return got === 'taken' ? parseCollectedWaiting(answer.json) ?? 'later' : got;
   }

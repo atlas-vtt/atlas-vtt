@@ -29,6 +29,7 @@
 
 ## Atlas Online Fixes
 
+- **Character sheets** — Players’ changes come through again after a server update. Atlas follows a character note when you move it and gives a change in progress time to finish when you stop the table.
 - **Music** — Plays through in Firefox instead of stopping after two seconds.
 - **Animated tokens** — Players see a token's picture even when its video cannot play.
 - **Graphics** — The table comes back by itself when a player's browser briefly loses its graphics.

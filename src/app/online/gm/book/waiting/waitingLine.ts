@@ -13,6 +13,7 @@ export class WaitingLine {
   private readonly queue: HandedWrite[] = [];
   private readonly pending: { seq: number; outcome: WriteOutcome }[] = [];
   private writing = false;
+  private finishWrite: (() => void) | null = null;
   private onDisk = 0;
   private retry: number | null = null;
   private save: number | null = null;
@@ -37,8 +38,14 @@ export class WaitingLine {
   end(): Promise<void> | undefined {
     this.state = 'ending';
     this.cancelTimers();
-    if (!this.pending.length) return undefined;
-    return this.settling?.then(() => this.flush()) ?? this.flush();
+    if (!this.writing && !this.pending.length) return undefined;
+    return this.finish();
+  }
+
+  private async finish(): Promise<void> {
+    if (this.writing) await new Promise<void>((resolve) => { this.finishWrite = resolve; });
+    if (this.settling) await this.settling;
+    await this.flush();
   }
 
   stop(): void {
@@ -73,8 +80,14 @@ export class WaitingLine {
     }
     this.writing = true;
     this.ports.write(this.player, write.edit, (outcome) => {
-      if (this.state !== 'on' || !this.ports.isPlayer(this.player)) return;
       this.writing = false;
+      this.finishWrite?.();
+      this.finishWrite = null;
+      if (this.state === 'over' || !this.ports.isPlayer(this.player)) return;
+      if (this.state === 'ending') {
+        if (outcome !== 'later') this.pending.push({ seq: write.seq, outcome });
+        return;
+      }
       if (outcome === 'later') {
         this.retry = this.ports.setTimer(() => {
           this.retry = null;

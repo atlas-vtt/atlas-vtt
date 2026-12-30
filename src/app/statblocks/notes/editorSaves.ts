@@ -1,4 +1,4 @@
-import type { App, Editor, MarkdownView, TFile } from 'obsidian';
+import type { App, Editor, MarkdownView, TAbstractFile, TFile } from 'obsidian';
 import { holdsUnsavedText } from '../../utils/unsavedText';
 import type { WriteResult } from './applyWrites';
 import { loadedMarkdownViews } from './openEditors';
@@ -51,14 +51,19 @@ export class EditorSaves {
     for (const note of this.notes) if (note.view.editor === editor && note.view.file === note.file) note.text = editor.getValue();
   }
 
+  /** A replacement at the same path must never receive the deleted note's edits. */
+  deleted(file: TAbstractFile): void {
+    for (const note of this.notes) if (note.file === file) this.notes.delete(note);
+  }
+
   hasUnsaved(): boolean {
     if (!this.notes.size) return false;
     const open = new Set(loadedMarkdownViews(this.app));
     return [...this.notes].some(({ view, file, failed, saving }) => failed || saving !== null || (open.has(view) && view.file === file && holdsUnsavedText(view)));
   }
 
-  async flush(path?: string, requireSave = false): Promise<void> {
-    const notes = [...this.notes].filter((note) => path === undefined || note.file.path === path);
+  async flush(file?: string | TFile, requireSave = false): Promise<void> {
+    const notes = [...this.notes].filter((note) => file === undefined || note.file === file || note.file.path === file);
     for (const result of await Promise.allSettled(notes.map((note) => this.flushNote(note)))) {
       if (result.status === 'fulfilled') continue;
       if (requireSave) throw result.reason;
@@ -89,7 +94,7 @@ export class EditorSaves {
         } else await this.recover(current, { saved: await note.saved, text: note.text, patches: note.failed ? patches.slice() : [] });
       }
     } catch (error) {
-      if (this.app.vault.getFileByPath(file.path)) {
+      if (this.notes.has(note) && this.app.vault.getFileByPath(file.path)) {
         note.failed = true;
         throw error;
       }
