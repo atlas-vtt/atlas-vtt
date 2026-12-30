@@ -43,6 +43,22 @@ function edgesNear(outline: readonly Point[], at: Point, limit: number): Near[] 
   return near.sort((a, b) => a.away - b.away || a.i - b.i);
 }
 
+/** How far it is from `from` along the way (`ix`, `iy`) to where `outline` ends, at most `limit`. */
+function depthOf(outline: readonly Point[], from: Point, [ix, iy]: readonly [number, number], limit: number): number {
+  let depth = limit;
+  edgesWithin(outline, from, limit, (ax, ay, bx, by) => {
+    const [dx, dy] = [bx - ax, by - ay];
+    const slant = ix * dy - iy * dx;
+    if (Math.abs(slant) < 1e-9) return;
+    const [ox, oy] = [ax - from.x, ay - from.y];
+    const along = (ix * oy - iy * ox) / -slant;
+    const away = (ox * dy - oy * dx) / slant;
+    // The edge it starts on is no end of it.
+    if (away > 1e-3 && along >= 0 && along <= 1) depth = Math.min(depth, away);
+  });
+  return depth;
+}
+
 /**
  * How a token of `radius` at `at` stands in the light that falls on `outline`. Where nothing but the light's own end or a
  * shadow's bounds it, the token leaves it bit by bit, as what is seen of it on the map does. A wall ends it: the light
@@ -70,5 +86,7 @@ export function standingIn(outline: readonly Point[], at: Point, radius: number,
   let [ix, iy] = open.away > 1e-3 ? [(at.x - open.x) / open.away, (at.y - open.y) / open.away] : [open.nx, open.ny];
   const inward = open.away > 1e-3 ? inside : insidePolygon({ x: open.x + ix, y: open.y + iy }, outline);
   if (!inward) [ix, iy] = [-ix, -iy];
-  return { within, lit: { x: open.x + ix * deep, y: open.y + iy * deep } };
+  // In a light narrower than the token no deeper than its middle, or it would be asked past its other side.
+  const depth = Math.max(inside ? open.away : 0, Math.min(deep, depthOf(outline, open, [ix, iy], 2 * deep) / 2));
+  return { within, lit: { x: open.x + ix * depth, y: open.y + iy * depth } };
 }
