@@ -5,7 +5,7 @@ import React from 'react';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
 import type { SaveSummary } from '../../src/extract/extractionState';
 import type { ImportUndo } from '../../src/scanJob/book/importUndo';
-import { BookSaved } from '../../src/ui/scan/book/BookSaved';
+import { BookSaved, savedLines, savedTitle } from '../../src/ui/scan/book/BookSaved';
 import type { Atlas } from '../../src/atlas/atlas';
 import { t } from '../../src/i18n';
 import { atlasWith, bookPdf, fiveE, tokenLibrary } from '../scanJob/scanFixtures';
@@ -42,6 +42,11 @@ describe('the saved screen', () => {
     expect(rows).toEqual([['Owlbear', t('book.saved.noteMerged')], ['Ogre', t('book.saved.noteKept')], ['Page 23', t('book.saved.empty')], ['Pegasus · Page 5', t('book.saved.skipped')]]);
     expect(lines({ ...summary, statblocks: 1 })[0]).toBe('2 statblocks imported');
     expect(lines({ ...summary, notes: summary.notes.slice(1) })[0]).toBe('Nothing was written');
+  });
+
+  it('names the pictures the user changed since, and does not say nothing changed', () => {
+    const kept = { ...NOTHING, keptFiles: 2 };
+    expect([savedTitle(kept), savedLines(kept, true).map(({ text }) => text)]).toEqual(['Nothing was written', ['2 pictures stayed as you changed them in the vault.']]);
   });
 
   it('offers Undo import only where there is an import to undo', () => {

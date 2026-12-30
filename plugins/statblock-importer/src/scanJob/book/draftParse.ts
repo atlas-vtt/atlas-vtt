@@ -41,7 +41,7 @@ function artOf(value: unknown): DraftArt | null {
   if (!isPlainRecord(value)) return null;
   // A token chosen from Atlas's library was taken over as it was before: its picture is what was chosen.
   const path = value.kind === 'library' ? value.imagePath : value.path;
-  if (value.kind === 'vault' || value.kind === 'library') return isString(path) && path !== '' ? { kind: 'vault', path } : null;
+  if (value.kind === 'vault' || value.kind === 'library') return isString(path) && path !== '' ? { kind: 'vault', path, ...(value.kind === 'vault' && isString(value.token) ? { token: value.token } : {}) } : null;
   const crop = cropOf(value.kind === 'crop' ? value.crop : value.kind === undefined ? value : null);
   return crop ? { kind: 'crop', crop } : null;
 }

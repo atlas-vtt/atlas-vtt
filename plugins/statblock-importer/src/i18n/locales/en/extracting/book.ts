@@ -35,7 +35,6 @@ export const book = {
   'list.openNote': 'Open note',
   'book.art.fromPage': 'Pick art from the book',
   'book.saved.mergedTitle': { one: '{count} note updated', other: '{count} notes updated' },
-  'book.saved.noneTitle': 'Nothing was written',
   'book.saved.noteMerged': 'Added to the note already there',
   'book.saved.noteKept': 'Kept its own values',
   'book.saved.leftOut': 'Left out',

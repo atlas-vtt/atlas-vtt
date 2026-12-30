@@ -7,6 +7,7 @@ import { templatesFrom } from '../../src/atlas/vaultTemplates';
 import { BUILT_IN_PROFILES } from '../../src/profiles/builtIn';
 import type { OcrReader } from '../../src/scan/ocr/ocrTypes';
 import { inSaveScope, type BookDraft, type DraftStatblock } from '../../src/scanJob/book/bookDraft';
+import { PicturedPages } from '../../src/scanJob/recognition/picturedPages';
 import { createTextReader } from '../../src/scanJob/text/textReader';
 import { loadMupdf } from '../../src/source/mupdfLoader';
 import type { BookStore } from '../../src/store/bookStore';
@@ -155,6 +156,27 @@ describe('a book with text and nothing found, some of whose pages are pictures',
     const empty = await box({ name: '', page: PROSE, box: [60, 600, 300, 700] });
     expect([empty.fields, kinds(empty), inSaveScope(empty, 'ticked')]).toEqual([{}, ['box-not-read'], false]);
     expect(draft().statblocks).toHaveLength(1);
+  });
+});
+
+describe('a page our recogniser fails on', () => {
+  /** The pages of a book of which page 0 is a picture and page 1 one to learn letters from. */
+  const pages = {
+    pageCount: () => 2, pageSize: () => ({ width: 600, height: 800 }),
+    renderGray: async () => ({ width: 10, height: 10, data: new Uint8Array(100) }),
+    worker: { call: async ({ pages: asked }: { readonly pages: readonly number[] }) => ({ pictured: asked.filter((page) => page === 0), learning: asked.filter((page) => page === 1) }) },
+  } as unknown as Parameters<PicturedPages['of']>[1];
+  const failing = (): PicturedPages => new PicturedPages({
+    sha256: 'abc', unlettered: [1], files: { read: async () => null, write: async () => undefined },
+    recogniser: () => ({ size: 1, reader: { recognisePage: async () => Promise.reject(new Error('Out of memory.')) }, dispose: async () => undefined }),
+  });
+
+  it('is told where it is a picture boxed by the user, and costs a book no more than the letters it would teach', async () => {
+    const told = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const never = new AbortController().signal;
+    await expect(failing().of([0], pages, never)).rejects.toThrow('Out of memory.');
+    await expect(failing().letters(pages, never)).resolves.toBeNull();
+    told.mockRestore();
   });
 });
 

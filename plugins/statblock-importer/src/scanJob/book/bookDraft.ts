@@ -33,7 +33,8 @@ export interface Crop {
 /** A statblock's art: a square of one of the book's pages, or a picture already in the vault by its path. */
 export type DraftArt =
   | { readonly kind: 'crop'; readonly crop: Crop }
-  | { readonly kind: 'vault'; readonly path: string };
+  /** `token`: the token of Atlas's library it was chosen as, by its id; others may show the same picture. */
+  | { readonly kind: 'vault'; readonly path: string; readonly token?: string };
 
 export interface DraftStatblock {
   readonly id: string;

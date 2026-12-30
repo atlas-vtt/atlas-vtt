@@ -129,12 +129,12 @@ describe('touching up one figure straight after another', () => {
     expect(showBox).toHaveBeenCalledTimes(1);
     expect(host.querySelector('.asi-cut-lines path')?.getAttribute('d')).toBe(t1Outline);
 
-    await act(async () => {
-      touch(stage, { kind: 'token', id: 't2' });
-      // Of a square without a figure the close-up takes the square, once it knows of none.
-      await new Promise((done) => setTimeout(done, 300));
-    });
-    expect(showBox).toHaveBeenCalledTimes(2);
+    act(() => touch(stage, { kind: 'token', id: 't2' }));
+    // Of a square without a figure the close-up takes the square, once it knows of none.
+    await vi.waitFor(async () => {
+      await act(() => new Promise((done) => setTimeout(done, 10)));
+      expect(showBox).toHaveBeenCalledTimes(2);
+    }, { timeout: 4000 });
     expect(host.querySelector('.asi-cut-lines path')).toBeNull();
     act(() => doneTouching(stage));
     expect(zoomBack1).toHaveBeenCalledTimes(1);

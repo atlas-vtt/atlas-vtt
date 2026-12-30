@@ -93,6 +93,21 @@ describe('a token of Atlas\'s library chosen as art', () => {
     expect(gone.library.updated).toEqual([{ id: 'old1', change: { statblockPath: pathOf('Aboleth') } }]);
   });
 
+  it('is the one chosen of several that show one picture, and none of them where a picture alone was chosen', async () => {
+    const twins = (): { library: LibraryStandIn; vault: MemoryVault } => {
+      const { library, vault } = held();
+      library.hold({ collectionId: 'c1', name: 'Cleric' });
+      const list = library.list;
+      return { library: { ...library, list: async (id) => (await list(id)).map((token) => ({ ...token, imagePath: PATH })) }, vault };
+    };
+    const { library, vault } = twins();
+    await imported(vault, book(IN_MONSTERS, choose()), library);
+    expect([library.made, library.updated.map(({ id }) => id)]).toEqual([[], ['old1']]);
+    const other = twins();
+    await imported(other.vault, book(IN_MONSTERS, { type: 'setArt', id: 'statblock-1', art: { kind: 'vault', path: PATH } }), other.library);
+    expect([other.library.made, other.library.updated, imageOf(other.vault, 'Aboleth')]).toEqual([[], [], PATH]);
+  });
+
   it('is shown by every statblock it is chosen for, and is the first one\'s', async () => {
     const { library, vault } = held();
     await imported(vault, book(IN_MONSTERS, choose('statblock-3'), choose('statblock-1')), library);

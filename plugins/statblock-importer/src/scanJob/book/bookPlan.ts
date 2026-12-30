@@ -1,7 +1,7 @@
 import { freeName, MAX_NAME_LENGTH, nameKey, pathIn, safeNoteName } from '../noteNames';
 import { statblockName, type StatblockFields } from '../scanJobTypes';
 import { fileKey, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type DraftToken, type FileOf, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
-import type { ChosenToken } from './chosenTokens';
+import { tokenShown, type ChosenToken } from './chosenTokens';
 import { cropKey, vaultKey } from './cropKey';
 import { waitingFor, wornToken } from './importList';
 import type { InitialsArt } from './initialsArt';
@@ -125,7 +125,7 @@ function takenSet(names: readonly string[], saved: readonly WrittenFile[], kind:
   return new Set([...names, ...saved.filter((file) => file.of.kind === kind).map((file) => baseName(file.path))].map(nameKey));
 }
 
-const NONE_CHOSEN: ReadonlyMap<string, ChosenToken> = new Map();
+const NONE_CHOSEN: ReadonlyMap<string, readonly ChosenToken[]> = new Map();
 
 /** `collectionId` names the collection of Atlas's library the tokens go into; without one they are pictures. `chosen`: the library's tokens by their pictures. */
 export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, collectionId: string | null = null, chosen = NONE_CHOSEN): BookPlan {
@@ -140,7 +140,7 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
   const linked = new Set<string>();
   /** The token whose picture is a statblock's art; `null` for a picture of none, or of the token an import made of that very art. */
   const chosenToken = (of: LibraryToken['of'], source: DraftArt): NonNullable<PlannedVaultImage['token']> | null => {
-    const token = source.kind === 'vault' ? chosen.get(source.path) : undefined;
+    const token = source.kind === 'vault' ? tokenShown(source, chosen) : null;
     const own = recorded.get(fileKey(of));
     if (!token || (own?.tokenId === token.id && own.made.art === artKey(source))) return null;
     // Of several statblocks that show one token the first has it.

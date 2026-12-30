@@ -34,7 +34,6 @@ export const book = {
   'list.openNote': 'Apri nota',
   'book.art.fromPage': 'Scegli un’immagine dal libro',
   'book.saved.mergedTitle': { one: '{count} nota aggiornata', other: '{count} note aggiornate' },
-  'book.saved.noneTitle': 'Non è stato scritto nulla',
   'book.saved.noteMerged': 'Aggiunto alla nota già presente',
   'book.saved.noteKept': 'Ha conservato i suoi valori',
   'book.saved.leftOut': 'Lasciati fuori',

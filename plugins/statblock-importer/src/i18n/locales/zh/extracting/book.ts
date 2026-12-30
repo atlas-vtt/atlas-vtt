@@ -34,7 +34,6 @@ export const book: Translation = {
   'list.openNote': '打开笔记',
   'book.art.fromPage': '从书中选取图片',
   'book.saved.mergedTitle': { other: '已更新 {count} 篇笔记' },
-  'book.saved.noneTitle': '没有写入任何内容',
   'book.saved.noteMerged': '已加入现有笔记',
   'book.saved.noteKept': '保留了自己的数值',
   'book.saved.leftOut': '未导入',

@@ -35,7 +35,6 @@ export const book: Translation = {
   'list.openNote': 'Открыть заметку',
   'book.art.fromPage': 'Выбрать изображение из книги',
   'book.saved.mergedTitle': { one: 'Обновлена {count} заметка', few: 'Обновлены {count} заметки', many: 'Обновлено {count} заметок', other: 'Обновлено {count} заметки' },
-  'book.saved.noneTitle': 'Ничего не записано',
   'book.saved.noteMerged': 'Добавлено в уже существующую заметку',
   'book.saved.noteKept': 'Сохранила свои значения',
   'book.saved.leftOut': 'Не импортировано',

@@ -1,3 +1,5 @@
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { createFigureFinder } from '../../../src/cutOut/figure/figureFinder';
 import { MASK_SIZE } from '../../../src/cutOut/figure/network/hints';
@@ -52,6 +54,15 @@ function fastKernels(): Kernels {
   };
 }
 
+/** What is held once nothing unused is left: the collector runs when it likes, late on a busy machine. */
+function heldNow(): number {
+  setFlagsFromString('--expose-gc');
+  const collect = runInNewContext('gc') as () => void;
+  collect();
+  collect();
+  return process.memoryUsage().arrayBuffers;
+}
+
 describe('brush history memory bounds and exact undo', () => {
   it('keeps 35 brush steps bounded well under raw mask size while preserving exact undo', async () => {
     const [w, h] = [1126, 1536];
@@ -67,7 +78,7 @@ describe('brush history memory bounds and exact undo', () => {
       const strokes: Stroke[] = [];
       const snapshots = new Map<number, Uint8Array>([[0, step0]]);
 
-      const before = process.memoryUsage().arrayBuffers;
+      const before = heldNow();
       for (let i = 1; i <= 35; i++) {
         strokes.push({ keep: i % 2 === 1, radius: 18, points: [300 + i * 10, 350 + (i % 7) * 40, 340 + i * 10, 380 + (i % 7) * 40] });
         const m = await prepared.steer(strokes.slice());
@@ -77,7 +88,7 @@ describe('brush history memory bounds and exact undo', () => {
       // 36 raw steps on 1126x1536 hold ~71.7 MB; compact masks + last 3 recent steps hold < 8 MB.
       const heldBytes = (prepared as unknown as { steps: readonly { mask: { data?: Uint8Array; runs?: Uint8Array }; raw?: { data: Uint8Array } | null; logits: Float32Array | null }[] }).steps
         .reduce((sum, s) => sum + (s.mask.data?.byteLength ?? s.mask.runs?.byteLength ?? 0) + (s.raw?.data.byteLength ?? 0) + (s.logits?.byteLength ?? 0), 0);
-      const after = process.memoryUsage().arrayBuffers;
+      const after = heldNow();
       expect(heldBytes).toBeLessThan(8 * 1024 * 1024);
       expect(after - before).toBeLessThan(40 * 1024 * 1024);
 

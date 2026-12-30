@@ -98,6 +98,8 @@ export interface SaveSummary {
   readonly conflicts: number;
   /** Notes whose picture the user changed in the vault, which the book asks another of: they kept theirs. */
   readonly keptPictures: number;
+  /** Picture files the user changed in the vault, which the book asks otherwise: they stayed; none where absent. */
+  readonly keptFiles?: number;
 }
 
 /** What the last undo took back: files moved to the trash, put back or kept, and tokens taken out of Atlas's library. */

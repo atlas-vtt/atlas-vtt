@@ -3,7 +3,7 @@ import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { planBook } from '../../src/scanJob/book/bookPlan';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { saveStateOf } from '../../src/scanJob/book/saveState';
-import { ART, BAT, book, NAMES, pictures, propertiesOf, save, WITH_INITIALS, everythingIn } from './bookSaveSupport';
+import { ART, BAT, book, bytesOf, NAMES, pictures, propertiesOf, save, WITH_INITIALS, everythingIn } from './bookSaveSupport';
 import { memoryVault, tokenLibrary } from './scanFixtures';
 
 const IN_MONSTERS: DraftAction = { type: 'chooseCollection', collectionId: 'c1' };
@@ -82,6 +82,18 @@ describe('saving a book again', () => {
     expect(library.made.map((token) => [token.name, token.statblockPath])).toEqual([['Goblin', 'Bestiary/Goblin.md']]);
     expect(propertiesOf(vault.files.get('Bestiary/Goblin.md'))).toMatchObject({ image: 'Atlas/tokens/Goblin 1.png' });
     expect(vault.files.get('Bestiary/Aboleth.md')).toBe(aboleth);
+  });
+
+  it('says which picture files the user changed since, which stay, and leaves their tokens waiting', async () => {
+    const vault = memoryVault();
+    const drawn = apply(book(), { type: 'addToken', name: 'Bat', crop: ART }, { type: 'chooseScope', scope: 'tokens' });
+    const first = await save(vault, drawn, pictures().draw);
+    const [path] = [...vault.pictures.keys()];
+    if (path === undefined) throw new Error('No picture was written.');
+    vault.pictures.set(path, bytesOf('painted over'));
+    const moved = apply(first.draft, { type: 'moveToken', id: first.draft.tokens[0]?.id ?? '', rect: [10, 10, 80, 80] });
+    const second = await save(vault, moved, pictures().draw);
+    expect([second.keptFiles, second.finished.tokens, new TextDecoder().decode(vault.pictures.get(path))]).toEqual([[path], [], 'painted over']);
   });
 
   it('writes into a note the user changed since only its picture and the values the book changed, and keeps the rest of it', async () => {

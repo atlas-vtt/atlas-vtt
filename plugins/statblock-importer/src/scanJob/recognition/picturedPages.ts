@@ -62,7 +62,7 @@ export class PicturedPages {
     return this.taught;
   }
 
-  /** Those of the zero-based pages `asked` that show no text, recognised, and the pages that teach the Book's letters; `null` where none is needed. A page that could not be recognised is left out, and tried again next time. */
+  /** Those of the zero-based pages `asked` that show no text, recognised, and the pages that teach the Book's letters; `null` where none is needed. A page that could not be recognised to learn letters from is left out, and tried again next time; one asked about for what it shows has nothing else to be read by, and rejects. */
   async of(asked: readonly number[], pages: ReaderPages, signal: AbortSignal): Promise<RecognisedPages | null> {
     const told = await this.withoutText([...new Set(asked)].sort((a, b) => a - b), pages, signal);
     for (const page of told.pictured) this.pictured.add(page);
@@ -71,8 +71,9 @@ export class PicturedPages {
     if (wanted.length === 0) return null;
     await this.load();
     const missing = wanted.filter((page) => !this.recognised.has(page));
-    if (missing.length > 0) await this.recognise(missing, pages, signal);
+    const failure = missing.length > 0 ? await this.recognise(missing, pages, signal) : null;
     signal.throwIfAborted();
+    if (failure && told.pictured.some((page) => !this.recognised.has(page))) throw failure.error;
     const read = wanted.flatMap((page) => this.recognised.get(page) ?? []);
     return read.length > 0 ? { pictured: new Set(told.pictured.filter((page) => this.recognised.has(page))), json: packOcrText({ version: OCR_TEXT_VERSION, pages: read }) } : null;
   }
@@ -104,7 +105,8 @@ export class PicturedPages {
     return this.loading;
   }
 
-  private async recognise(missing: readonly number[], pages: ReaderPages, signal: AbortSignal): Promise<void> {
+  /** Recognises the pages `missing`, as many as it can; what stopped it, or `null`. */
+  private async recognise(missing: readonly number[], pages: ReaderPages, signal: AbortSignal): Promise<{ readonly error: unknown } | null> {
     const recogniser = this.deps.recogniser();
     const others = Array.from({ length: pages.pageCount() }, (_, page) => page).filter((page) => !missing.includes(page));
     try {
@@ -124,8 +126,10 @@ export class PicturedPages {
         },
         keep: () => this.keep(),
       });
+      return null;
     } catch (error: unknown) {
       if (!signal.aborted) console.error('[Atlas Books] A pictured page could not be recognised', error);
+      return { error };
     } finally {
       await recogniser.dispose().catch(() => undefined);
       if (missing.some((page) => !this.isPicture(page))) this.tell();
