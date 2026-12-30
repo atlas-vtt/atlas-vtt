@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Eraser, RotateCcw, Undo2 } from 'lucide-react';
+import { Eraser, Redo2, RotateCcw, Undo2 } from 'lucide-react';
 import { t } from '../i18n';
+import { useHotkeyLabels } from '../keyboard/useMapHotkeys';
 import { MAX_ERASURE_VALUES } from '../online/protocol/erasures';
 import { Button } from '../packages/components/primitives/button';
 import { Slider } from '../packages/components/primitives/slider';
@@ -9,6 +10,7 @@ import type { OverArc } from '../tokenLooks/overArc';
 import type { ShownArt } from '../tokenLooks/shownLook';
 import { EraserSurface } from './EraserSurface';
 import { OverArcHandles } from './OverArcHandles';
+import { useArcHistory } from './useArcHistory';
 import { useEraserView } from './useEraserView';
 
 interface EditorProps {
@@ -30,15 +32,18 @@ export function OverflowEditor({ arc, art, onChange, onErasing }: EditorProps): 
     return () => onErasing?.(false);
   }, [erasing, onErasing]);
   const room = (arc.erasures ?? []).reduce((left, stroke) => left - stroke.length, MAX_ERASURE_VALUES);
-  const clear = (undo: boolean): void => {
-    const { at, width, erasures } = arc;
-    onChange(undo && erasures && erasures.length > 1 ? { at, width, erasures: erasures.slice(0, -1) } : { at, width });
+  const bar = useRef<HTMLDivElement>(null);
+  const keyOf = useHotkeyLabels();
+  const history = useArcHistory(bar, arc, onChange);
+  const restore = (): void => {
+    history.begin();
+    history.change({ at: arc.at, width: arc.width });
   };
   return (
     <>
-      {erasing ? <EraserSurface token={token} arc={arc} art={art} onChange={onChange} diameter={diameter} room={room} viewer={viewer} /> : <OverArcHandles arc={arc} onChange={onChange} />}
+      {erasing ? <EraserSurface token={token} arc={arc} art={art} onBegin={history.begin} onChange={history.change} diameter={diameter} room={room} viewer={viewer} /> : <OverArcHandles arc={arc} onBegin={history.begin} onChange={history.change} />}
       {erasing && room < 3 && <div role="status" className="atlas-eraser__limit">{t('ringPanel.eraseLimit')}</div>}
-      <div className="atlas-eraser-tools" onDoubleClick={event => event.stopPropagation()}>
+      <div ref={bar} className="atlas-eraser-tools" onDoubleClick={event => event.stopPropagation()}>
         <LabelTooltip label={t('ringPanel.erase')}>
           <Button size="icon" variant="ghost" aria-pressed={erasing} onClick={() => setErasing(!erasing)}><Eraser /></Button>
         </LabelTooltip>
@@ -46,11 +51,14 @@ export function OverflowEditor({ arc, art, onChange, onErasing }: EditorProps): 
           <LabelTooltip label={t('fog.brushSize')}>
             <Slider min={2} max={30} value={[diameter]} thumbLabels={[t('fog.brushSize')]} onValueChange={([value]) => setDiameter(value ?? diameter)} />
           </LabelTooltip>
-          <LabelTooltip label={t('ringPanel.undoErase')}>
-            <Button size="icon" variant="ghost" disabled={!arc.erasures?.length} onClick={() => clear(true)}><Undo2 /></Button>
+          <LabelTooltip label={t('history.undo')} shortcut={keyOf('undo')}>
+            <Button size="icon" variant="ghost" disabled={!history.canUndo} onClick={history.undo}><Undo2 /></Button>
+          </LabelTooltip>
+          <LabelTooltip label={t('history.redo')} shortcut={keyOf('redo')}>
+            <Button size="icon" variant="ghost" disabled={!history.canRedo} onClick={history.redo}><Redo2 /></Button>
           </LabelTooltip>
           <LabelTooltip label={t('ringPanel.restoreOverflow')}>
-            <Button size="icon" variant="ghost" disabled={!arc.erasures?.length} onClick={() => clear(false)}><RotateCcw /></Button>
+            <Button size="icon" variant="ghost" disabled={!arc.erasures?.length} onClick={restore}><RotateCcw /></Button>
           </LabelTooltip>
           <LabelTooltip label={t('creator.resetZoom', { percent: 100 })}>
             <Button size="sm" variant="ghost" className="atlas-eraser-tools__zoom" onClick={viewer.reset}>{`${Math.round(viewer.view.zoom * 100)}%`}</Button>

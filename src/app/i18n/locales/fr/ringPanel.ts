@@ -59,7 +59,6 @@ export const ringPanel: Translation = {
   'ringPanel.erase': 'Gommer le débordement',
   'ringPanel.eraseHint': 'Molette pour zoomer · Glisser avec le bouton droit pour déplacer',
   'ringPanel.eraseLimit': 'Limite de gommage atteinte. Annulez un trait pour libérer de la place.',
-  'ringPanel.undoErase': 'Annuler le dernier coup de gomme',
   'ringPanel.restoreOverflow': 'Restaurer tout le débordement',
   'ringPanel.artOverNeedsPicture': 'Choisissez l\'image à nouveau pour qu\'elle dépasse de l\'anneau.',
   'ringPanel.libraryLook': 'Apparence du jeton de la bibliothèque',

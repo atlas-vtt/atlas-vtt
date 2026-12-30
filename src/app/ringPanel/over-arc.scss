@@ -121,6 +121,7 @@ $gutter: 36.2%;
   position: absolute;
   inset: -$gutter;
   cursor: none;
+  outline: none;
   pointer-events: auto;
   touch-action: none;
 }

@@ -59,7 +59,6 @@ export const ringPanel: Translation = {
   'ringPanel.erase': 'Cancella la sporgenza',
   'ringPanel.eraseHint': 'Scorri per ingrandire · Trascina con il tasto destro per spostare',
   'ringPanel.eraseLimit': 'Limite di cancellazione raggiunto. Annulla un tratto per liberare spazio.',
-  'ringPanel.undoErase': 'Annulla l’ultimo tratto di gomma',
   'ringPanel.restoreOverflow': 'Ripristina tutta la sporgenza',
   "ringPanel.artOverNeedsPicture": "Scegli di nuovo l'immagine perché sporga dall'anello.",
   "ringPanel.libraryLook": "Aspetto del token della libreria",

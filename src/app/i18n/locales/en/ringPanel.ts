@@ -59,7 +59,6 @@ export const ringPanel = {
   'ringPanel.erase': 'Erase overflow',
   'ringPanel.eraseHint': 'Scroll to zoom · Right-drag to move',
   'ringPanel.eraseLimit': 'Eraser limit reached. Undo a stroke to make room.',
-  'ringPanel.undoErase': 'Undo last eraser stroke',
   'ringPanel.restoreOverflow': 'Restore all overflow',
   'ringPanel.artOverNeedsPicture': 'Choose the picture again to let it rise over the ring.',
   'ringPanel.libraryLook': 'Library token\'s look',

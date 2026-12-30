@@ -8,7 +8,7 @@
 - **Dynamic lighting** — Maps with torches run faster, most of all on weaker graphics and with many tokens.
 - **Edit token** — Select several tokens and edit them all at once.
 - **Token zoom** — Zooming a token's art in Create tokens and Edit token keeps what is in the middle of the ring there.
-- **Overflow area** — In Create tokens, Set overflow area shows that token large, so stray art is easy to erase, and small again once you press it again. Scroll to zoom in while you erase: the eraser gets finer the closer you are.
+- **Overflow area** — In Create tokens, Set overflow area shows that token large, so stray art is easy to erase, and small again once you press it again. Scroll to zoom in while you erase: the eraser gets finer the closer you are. Undo and redo work there too.
 - **Sharper 3D tokens** — The art of 3D tokens keeps more of its fine detail on the map.
 - **Starter tokens** — All 155 tokens now have vellum backgrounds, artwork that reaches over the ring, and 3D switched on. Tokens already in your collection stay as you left them.
 

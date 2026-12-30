@@ -63,7 +63,7 @@ describe('the overflow area in Edit token', () => {
     await pressOverflow();
     expect(mask()).toBe(first);
     await toggle();
-    act(() => document.querySelectorAll<HTMLButtonElement>(tools)[2]!.click());
+    act(() => one('.atlas-eraser-tools .lucide-rotate-ccw').closest('button')!.click());
     expect(mask()).toBe(original);
     expect(await pixel(80, 7)).toEqual(kept);
   });

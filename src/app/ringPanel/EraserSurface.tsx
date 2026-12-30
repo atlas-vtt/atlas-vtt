@@ -9,6 +9,8 @@ interface EraserSurfaceProps {
   token: RefObject<HTMLDivElement | null>;
   arc: OverArc;
   art: ShownArt;
+  /** A stroke begins. */
+  onBegin: () => void;
   onChange: (arc: OverArc) => void;
   /** The brush as it shows on the screen, in hundredths of the token as it shows unzoomed: zoomed in, it erases finer. */
   diameter: number;
@@ -36,7 +38,7 @@ function lean([radius = 0, ...values]: readonly number[]): number[] {
 }
 
 /** Takes the eraser's strokes over the art. The right or middle button moves the zoomed art, two fingers move and zoom it. */
-export function EraserSurface({ token, arc, art, onChange, diameter, room, viewer }: EraserSurfaceProps): React.JSX.Element {
+export function EraserSurface({ token, arc, art, onBegin, onChange, diameter, room, viewer }: EraserSurfaceProps): React.JSX.Element {
   const drag = useRef<Drag | null>(null);
   const pan = useRef<{ id: number; at: Spot } | null>(null);
   const fingers = useRef(new Map<number, Spot>());
@@ -81,6 +83,9 @@ export function EraserSurface({ token, arc, art, onChange, diameter, room, viewe
     // A second finger looks closer: what the first drew on its way down was no stroke.
     if (fingers.current.size > 1) return drop();
     if (event.button !== 0) return;
+    // From here on the keys are the eraser's, not those of a name typed before.
+    event.currentTarget.focus({ preventScroll: true });
+    onBegin();
     drag.current = { id: event.pointerId, before: arc, stroke: [Math.max(1, Math.round((brush * ART_UNITS) / (200 * art.scale)))], left: room };
     paint(event);
   };
@@ -111,7 +116,7 @@ export function EraserSurface({ token, arc, art, onChange, diameter, room, viewe
 
   return (
     <div ref={token} className="atlas-eraser" onDoubleClick={event => event.stopPropagation()}>
-      <div className="atlas-eraser__surface" onPointerDown={start} onPointerMove={move} onPointerUp={end}
+      <div className="atlas-eraser__surface" tabIndex={-1} onPointerDown={start} onPointerMove={move} onPointerUp={end}
         onLostPointerCapture={end} onPointerCancel={end} onPointerLeave={() => setCursor(null)}
         onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }} />
       {cursor && <div className="atlas-eraser__brush" style={{ ...cursor, width: `${brush}%`, '--atlas-eraser-line': `${1 / viewer.view.zoom}px` } as React.CSSProperties} />}

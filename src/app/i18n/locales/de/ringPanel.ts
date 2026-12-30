@@ -59,7 +59,6 @@ export const ringPanel: Translation = {
   'ringPanel.erase': 'Überstand wegradieren',
   'ringPanel.eraseHint': 'Scrollen zum Zoomen · Mit rechter Maustaste ziehen zum Verschieben',
   'ringPanel.eraseLimit': 'Radierlimit erreicht. Mache einen Strich rückgängig, um Platz zu schaffen.',
-  'ringPanel.undoErase': 'Letzten Radierstrich rückgängig machen',
   'ringPanel.restoreOverflow': 'Gesamten Überstand wiederherstellen',
   'ringPanel.artOverNeedsPicture': 'Wähle das Bild erneut, damit es über den Ring ragt.',
   'ringPanel.libraryLook': 'Aussehen des Bibliothek-Tokens',

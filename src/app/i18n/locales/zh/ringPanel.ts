@@ -59,7 +59,6 @@ export const ringPanel: Translation = {
   'ringPanel.erase': '擦除溢出部分',
   'ringPanel.eraseHint': '滚动缩放 · 按住右键拖动可移动',
   'ringPanel.eraseLimit': '已达到擦除上限。请撤销一笔以腾出空间。',
-  'ringPanel.undoErase': '撤销上次擦除',
   'ringPanel.restoreOverflow': '恢复所有溢出部分',
   'ringPanel.artOverNeedsPicture': '重新选择图片，才能让它越过环。',
   'ringPanel.libraryLook': '资源库指示物的外观',

@@ -59,7 +59,6 @@ export const ringPanel: Translation = {
   'ringPanel.erase': 'Apagar transbordamento',
   'ringPanel.eraseHint': 'Role para dar zoom · Arraste com o botão direito para mover',
   'ringPanel.eraseLimit': 'Limite da borracha atingido. Desfaça um traço para liberar espaço.',
-  'ringPanel.undoErase': 'Desfazer o último traço da borracha',
   'ringPanel.restoreOverflow': 'Restaurar todo o transbordamento',
   'ringPanel.artOverNeedsPicture': 'Escolha a imagem de novo para que ela passe do anel.',
   'ringPanel.libraryLook': 'Aparência do token da biblioteca',

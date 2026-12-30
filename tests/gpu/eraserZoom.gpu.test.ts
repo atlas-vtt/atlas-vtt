@@ -1,7 +1,7 @@
 import '../setup/obsidianDom';
 import { createElement } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
-import { cdp, page } from 'vitest/browser';
+import { cdp, page, userEvent } from 'vitest/browser';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import css from '../../styles/main.scss?inline';
 import { AdjustOver } from '../../src/app/ringPanel/AdjustOver';
@@ -136,5 +136,83 @@ describe('the eraser of the overflow area', () => {
     await wait(200);
     expect(await colour(at)).not.toEqual(here);
     expect(await colour(beside)).toEqual(there);
+  });
+});
+
+describe('undo and redo while the overflow area is set', () => {
+  /** The strokes on the card, as its art over the ring is cut by them, and its arc, as its handles say it. */
+  const strokes = (): number => (one('.atlas-token-card__look').style.getPropertyValue('--atlas-look-over-mask').match(/%3Cpath/g) ?? []).length;
+  const turn = (): string => one('.atlas-over-arc__handle--turn').getAttribute('aria-valuenow')!;
+  const keys = async (typed: string): Promise<void> => { await userEvent.keyboard(typed); await wait(80); };
+  const [undo, redo, redoAlt] = ['{Control>}z{/Control}', '{Control>}{Shift>}Z{/Shift}{/Control}', '{Control>}y{/Control}'];
+  const tool = (icon: string): HTMLButtonElement => one(`.atlas-eraser-tools .lucide-${icon}`).closest('button')!;
+
+  async function onCard(): Promise<(at: number) => Promise<void>> {
+    await openEditToken([]);
+    await press('.atlas-token-card__arc');
+    await wait(300);
+    await press('.atlas-eraser-tools button');
+    const box = token();
+    return (at) => drag({ x: box.left + box.width * at, y: box.top + box.height * 0.05 }, { x: box.left + box.width * at + 8, y: box.top + box.height * 0.05 }, 'left');
+  }
+
+  it('takes strokes back and makes them again by the keys, a stroke a step, and a new one ends what could be made again', async () => {
+    const erase = await onCard();
+    for (const at of [0.35, 0.5, 0.65]) await erase(at);
+    expect(strokes()).toBe(3);
+    await keys(undo);
+    await keys(undo);
+    expect([strokes(), tool('redo-2').disabled]).toEqual([1, false]);
+    await keys(redo);
+    expect(strokes()).toBe(2);
+    await keys(redoAlt);
+    expect([strokes(), tool('redo-2').disabled]).toEqual([3, true]);
+    await keys(undo);
+    await erase(0.4);
+    expect([strokes(), tool('redo-2').disabled]).toEqual([3, true]);
+    for (let step = 0; step < 5; step++) await keys(undo);
+    expect([strokes(), tool('undo-2').disabled]).toEqual([0, true]);
+  });
+
+  it('gives back what Restore all took, by the buttons too', async () => {
+    const erase = await onCard();
+    for (const at of [0.4, 0.6]) await erase(at);
+    act(() => tool('rotate-ccw').click());
+    expect(strokes()).toBe(0);
+    act(() => tool('undo-2').click());
+    expect(strokes()).toBe(2);
+    act(() => tool('redo-2').click());
+    expect(strokes()).toBe(0);
+  });
+
+  it('takes back a handle moved, in the order things were done, and strokes made before the token was opened again', async () => {
+    const erase = await onCard();
+    await erase(0.5);
+    await press('.atlas-eraser-tools button');
+    const start = turn();
+    const handle = one('.atlas-over-arc__handle--turn').getBoundingClientRect();
+    const at = { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 };
+    await drag(at, { x: at.x + 90, y: at.y + 40 }, 'left');
+    expect(turn()).not.toBe(start);
+    await keys(undo);
+    expect([turn(), strokes()]).toEqual([start, 1]);
+    // Put away and brought out again, the steps are gone, the strokes are not.
+    await press('.atlas-token-card__arc');
+    await press('.atlas-token-card__arc');
+    await keys(undo);
+    expect(strokes()).toBe(0);
+    await keys(redo);
+    expect(strokes()).toBe(1);
+  });
+
+  it('leaves a name being typed its own undo, and has the keys back with the next stroke', async () => {
+    const erase = await onCard();
+    await erase(0.4);
+    await userEvent.click(one('.atlas-token-card__name'));
+    await keys(undo);
+    expect(strokes()).toBe(1);
+    await erase(0.6);
+    await keys(undo);
+    expect(strokes()).toBe(1);
   });
 });

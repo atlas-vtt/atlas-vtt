@@ -59,7 +59,6 @@ export const ringPanel: Translation = {
   'ringPanel.erase': 'Стереть выступающие части',
   'ringPanel.eraseHint': 'Прокрутка — масштаб · Перетаскивание правой кнопкой — сдвиг',
   'ringPanel.eraseLimit': 'Достигнут лимит стирания. Отмените штрих, чтобы освободить место.',
-  'ringPanel.undoErase': 'Отменить последний штрих ластика',
   'ringPanel.restoreOverflow': 'Восстановить все выступающие части',
   'ringPanel.artOverNeedsPicture': 'Выберите изображение заново, чтобы оно выходило за кольцо.',
   'ringPanel.libraryLook': 'Вид токена из библиотеки',
