@@ -23,7 +23,10 @@ async function makeInProcessHelper(): Promise<WasmHelperLike> {
   return {
     postMessage(msg: WasmPoolRequest): void {
       if (msg.kind === 'init') {
-        void createWasmKernels(openFigureModel(new Uint8Array(msg.modelBytes))).then((k) => { kernels = k; });
+        void createWasmKernels(openFigureModel(new Uint8Array(msg.modelBytes))).then((k) => {
+          kernels = k;
+          reply({ kind: 'ready' });
+        });
         return;
       }
       queueMicrotask(async () => {

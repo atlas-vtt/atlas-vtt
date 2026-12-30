@@ -12,7 +12,7 @@ import { encodeSquare } from './encodeSquare';
 let warmEngine: (() => Promise<void>) | null = null;
 const finder = createFigureFinder({
   loadModel: inlinedFigureModel,
-  makeWasmWorker: () => new WasmPoolWorker({ name: 'atlas-books-cut-wasm' }),
+  ...(typeof Worker === 'function' ? { makeWasmWorker: () => new WasmPoolWorker({ name: 'atlas-books-cut-wasm' }) } : {}),
   onEngine: (engine) => { warmEngine = () => engine.warm(); },
 });
 

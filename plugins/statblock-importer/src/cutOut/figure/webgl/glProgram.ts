@@ -1,4 +1,4 @@
-import type { Bend } from '../network/kernels';
+import { ContextLost, type Bend } from '../network/kernels';
 import { fragmentShader, VERTEX, type ShaderName } from './shaders';
 
 /** A texture bound either as `TEXTURE_2D` (weights/tables) or `TEXTURE_2D_ARRAY` (tensor sheets). */
@@ -18,7 +18,7 @@ interface CompiledProgram {
 
 function compiled(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
   const shader = gl.createShader(type);
-  if (!shader) throw new Error('No shader could be made.');
+  if (!shader) throw new ContextLost();
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
   return shader;
@@ -74,6 +74,7 @@ export class GlPrograms {
     if (known) return known;
     const { gl } = this;
     const program = gl.createProgram();
+    if (!program) throw new ContextLost();
     const fragment = compiled(gl, gl.FRAGMENT_SHADER, fragmentShader(name, bend, depth));
     gl.attachShader(program, this.vertex);
     gl.attachShader(program, fragment);

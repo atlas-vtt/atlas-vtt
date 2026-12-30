@@ -131,7 +131,7 @@ export class WorkerHost {
       case 'page-art': {
         const source = this.opened();
         if (!source.pageArt) throw new Error('This source cuts nothing out.');
-        const art = source.pageArt(request.page, request.area, request.framed, request.scale);
+        const art = source.pageArt(request.page, request.area, request.framed, request.scale, request.onlyArt);
         return { result: art, transfer: pixelsOf(art) };
       }
       case 'read-text': {

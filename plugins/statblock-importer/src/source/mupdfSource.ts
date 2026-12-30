@@ -201,8 +201,8 @@ class MupdfSource implements PdfSource {
     return this.renderAndTrim(index, (page) => (draws && renderPictureShown(this.mupdf, page, rect, scale, draws)) || renderRegion(this.mupdf, page, rect, scale));
   }
 
-  pageArt(index: number, area: Rect, framed: Rect, scale: number): PageArt {
-    return this.renderAndTrim(index, (page) => pageArt(this.mupdf, page, area, framed, scale));
+  pageArt(index: number, area: Rect, framed: Rect, scale: number, onlyArt = false): PageArt {
+    return this.renderAndTrim(index, (page) => pageArt(this.mupdf, page, area, framed, scale, onlyArt));
   }
 
   renderRegions(index: number, regions: readonly RegionRender[]): RenderedImage[] {

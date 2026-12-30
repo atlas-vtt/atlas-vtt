@@ -32,6 +32,8 @@ export interface CutRequest {
     readonly framed: Rect;
     /** The art is a finer picture of a place whose figure was found under this key with these strokes: that figure is cut, none looked for. */
     readonly finer?: { readonly key: string; readonly strokes: readonly Stroke[] };
+    /** `art.bare` may alias `art.art` for uncorrected stored figures; do not retain in `held` for interactive brush strokes. */
+    readonly onlyArt?: boolean;
   };
   readonly strokes: readonly Stroke[];
   readonly wish: CutWish;

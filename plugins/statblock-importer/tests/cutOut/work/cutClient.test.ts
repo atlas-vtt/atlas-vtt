@@ -78,4 +78,43 @@ describe('the figure cutter\'s client', () => {
     expect(workers[0]!.terminated).toBe(true);
     await expect(client.ask(REQUEST)).rejects.toThrow('closed');
   });
+
+  it('stays idle for ten minutes with nothing running, wakes once on return, and resets after a real cut', async () => {
+    client.warm();
+    expect(workers).toHaveLength(1);
+    expect(client.needsWake()).toBe(false);
+    workers[0]!.answer(1, { kind: 'warmed' });
+    await Promise.resolve();
+
+    // After 90 s the worker goes; for the next 10 minutes nothing runs or spawns.
+    vi.advanceTimersByTime(CUT_IDLE_MS);
+    expect(workers[0]!.terminated).toBe(true);
+    expect(client.needsWake()).toBe(true);
+    vi.advanceTimersByTime(600_000);
+    expect(workers).toHaveLength(1);
+
+    // First pointer return wakes the worker once.
+    client.wake();
+    expect(workers).toHaveLength(2);
+    expect(client.needsWake()).toBe(false);
+    workers[1]!.answer(2, { kind: 'warmed' });
+    await Promise.resolve();
+
+    // If nothing is cut, the worker goes again after 90 s and further wakes do not thrash it.
+    vi.advanceTimersByTime(CUT_IDLE_MS);
+    expect(workers[1]!.terminated).toBe(true);
+    expect(client.needsWake()).toBe(false);
+    client.wake();
+    expect(workers).toHaveLength(2);
+
+    // Once a real cut runs and goes idle, wake is armed again for the next return.
+    const cut = client.ask(REQUEST);
+    workers[2]!.answer(3, { kind: 'gone' });
+    await cut;
+    vi.advanceTimersByTime(CUT_IDLE_MS);
+    expect(workers[2]!.terminated).toBe(true);
+    expect(client.needsWake()).toBe(true);
+    client.wake();
+    expect(workers).toHaveLength(4);
+  });
 });

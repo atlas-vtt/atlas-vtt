@@ -193,17 +193,28 @@ function runOp(state: State, op: WasmPoolOp): ArrayBuffer {
 self.addEventListener('message', ({ data: msg }: MessageEvent<WasmPoolRequest>) => {
   if (msg.kind === 'init') {
     statePromise = (async () => {
-      const memory = new WasmMemory();
-      const simd = await simdKernels(memory.memory, msg.wasm);
-      return {
-        model: openFigureModel(new Uint8Array(msg.modelBytes)),
-        memory,
-        simd,
-        cachedPanels: new Map(),
-        cachedFilters: new Map(),
-        cachedRaise: new Map(),
-      };
+      try {
+        // 64 MiB cap per helper (actual peak ~25 MiB): avoids reserving 2 GiB virtual space per worker on mobile WebViews.
+        const memory = new WasmMemory(1024);
+        const simd = await simdKernels(memory.memory, msg.wasmBytes);
+        const state: State = {
+          model: openFigureModel(new Uint8Array(msg.modelBytes)),
+          memory,
+          simd,
+          cachedPanels: new Map(),
+          cachedFilters: new Map(),
+          cachedRaise: new Map(),
+        };
+        const ready: WasmPoolReply = { kind: 'ready' };
+        self.postMessage(ready);
+        return state;
+      } catch (error: unknown) {
+        const failed: WasmPoolReply = { kind: 'init-error', error: error instanceof Error ? error.message : String(error) };
+        self.postMessage(failed);
+        throw error;
+      }
     })();
+    void statePromise.catch(() => undefined);
     return;
   }
   void statePromise?.then((state) => {
@@ -215,5 +226,8 @@ self.addEventListener('message', ({ data: msg }: MessageEvent<WasmPoolRequest>) 
       const reply: WasmPoolReply = { id: msg.id, error: error instanceof Error ? error.message : String(error) };
       self.postMessage(reply);
     }
+  }, (error: unknown) => {
+    const reply: WasmPoolReply = { id: msg.id, error: error instanceof Error ? error.message : String(error) };
+    self.postMessage(reply);
   });
 });

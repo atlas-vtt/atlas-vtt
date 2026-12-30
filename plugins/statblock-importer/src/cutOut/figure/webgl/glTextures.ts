@@ -1,5 +1,6 @@
+import { glSpareBytes } from '../deviceBudget';
 import type { FigureModel } from '../network/figureModel';
-import type { Tensor } from '../network/kernels';
+import { ContextLost, type Tensor } from '../network/kernels';
 
 /** Numbers in a `TEXTURE_2D_ARRAY`: `depth` slices (1 or 4), each tiling `groups = layers / depth` tiles of `width × height`. */
 export interface Sheet extends Tensor {
@@ -13,8 +14,6 @@ export interface Sheet extends Tensor {
 
 /** The widest texture used; a context that has less is not used. */
 export const WIDEST = 4096;
-/** Bounded LRU spare pool: keeps fixed decoder textures warm across strokes while preventing unbounded GPU growth. */
-const MAX_SPARE_BYTES = 16 * 1024 * 1024;
 
 interface SpareEntry {
   readonly key: string;
@@ -36,7 +35,12 @@ export class GlTextures {
   private readonly weights = new Map<string, WebGLTexture>();
 
   /** `half`: numbers of sixteen bits, which every card can draw to, in place of thirty-two. */
-  constructor(private readonly gl: WebGL2RenderingContext, private readonly model: FigureModel, private readonly half: boolean) {}
+  constructor(
+    private readonly gl: WebGL2RenderingContext,
+    private readonly model: FigureModel,
+    private readonly half: boolean,
+    private readonly maxSpareBytes = glSpareBytes(),
+  ) {}
 
   take(width: number, height: number, channels: number): Sheet {
     const { gl } = this;
@@ -58,11 +62,11 @@ export class GlTextures {
 
   give({ sheetWidth, sheetHeight, depth, texture }: Sheet): void {
     const bytes = this.sheetBytes(sheetWidth, sheetHeight, depth);
-    if (bytes > MAX_SPARE_BYTES) {
+    if (bytes > this.maxSpareBytes) {
       this.gl.deleteTexture(texture);
       return;
     }
-    while (this.spareBytes + bytes > MAX_SPARE_BYTES) {
+    while (this.spareBytes + bytes > this.maxSpareBytes) {
       const oldest = this.lru.values().next().value;
       if (!oldest) break;
       this.evict(oldest);
@@ -242,6 +246,7 @@ export class GlTextures {
   private arrayTexture(internal: number, width: number, height: number, depth: number, format: number, type: number): WebGLTexture {
     const { gl } = this;
     const texture = gl.createTexture();
+    if (!texture) throw new ContextLost();
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
     for (const side of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, side, gl.NEAREST);
     for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, side, gl.CLAMP_TO_EDGE);
@@ -252,6 +257,7 @@ export class GlTextures {
   private texture2D(internal: number, width: number, height: number, format: number, type: number, numbers: ArrayBufferView | null): WebGLTexture {
     const { gl } = this;
     const texture = gl.createTexture();
+    if (!texture) throw new ContextLost();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     for (const side of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, side, gl.NEAREST);
     for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
