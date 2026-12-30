@@ -105,7 +105,7 @@ export class RecordFiles<Stored extends StoredRecord> {
     this.bump(path);
     this.files.set(path, { text: this.layout.text(record), record });
     this.changed();
-    this.enqueueEdit(record.id, () => this.writeAt(path, record.id, change), report);
+    this.enqueueEdit(record.id, () => this.writeAt(record.id, change), report);
   }
 
   /** Changes the record; on disk the change is applied to what the file holds then. */
@@ -213,13 +213,13 @@ export class RecordFiles<Stored extends StoredRecord> {
     await createKept(this.app, path, entry.text);
   }
 
-  private async writeAt(path: string, id: string, change: (stored: Stored) => Stored): Promise<boolean> {
-    const entry = this.files.get(path);
-    if (entry?.record?.id !== id) return false;
-    if (this.app.vault.getFileByPath(path)) return this.writeChange(id, change);
+  /** Writes where the record is when its turn comes: a rename of its folder moved it meanwhile. */
+  private async writeAt(id: string, change: (stored: Stored) => Stored): Promise<boolean> {
+    const path = this.pathOf(id);
+    if (path === null || this.app.vault.getFileByPath(path)) return this.writeChange(id, change);
     await ensureFolder(this.app, parentPath(path));
-    await createKept(this.app, path, entry.text);
-    return true;
+    const entry = this.pathOf(id) === path ? this.files.get(path) : undefined;
+    return entry ? createKept(this.app, path, entry.text).then(() => true) : this.writeAt(id, change);
   }
 
   private async writeChange(id: string, change: (stored: Stored) => Stored): Promise<boolean> {
