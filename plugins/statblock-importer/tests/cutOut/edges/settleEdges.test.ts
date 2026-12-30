@@ -156,6 +156,12 @@ describe('settleEdges core matting and colour decontamination', () => {
     expect(second.facts.keptShare).toBeLessThan(first.facts.keptShare * 0.65);
     expect(second.image.rgba[(64 * w + 80) * 4 + 3]).toBe(0);
     expect(second.image.rgba[(64 * w + 48) * 4 + 3]).toBe(255);
+    const fresh = settleEdges(
+      { ...scene.bare, rgba: scene.bare.rgba.slice() },
+      { width: w, height: h, data: likely2Data },
+      { width: w, height: h, data: known2Data },
+    );
+    expect(second.image.rgba).toEqual(fresh.rgba);
   });
 
   it('reports empty and nearly-empty facts honestly and rejects mismatched dimensions', () => {

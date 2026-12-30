@@ -60,7 +60,6 @@ export interface EdgeScratch {
   readonly bgHalfG: Float32Array;
   readonly bgHalfB: Float32Array;
   readonly distHalf: Uint8Array;
-  readonly halfQ: Int32Array;
 }
 
 /** Reusable per-level buffers for multi-level foreground estimation. */

@@ -63,12 +63,14 @@ export function ground(bare: RenderedImage, sample: RenderedImage, box: Rect, pl
   if (!edge) return painted();
 
   const ink = new Uint8Array(w * h);
+  const contrast = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     const offset = (y + box[1]) * width + box[0];
     for (let x = 0; x < w; x++) {
       const d = distance(sample.rgba, 4 * (offset + x), edge.paper);
+      contrast[y * w + x] = d;
       if (d > edge.noise) ink[y * w + x] = 1;
-      data[offset + x] = placed && d > Math.max(40, 4 * edge.noise) ? 255 : 128;
+      data[offset + x] = 128;
     }
   }
   // Connectivity matters more than colour. A beard and the paper can have identical RGB.
@@ -83,5 +85,28 @@ export function ground(bare: RenderedImage, sample: RenderedImage, box: Rect, pl
   }
   // A thin frame around a painting is not a sample of the ground behind the subject.
   if (cleared < w * h * 0.08) return painted();
+  if (placed) {
+    // At a painted contour even a strong colour can contain paper. Only a dark solid stroke
+    // or a patch well inside the pigment can anchor the foreground.
+    for (let y = 0; y < h; y++) {
+      const row = (y + box[1]) * width + box[0];
+      for (let x = 0; x < w; x++) {
+        const i = row + x;
+        if (!data[i]) continue;
+        const at = y * w + x;
+        const d = contrast[at]!;
+        if (d === 255 || (d > 100 && surrounded(contrast, at, x, y, w, h))) data[i] = 255;
+      }
+    }
+  }
   return { source: 'ground', bare, art: null, known };
+}
+
+function surrounded(contrast: Uint8Array, i: number, x: number, y: number, w: number, h: number): boolean {
+  if (x < 3 || y < 3 || x + 3 >= w || y + 3 >= h) return false;
+  for (let step = 1; step <= 3; step++) {
+    const min = Math.min(contrast[i - step]!, contrast[i + step]!, contrast[i - step * w]!, contrast[i + step * w]!);
+    if (min < 40 || min < contrast[i]! - 50) return false;
+  }
+  return true;
 }
