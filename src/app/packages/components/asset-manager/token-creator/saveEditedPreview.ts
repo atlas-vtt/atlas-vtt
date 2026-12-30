@@ -5,6 +5,7 @@ import { replaceStoredArt, type StoredArt } from '../../../../services/storedArt
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
 import { prebuildMosaicCanvasAt } from '../../../../pixi/mosaicCanvas/prebuildMosaicCanvas';
 import { cropReset } from './cropMath';
+import { editedOver, lookOverRecord } from './editedOverRecord';
 import { keptArtOf } from './creatorKeptArt';
 import { prepareSaveImage, type SaveImageContext } from './prepareSaveImages';
 import { storedImageFile } from './storedTokenImage';
@@ -175,12 +176,18 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<boolea
   const record = async (replaced?: StoredArt): Promise<string | undefined> => {
     const before = await assetService.getAssetById(editToken.id);
     const beforeToken = before?.type === 'token' ? before : null;
-    const showRing = mode === 'token' ? ringSwitch(look, preview.showRing) : undefined;
+    // After a failed try the record may hold that try's values rather than another's, so the card is the whole word.
+    const now = save.again ? null : before;
+    const over = <T>(saved: T, opened: T, current: T): T => (now ? editedOver(saved, opened, current) : saved);
+    const stored = mode === 'token' && now?.type === 'token' ? lookOverRecord(look, editToken.look, now.look, replaced ? ['art'] : []) : look;
+    const showRing = mode === 'token' ? ringSwitch(stored, over(preview.showRing, editToken.showRing ?? true, beforeToken?.showRing ?? true)) : undefined;
     await assetService.updateAsset(editToken.id, {
-      name: preview.name, size: preview.size, tags: preview.tags ?? tags,
+      name: over(preview.name, editToken.name, now?.name ?? preview.name),
+      size: over(preview.size, editToken.size, beforeToken ? beforeToken.size : preview.size),
+      tags: over(preview.tags ?? tags, editToken.tags, now?.tags ?? tags),
       // Left out where it stays: the file may have been renamed since the card was opened, and the record followed it.
       ...(replaced && { imagePath: replaced.imagePath, thumbnailPath: replaced.thumbnailPath }),
-      ...(mode === 'token' && { ...(look !== beforeToken?.look && { look }), showRing }),
+      ...(mode === 'token' && { ...(stored !== beforeToken?.look && { look: stored }), showRing }),
     });
     save.onChanged();
     if (mode === 'token' && showRing !== undefined) {
