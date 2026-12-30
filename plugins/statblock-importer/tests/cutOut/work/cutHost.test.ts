@@ -37,6 +37,7 @@ function steps(over: Partial<CutSteps> = {}, found = (): Mask => mask((x, y) => 
         steer: (strokes, from = once()) => Promise.resolve({ ...from, data: from.data.map((value, at) => strokes.reduce((now, { keep, radius, points }) => (Math.max(Math.abs((at % SIDE) - points[0]!), Math.abs(Math.floor(at / SIDE) - points[1]!)) <= radius ? (keep ? 255 : 0) : now), value)) }),
       };
     },
+    paper: () => null,
     settle: (bare, likely, known) => ({ ...bare, rgba: bare.rgba.map((value, at) => (at % 4 === 3 ? (known.data[at >> 2] === 0 ? 0 : likely.data[at >> 2]!) : value)) }),
     toBitmap: ({ width, height, rgba }) => Promise.resolve({ width, height, bitmap: null, rgba }),
     encode: (_image, square, side) => Promise.resolve(Float64Array.from([...square, side]).buffer),
@@ -81,6 +82,30 @@ describe('cutting figures', () => {
     const corrected = await figureOf(host, asked({ strokes: [stroke(false, 12, 12), stroke(true, 35, 35)] }));
     expect([alphaAt(corrected, 12, 12), alphaAt(corrected, 35, 35), alphaAt(corrected, 20, 20)]).toEqual([0, 255, 255]);
     expect(made.look).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a figure on paper by its page alone, and corrects it like one the book stores', async () => {
+    const placed: PageArt = { ...PAINTED, source: 'ground' };
+    const made = steps({ paper: () => image([1, 2, 3], FIGURE) });
+    const host = new CutHost(made);
+    expect(alphaAt(await figureOf(host, asked({ from: { art: placed, framed: FRAMED } })), 20, 20)).toBe(255);
+    expect(made.look).not.toHaveBeenCalled();
+    const corrected = await figureOf(host, asked({ strokes: [stroke(false, 12, 12)] }));
+    expect([alphaAt(corrected, 12, 12), alphaAt(corrected, 25, 25)]).toEqual([0, 255]);
+    expect(corrected.rgba![(25 * SIDE + 25) * 4]).toBe(1);
+  });
+
+  it('looks for a figure on a page whose paper alone does not tell', async () => {
+    const made = steps();
+    expect(alphaAt(await figureOf(new CutHost(made), asked({ from: { art: { ...PAINTED, source: 'ground' }, framed: FRAMED } })), 20, 20)).toBe(255);
+    expect(made.look).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the edge what the user said for certain', async () => {
+    const settle = vi.fn(steps().settle);
+    await figureOf(new CutHost(steps({ settle })), asked({ from: { art: PAINTED, framed: FRAMED }, strokes: [stroke(true, 33, 20), stroke(false, 12, 12)] }));
+    const known = settle.mock.calls[0]![2].data;
+    expect([known[20 * SIDE + 33], known[12 * SIDE + 12], known[25 * SIDE + 25]]).toEqual([255, 0, 128]);
   });
 
   it('lets a stroke add what the page rules out', async () => {

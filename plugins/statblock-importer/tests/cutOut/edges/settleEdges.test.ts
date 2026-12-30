@@ -140,7 +140,7 @@ describe('settleEdges core matting and colour decontamination', () => {
 
     const prepared = prepareEdgePicture(scene.bare);
     const first = settlePreparedEdges(prepared, likely1, known);
-    const plain = settleEdges(scene.bare, likely1, known);
+    const plain = settleEdges(scene.bare, likely1, known, false);
     expect(first.image.rgba).toEqual(plain.rgba);
 
     // Simulate a user erase brush stroke clearing the right half of the square.
@@ -160,6 +160,7 @@ describe('settleEdges core matting and colour decontamination', () => {
       { ...scene.bare, rgba: scene.bare.rgba.slice() },
       { width: w, height: h, data: likely2Data },
       { width: w, height: h, data: known2Data },
+      false,
     );
     expect(second.image.rgba).toEqual(fresh.rgba);
   });

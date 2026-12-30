@@ -36,5 +36,8 @@ export interface PageArt {
 /** The part of an image the user framed as the token, in its pixels: the figure meant is the one it is about. */
 export type Framed = Rect;
 
-/** The figure with a clean edge: straight alpha, and colours in which the ground no longer shows. */
-export type SettleEdges = (bare: RenderedImage, likely: Mask, known: Mask) => RenderedImage;
+/**
+ * The figure with a clean edge: straight alpha, and colours in which the ground no longer shows. In `painted` art no ground
+ * is looked for: the margin around a painting is not what lies behind its figure.
+ */
+export type SettleEdges = (bare: RenderedImage, likely: Mask, known: Mask, painted: boolean) => RenderedImage;

@@ -4,12 +4,14 @@ import type { PageBitmap } from '../../worker/protocol';
 import type { Mask, PageArt, SettleEdges } from '../cutOut';
 import type { PreparedFigure } from '../figure/figureFinder';
 import type { CutAnswer, CutRequest, Stroke, TokenPictures } from './cutProtocol';
-import { boundsOf, dropped, joined, maskOf } from './figurePixels';
+import { boundsOf, corrected, maskOf } from './figurePixels';
 
 /** The steps a cut takes, and how its pixels leave the worker. */
 export interface CutSteps {
   /** The figure framed in an image, looked for when it is first asked for; a stroke of the user's wins where it was made. */
   readonly prepare: (bare: RenderedImage, framed: Rect) => PreparedFigure;
+  /** A figure placed on paper, by its page alone; `null` where it must be looked for. */
+  readonly paper: (bare: RenderedImage, known: Mask) => RenderedImage | null;
   readonly settle: SettleEdges;
   readonly toBitmap: (image: RenderedImage) => Promise<PageBitmap>;
   /** `square` of the image, `side` pixels wide, or the whole of it as it is, as a picture's bytes; clear where the image ends. */
@@ -20,13 +22,17 @@ export interface CutSteps {
 const KEPT = 4;
 /** A figure of less than this share of the square framed is a speck, not what the user framed. */
 const LEAST_SHARE = 0.01;
+/** How far around a stroke that keeps, by its radius, the page's word is open again: the figure is wider than the stroke. */
+const OPEN_AROUND = 3;
+/** The share of a stroke's radius that is certain; towards its rim the edge finds its own way. */
+const CERTAIN = 0.7;
 
 interface Held {
   readonly art: PageArt;
   readonly framed: Rect;
   readonly figure: PreparedFigure;
-  /** The outline of the book's own art, which corrections of it start from. */
-  readonly stored: Mask | null;
+  /** The figure as the page itself gives it, and its outline, which corrections start from; `null` where it must be looked for. */
+  readonly given: { readonly image: RenderedImage; readonly outline: Mask } | null;
   last: { readonly of: string; readonly figure: RenderedImage | null } | null;
 }
 
@@ -47,7 +53,8 @@ export class CutHost {
   }
 
   private taken({ art, framed }: NonNullable<CutRequest['from']>): Held {
-    return { art, framed, figure: this.steps.prepare(art.bare, framed), stored: art.art && maskOf(art.art), last: null };
+    const image = art.art ?? (art.source === 'ground' ? this.steps.paper(art.bare, art.known) : null);
+    return { art, framed, figure: this.steps.prepare(art.bare, framed), given: image && { image, outline: maskOf(image) }, last: null };
   }
 
   /** `held` as the art last asked for; the one asked for longest ago goes. */
@@ -69,20 +76,17 @@ export class CutHost {
     return figure;
   }
 
-  private async cut(held: Held, strokes: readonly Stroke[]): Promise<RenderedImage> {
-    const { figure, stored } = held;
-    const { bare, art, known } = held.art;
-    if (art && stored) {
-      if (strokes.length === 0) return art;
-      // The book's own edge stays wherever the user leaves the figure as it is; what they add is cut from the page.
-      const steered = await figure.steer(strokes, stored);
-      const added = strokes.some(({ keep }) => keep) ? this.steps.settle(bare, steered, unsaid(bare)) : null;
-      return added ? joined(dropped(art, steered), added) : dropped(art, steered);
+  private async cut({ art: { bare, known, source }, figure, given }: Held, strokes: readonly Stroke[]): Promise<RenderedImage> {
+    const { settle } = this.steps;
+    if (given) {
+      if (strokes.length === 0) return given.image;
+      const steered = await figure.steer(strokes, given.outline);
+      return corrected(given.image, given.outline, steered, settle(bare, steered, unsaid(bare), true));
     }
-    if (strokes.length === 0) return this.steps.settle(bare, await figure.mask(), known);
+    const painted = source === 'painted';
+    if (strokes.length === 0) return settle(bare, await figure.mask(), known, painted);
     // What the page says for certain is a guess about what the user meant: their strokes come over it.
-    const steered = await figure.steer(strokes);
-    return this.steps.settle(bare, steered, overKnown(known, strokes));
+    return settle(bare, await figure.steer(strokes), overKnown(known, strokes), painted);
   }
 
   private async pictures(figure: RenderedImage, square: Rect, side: number): Promise<TokenPictures | null> {
@@ -101,22 +105,23 @@ function unsaid({ width, height }: RenderedImage): Mask {
   return { width, height, data: new Uint8Array(width * height).fill(128) };
 }
 
-/** `known`, open again along the strokes that keep what it ruled out, with room for the figure around each. */
+/** `known`, with the middle of each stroke certain as the user said, and open around those that keep what it ruled out. */
 function overKnown(known: Mask, strokes: readonly Stroke[]): Mask {
-  const kept = strokes.filter(({ keep }) => keep);
-  if (kept.length === 0) return known;
   const { width, height } = known;
   const data = known.data.slice();
-  for (const { points, radius } of kept) {
-    const reach = radius * 3;
-    for (let at = 0; at + 1 < points.length; at += 2) {
-      const [px, py] = [points[at]!, points[at + 1]!];
-      for (let y = Math.max(0, Math.floor(py - reach)); y <= Math.min(height - 1, py + reach); y++) {
-        for (let x = Math.max(0, Math.floor(px - reach)); x <= Math.min(width - 1, px + reach); x++) {
-          if (data[y * width + x] === 0) data[y * width + x] = 128;
+  const around = ({ points }: Stroke, reach: number, mark: (at: number) => void): void => {
+    for (let point = 0; point + 1 < points.length; point += 2) {
+      const [px, py] = [points[point]!, points[point + 1]!];
+      for (let y = Math.max(0, Math.ceil(py - reach)); y <= Math.min(height - 1, py + reach); y++) {
+        for (let x = Math.max(0, Math.ceil(px - reach)); x <= Math.min(width - 1, px + reach); x++) {
+          if ((x - px) ** 2 + (y - py) ** 2 <= reach * reach) mark(y * width + x);
         }
       }
     }
+  };
+  for (const stroke of strokes) {
+    if (stroke.keep) around(stroke, stroke.radius * OPEN_AROUND, (at) => { if (data[at] === 0) data[at] = 128; });
+    around(stroke, stroke.radius * CERTAIN, (at) => { data[at] = stroke.keep ? 255 : 0; });
   }
   return { width, height, data };
 }

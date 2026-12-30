@@ -13,7 +13,7 @@ function render(pixel: (x: number, y: number) => readonly [number, number, numbe
   const { known } = ground(bare, bare, [0, 0, size, size], true);
   const likely = openKnown(size, size);
   likely.data.fill(votes);
-  const cut = settleEdges(bare, likely, known);
+  const cut = settleEdges(bare, likely, known, false);
   const at = (x: number, y: number) => Array.from(cut.rgba.slice(4 * (y * size + x), 4 * (y * size + x + 1)));
   return { at, known };
 }
@@ -72,7 +72,7 @@ it('unmixes saturated colour on tinted paper without amplifying detached compres
   }
   const { bare } = compositeOver(size, size, rgba, (x, y) => [220, 200, x === 7 && y === 7 ? 168 : 180]);
   const { known } = ground(bare, bare, [0, 0, size, size], true);
-  const cut = settleEdges(bare, openKnown(size, size), known);
+  const cut = settleEdges(bare, openKnown(size, size), known, false);
   expect(cut.rgba[(7 * size + 7) * 4 + 3]).toBe(0);
   const pixel = (35 * size + 16) * 4;
   expect(cut.rgba[pixel]).toBeLessThan(4);

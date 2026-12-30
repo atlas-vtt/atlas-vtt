@@ -1,10 +1,10 @@
 import { toImageBitmap } from '../../worker/imageBitmap';
+import { cutFromPaper, settleEdges } from '../edges';
 import { createFigureFinder } from '../figure/figureFinder';
 import { inlinedFigureModel } from '../figure/inlinedFigureModel';
 import { CutHost } from './CutHost';
 import type { CutAnswerMessage, CutRequestMessage } from './cutProtocol';
 import { encodeSquare } from './encodeSquare';
-import { settleEdges } from './steps';
 
 /** Entry of the worker that cuts figures out of page art. Bundled inline into main.js and started with the first cut. */
 
@@ -12,6 +12,7 @@ const finder = createFigureFinder({ loadModel: inlinedFigureModel });
 
 const host = new CutHost({
   prepare: (bare, framed) => finder.prepare(bare, framed),
+  paper: cutFromPaper,
   settle: settleEdges,
   toBitmap: async (image) => ({ width: image.width, height: image.height, bitmap: await toImageBitmap(image), rgba: null }),
   encode: encodeSquare,

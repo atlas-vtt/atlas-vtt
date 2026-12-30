@@ -20,6 +20,7 @@ export function settleEdgesWithFacts(
   bare: RenderedImage,
   likely: Mask,
   known: Mask,
+  painted = false,
 ): SettledCutOut {
   const { width, height, rgba } = bare;
   assertSameDimensions(width, height, likely, known);
@@ -28,13 +29,13 @@ export function settleEdgesWithFacts(
     return { image: { width, height, rgba: new Uint8ClampedArray(0) }, facts: emptyFacts };
   }
 
-  const image = paperCut(bare, likely, known);
+  const image = painted ? null : paperCut(bare, likely, known);
   if (image) return { image, facts: computeEdgeFacts(image.rgba, width, height, 'plain', 1, 2) };
 
   const prepared = prepareEdgePicture(bare);
   const { scratch } = prepared;
   const gm = estimateGround(rgba, likely.data, known.data, width, height);
-  const isSimple = gm.kind !== 'complex';
+  const isSimple = !painted && gm.kind !== 'complex';
   if (isSimple) fillGroundFieldAndDiff(gm, prepared);
   cleanCrumbs(likely.data, known.data, isSimple ? scratch.bgDiff : null, gm.noise, width, height, scratch.cleanP);
 
@@ -46,7 +47,7 @@ export function settleEdgesWithFacts(
     ? { r: scratch.bgHalfR, g: scratch.bgHalfG, b: scratch.bgHalfB, weight: gm.kind === 'plain' ? 0.88 : 0.72 }
     : undefined;
   const outRgba = estimateForeground(prepared, scratch.alpha, anchor);
-  const facts = computeEdgeFacts(scratch.alpha, width, height, gm.kind, stats.edgeConfidence, stats.bandWidth);
+  const facts = computeEdgeFacts(scratch.alpha, width, height, isSimple ? gm.kind : 'complex', stats.edgeConfidence, stats.bandWidth);
   return { image: { width, height, rgba: outRgba }, facts };
 }
 
@@ -54,4 +55,7 @@ export function settlePreparedEdges(prepared: PreparedEdgePicture, likely: Mask,
   return settleEdgesWithFacts(prepared, likely, known);
 }
 
-export const settleEdges: SettleEdges = (bare, likely, known) => settleEdgesWithFacts(bare, likely, known).image;
+/** A figure placed on paper, by what its page says alone (`paperCut`); `null` where that is not enough and it must be looked for. */
+export const cutFromPaper = (bare: RenderedImage, known: Mask): RenderedImage | null => paperCut(bare, { ...known, data: new Uint8Array(known.data.length).fill(128) }, known);
+
+export const settleEdges: SettleEdges = (bare, likely, known, painted) => settleEdgesWithFacts(bare, likely, known, painted).image;

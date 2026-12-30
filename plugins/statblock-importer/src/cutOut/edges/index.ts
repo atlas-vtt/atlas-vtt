@@ -6,4 +6,4 @@ export type {
   SettledCutOut,
 } from './edgeTypes';
 export { prepareEdgePicture } from './preparePicture';
-export { settleEdges, settleEdgesWithFacts, settlePreparedEdges } from './settleEdges';
+export { cutFromPaper, settleEdges, settleEdgesWithFacts, settlePreparedEdges } from './settleEdges';

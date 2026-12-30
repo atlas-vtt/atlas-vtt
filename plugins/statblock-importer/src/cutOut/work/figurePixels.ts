@@ -34,15 +34,29 @@ export function boundsOf({ width, height, rgba }: RenderedImage): { readonly rec
   return filled > 0 ? { rect: [x0, y0, x1, y1], filled } : null;
 }
 
-/** `image` without what `mask` takes away; where the mask leaves it, its own alpha stands. */
-export function dropped(image: RenderedImage, mask: Mask): RenderedImage {
+/** A change of outline smaller than this is none. */
+const SAME = 8;
+
+/**
+ * `image`, whose outline `was`, as corrected to `is`: its own edge wherever nothing changed; where it lost something, the
+ * edge of `cut`, the same figure cut anew from its page; and where it gained, `cut` under it.
+ */
+export function corrected(image: RenderedImage, was: Mask, is: Mask, cut: RenderedImage): RenderedImage {
   const rgba = image.rgba.slice();
-  for (let at = 0, to = 3; at < mask.data.length; at++, to += 4) rgba[to] = Math.min(rgba[to]!, mask.data[at]!);
-  return { ...image, rgba };
+  let gained = false;
+  for (let at = 0, to = 3; at < is.data.length; at++, to += 4) {
+    const change = is.data[at]! - was.data[at]!;
+    if (change < -SAME) rgba[to] = Math.min(rgba[to]!, cut.rgba[to]!);
+    else if (change > SAME) gained = true;
+  }
+  if (!gained) return { ...image, rgba };
+  const added = cut.rgba.slice();
+  for (let at = 0, to = 3; at < is.data.length; at++, to += 4) if (is.data[at]! - was.data[at]! <= SAME) added[to] = 0;
+  return joined({ ...image, rgba }, { ...cut, rgba: added });
 }
 
 /** `under` shown wherever `over` is not solid. */
-export function joined(over: RenderedImage, under: RenderedImage): RenderedImage {
+function joined(over: RenderedImage, under: RenderedImage): RenderedImage {
   const rgba = under.rgba.slice();
   for (let at = 0; at < rgba.length; at += 4) {
     const top = over.rgba[at + 3]! / 255;
