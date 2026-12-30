@@ -33,7 +33,12 @@ export function useTwoFingers(): TwoFingers {
         return two;
       },
       move: (event) => {
-        if (!two || !fingers.has(event.pointerId)) return false;
+        if (!fingers.has(event.pointerId)) return false;
+        if (!two) {
+          // Where it is once a second one comes.
+          fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          return false;
+        }
         const before = pair();
         fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
         const now = pair();

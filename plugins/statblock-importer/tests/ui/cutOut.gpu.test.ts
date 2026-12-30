@@ -255,19 +255,18 @@ describe('a brush over a figure', () => {
     finger('pointermove', 1, 510, 400);
     finger('pointerdown', 2, 600, 400);
     for (let step = 1; step <= 5; step++) {
-      finger('pointermove', 1, 510 - step * 8, 400);
-      finger('pointermove', 2, 600 + step * 8, 400);
+      finger('pointermove', 1, 510 - step * 3, 400);
+      finger('pointermove', 2, 600 + step * 3, 400);
     }
-    finger('pointerup', 2, 640, 400);
+    finger('pointerup', 2, 615, 400);
     // The finger left draws nothing until it has gone too.
     finger('pointermove', 1, 400, 300);
     finger('pointerup', 1, 400, 300);
     await settle(700);
     const spread = pageOf(shown).getBoundingClientRect().width / before;
     expect(cropNow(shown).cut).toEqual({});
-    // The fingers went from 90 to 170 pixels apart.
-    expect(spread).toBeGreaterThan(1.5);
-    expect(spread).toBeLessThan(2.4);
+    // The fingers went from 90 to 120 pixels apart.
+    expect(Math.abs(spread - 120 / 90)).toBeLessThan(0.05);
   });
 
   it('leaves what it erases to fade: seen through while the stroke is drawn, and gone after', async () => {
