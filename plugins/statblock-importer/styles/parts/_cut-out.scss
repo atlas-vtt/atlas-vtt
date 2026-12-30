@@ -10,6 +10,9 @@ $shade: color-mix(in oklch, black 50%, transparent);
 $dim: color-mix(in oklch, black 52%, transparent);
 $dim-touching: color-mix(in oklch, black 62%, transparent);
 $rest: color-mix(in oklch, black 34%, transparent);
+/// A finger's target, and a small icon button.
+$touch: 44px;
+$act: 28px;
 
 @mixin cut-out {
   .asi-importer {
@@ -102,6 +105,11 @@ $rest: color-mix(in oklch, black 34%, transparent);
       }
     }
 
+    // A page's outer corners are round, and so is what dims it.
+    :is(.asi-reader-tool, .asi-reader-tool__layer, .asi-book-dim, .asi-cut-dim, .asi-cut-touch) {
+      border-radius: inherit;
+    }
+
     .asi-cut-dim {
       position: absolute;
       inset: 0;
@@ -162,6 +170,13 @@ $rest: color-mix(in oklch, black 34%, transparent);
         opacity: 0;
         translate: 0 14px;
         scale: 1.02;
+      }
+    }
+
+    // Without motion the outline alone shows for a moment, over the page as it is.
+    @media (prefers-reduced-motion: reduce) {
+      .asi-cut-lift :is(canvas, .asi-cut-lift__light) {
+        display: none;
       }
     }
 
@@ -303,8 +318,11 @@ $rest: color-mix(in oklch, black 34%, transparent);
       @include atlas-flex-row($spacing-xs);
     }
 
+    // Its words are longer in some languages than a phone is wide: what does not fit goes into a second row.
     @container asi-view (max-width: 480px) {
       .asi-cut-bar.asi-book-status {
+        flex-wrap: wrap;
+        justify-content: center;
         gap: $spacing-s;
       }
 
@@ -314,6 +332,32 @@ $rest: color-mix(in oklch, black 34%, transparent);
 
       .asi-cut-bar__dot {
         display: none;
+      }
+    }
+
+    // Under a finger each control takes a press 44 px wide and high, and looks as it does under a mouse.
+    @media (pointer: coarse) {
+      .asi-token-row__figure,
+      .asi-cut-bar__back {
+        gap: calc($touch - $act);
+      }
+
+      .asi-book-token__acts {
+        gap: calc($touch - $target-min);
+      }
+
+      :is(.asi-token-row, .asi-book-token__acts, .asi-cut-bar) .btn {
+        position: relative;
+
+        &::after {
+          content: '';
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          width: max(100%, #{$touch});
+          height: $touch;
+          transform: translate(-50%, -50%);
+        }
       }
     }
   }

@@ -28,7 +28,7 @@ export interface FigureSheet {
  * The figure of `crop` painted over its dimmed page: the figure as it was cut last, over it the strokes made since,
  * each until the figure cut with it takes their place, so nothing waits for the cut and nothing jumps when it comes.
  */
-export function useFigureSheet(crop: Crop, size: PageSize): FigureSheet {
+export function useFigureSheet(crop: Crop, { width, height }: PageSize): FigureSheet {
   const { figures } = useBookSession();
   const canvas = useRef<HTMLCanvasElement>(null);
   const sheet = useRef<Sheet | null>(null);
@@ -39,6 +39,8 @@ export function useFigureSheet(crop: Crop, size: PageSize): FigureSheet {
   const marks = useRef<readonly CutMark[]>(NO_MARKS);
   marks.current = crop.cut?.marks ?? NO_MARKS;
   const { page, rect } = crop;
+  // A page may hand its size over as a new object at each render.
+  const size = useMemo(() => ({ width, height }), [width, height]);
   const area = useMemo(() => figureArea(rect, size), [rect, size]);
 
   const light = useCallback((): void => {
@@ -77,7 +79,8 @@ export function useFigureSheet(crop: Crop, size: PageSize): FigureSheet {
     const controller = new AbortController();
     load(crop, controller.signal);
     return () => controller.abort();
-  }, [crop, load]);
+    // `area`: a sheet laid out anew is empty.
+  }, [crop, area, load]);
 
   return useMemo((): FigureSheet => ({
     canvas,

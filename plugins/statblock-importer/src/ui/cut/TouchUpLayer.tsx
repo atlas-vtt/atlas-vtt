@@ -17,17 +17,34 @@ import { useTwoFingers } from './useTwoFingers';
 const SMALL = 0.6;
 const FILLS = 0.78;
 
-/** Zooms to the square and its figure as it is taken up, where it is small; `doneTouching` goes back. */
-function useCloseUp(square: React.RefObject<HTMLElement | null>): void {
+/** The close-up waits this long to know the figure, which may reach past its square; then it takes the square alone. */
+const KNOWN_WITHIN_MS = 250;
+
+/**
+ * Zooms to the square and its figure, `outline`, as it is taken up, where they are small; `doneTouching` goes back. What
+ * is shown is the box around both, `square`; as the figure changes it is not zoomed to again.
+ */
+function useCloseUp(square: React.RefObject<HTMLElement | null>, crop: Crop, outline: string | null): Rect {
   const { stage } = useBookView();
   const mover = useSpreadMover();
+  const [waited, setWaited] = useState(false);
+  const [whole, setWhole] = useState<Rect | null>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setWaited(true), KNOWN_WITHIN_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (whole === null && (outline !== null || waited)) {
+    const bounds = outline && outlineBounds(outline);
+    setWhole(bounds ? unionRect(crop.rect, bounds) : crop.rect);
+  }
   useLayoutEffect(() => {
     const box = square.current?.getBoundingClientRect();
     const view = square.current?.closest('.asi-book-spread')?.getBoundingClientRect();
-    if (!box || !view || box.width === 0) return;
+    if (!whole || !box || !view || box.width === 0) return;
     const share = Math.max(box.height / view.height, box.width / view.width);
     if (share < SMALL) stage.zoomBack ??= mover()?.showBox(box, FILLS / share) ?? null;
-  }, [square, mover, stage]);
+  }, [whole, square, mover, stage]);
+  return whole ?? crop.rect;
 }
 
 function TouchUpSheet({ crop, page }: { readonly crop: Crop; readonly page: PageSize }): React.JSX.Element {
@@ -42,15 +59,10 @@ function TouchUpSheet({ crop, page }: { readonly crop: Crop; readonly page: Page
   const brush = useCutStage((state) => state.brush.size);
   const fingers = useTwoFingers();
   const outline = useFigureOutline(crop, true);
-  // How large the figure is as it is taken up, where that is known by then: it is not zoomed to again as it changes.
-  const [whole] = useState((): Rect => {
-    const bounds = outline && outlineBounds(outline);
-    return bounds ? unionRect(crop.rect, bounds) : crop.rect;
-  });
   // The outline as it was stays until the new one is traced.
   const traced = useRef<string | null>(null);
   traced.current = outline ?? traced.current;
-  useCloseUp(square);
+  const whole = useCloseUp(square, crop, outline);
 
   useEffect(() => {
     const element = layer.current;

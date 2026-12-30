@@ -193,4 +193,31 @@ describe('a brush over a figure', () => {
       expect(Math.abs(radius - 36)).toBeLessThan(0.8);
     }
   });
+
+  it('gives way to a second finger, which takes the stroke back and pans and zooms the pages', async () => {
+    const shown = await opened();
+    drawSquare(shown, SQUARE);
+    await until(() => shown.host.querySelector('.asi-token-row canvas[data-drawn]') !== null && !lifting(shown), 'in the list');
+    act(() => element(shown.host, `.asi-token-row__figure button:last-of-type`).click());
+    await settle(600);
+    const layer = element(shown.host, '.asi-cut-touch');
+    const finger = (type: string, pointerId: number, x: number, y: number): void => act(() => {
+      layer.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerType: 'touch', pointerId, clientX: x, clientY: y }));
+    });
+    const before = pageOf(shown).getBoundingClientRect().width;
+    finger('pointerdown', 1, 500, 400);
+    finger('pointermove', 1, 510, 400);
+    finger('pointerdown', 2, 600, 400);
+    for (let step = 1; step <= 5; step++) {
+      finger('pointermove', 1, 510 - step * 8, 400);
+      finger('pointermove', 2, 600 + step * 8, 400);
+    }
+    finger('pointerup', 2, 640, 400);
+    // The finger left draws nothing until it has gone too.
+    finger('pointermove', 1, 400, 300);
+    finger('pointerup', 1, 400, 300);
+    await settle(700);
+    const spread = pageOf(shown).getBoundingClientRect().width / before;
+    expect([cropNow(shown).cut, spread > 1.5 && spread < 2.4]).toEqual([{}, true]);
+  });
 });

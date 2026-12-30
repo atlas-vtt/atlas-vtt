@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
 import type { CutAnswer, CutRequest } from '../../src/cutOut/work/cutProtocol';
 import type { DraftAction } from '../../src/scanJob/book/draftReducer';
+import { TokenPictures } from '../../src/tokens/TokenPictures';
 import { memoryApp, tokenLibrary } from '../scanJob/scanFixtures';
 import { openBook } from '../tokens/tokenBookRig';
 import { mountPanel, type MountedPanel } from '../tokens/tokensPanel';
@@ -132,6 +133,17 @@ describe('touching a figure up', () => {
     const over = [off(), crop()];
     panel.click(named(bar, t('cut.undo')));
     expect([first, marked[0], over, JSON.stringify(crop()) === marked[1]]).toEqual([['true', 'true'], [null, null], [[null, 'true'], {}], true]);
+  });
+
+  it('has the picture of its own row drawn again with each stroke, and of no other', async () => {
+    const { panel, row } = await drawn(NONE);
+    panel.drag(panel.host.querySelector('.asi-token-layer'), [160, 160], [240, 240]);
+    await panel.settle();
+    panel.click(named(row(), t('cut.touchUp')));
+    const wanted = vi.spyOn(TokenPictures.prototype, 'want');
+    stroke(panel, [40, 40], [60, 40]);
+    await panel.settle();
+    expect(wanted.mock.calls.map(([token]) => token.id)).toEqual([row().dataset.token]);
   });
 
   it('ends with its token, and as its page is turned away', async () => {

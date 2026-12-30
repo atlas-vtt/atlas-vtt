@@ -203,13 +203,15 @@ $square-dim-fade: 120ms;
       font-size: $font-ui-smaller;
     }
 
-    // What can be done with the token, in one small bar on its square's corner.
+    // What can be done with the token, in one small bar on its square's upper edge as its name is on the lower one: over
+    // the ring's band, so it covers little of a small figure and no corner.
     .asi-book-token__acts {
       display: flex;
       position: absolute;
       top: 0;
-      right: 0;
+      left: 50%;
       z-index: 1;
+      transform: translate(-50%, -50%);
       border-radius: $radius-full;
       background: var(--background-primary);
       box-shadow: $shadow-sm;
