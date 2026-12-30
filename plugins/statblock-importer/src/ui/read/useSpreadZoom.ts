@@ -9,7 +9,16 @@ interface Size {
   readonly height: number;
 }
 
+/** Moves a spread for a tool on its pages: places are points of the view, in CSS pixels from its top left corner. */
+export interface SpreadMover {
+  readonly panBy: (x: number, y: number) => void;
+  readonly zoomBy: (doublings: number, at: { readonly x: number; readonly y: number }) => void;
+  /** Glides until `box`, a box on the screen, stands in the view's middle, `factor` times as large; the way back to how the spread stood. */
+  readonly showBox: (box: DOMRect, factor: number) => () => void;
+}
+
 export interface SpreadPan {
+  readonly mover: SpreadMover;
   /** A press on an empty part of the spread: a zoomed spread follows the drag. */
   readonly start: (event: React.PointerEvent<HTMLElement>) => void;
   readonly panning: boolean;
@@ -219,12 +228,27 @@ export function useSpreadZoom(
   }, [view, host, glide]);
   useEffect(() => () => glide.dispose(), [glide]);
 
+  const [mover] = useState((): SpreadMover => ({
+    panBy: (x, y) => {
+      if (view.current) panBy(view.current, glide, x, y);
+    },
+    zoomBy: (doublings, at) => glide.zoomBy(doublings, at),
+    showBox: (box, factor) => {
+      const { left, top } = host.rect();
+      const before = glide.place();
+      const { zoom, start } = host.frame();
+      glide.show(zoom * factor, { x: ((box.left + box.right) / 2 - left - start.x) / zoom, y: ((box.top + box.bottom) / 2 - top - start.y) / zoom });
+      return () => glide.show(before.zoom, before.at);
+    },
+  }));
+
   const stop = (): void => {
     if (!pan.current) return;
     pan.current = null;
     setPanning(false);
   };
   return {
+    mover,
     start: (event) => {
       const element = view.current;
       if (!element || glide.zoom <= MIN_ZOOM || event.button !== 0) return;

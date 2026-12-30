@@ -2,6 +2,7 @@ import { BUILD_EXTRACTS } from '../../../plugin/extracts';
 import type { Translation } from '../../types';
 import { atlas } from './atlas';
 import { book } from './book';
+import { cut } from './cut';
 import { entry } from './entry';
 import { fix } from './fix';
 import { former } from './former';
@@ -23,6 +24,7 @@ import { extractingTexts } from './extracting';
 const releaseTexts: Translation = {
   ...atlas,
   ...book,
+  ...cut,
   ...entry,
   ...fix,
   ...former,

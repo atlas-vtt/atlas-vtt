@@ -3,6 +3,8 @@ import type { ExtractionState } from '../../extract/extractionState';
 import { editBox, LEAST_SIDE } from '../../read/boxEdit';
 import { pointIn, squareFrom, type PagePoint } from '../../read/spreads';
 import type { DraftToken } from '../../scanJob/book/bookDraft';
+import { CutLayer } from '../cut/TouchUpLayer';
+import { useCutStage } from '../cut/useCut';
 import { useBookSession } from '../panel/PanelContext';
 import type { PageSize } from '../read/placed';
 import { useExtractionState } from '../scan/useExtraction';
@@ -92,8 +94,10 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
   };
   const dragTo = drag ? (localTo ?? drag.to) : null;
   const cropping = drag && dragTo ? squareFrom(drag.origin, dragTo, size) : null;
-  const square = cropping ?? (edit?.page === page ? editBox(edit.rect, edit.grip, edit.from, edit.to, size) : null);
-  const squareInSpread = (tool.kind === 'crop' && tool.drag !== null) || edit !== null;
+  const drawing = (tool.kind === 'crop' && tool.drag !== null) || edit !== null;
+  const framed = useCutStage((state) => state.framed);
+  const square = cropping ?? (edit?.page === page ? editBox(edit.rect, edit.grip, edit.from, edit.to, size) : !drawing && framed?.page === page ? framed.rect : null);
+  const squareInSpread = drawing || framed !== null;
   return (
     <div
       ref={layer}
@@ -123,6 +127,7 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
     >
       <PageTokens tokens={pageTokens} page={size} />
       <SquareDim rect={square} active={squareInSpread} page={size} />
+      <CutLayer page={page} size={size} />
       {cropping && <CropPreview rect={cropping} page={size} />}
     </div>
   );

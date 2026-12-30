@@ -3,9 +3,12 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { X } from 'lucide-react';
 import { t } from '../../../i18n';
 import type { DraftToken } from '../../../scanJob/book/bookDraft';
+import { BackgroundButton, TouchUpButton } from '../../cut/CutButtons';
+import { point, type CutOwner } from '../../cut/cutStage';
+import { useCutStage, useFigureOutcome } from '../../cut/useCut';
 import { observeScrollerRect } from '../../common/observeScrollerRect';
 import { Button, LabelTooltip, SegmentedControl, TooltipProvider } from '../../common/primitives';
-import { usePageCount } from '../../panel/PanelContext';
+import { useBookSession, usePageCount } from '../../panel/PanelContext';
 import { focusPages } from '../../read/pagesFocus';
 import { shownPages } from '../../read/pageView';
 import { useBookWork } from '../useExtraction';
@@ -31,7 +34,24 @@ interface TokenRowProps {
   readonly onRemove: (id: string) => void;
 }
 
-/** A token's picture and its name, which is typed where it stands; its removal shows while the row is pointed at. Off the pages in view, its picture leads to its page. */
+/**
+ * What can be done with a token's figure, under its name, and that none was found: each in a place of its own, whether it
+ * applies or not.
+ */
+function TokenFigure({ token, owner }: { readonly token: DraftToken; readonly owner: CutOwner }): React.JSX.Element {
+  const none = useFigureOutcome(token.crop) === 'none';
+  return (
+    <>
+      <span className="asi-token-row__told">{none ? t('cut.none') : ''}</span>
+      <span className="asi-token-row__figure">
+        <BackgroundButton owner={owner} crop={token.crop} className="asi-token-row__act" />
+        <TouchUpButton owner={owner} crop={token.crop} className="asi-token-row__act" />
+      </span>
+    </>
+  );
+}
+
+/** A token's picture and its name, which is typed where it stands, over what can be done with its figure, whose outline shows on its page while the row is pointed at; and its removal. Off the pages in view, its picture leads to its page. */
 const TokenRow = React.memo(function TokenRow({ token, inView, top, onShow, onRename, onRemove }: TokenRowProps): React.JSX.Element {
   const remove = t('book.token.remove');
   const show = t('book.token.show', { page: token.crop.page + 1 });
@@ -39,8 +59,20 @@ const TokenRow = React.memo(function TokenRow({ token, inView, top, onShow, onRe
   // The name is kept with every key, so Escape puts back the one the field had when the typing began.
   const before = useRef(token.name);
   const rename = (name: string): void => onRename(token.id, name);
+  const { stage } = useBookView();
+  const { figures } = useBookSession();
+  const arriving = useCutStage((state) => state.arriving.includes(token.id));
+  const owner = useMemo((): CutOwner => ({ kind: 'token', id: token.id }), [token.id]);
+  useEffect(() => () => point(stage, owner, false), [stage, owner]);
   return (
-    <div className="asi-token-row" style={{ transform: `translateY(${top}px)` }}>
+    <div
+      className="asi-token-row"
+      data-token={token.id}
+      data-arriving={arriving || undefined}
+      style={{ transform: `translateY(${top}px)` }}
+      onPointerEnter={() => point(stage, owner, true)}
+      onPointerLeave={() => point(stage, owner, false)}
+    >
       {/* One element whether its page is in view or not: a picture put in a new place is drawn anew and fades in. */}
       <LabelTooltip label={show} shown={!inView}>
         <button type="button" className="asi-token-row__show" aria-label={show} disabled={inView} onClick={() => onShow(token.crop.page)}>{art}</button>
@@ -65,6 +97,7 @@ const TokenRow = React.memo(function TokenRow({ token, inView, top, onShow, onRe
           focusPages(event.currentTarget);
         }}
       />
+      {figures && <TokenFigure token={token} owner={owner} />}
       <LabelTooltip label={remove}>
         <Button type="button" variant="ghost" size="icon" className="asi-book-field__icon asi-token-row__remove" aria-label={remove} onClick={() => onRemove(token.id)}><X aria-hidden /></Button>
       </LabelTooltip>
@@ -106,14 +139,14 @@ export function TokenList(): React.JSX.Element {
     observeElementRect: observeTokenScroller,
     getItemKey: (index) => tokens[index]?.id ?? index,
   });
-  // A token drawn is scrolled into view in the whole book's list, where it takes its page's place.
+  // A token drawn is scrolled into view, where its figure lands: in the whole book's list it takes its page's place.
   const drawn = useRef(draft.tokens.length);
   const newest = draft.tokens.at(-1)?.id;
   useEffect(() => {
     const added = draft.tokens.length > drawn.current;
     drawn.current = draft.tokens.length;
     const at = tokens.findIndex((token) => token.id === newest);
-    if (added && all && at >= 0) rows.scrollToIndex(at);
+    if (added && at >= 0) rows.scrollToIndex(at);
   });
 
   const onShow = useCallback((page: number): void => dispatch({ type: 'goto', page, pageCount }), [dispatch, pageCount]);

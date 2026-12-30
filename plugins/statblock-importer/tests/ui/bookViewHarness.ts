@@ -20,6 +20,7 @@ import { initialViewer, viewerReducer, type ViewerState } from '../../src/ui/sca
 import { PanelProvider, type Panel } from '../../src/ui/panel/PanelContext';
 import { panelOf } from '../support/panelStandIn';
 import { ScanKeys } from '../../src/ui/read/scanKeys';
+import { createCutStage } from '../../src/ui/cut/cutStage';
 import { WordCache } from '../../src/ui/scan/book/wordCache';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
@@ -66,11 +67,12 @@ export function renderInBook(element: React.ReactElement, draft: BookDraft, atla
   const { session: job, state: store } = sessionStandIn(fields, { state: { step: 'book', draft, template: bookTemplate(draft), ...scan }, extraction: { book: { edit, save }, teacher: null, teaches: false, history, frames, ...extraction } });
   let viewer = initialViewer(page);
   const keys = new ScanKeys();
+  const stage = createCutStage();
   const words = new WordCache(async () => layer);
   function View(): React.JSX.Element {
     const [state, dispatch] = useReducer(viewerReducer, viewer);
     viewer = state;
-    const book = React.createElement(BookViewProvider, { value: { viewer: state, dispatch, drawn: () => undefined, art, keys, words }, children: element });
+    const book = React.createElement(BookViewProvider, { value: { viewer: state, dispatch, drawn: () => undefined, art, keys, words, stage }, children: element });
     return React.createElement(PagesProvider, { value: { viewer: state, dispatch }, children: book });
   }
   const host = document.createElement('div');

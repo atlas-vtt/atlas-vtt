@@ -1,15 +1,18 @@
 import React from 'react';
 import type { Rect } from '../../../geometry/rect';
+import type { Crop } from '../../../scanJob/book/bookDraft';
+import { ownerName, point, seek, type CutOwner } from '../../cut/cutStage';
+import { SquareFigure } from '../../cut/FigureOutline';
+import { useCutStage } from '../../cut/useCut';
 import { BoxFrame } from '../../read/BoxFrame';
 import type { PageSize } from '../../read/placed';
 import { useBookView } from './BookContext';
 import { RingPreview } from './RingPreview';
-import { sameOwner, type SquareOwner } from './viewerState';
+import { sameOwner } from './viewerState';
 
 interface SquareFrameProps {
-  readonly of: SquareOwner;
-  readonly page: number;
-  readonly rect: Rect;
+  readonly of: CutOwner;
+  readonly crop: Crop;
   readonly size: PageSize;
   readonly className: string;
   readonly hovered?: boolean;
@@ -21,11 +24,14 @@ interface SquareFrameProps {
 }
 
 /**
- * A square on a page, as a circle in it in Atlas's token ring, moved and resized as a box is (`BoxFrame`), held in the
+ * A square on a page, whose figure's outline shows while it is pointed at, as a circle in it in Atlas's token ring, moved and resized as a box is (`BoxFrame`), held in the
  * book view's state; Escape (the book's `cancel`) puts it back.
  */
-export function SquareFrame({ of, page, rect, size, className, hovered, onHover, onCommit, children }: SquareFrameProps): React.JSX.Element {
-  const { viewer, dispatch } = useBookView();
+export function SquareFrame({ of, crop, size, className, hovered, onHover, onCommit, children }: SquareFrameProps): React.JSX.Element {
+  const { viewer, dispatch, stage } = useBookView();
+  const { page, rect } = crop;
+  const lit = useCutStage((state) => of.kind === 'token' && state.lit.includes(of.id));
+  const touching = useCutStage((state) => state.touching !== null);
   const edit = viewer.edit && viewer.edit.page === page && sameOwner(viewer.edit.of, of) ? viewer.edit : null;
   return (
     <BoxFrame
@@ -33,18 +39,26 @@ export function SquareFrame({ of, page, rect, size, className, hovered, onHover,
       size={size}
       shape="square"
       held={edit}
-      className={className}
+      className={lit || touching ? `${className} asi-book-square--away` : className}
       {...(hovered !== undefined && { hovered })}
-      {...(onHover && { onHover })}
+      name={ownerName(of)}
+      onHover={(inside) => {
+        point(stage, of, inside);
+        onHover?.(inside);
+      }}
       onHold={(grip, at) => dispatch({ type: 'editStart', of, page, grip, rect, at })}
       onMove={(at) => dispatch({ type: 'editMove', at })}
       onLetGo={(next) => {
-        if (next) onCommit(next);
+        if (next) {
+          seek(stage, of);
+          onCommit(next);
+        }
         dispatch({ type: 'editEnd' });
       }}
       onCancel={() => dispatch({ type: 'cancel' })}
     >
       <RingPreview />
+      <SquareFigure owner={of} crop={crop} held={edit !== null} />
       {children}
     </BoxFrame>
   );

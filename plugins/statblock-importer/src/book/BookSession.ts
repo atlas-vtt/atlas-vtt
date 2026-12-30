@@ -6,6 +6,7 @@ import type { PdfDocument } from './pdfDocument';
 import type { SystemMemory } from '../extract/bookSystem';
 import type { Extraction } from '../extract/Extraction';
 import type { TokenWork } from '../tokens/TokenWork';
+import { Figures } from '../tokens/Figures';
 import { TokenPictures } from '../tokens/TokenPictures';
 import { drawTokenPicture } from '../tokens/drawTokenPicture';
 import type { BookWork } from './bookWork';
@@ -78,6 +79,8 @@ type Attached = { readonly extracts: true; readonly work: Extraction } | { reado
 export class BookSession {
   /** Cuts the figures out of squares that ask for it; `null` where nothing can. */
   readonly cutOuts: CutOuts | null;
+  /** The same figures as the book's screens show them; `null` where nothing can be cut out. */
+  readonly figures: Figures | null;
   readonly sessionId: string;
   readonly fileName: string;
   readonly source: BookSource;
@@ -120,7 +123,9 @@ export class BookSession {
     this.system = deps.system;
     this.scannedFor = deps.scannedFor;
     this.texts = new PageTexts((page) => document.pageText(page));
-    this.tokenPictures = new TokenPictures(drawTokenPicture(document, this.cutOuts));
+    const { cutOuts } = this;
+    this.figures = cutOuts && new Figures((crop) => cutOuts.figure(crop), () => document.renderRevision?.() ?? 0);
+    this.tokenPictures = new TokenPictures(drawTokenPicture(document, this.figures));
     this.searchIndex = new BookSearchIndex({
       sha256: document.info.sha256,
       pageCount: document.info.pageCount,
@@ -230,6 +235,7 @@ export class BookSession {
     this.offWork();
     this.listeners.clear();
     this.tokenPictures.dispose();
+    this.figures?.dispose();
     this.searchIndex.dispose();
     const written = Promise.all([this.attached?.work.dispose(), this.reader.close()]).then(() => this.deps.onClosed?.());
     this.document.close();

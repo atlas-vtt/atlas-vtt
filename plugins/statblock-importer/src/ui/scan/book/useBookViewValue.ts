@@ -1,5 +1,6 @@
 import type React from 'react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createCutStage } from '../../cut/cutStage';
 import { useBookSession, usePanel } from '../../panel/PanelContext';
 import { useBookWork, useExtractionState, useTeaches } from '../useExtraction';
 import { ArtSources } from './artSources';
@@ -37,6 +38,7 @@ export function useBookViewValue(viewer: ViewerState, dispatch: React.Dispatch<V
     return true;
   }) : undefined), [keys, dispatch, escapes]);
 
-  const drawn = useDrawn(tool, dispatch, words, tokensOnly);
-  return useMemo((): BookView => ({ viewer, dispatch, drawn, art, keys, words }), [viewer, dispatch, drawn, art, keys, words]);
+  const [stage] = useState(createCutStage);
+  const drawn = useDrawn(tool, dispatch, words, stage, tokensOnly);
+  return useMemo((): BookView => ({ viewer, dispatch, drawn, art, keys, words, stage }), [viewer, dispatch, drawn, art, keys, words, stage]);
 }

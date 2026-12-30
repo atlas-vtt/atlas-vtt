@@ -1,0 +1,54 @@
+import React from 'react';
+import { Brush, Image, Scissors } from 'lucide-react';
+import { t } from '../../i18n';
+import type { Crop } from '../../scanJob/book/bookDraft';
+import { usePageCount } from '../panel/PanelContext';
+import { useBookView } from '../scan/book/BookContext';
+import { WhyButton } from '../scan/book/WhyButton';
+import { touch, type CutOwner } from './cutStage';
+import { useBackground } from './useCut';
+
+interface CutButtonProps {
+  readonly owner: CutOwner;
+  /** The square as it is now; `null` for art that is no square of a page. */
+  readonly crop: Crop | null;
+  readonly className?: string;
+}
+
+/** A press here is the button's: it starts no square and moves none. */
+const own = (event: React.PointerEvent): void => event.stopPropagation();
+
+/** Takes the square's figure up to touch it up over its page, which the view turns to. */
+export function TouchUpButton({ owner, crop, className }: CutButtonProps): React.JSX.Element {
+  const { stage, dispatch } = useBookView();
+  const pageCount = usePageCount();
+  const why = crop === null ? t('cut.artFromPage') : crop.cut ? null : t('cut.backgroundFirst');
+  return (
+    <WhyButton
+      variant="ghost"
+      size="icon"
+      className={className}
+      label={t('cut.touchUp')}
+      why={why}
+      onPointerDown={own}
+      onClick={() => {
+        if (!crop) return;
+        dispatch({ type: 'goto', page: crop.page, pageCount });
+        touch(stage, owner);
+      }}
+    >
+      <Brush aria-hidden />
+    </WhyButton>
+  );
+}
+
+/** Removes the square's background, or turns it back on; it says what a press does. */
+export function BackgroundButton({ owner, crop, className }: CutButtonProps): React.JSX.Element {
+  const change = useBackground(owner);
+  const removed = crop?.cut !== undefined;
+  return (
+    <WhyButton variant="ghost" size="icon" className={className} label={t(removed ? 'cut.keepBackground' : 'cut.removeBackground')} why={crop === null ? t('cut.artFromPage') : null} onPointerDown={own} onClick={() => change(!removed)}>
+      {removed ? <Image aria-hidden /> : <Scissors aria-hidden />}
+    </WhyButton>
+  );
+}

@@ -7,6 +7,7 @@ import type { PageBitmap } from '../../worker/protocol';
 import type { CutClient } from './CutClient';
 import type { CutAnswer, CutWish, TokenPictures } from './cutProtocol';
 import { pixelsOf } from './figurePixels';
+import { strokePath } from './strokePath';
 
 /** A figure as it lies on its page. */
 export interface PageFigure {
@@ -21,22 +22,30 @@ const AROUND = 0.6;
 /** The art's longer side in pixels: what Atlas keeps of a token's whole art. */
 const SIDE = 1024;
 
-interface Place {
+interface PagePlace {
   readonly area: Rect;
   /** Pixels per page point. */
   readonly scale: number;
 }
 
-function placeOf({ rect }: Crop, page: { readonly width: number; readonly height: number }): Place {
+/** The part of its page a square's figure is followed on. */
+export function figureArea(rect: Rect, page: { readonly width: number; readonly height: number }): Rect {
   const more = (rect[2] - rect[0]) * AROUND;
-  const area: Rect = [Math.max(0, rect[0] - more), Math.max(0, rect[1] - more), Math.min(page.width, rect[2] + more), Math.min(page.height, rect[3] + more)];
+  return [Math.max(0, rect[0] - more), Math.max(0, rect[1] - more), Math.min(page.width, rect[2] + more), Math.min(page.height, rect[3] + more)];
+}
+
+function placeOf({ rect }: Crop, page: { readonly width: number; readonly height: number }): PagePlace {
+  const area = figureArea(rect, page);
   return { area, scale: SIDE / Math.max(1, area[2] - area[0], area[3] - area[1]) };
 }
 
-const within = ([x0, y0, x1, y1]: Rect, { area, scale }: Place): Rect => [(x0 - area[0]) * scale, (y0 - area[1]) * scale, (x1 - area[0]) * scale, (y1 - area[1]) * scale];
+const within = ([x0, y0, x1, y1]: Rect, { area, scale }: PagePlace): Rect => [(x0 - area[0]) * scale, (y0 - area[1]) * scale, (x1 - area[0]) * scale, (y1 - area[1]) * scale];
 
 /** The figures of a book's squares (`Crop.cut`), cut from what its pages say of them. */
 export class CutOuts {
+  /** Pages under way to the worker, by the name of their art: a figure asked for twice at once is read once. */
+  private readonly handing = new Map<string, Promise<unknown>>();
+
   constructor(private readonly document: Pick<PdfDocument, 'info' | 'pageArt' | 'pageSize' | 'renderRevision'>, private readonly client: Pick<CutClient, 'ask'>) {}
 
   /** The figure of `crop`; `null` where none was found, and the square stays as printed. */
@@ -53,24 +62,29 @@ export class CutOuts {
     return answer.kind === 'token' ? answer.pictures : null;
   }
 
-  private place(crop: Crop): Place {
+  private place(crop: Crop): PagePlace {
     return placeOf(crop, this.document.pageSize(crop.page));
   }
 
   /** The answer for `crop`, whose page is read only where the worker does not have its art any more. */
-  private async asked(crop: Crop, place: Place, wish: CutWish): Promise<CutAnswer> {
+  private async asked(crop: Crop, place: PagePlace, wish: CutWish): Promise<CutAnswer> {
     const { document } = this;
     const { area, scale } = place;
     const request = {
       // The page shows otherwise with other layers of its PDF on.
       key: `${document.info.sha256}|${document.renderRevision?.() ?? 0}|${crop.page}|${crop.rect.map((each) => each.toFixed(2)).join(',')}`,
-      strokes: (crop.cut?.marks ?? []).map(({ keep, radius, points }) => ({ keep, radius: radius * scale, points: points.map((each, at) => (each - area[at % 2]!) * scale) })),
+      strokes: (crop.cut?.marks ?? []).map(({ keep, radius, points }) => ({ keep, radius: radius * scale, points: strokePath(points.map((each, at) => (each - area[at % 2]!) * scale), radius * scale) })),
       wish,
     };
+    // A page that could not be read is told to whoever asked for it; another tries for itself.
+    await this.handing.get(request.key)?.catch(() => undefined);
     const kept = await this.client.ask(request);
     if (kept.kind !== 'gone') return kept;
-    if (!document.pageArt) throw new Error('This book cuts nothing out.');
-    const art = await document.pageArt(crop.page, area, crop.rect, scale);
-    return this.client.ask({ ...request, from: { art, framed: within(crop.rect, place) } }, pixelsOf(art));
+    if (this.handing.has(request.key)) return this.asked(crop, place, wish);
+    const { pageArt } = document;
+    if (!pageArt) throw new Error('This book cuts nothing out.');
+    const answer = pageArt.call(document, crop.page, area, crop.rect, scale).then((art) => this.client.ask({ ...request, from: { art, framed: within(crop.rect, place) } }, pixelsOf(art)));
+    this.handing.set(request.key, answer);
+    return answer.finally(() => this.handing.delete(request.key));
   }
 }

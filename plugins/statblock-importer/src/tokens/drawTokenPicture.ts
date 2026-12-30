@@ -1,7 +1,7 @@
 import type { PdfDocument } from '../book/pdfDocument';
-import type { CutOuts, PageFigure } from '../cutOut/work/CutOuts';
 import type { Crop } from '../scanJob/book/bookDraft';
 import { scaleStep } from '../worker/bitmapCache';
+import type { Figure, Figures } from './Figures';
 import type { DrawPicture } from './TokenPictures';
 
 type TokenPictureDocument = Pick<PdfDocument, 'pageImage'> & Partial<Pick<PdfDocument, 'cachedAnyPageImage' | 'pageSize'>>;
@@ -44,16 +44,21 @@ async function cropFromCachedPage(
   }
 }
 
-/** The crop's square of a figure, which is let go. */
-async function squareOfFigure({ bitmap, area }: PageFigure, { rect }: Crop, side: number): Promise<ImageBitmap> {
-  const source = bitmap.bitmap;
-  if (!source) throw new Error('The figure came without a picture.');
-  const scale = source.width / (area[2] - area[0]);
-  const square = (rect[2] - rect[0]) * scale;
+/** The crop's square of a figure. */
+function squareOfFigure({ bitmap, area }: Figure, { rect }: Crop, side: number): Promise<ImageBitmap> {
+  const scale = bitmap.width / (area[2] - area[0]);
+  const square = Math.max(1, Math.round((rect[2] - rect[0]) * scale));
+  return createImageBitmap(bitmap, Math.round((rect[0] - area[0]) * scale), Math.round((rect[1] - area[1]) * scale), square, square, { resizeWidth: side, resizeHeight: side, resizeQuality: 'high' });
+}
+
+/** The figure of a square to be cut out; `null` where none was found or it could not be cut, and the square stays as printed. */
+async function cutPicture(figures: Pick<Figures, 'use'>, crop: Crop, side: number, signal: AbortSignal): Promise<ImageBitmap | null> {
   try {
-    return await createImageBitmap(source, Math.round((rect[0] - area[0]) * scale), Math.round((rect[1] - area[1]) * scale), Math.max(1, Math.round(square)), Math.max(1, Math.round(square)), { resizeWidth: side, resizeHeight: side, resizeQuality: 'high' });
-  } finally {
-    source.close();
+    return await figures.use(crop, (figure) => figure && squareOfFigure(figure, crop, side), signal);
+  } catch (error: unknown) {
+    if (signal.aborted) throw error;
+    console.error('[Atlas Books] A figure could not be cut out', error);
+    return null;
   }
 }
 
@@ -63,10 +68,10 @@ async function squareOfFigure({ bitmap, area }: PageFigure, { rect }: Crop, side
  * otherwise the render comes from the pages' worker and its cache. The returned copy is the token's own, which that
  * cache closing a render cannot touch. A square to be cut out shows its figure on a clear ground, where one is found.
  */
-export function drawTokenPicture(document: TokenPictureDocument, cutOuts: Pick<CutOuts, 'figure'> | null = null): DrawPicture<ImageBitmap> {
+export function drawTokenPicture(document: TokenPictureDocument, figures: Pick<Figures, 'use'> | null = null): DrawPicture<ImageBitmap> {
   return async (crop: Crop, side: number, signal: AbortSignal): Promise<ImageBitmap> => {
-    const figure = crop.cut ? await cutOuts?.figure(crop) : null;
-    if (figure) return squareOfFigure(figure, crop, side);
+    const cut = crop.cut && figures ? await cutPicture(figures, crop, side, signal) : null;
+    if (cut) return cut;
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
     const [x0, y0, x1, y1] = crop.rect;
     const wide = Math.max(1, x1 - x0);

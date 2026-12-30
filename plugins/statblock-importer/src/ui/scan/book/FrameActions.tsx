@@ -3,6 +3,9 @@ import { Crop, Plus, Trash2 } from 'lucide-react';
 import { t } from '../../../i18n';
 import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
 import { Button, LabelTooltip } from '../../common/primitives';
+import { BackgroundButton, TouchUpButton } from '../../cut/CutButtons';
+import { cropOf, type CutOwner } from '../../cut/cutStage';
+import { useBookSession } from '../../panel/PanelContext';
 import { useExtraction, useTeaches } from '../useExtraction';
 import { useBookView } from './BookContext';
 import { WhyButton } from './WhyButton';
@@ -14,13 +17,16 @@ const ASIDE = 0.4;
 
 /**
  * What can be done with the picked statblock, under its frame: add a part it goes on in, crop its art from the page,
- * remove it. `low` and `across`: where on its page the frame ends, and where its middle is, each from 0 to 1.
+ * keep or remove that art's background and touch its figure up, remove it. `low` and `across`: where on its page the frame ends, and where its middle is, each from 0 to 1.
  */
 export function FrameActions({ statblock, name, low, across }: { statblock: DraftStatblock; name: string; low: number; across: number }): React.JSX.Element {
   const { frames } = useExtraction();
   const teaches = useTeaches();
   const { dispatch } = useBookView();
   const { id } = statblock;
+  const { figures } = useBookSession();
+  const owner: CutOwner = { kind: 'art', statblockId: id };
+  const crop = cropOf({ tokens: [], statblocks: [statblock] }, owner);
   const [art, remove] = [t('book.pickArt'), t('book.box.remove')];
   const side = across < ASIDE ? 'left' : across > 1 - ASIDE ? 'right' : undefined;
   return (
@@ -31,6 +37,8 @@ export function FrameActions({ statblock, name, low, across }: { statblock: Draf
       <LabelTooltip label={art}>
         <Button type="button" variant="ghost" size="icon" aria-label={art} onClick={() => dispatch({ type: 'pickArt', statblockId: id })}><Crop aria-hidden /></Button>
       </LabelTooltip>
+      {figures && <BackgroundButton owner={owner} crop={crop} />}
+      {figures && <TouchUpButton owner={owner} crop={crop} />}
       <LabelTooltip label={remove}>
         <Button
           type="button"

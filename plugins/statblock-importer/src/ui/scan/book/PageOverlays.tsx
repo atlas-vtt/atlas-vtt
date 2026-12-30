@@ -1,9 +1,11 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import type { Rect } from '../../../geometry/rect';
+import { TouchUpButton } from '../../cut/CutButtons';
 import { t } from '../../../i18n';
 import type { Crop, DraftStatblock, DraftToken } from '../../../scanJob/book/bookDraft';
 import { Button, LabelTooltip } from '../../common/primitives';
+import { useBookSession } from '../../panel/PanelContext';
 import { useBookWork } from '../useExtraction';
 import { useBookView } from './BookContext';
 import { placed, type PageSize } from '../../read/placed';
@@ -20,45 +22,47 @@ export function ArtMark({ statblock, crop, page }: { statblock: DraftStatblock; 
   return (
     <SquareFrame
       of={{ kind: 'art', statblockId: id }}
-      page={crop.page}
-      rect={crop.rect}
+      crop={crop}
       size={page}
       className="asi-book-art"
       hovered={viewer.hovered === id}
       onHover={(inside) => dispatch({ type: 'hover', id: inside ? id : null })}
-      onCommit={(rect) => work.book.edit({ type: 'setArt', id, art: { kind: 'crop', crop: { page: crop.page, rect } } })}
+      onCommit={(rect) => work.book.edit({ type: 'setArt', id, art: { kind: 'crop', crop: { ...crop, rect } } })}
     />
   );
 }
 
-/** A token's square on its page, with its name and the way to remove it; it is moved and resized. */
+/** A token's square on its page, with its name and the ways to touch its figure up and to remove it; it is moved and resized. */
 export function TokenBox({ token, page }: { token: DraftToken; page: PageSize }): React.JSX.Element {
   const work = useBookWork();
+  const session = useBookSession();
   const remove = t('book.token.remove');
   return (
     <SquareFrame
       of={{ kind: 'token', id: token.id }}
-      page={token.crop.page}
-      rect={token.crop.rect}
+      crop={token.crop}
       size={page}
       className="asi-book-token"
       onCommit={(rect) => work.book.edit({ type: 'moveToken', id: token.id, rect })}
     >
       <span className="asi-book-token__name">{token.name}</span>
-      <LabelTooltip label={remove}>
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon"
-          className="asi-book-token__remove"
-          aria-label={remove}
-          // A press here removes the token: it starts no square and moves none.
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={() => work.book.edit({ type: 'removeToken', id: token.id })}
-        >
-          <X aria-hidden />
-        </Button>
-      </LabelTooltip>
+      <span className="asi-book-token__acts">
+        {session.figures && <TouchUpButton owner={{ kind: 'token', id: token.id }} crop={token.crop} className="asi-book-token__act" />}
+        <LabelTooltip label={remove}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="asi-book-token__act asi-book-token__remove"
+            aria-label={remove}
+            // A press here removes the token: it starts no square and moves none.
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={() => work.book.edit({ type: 'removeToken', id: token.id })}
+          >
+            <X aria-hidden />
+          </Button>
+        </LabelTooltip>
+      </span>
     </SquareFrame>
   );
 }

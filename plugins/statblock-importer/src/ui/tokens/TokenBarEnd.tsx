@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { LayoutGrid, Undo2 } from 'lucide-react';
+import { LayoutGrid, Pencil, Undo2 } from 'lucide-react';
 import { t } from '../../i18n';
 import { Button, LabelTooltip } from '../common/primitives';
 import { savedTitle } from '../scan/book/BookSaved';
@@ -33,7 +33,7 @@ export const TokenBarEnd = React.memo(function TokenBarEnd({ tokensOnly, open, o
   const told = summary !== null && !open;
   const sheet = t(open ? 'reader.side.tokensHide' : 'reader.side.tokensShow');
   const undo = t('undo.confirm');
-  const show = t('book.saved.showTokens');
+  const show = t(showTokens?.edits ? 'cut.editTokens' : 'book.saved.showTokens');
   return (
     <>
       <LabelTooltip label={sheet} describe>
@@ -49,7 +49,7 @@ export const TokenBarEnd = React.memo(function TokenBarEnd({ tokensOnly, open, o
       )}
       {told && showTokens && (
         <LabelTooltip label={show}>
-          <Button type="button" variant="ghost" size="icon" className="asi-token-show" aria-label={show} onClick={showTokens}><LayoutGrid aria-hidden /></Button>
+          <Button type="button" variant="ghost" size="icon" className="asi-token-show" aria-label={show} onClick={showTokens.open}>{showTokens.edits ? <Pencil aria-hidden /> : <LayoutGrid aria-hidden />}</Button>
         </LabelTooltip>
       )}
       {/* Its menu, the options and Undo import, is at the sheet's foot: the bar has room for the press alone. After an
