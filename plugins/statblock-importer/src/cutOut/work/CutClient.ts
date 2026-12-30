@@ -18,6 +18,7 @@ export const CUT_IDLE_MS = 90_000;
 interface Waiting {
   readonly resolve: (answer: CutAnswerMessage['answer']) => void;
   readonly reject: (error: Error) => void;
+  readonly deadline: number;
 }
 
 /**
@@ -61,7 +62,7 @@ export class CutClient {
     }
     return new Promise((resolve, reject) => {
       const id = this.nextId++;
-      this.waiting.set(id, { resolve, reject });
+      this.waiting.set(id, { resolve, reject, deadline: Date.now() + CUT_HANG_MS });
       this.started().postMessage({ id, request }, { transfer });
       this.watch();
     });
@@ -112,11 +113,12 @@ export class CutClient {
     return worker;
   }
 
-  /** Counts from now until the worker hangs, or while it has nothing to do, until it is let go. */
+  /** Counts per question to its own hang deadline, or while nothing is waiting, until the idle worker is let go. */
   private watch(): void {
     if (this.timer !== null) window.clearTimeout(this.timer);
-    const busy = this.waiting.size > 0;
-    this.timer = window.setTimeout(() => this.stop(new Error('The figure cutter gave no answer.'), !busy), busy ? CUT_HANG_MS : CUT_IDLE_MS);
+    const oldest = this.waiting.values().next().value;
+    const delay = oldest ? Math.max(0, oldest.deadline - Date.now()) : CUT_IDLE_MS;
+    this.timer = window.setTimeout(() => this.stop(new Error('The figure cutter gave no answer.'), !oldest), delay);
   }
 
   private stop(reason: Error, idle = false): void {
