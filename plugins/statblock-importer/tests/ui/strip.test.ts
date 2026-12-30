@@ -53,21 +53,32 @@ let view: BookHarness | null = null;
 afterEach(() => view?.unmount());
 
 describe('the strip beside a book', () => {
-  it('holds Atlas\'s sheet of the statblock shown and, All right above it, greyed out in its place once nothing is left to check: beside it the ways back and to its page, no tick, no template, no art buttons', () => {
+  it('holds Atlas\'s sheet of the statblock shown and over it the ways back and to its page, with Approve only while something is left to check: no tick, no template, no art buttons', () => {
     const atlas = atlasSheet();
     view = render(book(), atlas);
     const strip = view.host.querySelector('.asi-book-strip');
-    expect([...(strip?.querySelectorAll('.asi-side-stage__side:not([inert]) :is(button, select, input, h3, ul)') ?? [])].map((control) => control.textContent)).toEqual(['Statblocks', 'Page 2', 'All right']);
+    expect([...(strip?.querySelectorAll('.asi-side-stage__side:not([inert]) :is(button, select, input, h3, ul)') ?? [])].map((control) => control.textContent)).toEqual(['Statblocks', 'Approve', 'Page 2']);
     const shown = [...(strip?.querySelector('.asi-side-stage__side:not([inert]) .asi-book-strip__scroller')?.children ?? [])];
     expect(shown.map((child) => child.className)).toEqual(['asi-book-statblock']);
     expect([...(shown[0]?.children ?? [])].map((child) => child.className)).toEqual(['asi-book-sheet']);
-    view.click(strip?.querySelector('.asi-back-bar button:last-of-type'));
-    expect(view.edits.at(-1)).toEqual({ type: 'acceptDoubts', id: 'statblock-1', flags: ['CHA:doubtful'] });
-    const right = strip?.querySelector('.asi-back-bar button:last-of-type');
-    expect(right?.getAttribute('aria-disabled')).toBe('true');
-    const edits = view.edits.length;
-    view.click(right);
-    expect(view.edits).toHaveLength(edits);
+    const head = (): (string | null)[] => [...(strip?.querySelectorAll('.asi-back-bar button') ?? [])].map((button) => button.textContent);
+    view.click(strip?.querySelector('.asi-back-bar button:nth-of-type(2)'));
+    expect([view.edits.at(-1), head()]).toEqual([{ type: 'acceptDoubts', id: 'statblock-1', flags: ['CHA:doubtful'] }, ['Statblocks', 'Page 2']]);
+    view.open('statblock-2');
+    expect(head()).toEqual(['Statblocks', 'Page 3']);
+  });
+
+  it('offers Approve on a taught book for a value teaching asks about, and for a statblock without one no more than elsewhere', () => {
+    const draft = draftReducer(book(), { type: 'tickAll', included: true });
+    const unsure = [{ statblock: { parts: [{ page: 2, rect: [36, 72, 300, 400] as const }] }, key: 'speed', why: 'empty' as const, certainty: 0 }];
+    const { speed: _speed, ...fields } = draft.statblocks[1]?.fields ?? {};
+    const asked = { ...draft, statblocks: draft.statblocks.map((statblock) => (statblock.id === 'statblock-2' ? { ...statblock, fields } : statblock)) };
+    view = renderInBook(React.createElement(Strip, NO_UNDO), asked, atlasSheet().library, { template: bookTemplate(draft), teach: { state: { phase: { kind: 'settled' }, step: 1, found: 3, toCheck: 1, fixes: [], unsure }, fixes: [], corrections: [], result: null } }, 1, {}, { teacher: { seen: vi.fn() }, teaches: true });
+    const offered = (id: string): boolean => {
+      view?.open(id);
+      return [...(view?.host.querySelectorAll('.asi-back-bar button') ?? [])].some((button) => button.textContent === 'Approve');
+    };
+    expect(['statblock-1', 'statblock-2', 'statblock-3'].map(offered)).toEqual([true, true, false]);
   });
 
   it('shows the statblock whose box was pressed, and keeps it while the pointer passes over others', () => {

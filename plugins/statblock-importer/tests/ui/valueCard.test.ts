@@ -177,7 +177,7 @@ describe('a value armed for pointing from the sheet', () => {
     expect([armedKey(harness), cards(harness)]).toEqual([null, ['Speed']]);
   });
 
-  it('lets go of the value armed once it is answered by any path: an edit in the sheet, All right on its statblock, an answer to a part of it', () => {
+  it('lets go of the value armed once it is answered by any path: an edit in the sheet, Approve on its statblock, an answer to a part of it', () => {
     /** What Atlas's sheet hands the book for the statblock shown, as buttons. */
     function Sheet(): React.JSX.Element {
       const actions = useFixActions();
@@ -185,7 +185,7 @@ describe('a value armed for pointing from the sheet', () => {
       const run = (name: string, act: () => void): React.ReactElement => React.createElement('button', { key: name, type: 'button', onClick: act }, name);
       return React.createElement(React.Fragment, null,
         statblock && run('edit', () => actions.edited(statblock, { ...statblock.fields, cr: '11' })),
-        statblock && run('all', () => actions.allRight(statblock)),
+        statblock && run('all', () => actions.approve(statblock)),
         statblock && run('part', () => actions.right(statblock, 'cr.1')));
     }
     for (const answer of ['edit', 'all', 'part']) {

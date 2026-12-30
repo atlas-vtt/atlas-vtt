@@ -9,7 +9,7 @@ export const fix: Translation = {
   'ask.empty': 'Пусто',
   'ask.type': 'Ввести',
   'ask.set': 'Задать',
-  'ask.allRight': 'Всё верно',
+  'ask.approve': 'Подтвердить',
   'fix.point': 'Указать на странице',
   'fix.badText': 'На странице здесь написано «{text}». Введите значение:',
   'fix.noText': 'Здесь нет текста. Введите значение:',

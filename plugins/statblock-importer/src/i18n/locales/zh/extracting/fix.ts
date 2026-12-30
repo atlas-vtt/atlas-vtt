@@ -8,7 +8,7 @@ export const fix: Translation = {
   'ask.empty': '留空',
   'ask.type': '输入',
   'ask.set': '确定',
-  'ask.allRight': '全部正确',
+  'ask.approve': '确认',
   'fix.point': '在页面上指出',
   'fix.badText': '此处页面文本为「{text}」。请输入数值：',
   'fix.noText': '此处没有文本。请输入：',

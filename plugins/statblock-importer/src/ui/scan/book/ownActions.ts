@@ -135,7 +135,7 @@ export function ownActions(work: BookWork, dispatch: React.Dispatch<ViewerAction
         if (role) said(whole, { kind: 'role', role, at: { page: part.page, rects: [part.rect] } });
       });
     },
-    allRight: (statblock) => {
+    approve: (statblock) => {
       answered(statblock, null);
       accept(statblock, shownDoubts(statblock).map((doubt) => doubt.flag));
     },

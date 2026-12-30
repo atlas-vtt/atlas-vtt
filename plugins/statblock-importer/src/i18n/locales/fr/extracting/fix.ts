@@ -8,7 +8,7 @@ export const fix = {
   'ask.empty': 'Vide',
   'ask.type': 'Saisir',
   'ask.set': 'Définir',
-  'ask.allRight': 'Tout est correct',
+  'ask.approve': 'Approuver',
   'fix.point': 'Indiquer sur la page',
   'fix.badText': 'La page indique « {text} » ici. Saisissez la valeur :',
   'fix.noText': 'Aucun texte à cet endroit. Saisissez-le :',

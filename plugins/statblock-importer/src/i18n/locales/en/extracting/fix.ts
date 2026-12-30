@@ -9,7 +9,7 @@ export const fix = {
   'ask.empty': 'Empty',
   'ask.type': 'Type',
   'ask.set': 'Set',
-  'ask.allRight': 'All right',
+  'ask.approve': 'Approve',
   'fix.point': 'Point on page',
   'fix.badText': 'The page reads “{text}” here. Type the value:',
   'fix.noText': 'No text there. Type it:',

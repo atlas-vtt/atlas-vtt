@@ -8,7 +8,7 @@ export const fix = {
   'ask.empty': 'Vuoto',
   'ask.type': 'Scrivi',
   'ask.set': 'Imposta',
-  'ask.allRight': 'Tutto corretto',
+  'ask.approve': 'Approva',
   'fix.point': 'Indica sulla pagina',
   'fix.badText': 'La pagina riporta “{text}” qui. Digita il valore:',
   'fix.noText': 'Nessun testo lì. Digitalo:',

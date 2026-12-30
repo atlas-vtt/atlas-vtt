@@ -133,7 +133,7 @@ describe('the screen of a book read by its own print', () => {
     const screen = await opened(beastBook(BEASTS, 2));
     const said = 'There may be two statblocks in this box. Draw a box around each.';
     expect([screen.draft().statblocks.length, status(screen)]).toEqual([BEASTS.length - 1, said]);
-    await screen.press(screen.button('All right'));
+    await screen.press(screen.button('Approve'));
     expect(status(screen)).not.toContain(said);
     await screen.press(screen.frame(screen.named('Hill Boar').id)?.querySelector('.asi-book-box__pick'));
     expect(status(screen)).not.toContain(said);
@@ -143,8 +143,8 @@ describe('the screen of a book read by its own print', () => {
     const screen = await opened(beastBook(BEASTS, 2));
     const over = (): (string | null)[] => [...(screen.host.querySelector('.asi-numbers')?.parentElement?.children ?? [])].map((child) => child.className.split(' ')[0] ?? null);
     const before = over();
-    await screen.press(screen.button('All right'));
-    expect([over(), screen.button('All right').getAttribute('aria-disabled')]).toEqual([before, 'true']);
+    await screen.press(screen.button('Approve'));
+    expect([over(), [...screen.host.querySelectorAll('.asi-back-bar button')].map((button) => button.textContent)]).toEqual([before, ['Statblocks', 'Page 1']]);
   });
 
   it('says of a statblock that keeps its reading that the book reads it otherwise by now, and reads it anew once asked', async () => {

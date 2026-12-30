@@ -46,7 +46,7 @@ export interface FixActions {
   /** The words taken outside the statblock become a part of it, then its value. */
   addPart(statblock: DraftStatblock, key: string, followUp: Extract<FollowUp, { kind: 'outside' }>): void;
   /** Every value of the statblock as it shows them, empty ones empty. */
-  allRight(statblock: DraftStatblock): void;
+  approve(statblock: DraftStatblock): void;
   /** Every value after an edit in the sheet. */
   edited(statblock: DraftStatblock, values: StatblockFields): void;
 }
@@ -124,7 +124,7 @@ export function useFixActions(): FixActions {
         answered(statblock, key);
         if (teacher) work.frames?.addPart(statblock.id, followUp.part, (whole) => void teacher.fix(fix(whole, key, { kind: 'region', words: followUp.words })));
       },
-      allRight: (statblock) => {
+      approve: (statblock) => {
         answered(statblock, null);
         const keys = templateFields(statblock, work.store.getState().template, work.store.getState().kindTemplates).map((field) => field.key);
         const flags = shownDoubts(statblock).map((doubt) => doubt.flag);

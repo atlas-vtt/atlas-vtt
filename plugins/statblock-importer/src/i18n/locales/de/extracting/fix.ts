@@ -8,7 +8,7 @@ export const fix = {
   'ask.empty': 'Leer',
   'ask.type': 'Eingeben',
   'ask.set': 'Übernehmen',
-  'ask.allRight': 'Alles stimmt',
+  'ask.approve': 'Bestätigen',
   'fix.point': 'Auf der Seite zeigen',
   'fix.badText': 'Auf der Seite steht hier „{text}“. Gib den Wert ein:',
   'fix.noText': 'Dort steht kein Text. Gib ihn ein:',
