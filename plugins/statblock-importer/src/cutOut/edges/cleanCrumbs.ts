@@ -1,10 +1,7 @@
-import { chamferFromMask } from './groundHelpers';
-
 interface Island {
   area: number;
   confidence: number;
   pinned: boolean;
-  pigment: number;
   x0: number;
   y0: number;
   x1: number;
@@ -13,14 +10,12 @@ interface Island {
 
 /**
  * Copies `likely` constrained by `known` into `outCleanP` (0..255), dropping detached specks,
- * empty-paper false blobs, detached print smudges and thin border frame lines while keeping
+ * detached print smudges and thin border frame lines while keeping
  * nearby sparks, drops and `known === 255` parts intact.
  */
 export function cleanCrumbs(
   likely: Uint8Array,
   known: Uint8Array,
-  bgDiff: Uint8Array | null,
-  noise: number,
   width: number,
   height: number,
   outCleanP: Uint8Array,
@@ -35,7 +30,6 @@ export function cleanCrumbs(
   const sh = (height + 1) >> 1;
   const sn = sw * sh;
   const bin = new Uint8Array(sn);
-  const nonBgThr = Math.min(254, Math.round(noise * 1.4 + 4));
   for (let y = 0; y < sh; y++) {
     for (let x = 0; x < sw; x++) {
       if (outCleanP[2 * (y * width + x)]! >= 107) bin[y * sw + x] = 1;
@@ -56,7 +50,6 @@ export function cleanCrumbs(
     labels[i] = nextLabel;
     let cSum = 0;
     let pinned = false;
-    let nbCount = 0;
     let x0 = sw;
     let x1 = 0;
     let y0 = sh;
@@ -68,7 +61,6 @@ export function cleanCrumbs(
       const source = 2 * (cy * width + cx);
       cSum += outCleanP[source]!;
       if (known[source] === 255) pinned = true;
-      if (bgDiff && bgDiff[source]! > nonBgThr) nbCount++;
       if (cx < x0) x0 = cx;
       if (cx > x1) x1 = cx;
       if (cy < y0) y0 = cy;
@@ -78,7 +70,7 @@ export function cleanCrumbs(
       if (cy > 0 && bin[cur - sw] && labels[cur - sw] === 0) { labels[cur - sw] = nextLabel; queue[tail++] = cur - sw; }
       if (cy + 1 < sh && bin[cur + sw] && labels[cur + sw] === 0) { labels[cur + sw] = nextLabel; queue[tail++] = cur + sw; }
     }
-    islands.push({ area: tail, confidence: cSum / (tail * 255), pinned, pigment: nbCount, x0, x1, y0, y1 });
+    islands.push({ area: tail, confidence: cSum / (tail * 255), pinned, x0, x1, y0, y1 });
     const score = cSum + (pinned ? tail * 510 : 0);
     if (score > mainScore) {
       mainScore = score;
@@ -105,16 +97,15 @@ export function cleanCrumbs(
   let droppedAny = false;
   for (let l = 1; l <= islands.length; l++) {
     if (keepLabel[l]) continue;
-    const { x0, y0, x1, y1, confidence, pigment, area: a } = islands[l - 1]!;
+    const { x0, y0, x1, y1, confidence, area: a } = islands[l - 1]!;
     const md = minDists[l]!;
     const bw = x1 - x0 + 1;
     const bh = y1 - y0 + 1;
     const touchesEdge = x0 <= 1 || y0 <= 1 || x1 >= sw - 2 || y1 >= sh - 2;
     const isFrameLine = touchesEdge && md > 4 && ((bw > bh * 8 && bh <= 6) || (bh > bw * 8 && bw <= 6));
-    const isPaperOnly = bgDiff !== null && pigment < a * 0.08;
     const isFarSpeck = a < Math.max(24, sn * 0.0012) && md > Math.max(8, side * 0.025);
     const isDetachedSmudge = a < mainArea * 0.12 && md > Math.max(10, side * 0.03) && confidence < 0.72;
-    if (isFrameLine || isPaperOnly || isFarSpeck || isDetachedSmudge) {
+    if (isFrameLine || isFarSpeck || isDetachedSmudge) {
       droppedAny = true;
     } else {
       keepLabel[l] = 1;
@@ -143,6 +134,29 @@ export function cleanCrumbs(
     for (let x = 0; x < width; x++) {
       const di = sy + (x >> 1);
       if (dropDil[di] && !keepLabel[labels[di]!] && known[y * width + x] !== 255) outCleanP[y * width + x] = 0;
+    }
+  }
+}
+
+function chamferFromMask(dist: Int32Array, sw: number, sh: number): void {
+  for (let y = 0; y < sh; y++) {
+    const row = y * sw;
+    for (let x = 0; x < sw; x++) {
+      const i = row + x;
+      let d = dist[i]!;
+      if (x > 0 && dist[i - 1]! + 1 < d) d = dist[i - 1]! + 1;
+      if (y > 0 && dist[i - sw]! + 1 < d) d = dist[i - sw]! + 1;
+      dist[i] = d;
+    }
+  }
+  for (let y = sh - 1; y >= 0; y--) {
+    const row = y * sw;
+    for (let x = sw - 1; x >= 0; x--) {
+      const i = row + x;
+      let d = dist[i]!;
+      if (x + 1 < sw && dist[i + 1]! + 1 < d) d = dist[i + 1]! + 1;
+      if (y + 1 < sh && dist[i + sw]! + 1 < d) d = dist[i + sw]! + 1;
+      dist[i] = d;
     }
   }
 }

@@ -1,5 +1,5 @@
 import { expand } from './expand';
-import type { RgbPyramidLevel } from './edgeTypes';
+import type { RgbPyramidLevel } from './preparePicture';
 
 interface WeightedLevel extends RgbPyramidLevel {
   readonly wt: Float32Array;
