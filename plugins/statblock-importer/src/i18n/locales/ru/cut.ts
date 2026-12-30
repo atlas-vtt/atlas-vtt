@@ -18,6 +18,7 @@ export const cut: Translation = {
   'cut.finding': 'Поиск фигуры…',
   'cut.backgroundFirst': 'Сначала уберите фон',
   'cut.artFromPage': 'Сначала выберите изображение на странице',
+  'cut.emptyHint': 'Нажмите на существо на странице, и оно появится здесь.',
   'cut.editTokens': 'Изменить токены',
   'cut.keys.swap': 'Поменять местами «Добавить» и «Стереть»',
   'cut.keys.hold': 'пока удерживается',

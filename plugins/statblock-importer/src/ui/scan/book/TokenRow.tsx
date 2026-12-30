@@ -1,0 +1,119 @@
+import React, { useEffect, useMemo, useRef } from 'react';
+import { X } from 'lucide-react';
+import { t } from '../../../i18n';
+import type { DraftToken } from '../../../scanJob/book/bookDraft';
+import type { FieldValue } from '../../../atlasModel/statblocks/model/templateTypes';
+import { Button, LabelTooltip } from '../../common/primitives';
+import { BackgroundButton, TouchUpButton } from '../../cut/CutButtons';
+import { point, type CutOwner } from '../../cut/cutStage';
+import { useCutStage, useFigureOutcome } from '../../cut/useCut';
+import { useBookName, useBookSession } from '../../panel/PanelContext';
+import { usePageNumbers } from '../../read/PageNumbersContext';
+import { focusPages } from '../../read/pagesFocus';
+import { useBookView } from './BookContext';
+import { CropToken, TokenArt } from './CropToken';
+import { LooseText } from './LooseText';
+
+/** A name is one line, however it is wrapped or pasted. */
+const oneLine = (text: string): FieldValue => text.replace(/\s*[\r\n]+\s*/g, ' ');
+
+interface TokenRowProps {
+  readonly token: DraftToken;
+  readonly inView: boolean;
+  readonly top: number;
+  readonly onShow: (page: number) => void;
+  readonly onRename: (id: string, name: string) => void;
+  readonly onRemove: (id: string) => void;
+}
+
+/** Under a token's name: that no figure was found in its square, else the page it is from, where the name does not say it. */
+function TokenTold({ token }: { readonly token: DraftToken }): React.JSX.Element {
+  const none = useFigureOutcome(token.crop) === 'none';
+  const page = usePageNumbers().label(token.crop.page);
+  const named = t('book.token.fromPage', { book: useBookName(), page });
+  return <span className="asi-token-row__told">{none ? t('cut.none') : token.name.startsWith(named) ? '' : t('book.pageLabel', { page })}</span>;
+}
+
+/** What can be done with a token's figure, each in a place of its own, whether it applies or not. */
+function TokenFigure({ token, owner }: { readonly token: DraftToken; readonly owner: CutOwner }): React.JSX.Element {
+  return (
+    <span className="asi-token-row__figure">
+      <BackgroundButton owner={owner} crop={token.crop} className="asi-token-row__act" />
+      <TouchUpButton owner={owner} crop={token.crop} className="asi-token-row__act" />
+    </span>
+  );
+}
+
+/**
+ * A token's picture and its name, which is typed where it stands, over what can be done with its figure, whose outline
+ * shows on its page while the row is pointed at; and its removal. Off the pages in view, its picture leads to its page.
+ */
+export const TokenRow = React.memo(function TokenRow({ token, inView, top, onShow, onRename, onRemove }: TokenRowProps): React.JSX.Element {
+  const remove = t('book.token.remove');
+  const show = t('book.token.show', { page: usePageNumbers().label(token.crop.page) });
+  const art = <CropToken token={token} label={token.name} />;
+  // The name is kept with every key, so Escape puts back the one the field had when the typing began.
+  const before = useRef(token.name);
+  const rename = (name: string): void => onRename(token.id, name);
+  const { stage } = useBookView();
+  const { figures } = useBookSession();
+  const arriving = useCutStage((state) => state.arriving.includes(token.id));
+  const owner = useMemo((): CutOwner => ({ kind: 'token', id: token.id }), [token.id]);
+  useEffect(() => () => point(stage, owner, false), [stage, owner]);
+  const named = useCutStage((state) => state.named === token.id);
+  return (
+    <div
+      className="asi-token-row"
+      data-token={token.id}
+      data-arriving={arriving || undefined}
+      data-named={named || undefined}
+      style={{ transform: `translateY(${top}px)` }}
+      onPointerEnter={() => point(stage, owner, true)}
+      onPointerLeave={() => point(stage, owner, false)}
+    >
+      {/* One element whether its page is in view or not: a picture put in a new place is drawn anew and fades in. */}
+      <LabelTooltip label={show} shown={!inView}>
+        <button type="button" className="asi-token-row__show" aria-label={show} disabled={inView} onClick={() => onShow(token.crop.page)}>{art}</button>
+      </LabelTooltip>
+      <LooseText
+        bare
+        multiline
+        value={token.name}
+        parse={oneLine}
+        label={t('book.token.name')}
+        placeholder={t('book.token.unnamed')}
+        className="asi-token-row__name"
+        onChange={(name) => rename(typeof name === 'string' ? name : '')}
+        onFocus={() => {
+          before.current = token.name;
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== 'Escape') return;
+          // Escape here gives the typing up; it closes no book.
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.key === 'Escape') rename(before.current);
+          focusPages(event.currentTarget);
+        }}
+      />
+      <TokenTold token={token} />
+      {figures && <TokenFigure token={token} owner={owner} />}
+      <LabelTooltip label={remove}>
+        <Button type="button" variant="ghost" size="icon" className="asi-book-field__icon asi-token-row__remove" aria-label={remove} onClick={() => onRemove(token.id)}><X aria-hidden /></Button>
+      </LabelTooltip>
+    </div>
+  );
+});
+
+/** The list while it has no token: the ring the first one will land in, in its place, and how it comes there. */
+export function EmptyTokens({ says }: { readonly says: string }): React.JSX.Element {
+  return (
+    <div className="asi-token-row asi-token-row--empty">
+      <TokenArt />
+      <p className="asi-token-row__empty">
+        <span>{says}</span>
+        <span className="asi-muted">{t('cut.emptyHint')}</span>
+      </p>
+    </div>
+  );
+}

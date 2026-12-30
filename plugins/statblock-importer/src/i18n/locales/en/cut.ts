@@ -18,6 +18,7 @@ export const cut = {
   'cut.finding': 'Finding the figure…',
   'cut.backgroundFirst': 'Remove the background first',
   'cut.artFromPage': 'Pick art from the page first',
+  'cut.emptyHint': 'Click a creature on the page and it lands here.',
   'cut.editTokens': 'Edit tokens',
   'cut.keys.swap': 'Swap Add and Erase',
   'cut.keys.hold': 'while held',

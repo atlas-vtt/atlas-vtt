@@ -18,6 +18,7 @@ export const cut: Translation = {
   'cut.finding': '正在查找图像主体…',
   'cut.backgroundFirst': '请先移除背景',
   'cut.artFromPage': '请先从页面选取图片',
+  'cut.emptyHint': '点击页面上的生物，它就会来到这里。',
   'cut.editTokens': '编辑指示物',
   'cut.keys.swap': '切换添加与擦除',
   'cut.keys.hold': '按住时',

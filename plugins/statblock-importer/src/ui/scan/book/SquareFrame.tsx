@@ -1,7 +1,8 @@
 import React from 'react';
 import type { Rect } from '../../../geometry/rect';
 import type { Crop } from '../../../scanJob/book/bookDraft';
-import { ownerName, point, seek, type CutOwner } from '../../cut/cutStage';
+import { cn } from '../../kit/cn';
+import { isOwner, ownerName, point, seek, type CutOwner } from '../../cut/cutStage';
 import { SquareFigure } from '../../cut/FigureOutline';
 import { useCutStage } from '../../cut/useCut';
 import { BoxFrame } from '../../read/BoxFrame';
@@ -30,16 +31,18 @@ interface SquareFrameProps {
 export function SquareFrame({ of, crop, size, className, hovered, onHover, onCommit, children }: SquareFrameProps): React.JSX.Element {
   const { viewer, dispatch, stage } = useBookView();
   const { page, rect } = crop;
+  const edit = viewer.edit && viewer.edit.page === page && sameOwner(viewer.edit.of, of) ? viewer.edit : null;
   const lit = useCutStage((state) => of.kind === 'token' && state.lit.includes(of.id));
   const touching = useCutStage((state) => state.touching !== null);
-  const edit = viewer.edit && viewer.edit.page === page && sameOwner(viewer.edit.of, of) ? viewer.edit : null;
+  // Pointed at on its page or in the list, held, or just drawn, it shows all it has; else a page of many tokens stays a page.
+  const told = useCutStage((state) => isOwner(state.pointed, of) || (of.kind === 'token' && state.arriving.includes(of.id))) || edit !== null || hovered === true;
   return (
     <BoxFrame
       rect={rect}
       size={size}
       shape="square"
       held={edit}
-      className={lit || touching ? `${className} asi-book-square--away` : className}
+      className={cn(className, (lit || touching) && 'asi-book-square--away', !told && 'asi-book-square--quiet')}
       {...(hovered !== undefined && { hovered })}
       name={ownerName(of)}
       onHover={(inside) => {

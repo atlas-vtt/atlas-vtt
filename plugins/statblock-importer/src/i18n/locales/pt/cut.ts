@@ -18,6 +18,7 @@ export const cut: Translation = {
   'cut.finding': 'Procurando a figura…',
   'cut.backgroundFirst': 'Remova o fundo primeiro',
   'cut.artFromPage': 'Escolha primeiro uma imagem da página',
+  'cut.emptyHint': 'Clique em uma criatura na página e ela vem para cá.',
   'cut.editTokens': 'Editar tokens',
   'cut.keys.swap': 'Alternar entre Adicionar e Apagar',
   'cut.keys.hold': 'enquanto pressionada',

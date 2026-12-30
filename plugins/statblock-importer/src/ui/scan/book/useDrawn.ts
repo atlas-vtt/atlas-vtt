@@ -7,6 +7,7 @@ import { nameFromBook } from '../../../tokens/figureNames';
 import { drawnFor, freeTokenName } from '../../../scanJob/book/tokenName';
 import { arrive, seek, type CutStage } from '../../cut/cutStage';
 import { useBookName, usePanel } from '../../panel/PanelContext';
+import { usePageNumbers } from '../../read/PageNumbersContext';
 import { useBookWork } from '../useExtraction';
 import { useDraft } from './BookContext';
 import { firstLine } from './pointWords';
@@ -26,6 +27,7 @@ export function useDrawn(tool: Tool, dispatch: React.Dispatch<ViewerAction>, wor
   const draft = useDraft();
   const book = useBookName();
   const { settings, session } = usePanel();
+  const numbers = usePageNumbers();
   // The latest draft for the square handler, which the pages hold on to between renders.
   const latest = useRef(draft);
   latest.current = draft;
@@ -45,7 +47,7 @@ export function useDrawn(tool: Tool, dispatch: React.Dispatch<ViewerAction>, wor
       seek(stage, target);
       work.book.edit({ type: 'setArt', id: target.statblockId, art: { kind: 'crop', crop } });
     } else {
-      const named = t('book.token.fromPage', { book, page: crop.page + 1 });
+      const named = t('book.token.fromPage', { book, page: numbers.label(crop.page) });
       const fromPage = freeTokenName(latest.current.tokens, named, (count) => t('book.token.counted', { name: named, count }));
       const statblock = tokensOnly ? null : drawnFor(latest.current, crop);
       work.book.edit({ type: 'addToken', crop, name: statblock?.name ?? fromPage, ...(statblock ? { statblock: statblock.id } : {}) });
@@ -60,5 +62,5 @@ export function useDrawn(tool: Tool, dispatch: React.Dispatch<ViewerAction>, wor
       }
     }
     dispatch({ type: 'dragEnd' });
-  }, [work, target, boxing, partOf, dispatch, words, tokensOnly, book, stage, settings, session]);
+  }, [work, target, boxing, partOf, dispatch, words, tokensOnly, book, stage, settings, session, numbers]);
 }

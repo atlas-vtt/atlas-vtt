@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { t } from '../../i18n';
 import { useBookSession } from '../panel/PanelContext';
 import { useBookView, useDraft } from '../scan/book/BookContext';
-import { useExtractionState } from '../scan/useExtraction';
 import { cropOf, type CutOwner } from './cutStage';
 import { FigureLifts } from './FigureLifts';
 import { useCutStage, useFigureOutcome } from './useCut';
@@ -38,12 +37,11 @@ export function CutOutShown({ onTouch }: { readonly onTouch?: () => void }): Rea
   const { figures } = useBookSession();
   const touching = useCutStage((state) => state.touching !== null);
   const latest = useCutStage((state) => state.latest);
-  const resting = useExtractionState((state) => state.step === 'saved');
   useEffect(() => {
     if (touching) onTouch?.();
   }, [touching, onTouch]);
   // Another square being drawn, or a figure touched up, has the pages and their worker to itself.
-  useStandingFigures(!touching && !resting && viewer.edit === null && viewer.tool.kind === 'crop' && viewer.tool.drag === null);
+  useStandingFigures(!touching && viewer.edit === null && viewer.tool.kind === 'crop' && viewer.tool.drag === null);
   if (!figures) return null;
   return (
     <>

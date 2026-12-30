@@ -7,7 +7,7 @@ import { CropToken, TokenRingPicture } from '../scan/book/CropToken';
 import { useBookWork, useExtractionState } from '../scan/useExtraction';
 import { useShowTokens } from './useShowTokens';
 
-/** The pictures the result shows at most: three rows of four; past that the last place counts the rest. */
+/** The pictures the result shows at most: four rows of three; past that the last place counts the rest. */
 const SHOWN = 12;
 const NO_TOKENS: readonly DraftToken[] = [];
 

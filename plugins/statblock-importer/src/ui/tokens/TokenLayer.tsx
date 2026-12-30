@@ -11,7 +11,7 @@ import { useStandingPointer } from '../cut/useStandingPointer';
 import { useTaking } from '../cut/useTaking';
 import { useBookSession } from '../panel/PanelContext';
 import type { PageSize } from '../read/placed';
-import { useExtractionState } from '../scan/useExtraction';
+import { useBookWork, useExtractionState } from '../scan/useExtraction';
 import { useBookView } from '../scan/book/BookContext';
 import { CropPreview, SquareDim, TokenBox } from '../scan/book/PageOverlays';
 
@@ -23,11 +23,12 @@ const PageTokens = React.memo(function PageTokens({ tokens, page }: { readonly t
 
 /**
  * The token tool over one page of the reader: the page's tokens, each square moved and resized where it stands, and a
- * drag anywhere else draws a new one, the rest of the spread dimmed while it is drawn, a click takes the creature there. After an import, until the book
- * is taken up again, the tokens show and nothing is drawn.
+ * drag anywhere else draws a new one, the rest of the spread dimmed while it is drawn, a click takes the creature there. After an import
+ * either takes the book up again.
  */
 export const TokenLayer = React.memo(function TokenLayer({ page }: { page: number }): React.JSX.Element {
   const job = useBookSession();
+  const work = useBookWork();
   const { viewer, dispatch, drawn } = useBookView();
   const resting = useExtractionState((state) => state.step === 'saved');
   const selectPageTokens = useMemo(() => {
@@ -80,11 +81,16 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
   };
   const standing = useStandingPointer(page);
   const take = useTaking(page);
-  const press = usePagePress((at) => {
+  // After an import the next creature is taken as the last was: the book is taken up again with it.
+  const goOn = (): void => {
     standing.leave();
+    if (resting) work.book.reopen();
+  };
+  const press = usePagePress((at) => {
+    goOn();
     take(at);
   }, (from) => {
-    standing.leave();
+    goOn();
     dispatch({ type: 'dragStart', page, at: from });
   });
   const finish = (event: React.PointerEvent): void => {
@@ -118,10 +124,10 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
     <div
       ref={layer}
       className="asi-reader-tool__layer asi-token-layer"
-      data-drawing={resting ? undefined : 'crop'}
+      data-drawing="crop"
       data-standing={standing.over ? '' : undefined}
       onPointerDown={(event) => {
-        if (resting || event.button !== 0) return;
+        if (event.button !== 0) return;
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
         dragging.current = true;
@@ -132,7 +138,7 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
       onPointerMove={(event) => {
         if (press.move(event)) return;
         if (!dragging.current) {
-          if (!resting) standing.move(event, () => pointAt(event));
+          standing.move(event, () => pointAt(event));
           return;
         }
         const next = pointAt(event, true);
