@@ -8,7 +8,7 @@ interface EditedNote {
   readonly view: MarkdownView;
   readonly file: TFile;
   readonly patches: NotePatch[];
-  /** What the file held after the last patches: read from it, since Obsidian takes a text for saved before its save went through. */
+  /** What the file held after the last patches: read from it, since Obsidian takes a text for saved before its save went through. Null once the file read otherwise. */
   saved: Promise<string | null>;
   /** The editor's text, whatever was typed around the patches. */
   text: string;
@@ -49,6 +49,18 @@ export class EditorSaves {
   /** Someone typed, or undid, in an editor: a note written to goes by what it holds now, which nobody can read once it is closed. */
   typed(editor: Editor): void {
     for (const note of this.notes) if (note.view.editor === editor && note.view.file === note.file) note.text = editor.getValue();
+  }
+
+  /**
+   * The file was written, by Obsidian's save or anyone else. Once it reads otherwise than the text
+   * the editor was typed over, that text stops counting, also where the file reads so again later:
+   * the editor's text would then go over a later word. A write of the same bytes changes nothing.
+   */
+  modified(file: TAbstractFile): void {
+    for (const note of this.notes) {
+      if (note.file.path !== file.path) continue;
+      note.saved = note.saved.then(async (base) => (base !== null && base === await this.app.vault.read(note.file).catch(() => null) ? base : null));
+    }
   }
 
   /** A replacement at the same path must never receive the deleted note's edits. */
