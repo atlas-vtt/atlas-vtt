@@ -85,7 +85,7 @@ export interface ToolBookPlace {
   /** What the book's view leaves for its next view (`keptView.ts`), as a panel over Atlas's view has it. */
   readonly kept?: KeptView;
   /** Cuts the figures out of the book's squares; nothing does by default. */
-  readonly cutter?: Pick<CutClient, 'ask'>;
+  readonly cutter?: Pick<CutClient, 'ask' | 'point'>;
 }
 
 /** A picture Atlas was handed to show the players. */

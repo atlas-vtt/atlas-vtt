@@ -23,7 +23,7 @@ async function drawn(answer: (request: CutRequest) => CutAnswer): Promise<{ read
   // jsdom scrolls nothing and escapes no selector.
   vi.stubGlobal('CSS', { escape: (text: string) => text });
   const vault = memoryApp();
-  const rig = await openBook({ library: tokenLibrary(), app: vault.app, assetManager: null, cutter: { ask: async (request) => answer(request) } });
+  const rig = await openBook({ library: tokenLibrary(), app: vault.app, assetManager: null, cutter: { ask: async (request) => answer(request), point: async () => ({ kind: 'nothing' }) } });
   const panel = mountPanel({ job: rig.job, vault });
   await panel.settle();
   panel.click(panel.host.querySelector(`.asi-reader-tools [aria-label="${t('reader.tool.tokens')}"]`));

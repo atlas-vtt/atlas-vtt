@@ -6,6 +6,7 @@ import { FigureEngine, type EngineOptions } from './figureEngine';
 import { logitsOfMask, maskOfLogits, pixelsOfView, viewAround, viewOfAll, type FigureView } from './figureView';
 import { runsOut } from './gridMask';
 import type { MaskDecoder } from './network/maskDecoder';
+import { pointedFigure, type Place } from './pointedFigure';
 import { besidePrint, printBlocks } from './printBlocks';
 import { correctedMask, firstMask, seenAgain } from './searchFigure';
 import { changedMask, drawStrokes, reachesPast } from './strokes';
@@ -15,8 +16,10 @@ import { changedMask, drawStrokes, reachesPast } from './strokes';
  * the plugin and runs in this thread: slow once for a square, then fast for each stroke the user makes on the result.
  */
 export interface FigureFinder {
-  /** Nothing is looked for until it is asked for. `print`: where the page's lines of type lie (`PageArt`). */
-  prepare(image: RenderedImage, framed: Framed, print?: readonly Rect[]): PreparedFigure;
+  /** Nothing is looked for until it is asked for. `print`: where the page's lines of type lie (`PageArt`). `found`: the figure, where it is known. */
+  prepare(image: RenderedImage, framed: Framed, print?: readonly Rect[], found?: Mask | null): PreparedFigure;
+  /** The creature at a place of an image; `null` where there is print, or nothing that looks like one. */
+  pointed(image: RenderedImage, at: Place, print?: readonly Rect[]): Promise<Mask | null>;
   dispose(): void;
 }
 
@@ -37,7 +40,8 @@ export function createFigureFinder(options: EngineOptions): FigureFinder {
   const engine = new FigureEngine(options);
   const sights = new Sights(engine);
   return {
-    prepare: (image, framed, print = []) => new Prepared(sights, image, framed, print),
+    prepare: (image, framed, print = [], found = null) => new Prepared(sights, image, framed, print, found),
+    pointed: (image, at, print = []) => pointedFigure(image, at, print, (view, question) => sights.ask(image, view, question)),
     dispose: () => engine.dispose(),
   };
 }
@@ -101,11 +105,12 @@ class Prepared implements PreparedFigure {
   private steps: readonly Step[] = [];
   private turn: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly sights: Sights, private readonly image: RenderedImage, framed: Framed, print: readonly Rect[]) {
+  constructor(private readonly sights: Sights, private readonly image: RenderedImage, framed: Framed, print: readonly Rect[], found: Mask | null) {
     const blocks = printBlocks(print);
     const pictured = besidePrint(framed, blocks, image);
     this.near = viewAround(image, pictured, blocks);
     this.all = viewOfAll(image, pictured, blocks);
+    if (found) this.found = Promise.resolve(this.known(found));
   }
 
   async mask(): Promise<Mask> {
@@ -134,6 +139,13 @@ class Prepared implements PreparedFigure {
     const part = logitsOfMask(all, maskOfLogits(image, near, logits));
     const whole = await sights.ask(image, all, (network) => seenAgain(network, part, all));
     return { mask: maskOfLogits(image, all, whole), view: all, logits: whole, exact: false, stroke: '' };
+  }
+
+  /** A figure found before, in the view that holds all of it. */
+  private known(mask: Mask): Step {
+    const near = logitsOfMask(this.near, mask);
+    const view = runsOut(near, this.near, this.near.area, this.image) ? this.all : this.near;
+    return { mask, view, logits: view === this.near ? near : logitsOfMask(view, mask), exact: false, stroke: '' };
   }
 
   private start(from: Mask): Step {

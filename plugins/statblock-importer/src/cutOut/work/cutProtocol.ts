@@ -2,6 +2,7 @@ import type { WholeArt } from '../../atlas/atlasLibrary';
 import type { Rect } from '../../geometry/rect';
 import type { PageBitmap } from '../../worker/protocol';
 import type { PageArt } from '../cutOut';
+import type { PointAnswer, PointRequest, SeenBefore } from './pointProtocol';
 
 /** Messages between `CutClient` (main thread) and `cutWorker`. All places are in the pixels of the page's art. */
 
@@ -18,8 +19,8 @@ export type CutWish = { readonly kind: 'figure' } | { readonly kind: 'token'; re
 export interface CutRequest {
   /** What names the art in the worker, which keeps the last few to answer corrections of them at once. */
   readonly key: string;
-  /** The art and the square framed on it, its pixels transferred; without, the art kept under `key`, or the answer is `gone`. */
-  readonly from?: { readonly art: PageArt; readonly framed: Rect };
+  /** The art and the square framed on it, its pixels transferred; without, the art kept under `key`, or the answer is `gone`. `seen`: the figure is the one pointed at before. */
+  readonly from?: { readonly art: PageArt; readonly framed: Rect; readonly seen?: SeenBefore };
   readonly strokes: readonly Stroke[];
   readonly wish: CutWish;
 }
@@ -42,10 +43,10 @@ export type CutAnswer =
 
 export interface CutRequestMessage {
   readonly id: number;
-  readonly request: CutRequest;
+  readonly request: CutRequest | PointRequest;
 }
 
 export interface CutAnswerMessage {
   readonly id: number;
-  readonly answer: CutAnswer;
+  readonly answer: CutAnswer | PointAnswer;
 }

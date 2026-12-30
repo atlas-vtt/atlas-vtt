@@ -108,7 +108,7 @@ describe('cutting figures', () => {
     const prepare = vi.fn(made.prepare);
     const print: PageArt['print'] = [[1, 2, 30, 5]];
     await figureOf(new CutHost({ ...made, prepare }), asked({ from: { art: { ...PAINTED, print }, framed: FRAMED } }));
-    expect(prepare).toHaveBeenCalledWith(PAGE, FRAMED, print);
+    expect(prepare).toHaveBeenCalledWith(PAGE, FRAMED, print, undefined);
   });
 
   it('tells the edge what the user said for certain', async () => {

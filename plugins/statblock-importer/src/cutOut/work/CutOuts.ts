@@ -7,6 +7,8 @@ import type { PageBitmap } from '../../worker/protocol';
 import type { CutClient } from './CutClient';
 import type { CutAnswer, CutWish, TokenPictures } from './cutProtocol';
 import { pixelsOf } from './figurePixels';
+import { frameAt } from './frameAt';
+import { PointedSquares } from './PointedSquares';
 import { strokePath } from './strokePath';
 
 /** A figure as it lies on its page. */
@@ -49,8 +51,9 @@ export class CutOuts {
   private readonly opening = ++openings;
   /** Pages under way to the worker, by the name of their art: a figure asked for twice at once is read once. */
   private readonly handing = new Map<string, Promise<unknown>>();
+  private readonly pointed = new PointedSquares();
 
-  constructor(private readonly document: Pick<PdfDocument, 'pageArt' | 'pageSize' | 'renderRevision'>, private readonly client: Pick<CutClient, 'ask'>) {}
+  constructor(private readonly document: Pick<PdfDocument, 'pageArt' | 'pageSize' | 'renderRevision' | 'imageDraws'>, private readonly client: Pick<CutClient, 'ask' | 'point'>) {}
 
   /** The figure of `crop`; `null` where none was found, and the square stays as printed. */
   async figure(crop: Crop): Promise<PageFigure | null> {
@@ -66,6 +69,23 @@ export class CutOuts {
     return answer.kind === 'token' ? answer.pictures : null;
   }
 
+  /**
+   * The square for the token of the creature at a place of a page, in page points; `null` where there is none (print, empty
+   * paper). The cut from that square, moved or not, is of the creature found.
+   */
+  async frameAt(page: number, at: { readonly x: number; readonly y: number }, signal?: AbortSignal): Promise<Rect | null> {
+    signal?.throwIfAborted();
+    const key = `${this.pageKey(page)}|at ${at.x.toFixed(1)},${at.y.toFixed(1)}`;
+    const found = await frameAt(this.document, page, at, key, (request) => this.client.point(request), signal);
+    if (found?.seen) this.pointed.keep(this.pageKey(page), found.square, found.seen);
+    return found?.square ?? null;
+  }
+
+  private pageKey(page: number): string {
+    // The page shows otherwise with other layers of its PDF on.
+    return `${this.opening}|${this.document.renderRevision?.() ?? 0}|${page}`;
+  }
+
   private place(crop: Crop): PagePlace {
     return placeOf(crop, this.document.pageSize(crop.page));
   }
@@ -75,8 +95,7 @@ export class CutOuts {
     const { document } = this;
     const { area, scale } = place;
     const request = {
-      // The page shows otherwise with other layers of its PDF on.
-      key: `${this.opening}|${document.renderRevision?.() ?? 0}|${crop.page}|${crop.rect.map((each) => each.toFixed(2)).join(',')}`,
+      key: `${this.pageKey(crop.page)}|${crop.rect.map((each) => each.toFixed(2)).join(',')}`,
       strokes: (crop.cut?.marks ?? []).map(({ keep, radius, points }) => ({ keep, radius: radius * scale, points: strokePath(points.map((each, at) => (each - area[at % 2]!) * scale), radius * scale, [(area[2] - area[0]) * scale, (area[3] - area[1]) * scale]) })),
       wish,
     };
@@ -87,7 +106,7 @@ export class CutOuts {
     if (this.handing.has(request.key)) return this.asked(crop, place, wish);
     const { pageArt } = document;
     if (!pageArt) throw new Error('This book cuts nothing out.');
-    const answer = pageArt.call(document, crop.page, area, crop.rect, scale).then((art) => this.client.ask({ ...request, from: { art, framed: within(crop.rect, place) } }, pixelsOf(art)));
+    const answer = pageArt.call(document, crop.page, area, crop.rect, scale).then((art) => this.client.ask({ ...request, from: { art, framed: within(crop.rect, place), ...this.pointed.under(this.pageKey(crop.page), crop.rect, area) } }, pixelsOf(art)));
     this.handing.set(request.key, answer);
     return answer.finally(() => this.handing.delete(request.key));
   }

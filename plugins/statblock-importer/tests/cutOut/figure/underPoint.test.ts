@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import type { Mask } from '../../../src/cutOut/cutOut';
+import { emptyAt, figureUnder } from '../../../src/cutOut/figure/underPoint';
+import type { RenderedImage } from '../../../src/source/pdfTypes';
+
+const SIDE = 480;
+type Inside = (x: number, y: number) => boolean;
+const mask = (inside: Inside): Mask => ({ width: SIDE, height: SIDE, data: Uint8Array.from({ length: SIDE * SIDE }, (_, i) => (inside(i % SIDE, Math.floor(i / SIDE)) ? 255 : 0)) });
+const disc = (cx: number, cy: number, r: number): Inside => (x, y) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
+
+describe('what the page tells of a place', () => {
+  const two = mask((x, y) => disc(120, 240, 70)(x, y) || disc(205, 240, 6)(x, y) && x > 196 || disc(360, 240, 70)(x, y));
+
+  it('is the figure pointed at, with what hovers close to it, and not its neighbour', () => {
+    const found = figureUnder(two, { x: 120, y: 240 })!;
+    const at = (x: number, y: number): number => found.data[y * SIDE + x]!;
+    expect([at(120, 240), at(204, 240), at(360, 240)]).toEqual([255, 255, 0]);
+  });
+
+  it('is a figure a click misses by a hair, and none where it misses by more', () => {
+    expect(figureUnder(two, { x: 120, y: 166 })).not.toBeNull();
+    expect(figureUnder(two, { x: 120, y: 150 })).toBeNull();
+  });
+
+  it('is empty paper where one colour goes on to the edge, not a black robe on it nor a painting', () => {
+    const page: RenderedImage = { width: SIDE, height: SIDE, rgba: new Uint8ClampedArray(SIDE * SIDE * 4) };
+    for (let i = 0; i < SIDE * SIDE; i++) {
+      const [x, y] = [i % SIDE, Math.floor(i / SIDE)];
+      const painted = y > 300 ? (x * 31 + y * 17) % 90 : 0;
+      const value = y > 300 ? 60 + painted : disc(240, 150, 100)(x, y) ? 5 : 246 + ((x + y) % 3);
+      page.rgba.set([value, value, value, 255], i * 4);
+    }
+    expect([emptyAt(page, { x: 20, y: 20 }), emptyAt(page, { x: 240, y: 150 }), emptyAt(page, { x: 240, y: 400 })]).toEqual([true, false, false]);
+  });
+});

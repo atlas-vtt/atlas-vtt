@@ -1,4 +1,6 @@
 import type { CutAnswer, CutAnswerMessage, CutRequest, CutRequestMessage } from './cutProtocol';
+import { pixelsOf } from './figurePixels';
+import type { PointAnswer, PointRequest } from './pointProtocol';
 
 /** The worker as the client uses it. */
 export interface CutWorkerLike {
@@ -14,7 +16,7 @@ export const CUT_HANG_MS = 60_000;
 export const CUT_IDLE_MS = 90_000;
 
 interface Waiting {
-  readonly resolve: (answer: CutAnswer) => void;
+  readonly resolve: (answer: CutAnswerMessage['answer']) => void;
   readonly reject: (error: Error) => void;
 }
 
@@ -32,6 +34,16 @@ export class CutClient {
   constructor(private readonly makeWorker: () => CutWorkerLike) {}
 
   ask(request: CutRequest, transfer: Transferable[] = []): Promise<CutAnswer> {
+    return this.send(request, transfer) as Promise<CutAnswer>;
+  }
+
+  /** What lies at a place of page art (`PointHost`). */
+  point(request: PointRequest): Promise<PointAnswer> {
+    return this.send(request, pixelsOf(request.art)) as Promise<PointAnswer>;
+  }
+
+  /** A request is answered in its kind. */
+  private send(request: CutRequestMessage['request'], transfer: Transferable[]): Promise<CutAnswerMessage['answer']> {
     if (this.disposed) return Promise.reject(new Error('The figure cutter was closed.'));
     return new Promise((resolve, reject) => {
       const id = this.nextId++;

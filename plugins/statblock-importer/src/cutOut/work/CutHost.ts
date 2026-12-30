@@ -4,12 +4,13 @@ import type { PageBitmap } from '../../worker/protocol';
 import type { Mask, PageArt, SettleEdges } from '../cutOut';
 import type { PreparedFigure } from '../figure/figureFinder';
 import type { CutAnswer, CutRequest, Stroke, TokenPictures } from './cutProtocol';
+import type { SeenBefore } from './pointProtocol';
 import { boundsOf, corrected, maskOf, shareFilled } from './figurePixels';
 
 /** The steps a cut takes, and how its pixels leave the worker. */
 export interface CutSteps {
   /** The figure framed in an image, looked for when it is first asked for; a stroke of the user's wins where it was made. */
-  readonly prepare: (bare: RenderedImage, framed: Rect, print: readonly Rect[]) => PreparedFigure;
+  readonly prepare: (bare: RenderedImage, framed: Rect, print: readonly Rect[], seen?: SeenBefore) => PreparedFigure;
   /** A figure placed on paper, by its page alone; `null` where it must be looked for. */
   readonly paper: (bare: RenderedImage, known: Mask) => RenderedImage | null;
   readonly settle: SettleEdges;
@@ -52,9 +53,9 @@ export class CutHost {
     return { kind: 'figure', figure: figure && (await this.steps.toBitmap(figure)) };
   }
 
-  private taken({ art, framed }: NonNullable<CutRequest['from']>): Held {
+  private taken({ art, framed, seen }: NonNullable<CutRequest['from']>): Held {
     const image = art.art ?? (art.source === 'ground' ? this.steps.paper(art.bare, art.known) : null);
-    return { art, framed, figure: this.steps.prepare(art.bare, framed, art.print), given: image && { image, outline: maskOf(image) }, last: null };
+    return { art, framed, figure: this.steps.prepare(art.bare, framed, art.print, seen), given: image && { image, outline: maskOf(image) }, last: null };
   }
 
   /** `held` as the art last asked for; the one asked for longest ago goes. */

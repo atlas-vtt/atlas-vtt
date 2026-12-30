@@ -56,7 +56,7 @@ export interface SessionsParts {
   readonly app: App;
   readonly workers: PdfWorkers;
   /** Cuts figures out of the books' pages; without it every square is taken as printed. */
-  readonly cutter?: Pick<CutClient, 'ask'>;
+  readonly cutter?: Pick<CutClient, 'ask' | 'point'>;
   readonly unnamed: string;
   readonly unnamedToken: string;
   readonly missingFile: string;

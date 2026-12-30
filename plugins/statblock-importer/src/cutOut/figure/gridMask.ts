@@ -68,3 +68,25 @@ export function runsOut(logits: Float32Array, view: ViewSize, area: Rect, image:
   return (area[0] > 0 && along(down, (y) => y * MASK_SIZE)) || (area[1] > 0 && along(across, (x) => x))
     || (area[2] < image.width && along(down, (y) => y * MASK_SIZE + across - 1)) || (area[3] < image.height && along(across, (x) => (down - 1) * MASK_SIZE + x));
 }
+
+/** Cells around a place where a mask still counts as lying under it. */
+const NEAR = 2;
+
+/** The logits of what hangs together with a place of the network's picture; everything else is no figure. A neighbour the network took along goes. */
+export function togetherWith(logits: Float32Array, x: number, y: number): Float32Array {
+  const [column, row] = [x, y].map((value) => Math.min(MASK_SIZE - 1, Math.max(0, Math.floor(value / CELL)))) as [number, number];
+  const own = new Uint8Array(logits.length);
+  const next: number[] = [];
+  const take = (across: number, down: number): void => {
+    const cell = down * MASK_SIZE + across;
+    if (across < 0 || down < 0 || across >= MASK_SIZE || down >= MASK_SIZE || own[cell] || (logits[cell] ?? 0) <= 0) return;
+    own[cell] = 1;
+    next.push(cell);
+  };
+  const around = (across: number, down: number, reach: number): void => {
+    for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) take(across + dx, down + dy);
+  };
+  around(column, row, NEAR);
+  for (let cell = next.pop(); cell !== undefined; cell = next.pop()) around(cell % MASK_SIZE, Math.floor(cell / MASK_SIZE), 1);
+  return logits.map((logit, cell) => (logit > 0 && !own[cell] ? -logit : logit));
+}

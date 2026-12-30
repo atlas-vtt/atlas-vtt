@@ -39,12 +39,13 @@ function painted({ key, strokes }: CutRequest): ImageBitmap {
 }
 
 /** A figure cutter that finds a disc in every square, `ms` after it is asked. */
-export function drawnFigures(ms = 0): Pick<CutClient, 'ask'> {
+export function drawnFigures(ms = 0): Pick<CutClient, 'ask' | 'point'> {
   return {
     ask: async (request) => {
       if (ms > 0) await new Promise((done) => setTimeout(done, ms));
       const bitmap = painted(request);
       return { kind: 'figure', figure: { width: bitmap.width, height: bitmap.height, bitmap, rgba: null } };
     },
+    point: () => Promise.resolve({ kind: 'nothing' }),
   };
 }

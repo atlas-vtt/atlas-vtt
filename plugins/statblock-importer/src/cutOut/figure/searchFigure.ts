@@ -27,10 +27,10 @@ type Place = readonly [across: number, down: number];
 /** The network was trained on masks of its own within these logits. */
 const FURTHEST = 32;
 
-const bounded = (logits: Float32Array): Float32Array => logits.map((logit) => Math.min(FURTHEST, Math.max(-FURTHEST, logit)));
+export const bounded = (logits: Float32Array): Float32Array => logits.map((logit) => Math.min(FURTHEST, Math.max(-FURTHEST, logit)));
 
 /** The mask for hints that leave no doubt, with the finer mask of the same: each is wrong in other places. */
-function settled({ sure, fine }: Answer): Float32Array {
+export function settled({ sure, fine }: Answer): Float32Array {
   return fine.map((logit, cell) => logit + (sure[cell] ?? 0));
 }
 

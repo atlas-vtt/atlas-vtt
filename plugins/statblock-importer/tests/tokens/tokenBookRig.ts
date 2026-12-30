@@ -82,7 +82,7 @@ export interface BookPlace {
   /** The book is new, added to this collection as Atlas's Books tab adds it, and not opened since. */
   readonly addedTo?: string;
   /** Cuts the figures out of the book's squares; nothing does by default. */
-  readonly cutter?: Pick<CutClient, 'ask'>;
+  readonly cutter?: Pick<CutClient, 'ask' | 'point'>;
 }
 
 export interface OpenedBook {
