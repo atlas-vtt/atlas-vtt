@@ -39,6 +39,7 @@ export type WorkerRequest =
   | { readonly method: 'render-regions'; readonly page: number; readonly regions: readonly RegionSpec[] }
   /** One or more token crops of a page rendered through one display list and encoded to PNG in the worker. */
   | { readonly method: 'render-pictures'; readonly page: number; readonly pictures: readonly PictureSpec[] }
+  | { readonly method: 'figure-name'; readonly page: number; readonly rect: Rect; readonly facing: number | null }
   /** What the page itself says of the figure framed in a part of it, for cutting it out: its pixels are transferred. */
   | { readonly method: 'page-art'; readonly page: number; readonly area: Rect; readonly framed: Rect; readonly scale: number }
   /** The book read by its text in one go; it reports each step (`TextStep`) as it comes to it. */
@@ -115,6 +116,7 @@ export interface WorkerResults {
   'render-regions': PageBitmap[];
   'render-pictures': ArrayBuffer[];
   'page-art': PageArt;
+  'figure-name': { readonly name: string | null };
   'read-text': TextBookReading;
   'teach-text': TeachReply;
   'pages-without-text': PagesWithoutText;
