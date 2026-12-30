@@ -10,7 +10,7 @@ const RECT = [10, 10, 110, 110] as const;
 const counted = (name: string, count: number): string => `${name} (${count})`;
 
 /** A draft with one token named after its page, edited as the book's is, with the way back through it. */
-function rig(): { draft: () => BookDraft; edit: (action: DraftAction) => void; history: BookHistory; name: (printed: string | null, meanwhile?: () => void) => Promise<boolean> } {
+function rig(): { draft: () => BookDraft; edit: (action: DraftAction) => void; history: BookHistory; name: (printed: string | null, meanwhile?: () => void) => Promise<string | null> } {
   let draft = draftOf(bookPdf('sha', 'B.pdf', 4), [], { templateId: null, createMode: 'new', folder: 'B' });
   const edit = (action: DraftAction): void => {
     const before = draft;
@@ -34,7 +34,7 @@ describe('the name a book prints for a figure', () => {
   it('takes the place of the one its token was drawn with, counted where another has it', async () => {
     const book = rig();
     book.edit({ type: 'addToken', name: 'Bog Hag', crop: { page: 1, rect: [200, 10, 300, 110] } });
-    expect([await book.name(' Bog Hag '), names(book)]).toEqual([true, ['Bog Hag (2)', 'Bog Hag']]);
+    expect([await book.name(' Bog Hag '), names(book)]).toEqual(['Bog Hag (2)', ['Bog Hag (2)', 'Bog Hag']]);
   });
 
   it('never takes the place of one the user typed meanwhile, nor names a token that is gone, nor one the page says nothing sure of', async () => {
@@ -44,7 +44,7 @@ describe('the name a book prints for a figure', () => {
       await gone.name('Bog Hag', () => gone.edit({ type: 'removeToken', id: 't1' })),
       await unsure.name(null),
     ];
-    expect([given, names(typed), names(gone), names(unsure)]).toEqual([[false, false, false], ['Mother'], [], ['B, page 2']]);
+    expect([given, names(typed), names(gone), names(unsure)]).toEqual([[null, null, null], ['Mother'], [], ['B, page 2']]);
   });
 
   it('is no step of its own: one step back takes the token away, one forward brings it with its name', async () => {
@@ -54,5 +54,25 @@ describe('the name a book prints for a figure', () => {
     const back = names(book);
     book.history.redo();
     expect([back, names(book)]).toEqual([[], ['Bog Hag']]);
+  });
+
+  it('follows a token to another reading of its place, in one step with it', async () => {
+    const book = rig();
+    await book.name('Bog Hag');
+    const crop = { page: 1, rect: [20, 20, 60, 60], cut: { at: { x: 40, y: 40, turn: 1 } } } as const;
+    book.edit({ type: 'rereadToken', id: 't1', crop });
+    const now = book.draft().tokens;
+    const again = await nameFromBook({ nameFor: async () => 'Hag\'s Cat' }, book, book.draft, { id: 't1', name: 'Bog Hag', page: 1, rect: crop.rect }, counted);
+    const read = names(book);
+    book.history.undo();
+    expect([now, again, read]).toEqual([[{ id: 't1', name: 'Bog Hag', crop }], 'Hag\'s Cat', ['Hag\'s Cat']]);
+    expect(book.draft().tokens.map(({ name, crop: { rect } }) => [name, rect])).toEqual([['Bog Hag', RECT]]);
+  });
+
+  it('is left as it is where the book prints the one the token has', async () => {
+    const book = rig();
+    await book.name('Bog Hag');
+    const again = await nameFromBook({ nameFor: async () => 'Bog Hag' }, book, book.draft, { id: 't1', name: 'Bog Hag', page: 1, rect: RECT }, counted);
+    expect([again, names(book)]).toEqual(['Bog Hag', ['Bog Hag']]);
   });
 });

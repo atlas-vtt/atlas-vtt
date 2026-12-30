@@ -12,11 +12,11 @@ export interface Box {
 }
 
 /** Milliseconds from the figure being known: the light has run by `lit`, the figure is up by `leaves`, over its ring at `above`, and in it at `lands`. */
-export const LIFT = { lit: 310, lifts: 160, leaves: 290, above: 570, lands: 640 } as const;
+export const LIFT = { lit: 275, lifts: 135, leaves: 250, above: 485, lands: 545 } as const;
 /** How long the row takes to show its own picture under the figure that landed. */
-export const HAND_OVER_MS = 60;
+export const HAND_OVER_MS = 45;
 /** The ring and its row give under the figure, and are still again. */
-export const SETTLE_MS = 240;
+export const SETTLE_MS = 145;
 /** A show put aside goes this quickly. */
 export const ASIDE_MS = 90;
 /** Without motion: how long the edge shows on the page. */

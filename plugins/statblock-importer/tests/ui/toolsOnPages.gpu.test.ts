@@ -8,9 +8,10 @@ import { screenPixels } from '../support/screenPixels';
 import { openToolBook, type ToolBook, type ToolBookPlace } from '../support/toolBook';
 
 /**
- * The tools over the pages as the reader lays them out, the two pages of a spread touching at the spine: each tool's
- * layer is its page's box, a token's square given at a page's corners stands on them, and the box to show to players,
- * drawn from beyond a page's corner, stops on it, its edge drawn there on screen.
+ * The tools over the pages as the reader lays them out, the two pages of a spread touching at the spine: each page's
+ * token layer is its page's box, a token's square given at a page's corners stands on them, and the box to show to players
+ * is drawn over all the pages in view as one: from beyond their corners it stops on them, its edge drawn there on
+ * screen, and over the spine it goes on.
  */
 
 /** The accent's hue, at any light: blue well above red and green, as no paper, print or shade of it is. */
@@ -71,31 +72,35 @@ describe('the tools over the pages', () => {
       tool(opened, 'reader.tool.tokens');
       tool(opened, 'reader.tool.show');
       await settle();
-      const shows: unknown[] = [];
       const sheets = pages(opened);
-      for (const sheet of sheets) {
-        const layer = opened.host.querySelector<HTMLElement>('.asi-show-layer');
-        if (!layer) throw new Error('no show layer');
-        const [left, top, right] = box(sheet);
-        // From beyond the corner at the spine where there is one (the left page's right), else at the page's left, where
-        // the reading area leaves room beside the page.
-        const spineAtRight = sheets.length === 2 && sheet === sheets[0];
-        const [fromX, toX, edgeX] = spineAtRight ? [right + 12, right - 140, Math.ceil(right)] : [left - 12, left + 140, Math.floor(left) - 1];
+      // One layer over all there is in view, so a box can go from one page of a spread to the other.
+      const layer = opened.host.querySelector<HTMLElement>('.asi-show-layer');
+      if (!layer) throw new Error('no show layer');
+      const edges = sheets.map((sheet) => box(sheet));
+      const spread = [Math.min(...edges.map(([left]) => left ?? 0)), edges[0]?.[1] ?? 0, Math.max(...edges.map(([, , right]) => right ?? 0)), edges[0]?.[3] ?? 0];
+      const [left = 0, top = 0, right = 0] = spread;
+      const drawn = async (fromX: number, toX: number): Promise<readonly number[]> => {
         act(() => {
           layer.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1, clientX: fromX, clientY: top - 12 }));
           layer.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, clientX: toX, clientY: top + 110 }));
           layer.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1, clientX: toX, clientY: top + 110 }));
         });
         await settle(200);
-        const area = sheet.querySelector('.asi-show-area');
-        const pixel = await screenPixels();
-        const at = area ? box(area) : [];
-        // The box's edge, drawn just outside it, beside the page's edge on screen, dimmed where it lies over the other page
-        // of two. Above the page it is not seen where the page touches the top of the reading area, which clips it, nor
-        // beside a page edge that touches its side.
-        shows.push([off(box(layer), box(sheet)), off([spineAtRight ? (at[2] ?? 0) : (at[0] ?? 0), at[1] ?? 0], [spineAtRight ? right : left, top]), accentHue(pixel(edgeX, Math.round(top) + 30))]);
-      }
-      expect([tokens, shows]).toEqual([shown.map(() => [[0, 0, 0, 0], [0, 0], [0, 0]]), shown.map(() => [[0, 0, 0, 0], [0, 0], true])]);
+        const area = opened.host.querySelector('.asi-show-area');
+        return area ? box(area) : [];
+      };
+      // The box's edge is drawn just outside it: at a page's own edge it is seen where the reading area leaves room beside
+      // the page, which two pages do not.
+      const edgeSeen = async (x: number): Promise<boolean> => accentHue((await screenPixels())(x, Math.round(top) + 30));
+      const two = sheets.length === 2;
+      const atLeft = await drawn(left - 12, left + 140);
+      const leftSeen = two || await edgeSeen(Math.floor(left) - 1);
+      const atRight = await drawn(right + 12, right - 140);
+      // Over the spine it is one box; over a page alone, the page's middle is as good.
+      const middle = Math.round((left + right) / 2);
+      const across = await drawn(middle - 60, middle + 60);
+      const shows = [off(box(layer), spread), off(atLeft.slice(0, 2), [left, top]), leftSeen, off(atRight.slice(1, 3), [top, right]), off(across, [middle - 60, top, middle + 60, top + 110]), await edgeSeen(middle - 61)];
+      expect([tokens, shows]).toEqual([shown.map(() => [[0, 0, 0, 0], [0, 0], [0, 0]]), [[0, 0, 0, 0], [0, 0], true, [0, 0], [0, 0, 0, 0], true]]);
     });
   }
 });

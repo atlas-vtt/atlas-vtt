@@ -72,6 +72,8 @@ export type DraftAction =
   | { readonly type: 'moveToken'; readonly id: string; readonly rect: Rect }
   /** How the art of these tokens is freed from its page; `null`: taken as printed. */
   | { readonly type: 'cutTokens'; readonly ids: readonly string[]; readonly cut: CutChoice | null }
+  /** The token is of another reading of the place it was clicked at: its square and its cut, in one. */
+  | { readonly type: 'rereadToken'; readonly id: string; readonly crop: Crop }
   | { readonly type: 'removeToken'; readonly id: string }
   | { readonly type: 'setFolder'; readonly folder: string }
   | { readonly type: 'chooseCollection'; readonly collectionId: string | null }
@@ -233,6 +235,8 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
       return movedToken(draft, action.id, action.rect);
     case 'cutTokens':
       return cutTokens(draft, action.ids, action.cut);
+    case 'rereadToken':
+      return { ...draft, tokens: draft.tokens.map((token) => (token.id === action.id ? { ...token, crop: action.crop } : token)) };
     case 'removeToken':
       return { ...draft, tokens: draft.tokens.filter((token) => token.id !== action.id) };
     case 'setFolder': {

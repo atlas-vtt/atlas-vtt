@@ -6,6 +6,7 @@
 /// The light a figure is lit by: a warm white, the same on any page and in both themes, as the page is no part of them.
 $light: oklch(0.985 0.03 95);
 $shade: color-mix(in oklch, black 50%, transparent);
+$ring-shade: color-mix(in oklch, black 66%, transparent);
 /// The page behind a figure lit on it, and behind one touched up, which is looked at for longer.
 $dim: color-mix(in oklch, black 52%, transparent);
 $dim-touching: color-mix(in oklch, black 62%, transparent);
@@ -120,6 +121,12 @@ $act: 28px;
       vector-effect: non-scaling-stroke;
     }
 
+    // On its way to another reading it was not just pointed at: it is there at once.
+    .asi-cut-morph {
+      z-index: 7;
+      animation: none;
+    }
+
     .asi-cut-standing__glow {
       fill: none;
       stroke: color-mix(in oklch, goldenrod 42%, transparent);
@@ -134,7 +141,8 @@ $act: 28px;
       cursor: pointer;
     }
 
-    // A click under the pointer: a ring of light at once, a wave going out from it while the creature is looked for.
+    // A click under the pointer: a ring of light at once, dark at both its sides, so it is seen on white paper and on
+    // dark art. While the creature is looked for, waves go out from it and the page darkens towards its edges.
     .asi-cut-taking {
       position: absolute;
       z-index: 7;
@@ -149,9 +157,9 @@ $act: 28px;
         box-sizing: border-box;
         width: 44px;
         height: 44px;
-        border: 2px solid $light;
+        border: 2.5px solid $light;
         border-radius: $radius-full;
-        box-shadow: 0 0 0 1px $shade, inset 0 0 0 1px $shade, 0 0 14px color-mix(in oklch, $light 60%, transparent);
+        box-shadow: 0 0 0 1.5px $ring-shade, inset 0 0 0 1.5px $ring-shade;
       }
 
       &[data-nothing] {
@@ -170,7 +178,28 @@ $act: 28px;
 
     .asi-cut-taking__wave {
       opacity: 0;
-      animation: asi-cut-wave 1100ms $transition-ease-out 160ms infinite;
+      animation: asi-cut-wave 1300ms cubic-bezier(0.2, 0.6, 0.35, 1) 160ms infinite;
+
+      + .asi-cut-taking__wave {
+        animation-delay: 810ms;
+      }
+    }
+
+    .asi-cut-looking {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      border-radius: inherit;
+      background: radial-gradient(var(--asi-look-across) var(--asi-look-down) at var(--asi-look-x) var(--asi-look-y), transparent 8%, color-mix(in oklch, black 40%, transparent));
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms $transition-ease;
+
+      // Only where it takes a moment: most are found before.
+      &[data-active] {
+        opacity: 1;
+        transition: opacity 420ms $transition-ease 160ms;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -207,6 +236,10 @@ $act: 28px;
       @media (prefers-reduced-motion: reduce) {
         transition: none;
       }
+    }
+
+    .asi-cut-lifts {
+      display: contents;
     }
 
     // The figure on its way, over the pages, the list and the bars; nothing of it is pressed.
@@ -469,13 +502,13 @@ $act: 28px;
 
   @keyframes asi-cut-wave {
     from {
-      opacity: 0.8;
-      transform: scale(0.7);
+      opacity: 0.9;
+      transform: scale(0.85);
     }
 
     to {
       opacity: 0;
-      transform: scale(2.1);
+      transform: scale(2.8);
     }
   }
 

@@ -1,4 +1,5 @@
 import type { Rect } from '../../geometry/rect';
+import type { CutPlace } from '../cutChoice';
 
 /** Which part of its page a square's figure is looked for in, how large it is drawn for that, and what names the square. */
 
@@ -43,5 +44,8 @@ export const within = ([x0, y0, x1, y1]: Rect, { area, scale }: PagePlace): Rect
 /** A box in the pixels of `place` on the page. */
 export const onPage = ([x0, y0, x1, y1]: Rect, { area, scale }: PagePlace): Rect => [x0 / scale + area[0], y0 / scale + area[1], x1 / scale + area[0], y1 / scale + area[1]];
 
-/** What names a square's art in the worker; `page` names the page as it is shown now. */
-export const squareKey = (page: string, rect: Rect): string => `${page}|${rect.map((each) => each.toFixed(2)).join(',')}`;
+/**
+ * What names a square's art in the worker; `page` names the page as it is shown now, `at` what was pointed at for it:
+ * another reading of the same place is another figure, though the same square may fit around both.
+ */
+export const squareKey = (page: string, rect: Rect, at?: CutPlace): string => `${page}|${rect.map((each) => each.toFixed(2)).join(',')}${at?.turn ? `|${at.x},${at.y},${at.turn}` : ''}`;

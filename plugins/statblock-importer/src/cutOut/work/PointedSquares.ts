@@ -28,12 +28,12 @@ export class PointedSquares {
   }
 
   /** The square whose creature `rect` means: the one made for `at`, or for a square that names no place the nearest; `null` where that is another part of the page. */
-  meant(page: string, rect: Rect, at: CutPlace | undefined): Rect | null {
+  meant(page: string, rect: Rect, at: CutPlace | undefined): Pick<Made, 'at' | 'square'> | null {
     const shared = ({ square }: Made): number => {
       const both = overlapArea(square, rect);
       return both / (rectArea(square) + rectArea(rect) - both);
     };
     const [nearest] = this.made.filter((each) => each.page === page && (!at || samePlace(each.at, at)) && shared(each) >= SAME).sort((a, b) => shared(b) - shared(a));
-    return nearest?.square ?? null;
+    return nearest ?? null;
   }
 }

@@ -3,9 +3,9 @@ import { useCallback, useRef } from 'react';
 import { CUT } from '../../../cutOut/cutChoice';
 import { t } from '../../../i18n';
 import type { Crop } from '../../../scanJob/book/bookDraft';
-import { nameFromBook } from '../../../tokens/nameFromBook';
 import { drawnFor, freeTokenName } from '../../../scanJob/book/tokenName';
-import { arrive, seek, type CutStage } from '../../cut/cutStage';
+import { arrive, seek, takenAs, type CutStage } from '../../cut/cutStage';
+import { nameTaken } from '../../cut/nameTaken';
 import { useBookName, usePanel } from '../../panel/PanelContext';
 import { usePageNumbers } from '../../read/PageNumbersContext';
 import { useBookWork } from '../useExtraction';
@@ -54,12 +54,9 @@ export function useDrawn(tool: Tool, dispatch: React.Dispatch<ViewerAction>, wor
       work.book.edit({ type: 'addToken', crop, name: statblock?.name ?? fromPage, ...(statblock ? { statblock: statblock.id } : {}) });
       const id = work.store.getState().draft?.tokens.at(-1)?.id;
       if (id !== undefined && crop.cut) arrive(stage, id, crop);
-      if (id !== undefined && !statblock) {
-        nameFromBook(session.figureNames, work.book, () => work.store.getState().draft, { id, name: fromPage, page: crop.page, rect: crop.rect }, (name, count) => t('book.token.counted', { name, count })).then(
-          (given) => { if (given) stage.setState({ named: id }); },
-          (error: unknown) => console.error('[Atlas Books] The name of a figure could not be read', error),
-        );
-      }
+      if (id !== undefined && crop.cut?.at) takenAs(stage, { id, rects: [crop.rect], name: fromPage });
+      else stage.setState(({ offer }) => ({ taken: null, offer: offer && null }));
+      if (id !== undefined && !statblock) void nameTaken(session, work, stage, { id, name: fromPage, crop });
     }
     dispatch({ type: 'dragEnd' });
   }, [work, target, boxing, partOf, dispatch, words, tokensOnly, book, stage, settings, session, numbers]);

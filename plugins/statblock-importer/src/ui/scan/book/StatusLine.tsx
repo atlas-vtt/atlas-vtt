@@ -148,6 +148,7 @@ export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Eleme
 
 function Line({ viewer }: { viewer: ViewerState }): React.JSX.Element | null {
   const nothing = useCutStage((state) => state.nothing);
+  const offer = useCutStage((state) => state.offer);
   const teaches = useTeaches();
   const draft = useDraft();
   const saving = useExtractionState((state) => state.saving);
@@ -175,8 +176,8 @@ function Line({ viewer }: { viewer: ViewerState }): React.JSX.Element | null {
     text = partOf === null ? t('book.boxHint') : t('book.partHint', { name: (whole && statblockName(whole)) ?? t('scan.unnamed') });
   } else if (saving.kind === 'failed') [text, alert] = [t('book.saveFailed', { message: saving.message }), true];
   else if (saving.kind === 'partial') [text, alert] = [t('book.savePartial', { count: saving.failed.length, files: named(saving.failed.map((file) => file.path)) }), true];
-  else if (viewer.mode === 'tokens' && nothing) text = t('cut.nothing');
-  else if (viewer.mode === 'tokens') text = undone ? undoneText(undone, true) : resting ? null : t('book.tokenHint');
+  else if (viewer.mode === 'tokens' && nothing) text = t(nothing === 'here' ? 'cut.nothing' : 'cut.noOther');
+  else if (viewer.mode === 'tokens') text = undone ? undoneText(undone, true) : resting ? null : t(draft.tokens.some(({ id }) => id === offer) ? 'cut.again' : 'book.tokenHint');
   else if (teaches && teach.state.phase.kind === 'reading' && teach.state.step > 0 && teach.result === null) text = t('teach.reading');
   else if (own && role && shown) return <TokenPointLine field={tokenLabels()[role]} name={(shown && statblockName(shown)) ?? t('scan.unnamed')} onNone={() => own.said(shown, { kind: 'role', role, at: null })} />;
   else if (teach.result) return 'correction' in teach.result ? <CorrectionLine result={teach.result} /> : <FixLine result={teach.result} />;

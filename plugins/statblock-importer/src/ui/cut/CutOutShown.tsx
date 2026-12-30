@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { t } from '../../i18n';
 import { useBookSession } from '../panel/PanelContext';
 import { useBookView, useDraft } from '../scan/book/BookContext';
+import { useExtractionState } from '../scan/useExtraction';
 import { cropOf, type CutOwner } from './cutStage';
 import { FigureLifts } from './FigureLifts';
 import { useCutStage, useFigureOutcome } from './useCut';
@@ -43,6 +44,12 @@ export function CutOutShown({ onTouch }: { readonly onTouch?: () => void }): Rea
     const timer = window.setTimeout(() => cutOuts.warm(), 80);
     return () => window.clearTimeout(timer);
   }, [cutOuts]);
+  const { stage } = useBookView();
+  // What was imported is a token of Atlas by now: no click on its page makes it another one.
+  const saved = useExtractionState((state) => state.step === 'saved');
+  useEffect(() => {
+    if (saved) stage.setState({ taken: null });
+  }, [saved, stage]);
   useEffect(() => {
     if (touching) onTouch?.();
   }, [touching, onTouch]);

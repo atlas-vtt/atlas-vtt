@@ -1,6 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { CutChoice } from '../../cutOut/cutChoice';
 import type { Rect } from '../../geometry/rect';
+import type { OutlineMorph } from '../../tokens/outlineMorph';
 import type { PagePoint } from '../../read/spreads';
 import type { BookDraft, Crop } from '../../scanJob/book/bookDraft';
 import type { SquareOwner } from '../scan/book/viewerState';
@@ -32,6 +33,26 @@ export interface StandingFigure {
   readonly cut: CutChoice;
 }
 
+/** The token the last click on a page made. */
+export interface TakenToken {
+  readonly id: string;
+  /** Its squares as they were found, one for each reading of the place: any other was drawn or moved by the user. */
+  readonly rects: readonly Rect[];
+  /** The name it was given, and not by the user. */
+  readonly name: string;
+}
+
+/** A token that has just become one of another reading of its place: its outline goes from the one to the other. */
+export interface FigureMorphing {
+  readonly id: string;
+  readonly page: number;
+  readonly way: OutlineMorph;
+  readonly from: Rect;
+  readonly to: Rect;
+  /** It has arrived: what else shows the figure's outline may take over. */
+  readonly there: boolean;
+}
+
 /** A square whose figure can be cut out: a token's, or a statblock's art. */
 export type CutOwner = Exclude<SquareOwner, { readonly kind: 'frame' }>;
 
@@ -57,8 +78,12 @@ export interface CutStageState {
   /** The last of them. */
   readonly latest: CutOwner | null;
   readonly takes: readonly Take[];
-  /** The last click found nothing, which the line over the pages says for a moment. */
-  readonly nothing: boolean;
+  /** The last click found nothing, or no other reading of what is taken already, which the line over the pages says for a moment. */
+  readonly nothing: 'here' | 'other' | null;
+  readonly taken: TakenToken | null;
+  /** The first token taken by a click, while the line over the pages says that another click reads it otherwise; `undefined` before there was one. */
+  readonly offer: string | null | undefined;
+  readonly morph: FigureMorphing | null;
   /** A mouse or pen was moved over the pages: what it can point at is worth knowing. */
   readonly pointing: boolean;
   /** The figures standing on the pages in view, by page. */
@@ -77,7 +102,7 @@ export interface CutStage extends StoreApi<CutStageState> {
 }
 
 export function createCutStage(): CutStage {
-  const store = createStore<CutStageState>()(() => ({ pointed: null, touching: null, steps: NO_STEPS, brush: { keep: true, size: BRUSH.first }, swapped: false, arriving: [], framed: null, lit: [], sought: new Set<string>(), latest: null, takes: [], nothing: false, pointing: false, standing: new Map(), named: null }));
+  const store = createStore<CutStageState>()(() => ({ pointed: null, touching: null, steps: NO_STEPS, brush: { keep: true, size: BRUSH.first }, swapped: false, arriving: [], framed: null, lit: [], sought: new Set<string>(), latest: null, takes: [], nothing: null, taken: null, offer: undefined, morph: null, pointing: false, standing: new Map(), named: null }));
   return Object.assign(store, { corrections: new Map<string, CutChoice>(), zoomBack: null, learned: new Set<number>() });
 }
 
@@ -134,6 +159,11 @@ export function arrived(stage: CutStage, id: string): void {
 export function arrive(stage: CutStage, id: string, crop: Crop): void {
   seek(stage, { kind: 'token', id });
   stage.setState(({ arriving }) => ({ arriving: [...arriving, id], framed: crop, pointed: null }));
+}
+
+/** The token a click on a page made: another click on it reads its place again. */
+export function takenAs(stage: CutStage, taken: TakenToken): void {
+  stage.setState(({ offer }) => ({ taken, offer: offer === undefined ? taken.id : null }));
 }
 
 /** The figure looked for at `crop` is known, or no longer waited for. */

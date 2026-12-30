@@ -62,14 +62,15 @@ export class PointHost {
   }
 
   /** The square of `mask`, whose figure is kept for the cut: found by its look, or what is meant of the `outline` the page gives. */
-  private square({ page, size, place }: PointRequest, mask: Mask, outline: Mask | null): PointAnswer {
+  private square({ page, size, place, at, turn }: PointRequest, mask: Mask, outline: Mask | null): PointAnswer {
     const inArt = tokenSquare(mask, within([0, 0, size.width, size.height], place));
     if (!inArt) return { kind: 'nothing' };
     const square = onPage(inArt, place);
     const { area, scale } = placeOf(square, size);
     const part = (of: Mask): CompactMask => compact(partOf(of, within(area, place), Math.round((area[2] - area[0]) * scale), Math.round((area[3] - area[1]) * scale)));
-    if (!outline) this.steps.know(squareKey(page, square), { given: false, is: part(mask), was: null });
-    else if (leavesOut(mask, outline)) this.steps.know(squareKey(page, square), { given: true, is: part(shared(mask, outline)), was: part(outline) });
+    const key = squareKey(page, square, { ...at, turn });
+    if (!outline) this.steps.know(key, { given: false, is: part(mask), was: null });
+    else if (leavesOut(mask, outline)) this.steps.know(key, { given: true, is: part(shared(mask, outline)), was: part(outline) });
     return { kind: 'square', square };
   }
 }

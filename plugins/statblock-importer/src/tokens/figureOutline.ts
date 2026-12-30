@@ -7,7 +7,7 @@ import type { Mask } from '../cutOut/cutOut';
  */
 
 /** A pixel that is this much figure, of 255, lies inside: a wing or a wisp of smoke fades out past half. */
-const INSIDE = 96;
+export const INSIDE = 96;
 /** An island or a hole smaller than this share of the largest outline is a speck, which would only glitter. */
 const LEAST_PART = 0.004;
 /** How far, in pixels, a line may leave the traced one to spare points. */

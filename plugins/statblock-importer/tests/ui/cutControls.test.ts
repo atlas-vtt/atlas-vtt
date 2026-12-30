@@ -125,7 +125,8 @@ describe('a click on a page', () => {
     await panel.settle();
     const own = [panel.host.querySelectorAll('.asi-token-row').length, line(panel)];
     found = [70, 70, 130, 130];
-    panel.drag(square, [60, 60], [60, 60]);
+    // Elsewhere than before, where a second click so soon would be a double click.
+    panel.drag(square, [48, 48], [48, 48]);
     await panel.settle();
     expect([own, panel.host.querySelectorAll('.asi-token-row').length]).toEqual([[1, [t('book.tokenHint')]], 2]);
   });
