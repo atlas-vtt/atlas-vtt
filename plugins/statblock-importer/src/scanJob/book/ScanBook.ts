@@ -170,7 +170,7 @@ export class ScanBook {
    */
   async save(answered: { readonly leaveOut: Matches } | null = null): Promise<void> {
     const { draft, template, kindTemplates } = this.state;
-    const templates = this.deps.tokensOnly ? { book: null, kinds: {} } : template && { book: template, kinds: kindTemplates };
+    const templates = this.tokensAlone ? { book: null, kinds: {} } : template && { book: template, kinds: kindTemplates };
     if (this.closed || !draft || !templates || this.busy) return;
     const controller = new AbortController();
     const write = (): Promise<void> => this.write(this.state.draft ?? draft, templates, controller.signal, answered);
@@ -258,7 +258,10 @@ export class ScanBook {
   }
 
   /** The Draft as an Import writes it: of tokens alone for a book that makes nothing else, its scope kept in its file. */
-  private scoped(draft: BookDraft): BookDraft { return this.deps.tokensOnly ? { ...draft, saveScope: 'tokens' } : draft; }
+  private scoped(draft: BookDraft): BookDraft { return this.tokensAlone ? { ...draft, saveScope: 'tokens' } : draft; }
+
+  /** There is nothing but tokens to import: the build makes nothing else, or the Book was not read for its statblocks yet. */
+  private get tokensAlone(): boolean { return this.deps.tokensOnly === true || !holdsReading(this.state.draft); }
 
   /** An Import that stopped keeps the previous one's undo record only while it has written nothing. */
   private unfinished(): Partial<Pick<ExtractionState, 'lastImport'>> { return wroteAnything(this.journal) ? { lastImport: null } : {}; }

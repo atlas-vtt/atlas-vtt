@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { extractsIn } from '../../plugin/extracts';
 import { CutOutShown } from '../cut/CutOutShown';
+import { holdsReading } from '../../scanJob/book/tokenDraft';
 import { useBookSession } from '../panel/PanelContext';
 import { UndoDialog } from '../scan/UndoDialog';
 import { useExtractionState, useExtractionStateOr, useOptionalBookWork } from '../scan/useExtraction';
@@ -22,7 +23,9 @@ import { TokenSide } from './TokenSide';
  * right (in a compact reader a sheet, its button, count and Import at the bar's end), its dialogs.
  */
 function TokensOn({ viewer, dispatch, end }: ToolProps): React.JSX.Element {
-  const tokensOnly = !extractsIn(useBookSession());
+  // A book not read for its statblocks yet has none to import beside its tokens.
+  const unread = useExtractionState((state) => !holdsReading(state.draft));
+  const tokensOnly = !extractsIn(useBookSession()) || unread;
   const value = useBookViewValue(viewer, dispatch, tokensOnly);
   const hosts = useToolHosts();
   const [asking, setAsking] = useState(false);
