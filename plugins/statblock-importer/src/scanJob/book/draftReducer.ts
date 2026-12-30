@@ -6,7 +6,7 @@ import type { BoxReading } from '../reading/statblockReader';
 import { folderPath } from '../noteNames';
 import { plainDoubt } from '../doubtKind';
 import { seenPdf, type DraftPdf } from '../../book/pdfRecord';
-import { cutKey, type CutChoice } from '../../cutOut/cutChoice';
+import { cutKey, type CutChoice, type CutPlace } from '../../cutOut/cutChoice';
 import { withArt, withoutGoneArt, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type DraftToken, type PendingToken, type SavedRecord, type SaveScope } from './bookDraft';
 import { withoutPending, withPending, withPendingBatch } from './pendingTokens';
 import type { Matches } from './existingMatches';
@@ -67,7 +67,7 @@ export type DraftAction =
   | { readonly type: 'addToken'; readonly name: string; readonly crop: Crop; readonly statblock?: string }
   | { readonly type: 'renameToken'; readonly id: string; readonly name: string }
   /** The name a book prints for a token's figure in place of the one it was drawn with, `from`: read a moment after, it is no step of the user's. */
-  | { readonly type: 'nameToken'; readonly id: string; readonly from: string; readonly name: string }
+  | { readonly type: 'nameToken'; readonly id: string; readonly from: string; readonly name: string; readonly at?: CutPlace }
   /** The token's square moved or resized on its page. */
   | { readonly type: 'moveToken'; readonly id: string; readonly rect: Rect }
   /** How the art of these tokens is freed from its page; `null`: taken as printed. */
@@ -139,6 +139,12 @@ function allTicked(draft: BookDraft, included: boolean): BookDraft {
 function newTokenId(draft: BookDraft): string {
   const recorded = [...draft.saved, ...draft.library].flatMap((each) => (each.of.kind === 'token' ? [each.of.id] : []));
   return freeId('t', [...draft.tokens.map((token) => token.id), ...recorded]);
+}
+
+/** The token a name was read for, still called as then, and of the same reading of its place: going back to another gives back its name. */
+function isNamed({ id, name, crop }: DraftToken, { id: read, from, at }: Extract<DraftAction, { type: 'nameToken' }>): boolean {
+  const { at: own } = crop.cut ?? {};
+  return id === read && name === from && (!at || !own || (own.x === at.x && own.y === at.y && (own.turn ?? 0) === (at.turn ?? 0)));
 }
 
 function movedToken(draft: BookDraft, id: string, rect: Rect): BookDraft {
@@ -228,9 +234,7 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
       // Named otherwise it is a token of its own, or that of the statblock whose name it now bears.
       return { ...draft, tokens: draft.tokens.map((token) => (token.id === action.id && token.name !== action.name ? { id: token.id, name: action.name, crop: token.crop } : token)) };
     case 'nameToken':
-      return draft.tokens.some((token) => token.id === action.id && token.name === action.from)
-        ? { ...draft, tokens: draft.tokens.map((token) => (token.id === action.id && token.name === action.from ? { ...token, name: action.name } : token)) }
-        : draft;
+      return draft.tokens.some((token) => isNamed(token, action)) ? { ...draft, tokens: draft.tokens.map((token) => (isNamed(token, action) ? { ...token, name: action.name } : token)) } : draft;
     case 'moveToken':
       return movedToken(draft, action.id, action.rect);
     case 'cutTokens':

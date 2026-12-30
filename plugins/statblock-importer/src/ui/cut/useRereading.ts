@@ -72,7 +72,7 @@ export function useRereading(frames: FrameFinder | null): Rereading {
           stage.setState((state) => ({ morph: morph && { id: taken.id, page: crop.page, way: morph, from: crop.rect, to: rect, there: false }, offer: null, taken: state.taken && { ...state.taken, rects: [...state.taken.rects, rect] } }));
           work.book.edit({ type: 'rereadToken', id: taken.id, crop: next });
           const { taken: now } = stage.getState();
-          if (now && name === now.name) void nameTaken(session, work, stage, { id: taken.id, name, crop: next });
+          if (now && name === now.name) work.book.coming.add(nameTaken(session, work, stage, { id: taken.id, name, crop: next }));
           return true;
         }
         return false;

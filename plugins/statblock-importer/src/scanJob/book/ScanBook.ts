@@ -1,4 +1,5 @@
 import type { StoreApi } from 'zustand/vanilla';
+import { ComingEdits } from './comingEdits';
 import { bookTag } from './bookTag';
 import type { Atlas } from '../../atlas/atlas';
 import { folderIn, type NoteVault } from '../noteWriter';
@@ -77,6 +78,8 @@ export class ScanBook {
   /** A note changed while a save ran: it is read once the save has ended. */
   private readAfterSave = false;
   private closed = false;
+  /** What the user did that changes the draft in a moment; an Import waits for it. */
+  readonly coming = new ComingEdits();
   /** What the Import under way did so far: one that stopped or failed partway goes on in it when pressed again. */
   private journal: ImportJournal | null = null;
 
@@ -170,7 +173,10 @@ export class ScanBook {
     const templates = this.deps.tokensOnly ? { book: null, kinds: {} } : template && { book: template, kinds: kindTemplates };
     if (this.closed || !draft || !templates || this.busy) return;
     const controller = new AbortController();
-    const done = this.write(draft, templates, controller.signal, answered);
+    const write = (): Promise<void> => this.write(this.state.draft ?? draft, templates, controller.signal, answered);
+    // The book is held while it is waited for as while it is written.
+    if (this.coming.any) this.deps.store.setState({ saving: { kind: 'saving', done: 0, total: 0 }, undone: null });
+    const done = this.coming.any ? this.coming.all(controller.signal).then(write) : write();
     const run: SaveRun = { controller, done };
     this.run = run;
     await done;

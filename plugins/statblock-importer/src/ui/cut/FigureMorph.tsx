@@ -2,9 +2,10 @@ import React, { useLayoutEffect, useRef } from 'react';
 import type { Rect } from '../../geometry/rect';
 import { reducedMotionIn } from '../common/usePrefersReducedMotion';
 import type { PageSize } from '../read/placed';
-import { cropOf, ownerName, type FigureMorphing } from './cutStage';
+import { ownerName, type FigureMorphing } from './cutStage';
 import { SETTLE_FRAMES, SETTLE_MS } from './liftFrames';
-import { useBookView, useDraft } from '../scan/book/BookContext';
+import { useBookView } from '../scan/book/BookContext';
+import { useExtractionState } from '../scan/useExtraction';
 import { useCutStage } from './useCut';
 
 /** How long the outline is on its way, and how long it is seen there. */
@@ -86,9 +87,9 @@ function Morphing({ morph: { id, way, from, to }, page, onThere, onDone }: Morph
 export function FigureMorph({ page, size }: { readonly page: number; readonly size: PageSize }): React.JSX.Element | null {
   const { stage } = useBookView();
   const morph = useCutStage((state) => (state.morph?.page === page ? state.morph : null));
-  const draft = useDraft();
   // Undone, moved or removed meanwhile, it goes nowhere any more.
-  if (!morph || cropOf(draft, { kind: 'token', id: morph.id })?.rect !== morph.to) return null;
+  const goes = useExtractionState(({ draft }) => morph !== null && draft?.tokens.find(({ id }) => id === morph.id)?.crop.rect === morph.to);
+  if (!morph || !goes) return null;
   const change = (next: typeof morph | null): void => stage.setState((state) => (state.morph?.way === morph.way ? { morph: next } : state));
   return <Morphing morph={morph} page={size} onThere={() => change({ ...morph, there: true })} onDone={() => change(null)} />;
 }

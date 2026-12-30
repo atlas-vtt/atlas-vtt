@@ -6,6 +6,7 @@ import { PointHost } from '../../../src/cutOut/work/PointHost';
 import type { Mask, PageArt } from '../../../src/cutOut/cutOut';
 import { CutHost } from '../../../src/cutOut/work/CutHost';
 import { CutOuts } from '../../../src/cutOut/work/CutOuts';
+import { squareKey } from '../../../src/cutOut/work/squarePlace';
 import type { Crop } from '../../../src/scanJob/book/bookDraft';
 
 const CROP: Crop = { page: 0, rect: [200, 200, 300, 300], cut: {} };
@@ -147,22 +148,9 @@ describe('the figures of a book\'s squares', () => {
     expect([alpha(250, 380), alpha(370, 380)].map((value) => value > 127)).toEqual([true, false]);
   });
 
-  it('cuts each meaning of a place as itself, where the same square fits around both', async () => {
-    const { cuts, pointed } = book('painted', []);
-    const whole = pointed.getMockImplementation()!;
-    // The second is the creature with a gap down its middle, as wide and as high.
-    pointed.mockImplementation(async (image: RenderedImage) => {
-      const creature = await (await whole(image)).mask(0);
-      const inside = [...creature.data.keys()].filter((at) => creature.data[at]).map((at) => at % creature.width);
-      const [left, right] = [inside.reduce((a, b) => Math.min(a, b)), inside.reduce((a, b) => Math.max(a, b))];
-      const gap = (x: number): boolean => Math.abs(x - (left + right) / 2) < (right - left) / 12;
-      return { count: 2, mask: async (index: number) => (index === 0 ? creature : { ...creature, data: creature.data.map((value, at) => (gap(at % creature.width) ? 0 : value)) }) };
-    });
-    const at = { x: 250, y: 380 };
-    const squares = [await cuts.frameAt(0, at), await cuts.frameAt(0, at, undefined, { turn: 1 })];
-    const first = await alphaOf(cuts, { ...CROP, rect: squares[0]!, cut: { at } });
-    const second = await alphaOf(cuts, { ...CROP, rect: squares[1]!, cut: { at: { ...at, turn: 1 } } });
-    expect([squares[1], first(300, 380) > 127, second(300, 380) > 127, second(250, 380) > 127]).toEqual([squares[0], true, false, true]);
+  it('keeps each meaning of a place apart in the worker, where the same square fits around both', () => {
+    const key = (turn?: number): string => squareKey('book|0|3', [0, 0, 600, 600], { x: 250, y: 380, ...(turn === undefined ? {} : { turn }) });
+    expect([key() === key(0), key(1) === key(0), key(2) === key(1), key() === squareKey('book|0|3', [0, 0, 600, 600])]).toEqual([true, false, false, true]);
   });
 
   it('finds one of a group in a picture the book stores, after the group itself', async () => {

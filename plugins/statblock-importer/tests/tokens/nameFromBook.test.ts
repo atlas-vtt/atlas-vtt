@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { CutChoice } from '../../src/cutOut/cutChoice';
 import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
@@ -10,7 +11,7 @@ const RECT = [10, 10, 110, 110] as const;
 const counted = (name: string, count: number): string => `${name} (${count})`;
 
 /** A draft with one token named after its page, edited as the book's is, with the way back through it. */
-function rig(): { draft: () => BookDraft; edit: (action: DraftAction) => void; history: BookHistory; name: (printed: string | null, meanwhile?: () => void) => Promise<string | null> } {
+function rig(cut: CutChoice = {}): { draft: () => BookDraft; edit: (action: DraftAction) => void; history: BookHistory; name: (printed: string | null, meanwhile?: () => void) => Promise<string | null> } {
   let draft = draftOf(bookPdf('sha', 'B.pdf', 4), [], { templateId: null, createMode: 'new', folder: 'B' });
   const edit = (action: DraftAction): void => {
     const before = draft;
@@ -18,7 +19,7 @@ function rig(): { draft: () => BookDraft; edit: (action: DraftAction) => void; h
     history.drafted(before, draft, action);
   };
   const history: BookHistory = new BookHistory({ store: { getState: () => ({ draft }) as never }, book: () => ({ edit, readAgain: () => undefined }), teacher: () => null, teaches: () => false });
-  edit({ type: 'addToken', name: 'B, page 2', crop: { page: 1, rect: RECT, cut: {} } });
+  edit({ type: 'addToken', name: 'B, page 2', crop: { page: 1, rect: RECT, cut } });
   return {
     draft: () => draft, edit, history,
     name: (printed, meanwhile) => nameFromBook({ nameFor: async () => {
@@ -57,12 +58,12 @@ describe('the name a book prints for a figure', () => {
   });
 
   it('follows a token to another reading of its place, in one step with it', async () => {
-    const book = rig();
+    const book = rig({ at: { x: 40, y: 40 } });
     await book.name('Bog Hag');
     const crop = { page: 1, rect: [20, 20, 60, 60], cut: { at: { x: 40, y: 40, turn: 1 } } } as const;
     book.edit({ type: 'rereadToken', id: 't1', crop });
     const now = book.draft().tokens;
-    const again = await nameFromBook({ nameFor: async () => 'Hag\'s Cat' }, book, book.draft, { id: 't1', name: 'Bog Hag', page: 1, rect: crop.rect }, counted);
+    const again = await nameFromBook({ nameFor: async () => 'Hag\'s Cat' }, book, book.draft, { id: 't1', name: 'Bog Hag', page: 1, rect: crop.rect, at: crop.cut.at }, counted);
     const read = names(book);
     book.history.undo();
     expect([now, again, read]).toEqual([[{ id: 't1', name: 'Bog Hag', crop }], 'Hag\'s Cat', ['Hag\'s Cat']]);

@@ -86,7 +86,8 @@ export function useTaking(page: number): TakeAt {
     const near = (other: PagePoint): boolean => Math.hypot(other.x - at.x, other.y - at.y) < SAME_PLACE;
     const before = last.current;
     const now = performance.now();
-    if (!frames || (before && now - before.time < DOUBLE_MS && near(before.at)) || stage.getState().takes.some((take) => take.page === page && !take.rect && !take.nothing && near(take.at))) return;
+    // An Import writes the book as it was when it was pressed.
+    if (!frames || work.book.busy || (before && now - before.time < DOUBLE_MS && near(before.at)) || stage.getState().takes.some((take) => take.page === page && !take.rect && !take.nothing && near(take.at))) return;
     last.current = { at, time: now };
     const click = clickAt(stage, page, at);
     const failed = (error: unknown): null => {
@@ -98,21 +99,21 @@ export function useTaking(page: number): TakeAt {
     // Another one may stand before it.
     const known = figureUnder(standing.filter(({ rect }) => !(within && alike(rect, within)) && !taken?.rects.some((each) => alike(rect, each))), at);
     if (taken && !known) {
-      void painted().then(() => rereading.next(taken, at, signal)).catch(failed).then((read) => {
+      work.book.coming.add(painted().then(() => rereading.next(taken, at, signal)).catch(failed).then((read) => {
         if (signal.aborted) return;
         click.answered(null);
         if (read === false) click.told('other');
-      });
+      }));
       return;
     }
     const answer = known ? painted().then(() => known.rect) : frames.frameAt(page, at, signal);
-    void answer.catch(failed).then((found) => {
+    work.book.coming.add(answer.catch(failed).then((found) => {
       if (signal.aborted) return;
       const own = found && work.store.getState().draft?.tokens.some(({ crop }) => crop.page === page && alike(found, crop.rect));
       const rect = own ? null : found;
       click.answered(rect);
       if (rect) draw.current({ page, rect, cut: known?.cut ?? { at: { x: at.x, y: at.y } } });
       else if (!within && !own) click.told('here');
-    });
+    }));
   }, [frames, work, stage, page, rereading]);
 }

@@ -7,7 +7,7 @@ import type { FrameFinder } from '../../src/cutOut/work/frameAt';
 import type { DraftAction } from '../../src/scanJob/book/draftReducer';
 import { TokenPictures } from '../../src/tokens/TokenPictures';
 import { memoryApp, tokenLibrary } from '../scanJob/scanFixtures';
-import { openBook } from '../tokens/tokenBookRig';
+import { openBook, type OpenedBook } from '../tokens/tokenBookRig';
 import { mountPanel, type MountedPanel } from '../tokens/tokensPanel';
 
 /** The controls of a figure cut out, in the token list, on its page and over it while it is touched up. */
@@ -20,11 +20,12 @@ afterEach(() => {
 const named = (root: ParentNode, name: string): HTMLButtonElement | null => [...root.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === name || button.textContent === name) ?? null;
 
 /** A book with the token tool on and one token drawn, whose figures `answer` cuts. */
-async function drawn(answer: (request: CutRequest) => CutAnswer): Promise<{ readonly panel: MountedPanel; readonly crop: (token?: number) => unknown; readonly edit: (action: DraftAction) => void; readonly row: () => HTMLElement; readonly frames: (find: FrameFinder['frameAt']) => void }> {
+async function drawn(answer: (request: CutRequest) => CutAnswer): Promise<{ readonly panel: MountedPanel; readonly crop: (token?: number) => unknown; readonly edit: (action: DraftAction) => void; readonly row: () => HTMLElement; readonly frames: (find: FrameFinder['frameAt']) => void; readonly rig: OpenedBook; readonly library: ReturnType<typeof tokenLibrary> }> {
   // jsdom scrolls nothing and escapes no selector.
   vi.stubGlobal('CSS', { escape: (text: string) => text });
   const vault = memoryApp();
-  const rig = await openBook({ library: tokenLibrary(), app: vault.app, assetManager: null, cutter: { ask: async (request) => answer(request), point: async () => ({ kind: 'nothing' }) } });
+  const library = tokenLibrary();
+  const rig = await openBook({ library, app: vault.app, assetManager: null, cutter: { ask: async (request) => answer(request), point: async () => ({ kind: 'nothing' }) } });
   const panel = mountPanel({ job: rig.job, vault });
   await panel.settle();
   panel.click(panel.host.querySelector(`.asi-reader-tools [aria-label="${t('reader.tool.tokens')}"]`));
@@ -41,7 +42,7 @@ async function drawn(answer: (request: CutRequest) => CutAnswer): Promise<{ read
   };
   const { frames } = rig.job;
   if (!frames) throw new Error('nothing finds squares');
-  return { panel, row, frames: (find) => void vi.spyOn(frames, 'frameAt').mockImplementation(find), crop: (token = 0) => work.store.getState().draft?.tokens[token]?.crop.cut, edit: (action) => act(() => work.book.edit(action)) };
+  return { panel, row, rig, library, frames: (find) => void vi.spyOn(frames, 'frameAt').mockImplementation(find), crop: (token = 0) => work.store.getState().draft?.tokens[token]?.crop.cut, edit: (action) => act(() => work.book.edit(action)) };
 }
 
 const NONE = (): CutAnswer => ({ kind: 'figure', figure: null });
@@ -138,6 +139,80 @@ describe('a click on a page', () => {
     click(panel, [200, 250]);
     await panel.settle();
     expect([before, line(panel), panel.host.querySelectorAll('.asi-token-row').length]).toEqual([[t('book.tokenHint')], [t('cut.nothing')], 1]);
+  });
+
+  /** Presses Import, and what it asks. */
+  async function imported(panel: MountedPanel): Promise<void> {
+    panel.click(panel.host.querySelector('.asi-book-bar__import button'));
+    await panel.settle();
+    const dialog = document.body.querySelector('.asi-book-save-dialog');
+    if (dialog) panel.click(named(dialog, t('book.import')));
+    await panel.settle();
+  }
+  const TOKEN = (request: CutRequest): CutAnswer => (request.wish.kind === 'token' ? { kind: 'token', pictures: null } : NONE());
+  const inAtlas = (panel: MountedPanel): number => panel.host.querySelectorAll('.asi-tokens-saved__pictures li').length;
+
+  it('is waited for by an Import pressed while its creature is still looked for, and so is its name', async () => {
+    const { panel, frames, rig, library } = await drawn(TOKEN);
+    let answer: (rect: readonly [number, number, number, number]) => void = () => undefined;
+    let say: (name: string) => void = () => undefined;
+    frames(() => new Promise((resolve) => { answer = resolve; }));
+    vi.spyOn(rig.job.figureNames, 'nameFor').mockImplementation(() => new Promise((resolve) => { say = resolve; }));
+    click(panel, [200, 250]);
+    await imported(panel);
+    const waiting = [library.made.length, panel.host.querySelector('.asi-import-progress') !== null];
+    await act(async () => answer([350, 450, 470, 570]));
+    await panel.settle();
+    const unnamed = library.made.length;
+    await act(async () => say('Bog Hag'));
+    await panel.settle();
+    await panel.settle();
+    expect([waiting, unnamed, library.made.length, library.made.at(-1)?.name, inAtlas(panel)]).toEqual([[0, true], 0, 2, 'Bog Hag', 2]);
+  });
+
+  it('takes nothing while an Import writes the book, whose result shows what it made', async () => {
+    const { panel, frames, rig, library } = await drawn(TOKEN);
+    let draw: (picture: ArrayBuffer) => void = () => undefined;
+    vi.spyOn(rig.job.document, 'picture').mockImplementation(() => new Promise((resolve) => { draw = resolve; }));
+    frames(async () => [350, 450, 470, 570]);
+    await imported(panel);
+    click(panel, [200, 250]);
+    panel.drag(panel.host.querySelector('.asi-token-layer'), [160, 160], [240, 240]);
+    await panel.settle();
+    await act(async () => draw(new ArrayBuffer(16)));
+    await panel.settle();
+    await panel.settle();
+    expect([library.made.length, rig.job.tokens?.store.getState().draft?.tokens.length, inAtlas(panel)]).toEqual([1, 1, 1]);
+  });
+
+  it('names two creatures found at once apart', async () => {
+    const { panel, frames, rig } = await drawn(NONE);
+    const answers: ((rect: readonly [number, number, number, number]) => void)[] = [];
+    frames(() => new Promise((resolve) => { answers.push(resolve); }));
+    click(panel, [200, 250]);
+    click(panel, [250, 300]);
+    await act(async () => {
+      answers[0]?.([350, 450, 470, 570]);
+      answers[1]?.([470, 570, 590, 690]);
+    });
+    await panel.settle();
+    expect(new Set(rig.job.tokens?.store.getState().draft?.tokens.map(({ name }) => name)).size).toBe(3);
+  });
+
+  it('whose token is removed again gives its name to no other drawn after it', async () => {
+    const { panel, frames, rig, row, edit } = await drawn(NONE);
+    const say: ((name: string | null) => void)[] = [];
+    vi.spyOn(rig.job.figureNames, 'nameFor').mockImplementation(() => new Promise((resolve) => { say.push(resolve); }));
+    edit({ type: 'removeToken', id: row().dataset.token ?? '' });
+    frames(async (_page, at) => [at.x - 50, at.y - 50, at.x + 50, at.y + 50]);
+    click(panel, [200, 250]);
+    await panel.settle();
+    edit({ type: 'removeToken', id: row().dataset.token ?? '' });
+    click(panel, [100, 100]);
+    await panel.settle();
+    await act(async () => say[0]?.('Bog Hag'));
+    await panel.settle();
+    expect([say.length, rig.job.tokens?.store.getState().draft?.tokens.map(({ name }) => name === 'Bog Hag')]).toEqual([2, [false]]);
   });
 
   it('takes nothing any more once its page was turned away', async () => {
