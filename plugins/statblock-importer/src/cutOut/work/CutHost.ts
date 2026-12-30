@@ -9,7 +9,7 @@ import { boundsOf, corrected, maskOf } from './figurePixels';
 /** The steps a cut takes, and how its pixels leave the worker. */
 export interface CutSteps {
   /** The figure framed in an image, looked for when it is first asked for; a stroke of the user's wins where it was made. */
-  readonly prepare: (bare: RenderedImage, framed: Rect) => PreparedFigure;
+  readonly prepare: (bare: RenderedImage, framed: Rect, print: readonly Rect[]) => PreparedFigure;
   /** A figure placed on paper, by its page alone; `null` where it must be looked for. */
   readonly paper: (bare: RenderedImage, known: Mask) => RenderedImage | null;
   readonly settle: SettleEdges;
@@ -54,7 +54,7 @@ export class CutHost {
 
   private taken({ art, framed }: NonNullable<CutRequest['from']>): Held {
     const image = art.art ?? (art.source === 'ground' ? this.steps.paper(art.bare, art.known) : null);
-    return { art, framed, figure: this.steps.prepare(art.bare, framed), given: image && { image, outline: maskOf(image) }, last: null };
+    return { art, framed, figure: this.steps.prepare(art.bare, framed, art.print), given: image && { image, outline: maskOf(image) }, last: null };
   }
 
   /** `held` as the art last asked for; the one asked for longest ago goes. */
@@ -76,17 +76,17 @@ export class CutHost {
     return figure;
   }
 
-  private async cut({ art: { bare, known, source }, figure, given }: Held, strokes: readonly Stroke[]): Promise<RenderedImage> {
+  private async cut({ art: { bare, known }, figure, given }: Held, strokes: readonly Stroke[]): Promise<RenderedImage> {
     const { settle } = this.steps;
     if (given) {
       if (strokes.length === 0) return given.image;
       const steered = await figure.steer(strokes, given.outline);
       return corrected(given.image, given.outline, steered, settle(bare, steered, unsaid(bare), true));
     }
-    const painted = source === 'painted';
-    if (strokes.length === 0) return settle(bare, await figure.mask(), known, painted);
+    // A figure its page does not give stands in a painting, also where paper shows around that: its ground is not the paper.
+    if (strokes.length === 0) return settle(bare, await figure.mask(), known, true);
     // What the page says for certain is a guess about what the user meant: their strokes come over it.
-    return settle(bare, await figure.steer(strokes), overKnown(known, strokes), painted);
+    return settle(bare, await figure.steer(strokes), overKnown(known, strokes), true);
   }
 
   private async pictures(figure: RenderedImage, square: Rect, side: number): Promise<TokenPictures | null> {

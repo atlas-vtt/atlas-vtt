@@ -1,7 +1,7 @@
 import { rectHeight, rectWidth, type Rect } from '../../geometry/rect';
 import type { RenderedImage } from '../../source/pdfTypes';
-import type { PageArt } from '../cutOut';
 import { outside } from './outside';
+import type { PageDrawing } from './pageDrawing';
 
 type Colour = readonly [number, number, number];
 
@@ -49,14 +49,14 @@ function border({ width, rgba }: RenderedImage, box: Rect): { paper: Colour; noi
   return { paper, noise: Math.max(4, Math.min(16, 3 * deviation / count)) };
 }
 
-export function ground(bare: RenderedImage, sample: RenderedImage, box: Rect, placed: boolean): PageArt {
+export function ground(bare: RenderedImage, sample: RenderedImage, box: Rect, placed: boolean): PageDrawing {
   const { width, height } = bare;
   const data = new Uint8Array(width * height);
   const known = { width, height, data };
   const w = rectWidth(box);
   const h = rectHeight(box);
   const edge = w >= 6 && h >= 6 ? border(sample, box) : null;
-  const painted = (): PageArt => {
+  const painted = (): PageDrawing => {
     for (let y = box[1]; y < box[3]; y++) data.fill(128, y * width + box[0], y * width + box[2]);
     return { source: 'painted', bare, art: null, known };
   };

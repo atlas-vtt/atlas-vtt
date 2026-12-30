@@ -16,6 +16,25 @@ describe('the drawing under the square', () => {
     expect(result.bare.rgba.every((c, i) => i % 4 !== 3 || c === 255)).toBe(true);
   });
 
+  it('says where its lines of type stood, shown or hidden, each as high as its letters', async () => {
+    const result = await cut((page) => {
+      paint(page, sheet, () => [204, 6, 12, 255]);
+      page.drawText('a caption', { x: 50, y: 60, size: 10 });
+      content(page, '3 Tr\n');
+      page.drawText('of a scan', { x: 50, y: 100, size: 10 });
+      page.drawText('outside', { x: 260, y: 100, size: 10 });
+    });
+    const [upper, lower, ...others] = [...result.print].sort((a, b) => a[1] - b[1]);
+    expect(others).toEqual([]);
+    for (const [line, baseline] of [[upper, 100], [lower, 140]] as const) {
+      expect(line![0]).toBeCloseTo(50, 0);
+      expect(line![1]).toBeGreaterThan(baseline - 13);
+      expect(line![1]).toBeLessThan(baseline - 6);
+      expect(line![3]).toBeGreaterThanOrEqual(baseline);
+      expect(line![3]).toBeLessThan(baseline + 5);
+    }
+  });
+
   it('leaves the scene, an earlier splatter, a border and a neighbour out, and keeps a separate shadow', async () => {
     const result = await cut((page) => {
       paint(page, sheet, () => [44, 80, 120, 255]);

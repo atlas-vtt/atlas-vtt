@@ -11,7 +11,7 @@ import { encodeSquare } from './encodeSquare';
 const finder = createFigureFinder({ loadModel: inlinedFigureModel });
 
 const host = new CutHost({
-  prepare: (bare, framed) => finder.prepare(bare, framed),
+  prepare: (bare, framed, print) => finder.prepare(bare, framed, print),
   paper: cutFromPaper,
   settle: settleEdges,
   toBitmap: async (image) => ({ width: image.width, height: image.height, bitmap: await toImageBitmap(image), rgba: null }),

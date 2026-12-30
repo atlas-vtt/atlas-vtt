@@ -1,11 +1,11 @@
 import { rectArea, type Rect } from '../../geometry/rect';
 import type { RenderedImage } from '../../source/pdfTypes';
-import type { PageArt } from '../cutOut';
 import { outside } from './outside';
+import type { PageDrawing } from './pageDrawing';
 
 /** An opaque placement may already include the paper beneath it. Only trust matches connected to
  * the exterior: a white shirt may also match a light patch of paper. */
-export function paperDifference(result: PageArt, paper: RenderedImage, box: Rect): PageArt {
+export function paperDifference(result: PageDrawing, paper: RenderedImage, box: Rect): PageDrawing {
   const { width, height, rgba } = result.bare;
   const ink = new Uint8Array(width * height);
   const known = result.known.data;

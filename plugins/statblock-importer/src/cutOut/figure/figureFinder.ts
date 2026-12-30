@@ -1,3 +1,4 @@
+import type { Rect } from '../../geometry/rect';
 import type { RenderedImage } from '../../source/pdfTypes';
 import type { Framed, Mask } from '../cutOut';
 import type { Stroke } from '../work/cutProtocol';
@@ -5,6 +6,7 @@ import { FigureEngine, type EngineOptions } from './figureEngine';
 import { logitsOfMask, maskOfLogits, pixelsOfView, viewAround, viewOfAll, type FigureView } from './figureView';
 import { runsOut } from './gridMask';
 import type { MaskDecoder } from './network/maskDecoder';
+import { besidePrint, printBlocks } from './printBlocks';
 import { correctedMask, firstMask, seenAgain } from './searchFigure';
 import { changedMask, drawStrokes, reachesPast } from './strokes';
 
@@ -13,8 +15,8 @@ import { changedMask, drawStrokes, reachesPast } from './strokes';
  * the plugin and runs in this thread: slow once for a square, then fast for each stroke the user makes on the result.
  */
 export interface FigureFinder {
-  /** Nothing is looked for until it is asked for. */
-  prepare(image: RenderedImage, framed: Framed): PreparedFigure;
+  /** Nothing is looked for until it is asked for. `print`: where the page's lines of type lie (`PageArt`). */
+  prepare(image: RenderedImage, framed: Framed, print?: readonly Rect[]): PreparedFigure;
   dispose(): void;
 }
 
@@ -35,7 +37,7 @@ export function createFigureFinder(options: EngineOptions): FigureFinder {
   const engine = new FigureEngine(options);
   const sights = new Sights(engine);
   return {
-    prepare: (image, framed) => new Prepared(sights, image, framed),
+    prepare: (image, framed, print = []) => new Prepared(sights, image, framed, print),
     dispose: () => engine.dispose(),
   };
 }
@@ -99,9 +101,11 @@ class Prepared implements PreparedFigure {
   private steps: readonly Step[] = [];
   private turn: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly sights: Sights, private readonly image: RenderedImage, framed: Framed) {
-    this.near = viewAround(image, framed);
-    this.all = viewOfAll(image, framed);
+  constructor(private readonly sights: Sights, private readonly image: RenderedImage, framed: Framed, print: readonly Rect[]) {
+    const blocks = printBlocks(print);
+    const pictured = besidePrint(framed, blocks, image);
+    this.near = viewAround(image, pictured, blocks);
+    this.all = viewOfAll(image, pictured, blocks);
   }
 
   async mask(): Promise<Mask> {

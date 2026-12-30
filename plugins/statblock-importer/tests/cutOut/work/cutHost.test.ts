@@ -20,8 +20,8 @@ const alphaAt = ({ rgba }: { rgba: Uint8ClampedArray | null }, x: number, y: num
 
 const PAGE = image([200, 180, 160], () => true);
 const FIGURE = within([10, 10, 30, 30]);
-const STORED: PageArt = { source: 'stored', bare: PAGE, art: image([10, 20, 30], FIGURE), known: mask((x, y) => (FIGURE(x, y) ? 255 : 0)) };
-const PAINTED: PageArt = { source: 'painted', bare: PAGE, art: null, known: mask(() => 128) };
+const STORED: PageArt = { source: 'stored', bare: PAGE, art: image([10, 20, 30], FIGURE), known: mask((x, y) => (FIGURE(x, y) ? 255 : 0)), print: [] };
+const PAINTED: PageArt = { source: 'painted', bare: PAGE, art: null, known: mask(() => 128), print: [] };
 const FRAMED: Rect = [5, 5, 35, 35];
 
 /** Strokes as squares around their points; an edge as sharp as the likelihood. */
@@ -95,10 +95,20 @@ describe('cutting figures', () => {
     expect(corrected.rgba![(25 * SIDE + 25) * 4]).toBe(1);
   });
 
-  it('looks for a figure on a page whose paper alone does not tell', async () => {
-    const made = steps();
+  it('looks for a figure on a page whose paper alone does not tell, and takes no paper for its ground', async () => {
+    const settle = vi.fn(steps().settle);
+    const made = steps({ settle });
     expect(alphaAt(await figureOf(new CutHost(made), asked({ from: { art: { ...PAINTED, source: 'ground' }, framed: FRAMED } })), 20, 20)).toBe(255);
     expect(made.look).toHaveBeenCalledTimes(1);
+    expect(settle.mock.calls[0]![3]).toBe(true);
+  });
+
+  it('hands the print of the page to the one who looks', async () => {
+    const made = steps();
+    const prepare = vi.fn(made.prepare);
+    const print: PageArt['print'] = [[1, 2, 30, 5]];
+    await figureOf(new CutHost({ ...made, prepare }), asked({ from: { art: { ...PAINTED, print }, framed: FRAMED } }));
+    expect(prepare).toHaveBeenCalledWith(PAGE, FRAMED, print);
   });
 
   it('tells the edge what the user said for certain', async () => {

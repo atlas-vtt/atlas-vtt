@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { chooseReading } from '../../../src/cutOut/figure/chooseReading';
 import { logitsOfMask, maskOfLogits, pixelsOfView, toView, viewAround, viewOfAll } from '../../../src/cutOut/figure/figureView';
 import { runsOut } from '../../../src/cutOut/figure/gridMask';
+import { printBlocks } from '../../../src/cutOut/figure/printBlocks';
+import type { Rect } from '../../../src/geometry/rect';
 import type { Answer } from '../../../src/cutOut/figure/network/maskDecoder';
 import { drawnScene } from './drawnScene';
 
@@ -54,13 +56,26 @@ describe('the reading taken for the figure', () => {
 
   it('is the one others agree with, not a part or the whole scene', () => {
     const figure = rectangle(90, 80, 160, 190);
-    const chosen = chooseReading([answer(rectangle(90, 81, 160, 190), rectangle(100, 90, 120, 110), figure, rectangle(0, 0, 256, 256)), answer(rectangle(91, 80, 160, 190), rectangle(100, 90, 121, 110), rectangle(90, 80, 161, 190), rectangle(20, 20, 240, 240))], view.framed, view);
+    const chosen = chooseReading([answer(rectangle(90, 81, 160, 190), rectangle(100, 90, 120, 110), figure, rectangle(0, 0, 256, 256)), answer(rectangle(91, 80, 160, 190), rectangle(100, 90, 121, 110), rectangle(90, 80, 161, 190), rectangle(20, 20, 240, 240))], view);
     expect([(chosen[130 * 256 + 120] ?? 0) > 0, (chosen[60 * 256 + 60] ?? 0) > 0]).toEqual([true, false]);
+  });
+
+  it('may run along the lower edge of the square, where a square around head and shoulders ends', () => {
+    const [bust, sky] = [rectangle(100, 90, 160, 256), rectangle(51, 51, 205, 120)];
+    expect(chooseReading([answer(sky, bust, sky, bust)], view)).toBe(bust);
+  });
+
+  it('is no block of print, though the network is sure of it', () => {
+    const [text, figure] = [rectangle(51, 51, 120, 205), rectangle(130, 60, 200, 190, 0.5)];
+    const column: Rect[] = Array.from({ length: 12 }, (_, line) => [200, 200 + line * 50, 470, 240 + line * 50]);
+    const printed = viewOfAll({ width: 1000, height: 1000 }, [200, 200, 800, 800], printBlocks(column));
+    expect(chooseReading([answer(text, text, figure, text)], view)).toBe(text);
+    expect(chooseReading([answer(text, text, figure, text)], printed)).toBe(figure);
   });
 
   it('is not the ground that runs along the edge of the square', () => {
     const ground = rectangle(51, 51, 205, 205);
     const figure = rectangle(70, 70, 190, 190);
-    expect(chooseReading([answer(ground, figure, ground, figure)], view.framed, view)).toBe(figure);
+    expect(chooseReading([answer(ground, figure, ground, figure)], view)).toBe(figure);
   });
 });

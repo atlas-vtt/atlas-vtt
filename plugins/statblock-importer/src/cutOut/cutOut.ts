@@ -31,6 +31,8 @@ export interface PageArt {
    * A pixel both share, as every edge has, is neither: marked 255 it would keep the ground's colour as a rim.
    */
   readonly known: Mask;
+  /** Where the page's lines of type lie, in pixels of `bare`: taken out of it, or, over a scan, unseen where its picture shows them. */
+  readonly print: readonly Rect[];
 }
 
 /** The part of an image the user framed as the token, in its pixels: the figure meant is the one it is about. */

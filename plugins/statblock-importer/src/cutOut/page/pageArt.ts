@@ -8,8 +8,10 @@ import type { RenderedImage } from '../../source/pdfTypes';
 import type { PageArt } from '../cutOut';
 import { framedImages } from './framedImages';
 import { ground } from './ground';
+import type { PageDrawing } from './pageDrawing';
 import { pagePaths } from './pagePaths';
 import { paperDifference } from './paperDifference';
+import { printedLines } from './printedLines';
 import { softLayer } from './softLayer';
 import { storedArt } from './storedArt';
 
@@ -22,7 +24,7 @@ function pixels(rect: Rect, area: Rect, scale: number, image: RenderedImage): Re
   ];
 }
 
-function extract(mupdf: Mupdf, list: DisplayList, bounds: Rect, area: Rect, framed: Rect, scale: number): PageArt {
+function extract(mupdf: Mupdf, list: DisplayList, bounds: Rect, area: Rect, framed: Rect, scale: number): PageDrawing {
   const details: DrawDetails[] = [];
   const images = pageImageDraws(mupdf, list, details);
   const selected = framedImages(images, details, bounds, framed);
@@ -68,16 +70,17 @@ export function pageArt(mupdf: Mupdf, page: Page, area: Rect, framed: Rect, scal
   if (!Number.isFinite(rectArea(area)) || !rectArea(area) || !(scale > 0)) throw new RangeError('Invalid page region');
   // Several buffers live together in the worker. Scale down the whole region instead of truncating a side.
   const fit = Math.min(scale, MAX_RENDER_SIDE / Math.max(rectWidth(area), rectHeight(area)), Math.sqrt(12_000_000 / rectArea(area)));
+  const list = page.toDisplayList(false);
   try {
-    const list = page.toDisplayList(false);
+    const print = printedLines(list, area, fit);
     try {
-      return extract(mupdf, list, page.getBounds(), area, framed, fit);
-    } finally {
-      list.destroy();
+      return { ...extract(mupdf, list, page.getBounds(), area, framed, fit), print };
+    } catch {
+      // A native render can still handle content the JS device cannot replay (e.g. spot colour spaces).
+      const bare = renderRegion(mupdf, page, area, fit);
+      return { source: 'painted', bare, art: null, known: { width: bare.width, height: bare.height, data: new Uint8Array(bare.width * bare.height).fill(128) }, print };
     }
-  } catch {
-    // A native render can still handle content the JS device cannot replay (e.g. spot colour spaces).
-    const bare = renderRegion(mupdf, page, area, fit);
-    return { source: 'painted', bare, art: null, known: { width: bare.width, height: bare.height, data: new Uint8Array(bare.width * bare.height).fill(128) } };
+  } finally {
+    list.destroy();
   }
 }

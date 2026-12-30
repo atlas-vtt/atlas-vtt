@@ -83,6 +83,13 @@ describe('finding the figure framed', () => {
     expect(after.data.subarray(legs)).toEqual(stored.data.subarray(legs));
   });
 
+  it('finds the beast beside a column of print the square is centred on, and none of the column', async () => {
+    const column = Array.from({ length: 16 }, (_, line) => [4, 80 + line * 16, 140, 91 + line * 16] as const);
+    const mask = await finder.prepare(scene, [0, 80, 260, 340], column).mask();
+    expect(likeness(mask, beast)).toBeGreaterThan(0.9);
+    expect(at(mask, 60, 200)).toBeLessThan(128);
+  });
+
   it('asks for the model once', () => {
     expect(loadModel).toHaveBeenCalledTimes(1);
   });

@@ -1,8 +1,8 @@
 import type { Rect } from '../../geometry/rect';
 import type { RenderedImage } from '../../source/pdfTypes';
 import { paperColour } from '../../source/pictureBackdrop';
-import type { PageArt } from '../cutOut';
 import { outside } from './outside';
+import type { PageDrawing } from './pageDrawing';
 
 function fillInk(art: RenderedImage, bare: RenderedImage): void {
   const { rgba, width, height } = art;
@@ -22,7 +22,7 @@ function fillInk(art: RenderedImage, bare: RenderedImage): void {
 
 /** Ignore empty margins outside the placement. Many mask streams are solid rectangles, or
  * taper only at the four sides of a painting, and give no evidence of a figure's silhouette. */
-export function storedArt(art: RenderedImage, bare: RenderedImage, box: Rect): PageArt | null {
+export function storedArt(art: RenderedImage, bare: RenderedImage, box: Rect): PageDrawing | null {
   const { width, height, rgba } = art;
   let clear = 0;
   let seen = 0;
