@@ -43,39 +43,63 @@ function around(part: number, across: number, down: number, reach: number): numb
   return found;
 }
 
-/** Levels of 255 a paper's own grain differs by from part to part. */
-const GRAIN = 9;
+/** Levels of 255 by which a paper's parts differ from one to the next, and all in all: stains, shading, a printed pattern. */
+const NEXT = 7;
+const ALL = 42;
+/** Levels by which the pixels of one part of a paper differ: its grain, and the ghosts print leaves in a scan. */
+const GRAIN = 34;
 /** Paper goes on to an edge of the picture over at least this share of it. */
-const PAPER = 0.08;
+const PAPER = 0.05;
+/** Pixels looked at along each side of a part. */
+const SAMPLES = 4;
 
-/** Whether a place is empty paper: one colour that goes on far, and out of the picture. */
+type Colour = readonly [number, number, number];
+
+/** Whether a place is empty paper: a ground of one kind that goes on far, and out of the picture. */
 export function emptyAt({ width, height, rgba }: RenderedImage, at: Place): boolean {
   const part = Math.max(width, height) / PARTS;
   const [across, down] = [Math.ceil(width / part), Math.ceil(height / part)];
-  /** The middle pixel of a part, and how far others in it lie from that. */
-  const colour = (index: number): readonly [number, number, number, number] => {
-    const [x, y] = [(index % across) * part, Math.floor(index / across) * part];
-    const pixel = (dx: number, dy: number): number => (Math.min(height - 1, Math.floor(y + part * dy)) * width + Math.min(width - 1, Math.floor(x + part * dx))) * 4;
-    const middle = pixel(0.5, 0.5);
-    const apart = [[0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].map(([dx, dy]) => pixel(dx ?? 0, dy ?? 0));
-    const far = Math.max(...apart.flatMap((other) => [0, 1, 2].map((channel) => Math.abs((rgba[other + channel] ?? 0) - (rgba[middle + channel] ?? 0)))));
-    return [rgba[middle] ?? 0, rgba[middle + 1] ?? 0, rgba[middle + 2] ?? 0, far];
+  const known = new Map<number, Colour | null>();
+  /** The mean colour of a part; `null` where something is drawn in it. */
+  const ground = (index: number): Colour | null => {
+    const before = known.get(index);
+    if (before !== undefined) return before;
+    const [least, most, sum] = [[255, 255, 255], [0, 0, 0], [0, 0, 0]];
+    for (let dy = 0; dy < SAMPLES; dy++) for (let dx = 0; dx < SAMPLES; dx++) {
+      const x = Math.min(width - 1, Math.floor(((index % across) + (dx + 0.5) / SAMPLES) * part));
+      const y = Math.min(height - 1, Math.floor((Math.floor(index / across) + (dy + 0.5) / SAMPLES) * part));
+      for (let channel = 0; channel < 3; channel++) {
+        const value = rgba[(y * width + x) * 4 + channel] ?? 0;
+        least[channel] = Math.min(least[channel] ?? 0, value);
+        most[channel] = Math.max(most[channel] ?? 0, value);
+        sum[channel] = (sum[channel] ?? 0) + value / SAMPLES ** 2;
+      }
+    }
+    const even = [0, 1, 2].every((channel) => (most[channel] ?? 0) - (least[channel] ?? 0) <= GRAIN);
+    const colour: Colour | null = even ? [sum[0] ?? 0, sum[1] ?? 0, sum[2] ?? 0] : null;
+    known.set(index, colour);
+    return colour;
   };
   const start = Math.min(down - 1, Math.max(0, Math.floor(at.y / part))) * across + Math.min(across - 1, Math.max(0, Math.floor(at.x / part)));
-  const here = colour(start);
-  if (here[3] > GRAIN) return false;
+  const here = ground(start);
+  if (!here) return false;
   const seen = new Uint8Array(across * down);
+  seen[start] = 1;
   const next = [start];
   let [count, out] = [0, false];
   for (let index = next.pop(); index !== undefined; index = next.pop()) {
-    if (seen[index]) continue;
-    seen[index] = 1;
-    const there = colour(index);
-    if (there[3] > GRAIN || [0, 1, 2].some((channel) => Math.abs((there[channel] ?? 0) - (here[channel] ?? 0)) > GRAIN)) continue;
+    const colour = ground(index) ?? here;
     count++;
     const [x, y] = [index % across, Math.floor(index / across)];
     if (x === 0 || y === 0 || x === across - 1 || y === down - 1) out = true;
-    next.push(...around(index, across, down, 1));
+    for (const other of around(index, across, down, 1)) {
+      const there = seen[other] ? null : ground(other);
+      if (!there || farApart(colour, there) > NEXT || farApart(here, there) > ALL) continue;
+      seen[other] = 1;
+      next.push(other);
+    }
   }
   return out && count > across * down * PAPER;
 }
+
+const farApart = (a: Colour, b: Colour): number => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]));

@@ -2,6 +2,7 @@ import type { Rect } from '../../geometry/rect';
 import type { RenderedImage } from '../../source/pdfTypes';
 import type { Mask, PageArt } from '../cutOut';
 import type { Place, PointedFigures } from '../figure/pointedFigure';
+import { onPrint, printBlocks } from '../figure/printBlocks';
 import { tokenSquare } from '../figure/tokenSquare';
 import { emptyAt, figureUnder } from '../figure/underPoint';
 import { compact, partOf, type CompactMask } from './compactMask';
@@ -32,6 +33,7 @@ export class PointHost {
   async answer(request: PointRequest): Promise<PointAnswer> {
     const { art, place, turn, look, nearest } = request;
     const at: Place = { x: (request.at.x - place.area[0]) * place.scale, y: (request.at.y - place.area[1]) * place.scale };
+    if (onPrint(printBlocks(art.print), at.x, at.y)) return { kind: 'nothing' };
     const given = art.art ?? (art.source === 'ground' ? this.steps.paper(art.bare, art.known) : null);
     const outline = given && maskOf(given);
     const under = outline && figureUnder(outline, at, nearest);

@@ -3,17 +3,17 @@ import type { Mask } from '../cutOut';
 
 /**
  * The square a GM would draw around a figure for its token. One about as wide as high is taken whole, with a little air.
- * A long one would be small in its ring: of a standing one the square holds the head and as much below it as leaves the
- * rest within the token's reach, and of a stretched one its middle.
+ * A long one would be small in its ring: of a standing one the square holds head and shoulders, or as much of it as is
+ * as high as it is broad, and of a stretched one its middle.
  */
 
 /** A figure up to this many times as long as it is broad is taken whole. */
 const WHOLE = 1.3;
 /** From here on no more of it is left out. */
 const LONG = 1.9;
-/** The square's side by the figure's length, whole and long. A figure is followed 0.6 of a side past the square: all of a long one stays on its token. */
+/** The square's side by the figure's length, whole and long. The rest of a long one is followed past the square (`figureArea`) and stays on its token. */
 const SIDE_WHOLE = 1.08;
-const SIDE_LONG = 0.72;
+const SIDE_LONG = 0.55;
 /** Air over the head of a figure that is not taken whole, by the square's side. */
 const OVER_HEAD = 0.05;
 /** What sticks out of a figure with less than this of its mass, a spear's tip or the end of a tail, does not count for its size. */

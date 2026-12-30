@@ -20,6 +20,17 @@ describe('what the page tells of a place', () => {
   it('is a figure a click misses by a hair, and none where it misses by more', () => {
     expect(figureUnder(two, { x: 120, y: 166 })).not.toBeNull();
     expect(figureUnder(two, { x: 120, y: 150 })).toBeNull();
+    expect(figureUnder(two, { x: 120, y: 130 }, true)?.data[240 * SIDE + 120]).toBe(255);
+  });
+
+  it('is empty paper where that is stained, shaded and grainy too', () => {
+    const page: RenderedImage = { width: SIDE, height: SIDE, rgba: new Uint8ClampedArray(SIDE * SIDE * 4) };
+    for (let i = 0; i < SIDE * SIDE; i++) {
+      const [x, y] = [i % SIDE, Math.floor(i / SIDE)];
+      const shade = 225 - x / 16 + 8 * Math.sin(y / 60) + ((x * 7 + y * 13) % 11);
+      page.rgba.set(disc(330, 300, 90)(x, y) ? [90, 40, 30, 255] : [shade, shade - 12, shade - 34, 255], i * 4);
+    }
+    expect([emptyAt(page, { x: 40, y: 400 }), emptyAt(page, { x: 330, y: 300 })]).toEqual([true, false]);
   });
 
   it('is empty paper where one colour goes on to the edge, not a black robe on it nor a painting', () => {

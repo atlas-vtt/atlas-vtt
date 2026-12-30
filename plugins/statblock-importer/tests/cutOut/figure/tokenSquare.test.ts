@@ -22,12 +22,13 @@ describe('the square of a figure for its token', () => {
     expect([x + side / 2, y + side / 2].map(Math.round)).toEqual([190, 200]);
   });
 
-  it('holds the head and body of a standing figure, and leaves its feet within the token\'s reach', () => {
+  it('holds head and shoulders of a standing figure, and leaves its feet within the token\'s reach', () => {
     const { x, y, side } = of(drawn([170, 40, 230, 100], [140, 100, 260, 220], [150, 220, 180, 360]));
     expect(y).toBeLessThan(40);
     expect(y).toBeGreaterThan(15);
-    expect(side).toBeLessThan(270);
-    expect(360 - y).toBeLessThan(side * 1.6);
+    expect(side).toBeGreaterThan(140);
+    expect(side).toBeLessThan(200);
+    expect(360 - y).toBeLessThan(side * 2.4);
     expect(Math.abs(x + side / 2 - 200)).toBeLessThan(12);
   });
 

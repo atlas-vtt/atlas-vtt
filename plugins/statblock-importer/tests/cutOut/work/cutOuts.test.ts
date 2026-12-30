@@ -159,6 +159,14 @@ describe('the figures of a book\'s squares', () => {
     expect(prepare.mock.calls[0]![3]).not.toBeNull();
   });
 
+  it('looks for nothing where only what the page tells is asked for, and takes the figure nearest to the place', async () => {
+    const drawn = book('stored', [picture([180, 280, 420, 480])]);
+    expect(await drawn.cuts.frameAt(0, { x: 205, y: 310 }, undefined, { told: true })).not.toBeNull();
+    const painted = book('painted', [picture([180, 280, 420, 480])]);
+    expect(await painted.cuts.frameAt(0, { x: 300, y: 380 }, undefined, { told: true })).toBeNull();
+    expect([drawn.pointed.mock.calls.length, painted.pointed.mock.calls.length]).toEqual([0, 0]);
+  });
+
   it('stops asking once the pointer has gone on', async () => {
     const { cuts, pageArt } = book('painted', []);
     const gone = new AbortController();
