@@ -113,7 +113,6 @@ export function createMaskDecoder(kernels: Kernels, model: FigureModel, image: I
       const fineMask = kernels.match(fineFeatures, [{ vectors: fineLook, row: FINE_MASK }]);
       const [plain, fine, qualities] = await Promise.all([kernels.read(masks), kernels.read(fineMask), kernels.read(judged)]);
       kernels.free(asked, vectors, pixels, features, fineFeatures, ...looks, fineLook, judged, masks, fineMask);
-      kernels.rest();
       return {
         sure: everyFourth(plain, 0),
         readings: Array.from({ length: READINGS }, (_, index) => ({ logits: everyFourth(plain, index + 1), quality: qualities[index + 1] ?? 0 })),

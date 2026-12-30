@@ -27,7 +27,7 @@ function trackingGl() {
   let bound: { bytes: number } | null = null;
   const sizes = new Map<unknown, number>();
   const bytesPerTexel = (internalFormat: number): number => {
-    if (internalFormat === 0x8814) return 16; // RGBA32F
+    if (internalFormat === 0x8814 || internalFormat === 0x8d82) return 16; // RGBA32F, RGBA32I
     if (internalFormat === 0x881a) return 8; // RGBA16F
     if (internalFormat === 0x822e) return 4; // R32F
     return 4; // RGBA8I
@@ -57,8 +57,13 @@ function trackingGl() {
     BYTE: 0x1400,
     RGBA32F: 0x8814,
     RGBA16F: 0x881a,
+    RGBA32I: 0x8d82,
     RGBA8I: 0x8d8e,
     R32F: 0x822e,
+    INT: 0x1404,
+    COLOR_ATTACHMENT1: 0x8ce1,
+    COLOR_ATTACHMENT2: 0x8ce2,
+    COLOR_ATTACHMENT3: 0x8ce3,
     PIXEL_PACK_BUFFER: 0x88eb,
     STREAM_READ: 0x88e1,
     SYNC_GPU_COMMANDS_COMPLETE: 0x9117,

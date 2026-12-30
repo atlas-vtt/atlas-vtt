@@ -1,30 +1,37 @@
 import type { FigureModel } from '../network/figureModel';
 import type { Tensor } from '../network/kernels';
 
-/** Numbers in a texture: `size` is the picture's width and height and how many layers lie in a row (`shaders.ts`). */
+/** Numbers in a `TEXTURE_2D_ARRAY`: `depth` slices (1 or 4), each tiling `groups = layers / depth` tiles of `width × height`. */
 export interface Sheet extends Tensor {
   readonly texture: WebGLTexture;
-  readonly size: readonly [width: number, height: number, across: number];
+  readonly size: readonly [width: number, height: number, across: number, depth: number];
+  readonly groups: number;
+  readonly depth: 1 | 4;
   readonly sheetWidth: number;
   readonly sheetHeight: number;
 }
 
 /** The widest texture used; a context that has less is not used. */
 export const WIDEST = 4096;
+/** Bounded LRU spare pool: keeps fixed decoder textures warm across strokes while preventing unbounded GPU growth. */
+const MAX_SPARE_BYTES = 16 * 1024 * 1024;
 
-/** How the layers of a picture are laid out: as near to a square as they fit. */
-export function tiled(width: number, height: number, channels: number): Pick<Sheet, 'size' | 'sheetWidth' | 'sheetHeight'> {
-  const layers = channels / 4;
-  const across = Math.max(1, Math.min(layers, Math.floor(WIDEST / width), Math.ceil(Math.sqrt((layers * height) / width))));
-  return { size: [width, height, across], sheetWidth: width * across, sheetHeight: height * Math.ceil(layers / across) };
+interface SpareEntry {
+  readonly key: string;
+  readonly texture: WebGLTexture;
+  readonly bytes: number;
 }
 
-/** Maximum GPU bytes held in the spare texture pool between draws; avoids unbounded growth when prompt shapes vary. */
-const MAX_SPARE_BYTES = 24 * 1024 * 1024;
+/** How the `groups` tiles of each slice are laid out: as near to a square as they fit. */
+export function tiled(width: number, height: number, groups: number, depth: 1 | 4): Pick<Sheet, 'size' | 'groups' | 'depth' | 'sheetWidth' | 'sheetHeight'> {
+  const across = Math.max(1, Math.min(groups, Math.floor(WIDEST / width), Math.ceil(Math.sqrt((groups * height) / width))));
+  return { size: [width, height, across, depth], groups, depth, sheetWidth: width * across, sheetHeight: height * Math.ceil(groups / across) };
+}
 
-/** The textures of one context: the network's numbers, used again for the same size, and its weights, kept. */
+/** The textures of one context: the network's numbers (`TEXTURE_2D_ARRAY`), LRU-reused when spare, and its weights (`TEXTURE_2D`), kept. */
 export class GlTextures {
-  private readonly spare = new Map<string, WebGLTexture[]>();
+  private readonly spare = new Map<string, SpareEntry[]>();
+  private readonly lru = new Set<SpareEntry>();
   private spareBytes = 0;
   private readonly weights = new Map<string, WebGLTexture>();
 
@@ -33,71 +40,149 @@ export class GlTextures {
 
   take(width: number, height: number, channels: number): Sheet {
     const { gl } = this;
-    const layout = tiled(width, height, channels);
-    const key = `${layout.sheetWidth} ${layout.sheetHeight}`;
-    const pooled = this.spare.get(key)?.pop();
+    const layers = channels / 4;
+    const depth: 1 | 4 = layers % 4 === 0 ? 4 : 1;
+    const layout = tiled(width, height, layers / depth, depth);
+    const key = `${layout.sheetWidth} ${layout.sheetHeight} ${depth}`;
+    const bucket = this.spare.get(key);
+    const pooled = bucket?.pop();
     if (pooled) {
-      this.spareBytes -= this.sheetBytes(layout.sheetWidth, layout.sheetHeight);
-      return { width, height, channels, texture: pooled, ...layout };
+      if (bucket!.length === 0) this.spare.delete(key);
+      this.lru.delete(pooled);
+      this.spareBytes -= pooled.bytes;
+      return { width, height, channels, texture: pooled.texture, ...layout };
     }
-    const texture = this.texture(this.half ? gl.RGBA16F : gl.RGBA32F, layout.sheetWidth, layout.sheetHeight, gl.RGBA, this.half ? gl.HALF_FLOAT : gl.FLOAT, null);
+    const texture = this.arrayTexture(this.half ? gl.RGBA16F : gl.RGBA32F, layout.sheetWidth, layout.sheetHeight, depth, gl.RGBA, this.half ? gl.HALF_FLOAT : gl.FLOAT);
     return { width, height, channels, texture, ...layout };
   }
 
-  give({ sheetWidth, sheetHeight, texture }: Sheet): void {
-    const bytes = this.sheetBytes(sheetWidth, sheetHeight);
-    if (this.spareBytes + bytes > MAX_SPARE_BYTES) {
+  give({ sheetWidth, sheetHeight, depth, texture }: Sheet): void {
+    const bytes = this.sheetBytes(sheetWidth, sheetHeight, depth);
+    if (bytes > MAX_SPARE_BYTES) {
       this.gl.deleteTexture(texture);
       return;
     }
-    const key = `${sheetWidth} ${sheetHeight}`;
+    while (this.spareBytes + bytes > MAX_SPARE_BYTES) {
+      const oldest = this.lru.values().next().value;
+      if (!oldest) break;
+      this.evict(oldest);
+    }
+    const key = `${sheetWidth} ${sheetHeight} ${depth}`;
+    const entry: SpareEntry = { key, texture, bytes };
     const list = this.spare.get(key);
-    if (list) list.push(texture);
-    else this.spare.set(key, [texture]);
+    if (list) list.push(entry);
+    else this.spare.set(key, [entry]);
+    this.lru.add(entry);
     this.spareBytes += bytes;
   }
 
   /** Frees the memory of textures nothing uses now. */
   dropSpare(): void {
-    for (const texture of [...this.spare.values()].flat()) this.gl.deleteTexture(texture);
+    for (const entry of this.lru) this.gl.deleteTexture(entry.texture);
+    this.lru.clear();
     this.spare.clear();
     this.spareBytes = 0;
   }
 
-  private sheetBytes(width: number, height: number): number {
-    return width * height * (this.half ? 8 : 16);
-  }
-
-  fill({ texture, width, height, channels, size, sheetWidth, sheetHeight }: Sheet, numbers: Float32Array): void {
+  fill({ texture, width, height, channels, size, depth, sheetWidth, sheetHeight }: Sheet, numbers: Float32Array): void {
     const { gl } = this;
-    const sheet = new Float32Array(sheetWidth * sheetHeight * 4);
-    for (let layer = 0; layer < channels / 4; layer++) {
-      const corner = (Math.floor(layer / size[2]) * height * sheetWidth + (layer % size[2]) * width) * 4;
-      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-        const from = (y * width + x) * channels + layer * 4;
-        const to = corner + (y * sheetWidth + x) * 4;
-        for (let lane = 0; lane < 4; lane++) sheet[to + lane] = numbers[from + lane] ?? 0;
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
+    if (channels === 4 && depth === 1 && sheetWidth === width && sheetHeight === height) {
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, width, height, 1, gl.RGBA, gl.FLOAT, numbers);
+      return;
+    }
+    const sliceFloats = sheetWidth * sheetHeight * 4;
+    const sheet = new Float32Array(sliceFloats * depth);
+    const across = size[2];
+    const layers = channels / 4;
+    for (let layer = 0; layer < layers; layer++) {
+      const g = (layer / depth) | 0;
+      const s = layer - g * depth;
+      const corner = s * sliceFloats + (Math.floor(g / across) * height * sheetWidth + (g % across) * width) * 4;
+      const layerOff = layer * 4;
+      for (let y = 0; y < height; y++) {
+        const rowSrc = y * width * channels + layerOff;
+        const rowDst = corner + y * sheetWidth * 4;
+        for (let x = 0; x < width; x++) {
+          const from = rowSrc + x * channels;
+          const to = rowDst + x * 4;
+          sheet[to] = numbers[from]!;
+          sheet[to + 1] = numbers[from + 1]!;
+          sheet[to + 2] = numbers[from + 2]!;
+          sheet[to + 3] = numbers[from + 3]!;
+        }
       }
     }
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, sheetWidth, sheetHeight, gl.RGBA, gl.FLOAT, sheet);
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, sheetWidth, sheetHeight, depth, gl.RGBA, gl.FLOAT, sheet);
   }
 
-  /** A column for each input, a row for each four outputs. */
-  layer(name: string): { readonly weights: WebGLTexture; readonly lift: WebGLTexture } {
+  /** Packed 4x4 signed int8 weights in `RGBA32I` (4x fewer fetches), with `scale` and `bias` in `lift`. */
+  packedLayer(name: string): { readonly weights: WebGLTexture; readonly lift: WebGLTexture } {
     const { gl, model } = this;
-    const weights = this.kept(`${name} weights`, () => {
+    const weights = this.kept(`${name} pweights`, () => {
       const { rows, columns, steps } = model.matrix(name);
-      const cells = new Int8Array(rows * columns);
-      for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) cells[((row >> 2) * columns + column) * 4 + (row & 3)] = steps[row * columns + column] ?? 0;
-      return this.texture(gl.RGBA8I, columns, rows / 4, gl.RGBA_INTEGER, gl.BYTE, cells);
+      const outLayers = rows / 4;
+      const inLayers = columns / 4;
+      const bytes = new Int8Array(rows * columns);
+      for (let ol = 0; ol < outLayers; ol++) {
+        const r0 = ol * 4 * columns;
+        const r1 = r0 + columns;
+        const r2 = r1 + columns;
+        const r3 = r2 + columns;
+        const dstRow = ol * inLayers * 16;
+        for (let il = 0; il < inLayers; il++) {
+          const c = il * 4;
+          const d = dstRow + il * 16;
+          // 4 int32s: int k holds the 4 signed output weights for input lane k.
+          bytes[d] = steps[r0 + c]!;
+          bytes[d + 1] = steps[r1 + c]!;
+          bytes[d + 2] = steps[r2 + c]!;
+          bytes[d + 3] = steps[r3 + c]!;
+          bytes[d + 4] = steps[r0 + c + 1]!;
+          bytes[d + 5] = steps[r1 + c + 1]!;
+          bytes[d + 6] = steps[r2 + c + 1]!;
+          bytes[d + 7] = steps[r3 + c + 1]!;
+          bytes[d + 8] = steps[r0 + c + 2]!;
+          bytes[d + 9] = steps[r1 + c + 2]!;
+          bytes[d + 10] = steps[r2 + c + 2]!;
+          bytes[d + 11] = steps[r3 + c + 2]!;
+          bytes[d + 12] = steps[r0 + c + 3]!;
+          bytes[d + 13] = steps[r1 + c + 3]!;
+          bytes[d + 14] = steps[r2 + c + 3]!;
+          bytes[d + 15] = steps[r3 + c + 3]!;
+        }
+      }
+      return this.texture2D(gl.RGBA32I, inLayers, outLayers, gl.RGBA_INTEGER, gl.INT, new Int32Array(bytes.buffer));
     });
-    const lift = this.kept(`${name} lift`, () => {
+    const lift = this.kept(`${name} plift`, () => {
       const { rows, scale, bias } = model.matrix(name);
       const both = new Float32Array(rows * 2);
       both.set(scale);
       both.set(bias, rows);
-      return this.texture(gl.RGBA32F, rows / 4, 2, gl.RGBA, gl.FLOAT, both);
+      return this.texture2D(gl.RGBA32F, rows / 4, 2, gl.RGBA, gl.FLOAT, both);
+    });
+    return { weights, lift };
+  }
+
+  /** Unpacked `RGBA8I` weights for depthwise 3x3 filters (9 columns). */
+  filterLayer(name: string): { readonly weights: WebGLTexture; readonly lift: WebGLTexture } {
+    const { gl, model } = this;
+    const weights = this.kept(`${name} fweights`, () => {
+      const { rows, columns, steps } = model.matrix(name);
+      const cells = new Int8Array(rows * columns);
+      for (let row = 0; row < rows; row++) {
+        const dstBase = (row >> 2) * columns * 4 + (row & 3);
+        const srcBase = row * columns;
+        for (let column = 0; column < columns; column++) cells[dstBase + column * 4] = steps[srcBase + column]!;
+      }
+      return this.texture2D(gl.RGBA8I, columns, rows / 4, gl.RGBA_INTEGER, gl.BYTE, cells);
+    });
+    const lift = this.kept(`${name} flift`, () => {
+      const { rows, scale, bias } = model.matrix(name);
+      const both = new Float32Array(rows * 2);
+      both.set(scale);
+      both.set(bias, rows);
+      return this.texture2D(gl.RGBA32F, rows / 4, 2, gl.RGBA, gl.FLOAT, both);
     });
     return { weights, lift };
   }
@@ -106,7 +191,7 @@ export class GlTextures {
     const { gl } = this;
     return this.kept(name, () => {
       const vector = this.model.vector(name);
-      return this.texture(gl.RGBA32F, vector.length / 4, 1, gl.RGBA, gl.FLOAT, vector);
+      return this.texture2D(gl.RGBA32F, vector.length / 4, 1, gl.RGBA, gl.FLOAT, vector);
     });
   }
 
@@ -115,8 +200,24 @@ export class GlTextures {
     const { gl } = this;
     return this.kept(name, () => {
       const vector = this.model.vector(name);
-      return this.texture(gl.R32F, vector.length / rows, rows, gl.RED, gl.FLOAT, vector);
+      return this.texture2D(gl.R32F, vector.length / rows, rows, gl.RED, gl.FLOAT, vector);
     });
+  }
+
+  private evict(entry: SpareEntry): void {
+    this.lru.delete(entry);
+    const bucket = this.spare.get(entry.key);
+    if (bucket) {
+      const idx = bucket.indexOf(entry);
+      if (idx >= 0) bucket.splice(idx, 1);
+      if (bucket.length === 0) this.spare.delete(entry.key);
+    }
+    this.spareBytes -= entry.bytes;
+    this.gl.deleteTexture(entry.texture);
+  }
+
+  private sheetBytes(width: number, height: number, depth: number): number {
+    return width * height * depth * (this.half ? 8 : 16);
   }
 
   private kept(key: string, make: () => WebGLTexture): WebGLTexture {
@@ -127,7 +228,17 @@ export class GlTextures {
     return made;
   }
 
-  private texture(internal: number, width: number, height: number, format: number, type: number, numbers: ArrayBufferView | null): WebGLTexture {
+  private arrayTexture(internal: number, width: number, height: number, depth: number, format: number, type: number): WebGLTexture {
+    const { gl } = this;
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
+    for (const side of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, side, gl.NEAREST);
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, side, gl.CLAMP_TO_EDGE);
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, internal, width, height, depth, 0, format, type, null);
+    return texture;
+  }
+
+  private texture2D(internal: number, width: number, height: number, format: number, type: number, numbers: ArrayBufferView | null): WebGLTexture {
     const { gl } = this;
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);

@@ -1,19 +1,29 @@
 import type { Bend } from '../network/kernels';
+import { gatherShader, mixRowsShader, mixShader, scoresShader, windowAttendShader } from './attentionShaders';
 
 /**
- * The network's operations as fragment shaders. A picture of numbers is one texture: four channels to a texel, and the
- * layers of four channels beside each other as tiles, `z` of them in a row. Nothing blends or filters, so half-float
- * textures are all it needs; the sums themselves are made in full precision.
+ * The network's operations as WebGL2 fragment shaders over `TEXTURE_2D_ARRAY` sheets: `depth` slices (1 or 4) hold
+ * interleaved 4-channel layers, each slice tiling `groups = layers / depth` 2D tiles. Outputting 4 slices via MRT
+ * amortizes input fetches 4x; packing 4x4 int8 weight blocks into single `RGBA32I` texels cuts weight fetches 4x;
+ * `normStats`+`normalise` is O(L); `windowAttend` uses single-pass online softmax.
  */
 
 export const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.); }`;
 
-const HEAD = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D; precision highp isampler2D;
-uniform ivec3 size; out vec4 result;
-vec4 cell(sampler2D x, ivec3 at, ivec2 pixel, int layer) { return texelFetch(x, ivec2(layer % at.z, layer / at.z) * at.xy + pixel, 0); }
-void place(out ivec2 pixel, out int layer) { ivec2 texel = ivec2(gl_FragCoord.xy); ivec2 tile = texel / size.xy; pixel = texel % size.xy; layer = tile.y * size.z + tile.x; }`;
+const outputs = (depth: number): string => Array.from({ length: depth }, (_, i) => `layout(location = ${i}) out vec4 r${i};`).join(' ');
+
+const head = (depth: number): string => `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D; precision highp isampler2D; precision highp sampler2DArray;
+uniform ivec4 size; uniform int outGroups; ${outputs(depth)}
+vec4 cell(sampler2DArray x, ivec4 at, ivec2 pixel, int layer) {
+  int g = layer / at.w; int s = layer - g * at.w;
+  return texelFetch(x, ivec3(ivec2(g % at.z, g / at.z) * at.xy + pixel, s), 0);
+}
+void place(out ivec2 pixel, out int group) {
+  ivec2 texel = ivec2(gl_FragCoord.xy); ivec2 tile = texel / size.xy;
+  pixel = texel - tile * size.xy; group = tile.y * size.z + tile.x;
+}`;
 
 /** The error function is Abramowitz and Stegun 7.1.26, as in `simdKernels.ts`. */
 const BENDS: Record<Bend, string> = {
@@ -26,188 +36,168 @@ const BENDS: Record<Bend, string> = {
 }`,
 };
 
-/** `weights`: a column for each input, a row for each four outputs. `lift`: the outputs' scales, then their biases. */
-const LAYER = `
+/** `weights`: `RGBA32I` holding 4x4 signed int8 steps per texel; `lift` holds `scale` and `bias`. */
+const PACKED_LAYER = `
 uniform isampler2D weights; uniform sampler2D lift;
-vec4 weighted(vec4 numbers, int column, int layer) {
-  return vec4(texelFetch(weights, ivec2(column, layer), 0)) * numbers.x + vec4(texelFetch(weights, ivec2(column + 1, layer), 0)) * numbers.y
-    + vec4(texelFetch(weights, ivec2(column + 2, layer), 0)) * numbers.z + vec4(texelFetch(weights, ivec2(column + 3, layer), 0)) * numbers.w;
+vec4 u8x4(int p) { return vec4(ivec4(p << 24, p << 16, p << 8, p) >> 24); }
+vec4 packedWeighted(vec4 v, int inLayer, int outLayer) {
+  ivec4 w = texelFetch(weights, ivec2(inLayer, outLayer), 0);
+  return u8x4(w.x) * v.x + u8x4(w.y) * v.y + u8x4(w.z) * v.z + u8x4(w.w) * v.w;
 }
 vec4 lifted(vec4 sum, int layer) { return bend(sum * texelFetch(lift, ivec2(layer, 0), 0) + texelFetch(lift, ivec2(layer, 1), 0)); }`;
 
-const PROJECT = `
-uniform sampler2D x; uniform ivec3 xSize; uniform int layers;
+/** Unpacked `RGBA8I` weights for 3x3 depthwise filters (9 columns, not a multiple of 4). */
+const FILTER_LAYER = `
+uniform isampler2D weights; uniform sampler2D lift;
+vec4 lifted(vec4 sum, int layer) { return bend(sum * texelFetch(lift, ivec2(layer, 0), 0) + texelFetch(lift, ivec2(layer, 1), 0)); }`;
+
+const unroll = (depth: number, line: (i: number) => string): string => Array.from({ length: depth }, (_, i) => line(i)).join('\n');
+
+const project = (depth: number): string => `${PACKED_LAYER}
+uniform sampler2DArray x; uniform ivec4 xSize; uniform int inGroups;
 void main() {
-  ivec2 pixel; int layer; place(pixel, layer);
-  vec4 sum = vec4(0.); ivec2 at = pixel; int row = xSize.x * xSize.z;
-  for (int i = 0; i < layers; i++) {
-    sum += weighted(texelFetch(x, at, 0), i * 4, layer);
+  ivec2 pixel; int group; place(pixel, group);
+  if (group >= outGroups) return;
+  int base = group * ${depth};
+  ${unroll(depth, (i) => `vec4 s${i} = vec4(0.);`)}
+  ivec2 at = pixel; int row = xSize.x * xSize.z; int xd = xSize.w;
+  if (xd == 4) {
+    for (int g = 0; g < inGroups; g++) {
+      int l = g * 4;
+      vec4 v0 = texelFetch(x, ivec3(at, 0), 0); vec4 v1 = texelFetch(x, ivec3(at, 1), 0);
+      vec4 v2 = texelFetch(x, ivec3(at, 2), 0); vec4 v3 = texelFetch(x, ivec3(at, 3), 0);
+      ${unroll(depth, (i) => `s${i} += packedWeighted(v0, l, base + ${i}) + packedWeighted(v1, l + 1, base + ${i}) + packedWeighted(v2, l + 2, base + ${i}) + packedWeighted(v3, l + 3, base + ${i});`)}
+      at.x += xSize.x; if (at.x >= row) at = ivec2(pixel.x, at.y + xSize.y);
+    }
+  } else {
+    for (int g = 0; g < inGroups; g++) {
+      vec4 v = texelFetch(x, ivec3(at, 0), 0);
+      ${unroll(depth, (i) => `s${i} += packedWeighted(v, g, base + ${i});`)}
+      at.x += xSize.x; if (at.x >= row) at = ivec2(pixel.x, at.y + xSize.y);
+    }
+  }
+  ${unroll(depth, (i) => `r${i} = lifted(s${i}, base + ${i});`)}
+}`;
+
+const convolve = (depth: number): string => `${PACKED_LAYER}
+uniform sampler2DArray x; uniform ivec4 xSize; uniform int inGroups; uniform int stride;
+void main() {
+  ivec2 pixel; int group; place(pixel, group);
+  if (group >= outGroups) return;
+  int base = group * ${depth};
+  ${unroll(depth, (i) => `vec4 s${i} = vec4(0.);`)}
+  int xd = xSize.w; int inLayers = inGroups * xd; int row = xSize.x * xSize.z;
+  for (int k = 0; k < 9; k++) {
+    ivec2 near = pixel * stride + ivec2(k % 3, k / 3) - 1;
+    if (any(lessThan(near, ivec2(0))) || any(greaterThanEqual(near, xSize.xy))) continue;
+    ivec2 at = near; int kBase = k * inLayers;
+    if (xd == 4) {
+      for (int g = 0; g < inGroups; g++) {
+        int l = kBase + g * 4;
+        vec4 v0 = texelFetch(x, ivec3(at, 0), 0); vec4 v1 = texelFetch(x, ivec3(at, 1), 0);
+        vec4 v2 = texelFetch(x, ivec3(at, 2), 0); vec4 v3 = texelFetch(x, ivec3(at, 3), 0);
+        ${unroll(depth, (i) => `s${i} += packedWeighted(v0, l, base + ${i}) + packedWeighted(v1, l + 1, base + ${i}) + packedWeighted(v2, l + 2, base + ${i}) + packedWeighted(v3, l + 3, base + ${i});`)}
+        at.x += xSize.x; if (at.x >= row) at = ivec2(near.x, at.y + xSize.y);
+      }
+    } else {
+      for (int g = 0; g < inGroups; g++) {
+        vec4 v = texelFetch(x, ivec3(at, 0), 0);
+        ${unroll(depth, (i) => `s${i} += packedWeighted(v, kBase + g, base + ${i});`)}
+        at.x += xSize.x; if (at.x >= row) at = ivec2(near.x, at.y + xSize.y);
+      }
+    }
+  }
+  ${unroll(depth, (i) => `r${i} = lifted(s${i}, base + ${i});`)}
+}`;
+
+const filter = (depth: number): string => `${FILTER_LAYER}
+uniform sampler2DArray x; uniform ivec4 xSize; uniform int stride;
+void main() {
+  ivec2 pixel; int group; place(pixel, group);
+  if (group >= outGroups) return;
+  int base = group * ${depth};
+  ivec2 tile = ivec2(group % xSize.z, group / xSize.z) * xSize.xy;
+  ${unroll(depth, (i) => `vec4 s${i} = vec4(0.);`)}
+  for (int k = 0; k < 9; k++) {
+    ivec2 near = pixel * stride + ivec2(k % 3, k / 3) - 1;
+    if (any(lessThan(near, ivec2(0))) || any(greaterThanEqual(near, xSize.xy))) continue;
+    ivec2 at = tile + near;
+    ${unroll(depth, (i) => `s${i} += vec4(texelFetch(weights, ivec2(k, base + ${i}), 0)) * texelFetch(x, ivec3(at, ${i}), 0);`)}
+  }
+  ${unroll(depth, (i) => `r${i} = lifted(s${i}, base + ${i});`)}
+}`;
+
+const NORM_STATS = `
+uniform sampler2DArray x; uniform ivec4 xSize; uniform int inGroups;
+void main() {
+  ivec2 pixel = ivec2(gl_FragCoord.xy);
+  int xd = xSize.w; float count = float(inGroups * xd * 4); int row = xSize.x * xSize.z;
+  float mean = 0.; ivec2 at = pixel;
+  for (int g = 0; g < inGroups; g++) {
+    for (int s = 0; s < xd; s++) mean += dot(texelFetch(x, ivec3(at, s), 0), vec4(1.));
     at.x += xSize.x; if (at.x >= row) at = ivec2(pixel.x, at.y + xSize.y);
   }
-  result = lifted(sum, layer);
-}`;
-
-const CONVOLVE = `
-uniform sampler2D x; uniform ivec3 xSize; uniform int layers; uniform int stride;
-void main() {
-  ivec2 pixel; int layer; place(pixel, layer);
-  vec4 sum = vec4(0.);
-  for (int k = 0; k < 9; k++) {
-    ivec2 near = pixel * stride + ivec2(k % 3, k / 3) - 1;
-    if (any(lessThan(near, ivec2(0))) || any(greaterThanEqual(near, xSize.xy))) continue;
-    for (int i = 0; i < layers; i++) sum += weighted(cell(x, xSize, near, i), (k * layers + i) * 4, layer);
-  }
-  result = lifted(sum, layer);
-}`;
-
-const FILTER = `
-uniform sampler2D x; uniform ivec3 xSize; uniform int stride;
-void main() {
-  ivec2 pixel; int layer; place(pixel, layer);
-  vec4 sum = vec4(0.);
-  for (int k = 0; k < 9; k++) {
-    ivec2 near = pixel * stride + ivec2(k % 3, k / 3) - 1;
-    if (any(lessThan(near, ivec2(0))) || any(greaterThanEqual(near, xSize.xy))) continue;
-    sum += vec4(texelFetch(weights, ivec2(k, layer), 0)) * cell(x, xSize, near, layer);
-  }
-  result = lifted(sum, layer);
-}`;
-
-const NORMALISE = `
-uniform sampler2D x; uniform ivec3 xSize; uniform int layers; uniform sampler2D stretch; uniform sampler2D shift;
-void main() {
-  ivec2 pixel; int layer; place(pixel, layer);
-  vec4 base = texelFetch(shift, ivec2(layer, 0), 0);
-  if (any(greaterThanEqual(pixel, xSize.xy))) { result = bend(base); return; }
-  float mean = 0.; float variance = 0.; float count = float(layers * 4);
-  for (int i = 0; i < layers; i++) mean += dot(cell(x, xSize, pixel, i), vec4(1.));
   mean /= count;
-  for (int i = 0; i < layers; i++) { vec4 off = cell(x, xSize, pixel, i) - mean; variance += dot(off, off); }
-  result = bend((cell(x, xSize, pixel, layer) - mean) * inversesqrt(variance / count + 1e-6) * texelFetch(stretch, ivec2(layer, 0), 0) + base);
+  float variance = 0.; at = pixel;
+  for (int g = 0; g < inGroups; g++) {
+    for (int s = 0; s < xd; s++) { vec4 off = texelFetch(x, ivec3(at, s), 0) - mean; variance += dot(off, off); }
+    at.x += xSize.x; if (at.x >= row) at = ivec2(pixel.x, at.y + xSize.y);
+  }
+  r0 = vec4(mean, inversesqrt(variance / count + 1e-6), 0., 0.);
 }`;
 
-const SUM = `
-uniform sampler2D x; uniform sampler2D y;
-void main() { ivec2 at = ivec2(gl_FragCoord.xy); result = bend(texelFetch(x, at, 0) + texelFetch(y, at, 0)); }`;
-
-const UNFOLD = `
-uniform sampler2D x; uniform ivec3 xSize; uniform int layers;
-void main() { ivec2 pixel; int layer; place(pixel, layer); result = bend(cell(x, xSize, pixel / 2, layer + layers / 4 * ((pixel.y & 1) * 2 + (pixel.x & 1)))); }`;
-
-/** What a score is where there is no key: past the smallest a half float holds, exp of it is nothing. */
-const UNWANTED = '-60000.';
-
-/** `keyAt` says where the key numbered `j` lies; in windows, in the window of the pixel that asks. */
-const KEYS = { windows: 'ivec2 keyAt(int j) { return pixel / window * window + ivec2(j % window, j / window); }', all: 'ivec2 keyAt(int j) { return ivec2(j % keySize.x, j / keySize.x); }' };
-const ASKING = `
-uniform sampler2D keys; uniform ivec3 keySize; uniform int count; uniform int depth; uniform int window;
-ivec2 pixel; int layer;`;
-
-const SCORES = (kind: keyof typeof KEYS): string => `${ASKING}
-uniform sampler2D queries; uniform ivec3 querySize; uniform sampler2D raise;
-${KEYS[kind]}
+const normalise = (depth: number): string => `
+uniform sampler2DArray x; uniform ivec4 xSize; uniform sampler2DArray stats; uniform sampler2D stretch; uniform sampler2D shift;
 void main() {
-  place(pixel, layer);
-  int groups = (count + 3) / 4; int head = layer / groups; int first = layer % groups * 4;
-  vec4 scores = vec4(0.);
-  for (int i = 0; i < depth; i++) {
-    vec4 query = cell(queries, querySize, pixel, ${kind === 'windows' ? 'head * depth * 3 + i' : 'head * depth + i'});
-    for (int lane = 0; lane < 4; lane++) if (first + lane < count) scores[lane] += dot(query, cell(keys, keySize, keyAt(first + lane), ${kind === 'windows' ? '(head * 3 + 1) * depth + i' : 'head * depth + i'}));
+  ivec2 pixel; int group; place(pixel, group);
+  if (group >= outGroups) return;
+  int base = group * ${depth};
+  if (any(greaterThanEqual(pixel, xSize.xy))) {
+    ${unroll(depth, (i) => `r${i} = bend(texelFetch(shift, ivec2(base + ${i}, 0), 0));`)}
+    return;
   }
-  scores *= inversesqrt(float(depth * 4));
-  for (int lane = 0; lane < 4; lane++) {
-    if (first + lane >= count) scores[lane] = ${UNWANTED};
-    ${kind === 'windows' ? 'else { ivec2 apart = abs(keyAt(first + lane) - pixel); scores[lane] += texelFetch(raise, ivec2(apart.y * window + apart.x, head), 0).x; }' : ''}
-  }
-  result = scores;
+  vec2 st = texelFetch(stats, ivec3(pixel, 0), 0).xy;
+  ivec2 at = ivec2(group % xSize.z, group / xSize.z) * xSize.xy + pixel;
+  ${unroll(depth, (i) => `r${i} = bend((texelFetch(x, ivec3(at, ${i}), 0) - st.x) * st.y * texelFetch(stretch, ivec2(base + ${i}, 0), 0) + texelFetch(shift, ivec2(base + ${i}, 0), 0));`)}
 }`;
 
-const MIX = (kind: keyof typeof KEYS): string => `${ASKING}
-uniform sampler2D scores; uniform ivec3 scoreSize;
-${KEYS[kind]}
+const sum = (depth: number): string => `
+uniform sampler2DArray x; uniform sampler2DArray y;
 void main() {
-  place(pixel, layer);
-  int groups = (count + 3) / 4; int head = layer / depth; int from = ${kind === 'windows' ? '(head * 3 + 2) * depth + layer % depth' : 'layer'};
-  float top = ${UNWANTED};
-  for (int g = 0; g < groups; g++) { vec4 s = cell(scores, scoreSize, pixel, head * groups + g); top = max(top, max(max(s.x, s.y), max(s.z, s.w))); }
-  float total = 0.; vec4 sum = vec4(0.);
-  for (int g = 0; g < groups; g++) {
-    vec4 share = exp(cell(scores, scoreSize, pixel, head * groups + g) - top);
-    total += dot(share, vec4(1.));
-    for (int lane = 0; lane < 4; lane++) if (g * 4 + lane < count) sum += share[lane] * cell(keys, keySize, keyAt(g * 4 + lane), from);
-  }
-  result = sum / total;
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  ${unroll(depth, (i) => `r${i} = bend(texelFetch(x, ivec3(at, ${i}), 0) + texelFetch(y, ivec3(at, ${i}), 0));`)}
 }`;
 
-/**
- * `MIX` for few queries and many keys: a card is fast at much at once, not at one long sum. Each row of keys is mixed by
- * itself first, `part` 0 its highest score, 1 its shares' total, 2 its mixed values; the pixel's `y` is the row. Shares are
- * relative to the row's highest score, so none is too large for a half float.
- */
-const MIX_ROWS = `${ASKING}
-uniform sampler2D scores; uniform ivec3 scoreSize; uniform int part;
-vec4 scoresAt(int head, int g) { return cell(scores, scoreSize, ivec2(pixel.x, 0), head * (count / 4) + pixel.y * (keySize.x / 4) + g); }
+const unfold = (depth: number): string => `
+uniform sampler2DArray x; uniform ivec4 xSize; uniform int layers;
 void main() {
-  place(pixel, layer);
-  int groups = keySize.x / 4; vec4 found = vec4(0.);
-  for (int lane = 0; lane < (part == 2 ? 1 : 4); lane++) {
-    int head = part == 2 ? layer / depth : layer * 4 + lane;
-    float top = ${UNWANTED}; float total = 0.;
-    for (int g = 0; g < groups; g++) { vec4 s = scoresAt(head, g); top = max(top, max(max(s.x, s.y), max(s.z, s.w))); }
-    if (part == 0) { found[lane] = top; continue; }
-    for (int g = 0; g < groups; g++) {
-      vec4 share = exp(scoresAt(head, g) - top);
-      total += dot(share, vec4(1.));
-      if (part == 2) for (int i = 0; i < 4; i++) found += share[i] * cell(keys, keySize, ivec2(g * 4 + i, pixel.y), layer);
-    }
-    if (part == 1) found[lane] = total;
-  }
-  result = found;
-}`;
-
-const GATHER = `
-uniform sampler2D tops; uniform sampler2D totals; uniform ivec3 headSize; uniform sampler2D x; uniform ivec3 xSize; uniform int depth;
-void main() {
-  ivec2 pixel; int layer; place(pixel, layer);
-  int head = layer / depth; float top = ${UNWANTED}; float total = 0.; result = vec4(0.);
-  for (int y = 0; y < xSize.y; y++) top = max(top, cell(tops, headSize, ivec2(pixel.x, y), head / 4)[head % 4]);
-  for (int y = 0; y < xSize.y; y++) {
-    float share = exp(cell(tops, headSize, ivec2(pixel.x, y), head / 4)[head % 4] - top);
-    total += share * cell(totals, headSize, ivec2(pixel.x, y), head / 4)[head % 4];
-    result += share * cell(x, xSize, ivec2(pixel.x, y), layer);
-  }
-  result /= total;
+  ivec2 pixel; int group; place(pixel, group);
+  if (group >= outGroups) return;
+  int base = group * ${depth}; int quarter = layers / 4 * ((pixel.y & 1) * 2 + (pixel.x & 1)); ivec2 src = pixel / 2;
+  ${unroll(depth, (i) => `r${i} = bend(cell(x, xSize, src, base + ${i} + quarter));`)}
 }`;
 
 const MATCH = `
-uniform sampler2D x; uniform ivec3 xSize; uniform int layers; uniform ivec4 rows; uniform ivec3 lookSize;
-uniform sampler2D look0; uniform sampler2D look1; uniform sampler2D look2; uniform sampler2D look3;
-float matched(sampler2D look, int row, vec4 numbers, int i) { return row < 0 ? 0. : dot(numbers, cell(look, lookSize, ivec2(row, 0), i)); }
+uniform sampler2DArray x; uniform ivec4 xSize; uniform int layers; uniform ivec4 rows; uniform ivec4 lookSize;
+uniform sampler2DArray look0; uniform sampler2DArray look1; uniform sampler2DArray look2; uniform sampler2DArray look3;
+float matched(sampler2DArray look, int row, vec4 numbers, int i) { return row < 0 ? 0. : dot(numbers, cell(look, lookSize, ivec2(row, 0), i)); }
 void main() {
-  ivec2 pixel; int layer; place(pixel, layer);
-  result = vec4(0.);
+  ivec2 pixel; int group; place(pixel, group);
+  vec4 acc = vec4(0.);
   for (int i = 0; i < layers; i++) {
     vec4 numbers = cell(x, xSize, pixel, i);
-    result += vec4(matched(look0, rows.x, numbers, i), matched(look1, rows.y, numbers, i), matched(look2, rows.z, numbers, i), matched(look3, rows.w, numbers, i));
+    acc += vec4(matched(look0, rows.x, numbers, i), matched(look1, rows.y, numbers, i), matched(look2, rows.z, numbers, i), matched(look3, rows.w, numbers, i));
   }
+  r0 = acc;
 }`;
 
-const BODIES = {
-  project: LAYER + PROJECT,
-  convolve: LAYER + CONVOLVE,
-  filter: LAYER + FILTER,
-  normalise: NORMALISE,
-  sum: SUM,
-  unfold: UNFOLD,
-  windowScores: SCORES('windows'),
-  windowMix: MIX('windows'),
-  scores: SCORES('all'),
-  mix: MIX('all'),
-  mixRows: MIX_ROWS,
-  gather: GATHER,
-  match: MATCH,
-} as const;
+export type ShaderName =
+  | 'project' | 'convolve' | 'filter' | 'normStats' | 'normalise' | 'sum' | 'unfold'
+  | 'windowAttend' | 'scores' | 'mix' | 'mixRows' | 'gather' | 'match';
 
-export type ShaderName = keyof typeof BODIES;
+const BUILDERS: Record<ShaderName, (depth: number) => string> = {
+  project, convolve, filter, normStats: () => NORM_STATS, normalise, sum, unfold,
+  windowAttend: windowAttendShader, scores: scoresShader, mix: mixShader, mixRows: mixRowsShader, gather: gatherShader, match: () => MATCH,
+};
 
-export const fragmentShader = (name: ShaderName, bend: Bend): string => `${HEAD}\n${BENDS[bend]}\n${BODIES[name]}`;
+export const fragmentShader = (name: ShaderName, bend: Bend, depth: number): string => `${head(depth)}\n${BENDS[bend]}\n${BUILDERS[name](depth)}`;
