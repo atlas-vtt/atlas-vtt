@@ -16,7 +16,9 @@ import { useTwoFingers } from './useTwoFingers';
 
 /** A figure smaller than this share of the view, its square with it, is zoomed to; it then takes `FILLS` of it. */
 const SMALL = 0.6;
-const FILLS = 0.78;
+const FILLS = 0.86;
+/** The room the bar takes at the view's top, in CSS pixels, the line under it included. */
+const BAR_ROOM = 84;
 
 /** The close-up waits this long to know the figure, which may reach past its square; then it takes the square alone. */
 const KNOWN_WITHIN_MS = 250;
@@ -42,8 +44,8 @@ function useCloseUp(square: React.RefObject<HTMLElement | null>, crop: Crop, out
     const box = square.current?.getBoundingClientRect();
     const view = square.current?.closest('.asi-book-spread')?.getBoundingClientRect();
     if (!whole || !box || !view || box.width === 0) return;
-    const share = Math.max(box.height / view.height, box.width / view.width);
-    if (share < SMALL) stage.zoomBack ??= mover()?.showBox(box, FILLS / share) ?? null;
+    const share = Math.max(box.height / Math.max(1, view.height - BAR_ROOM), box.width / view.width);
+    if (share < SMALL) stage.zoomBack ??= mover()?.showBox(box, FILLS / share, BAR_ROOM) ?? null;
   }, [whole, square, mover, stage]);
   return whole ?? crop.rect;
 }

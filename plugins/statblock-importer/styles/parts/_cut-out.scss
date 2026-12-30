@@ -289,7 +289,7 @@ $act: 28px;
       opacity: var(--asi-cut-ghost, 0);
     }
 
-    // What to paint, until the first stroke: light on the dimmed page under the bar, which it neither moves nor widens.
+    // What to paint, until the first stroke: on the dimmed page under the bar, which it neither moves nor widens.
     .asi-cut-bar__hint {
       position: absolute;
       top: calc(100% + #{$spacing-s});
@@ -297,10 +297,14 @@ $act: 28px;
       width: max-content;
       max-width: 100%;
       transform: translateX(-50%);
+      padding: $spacing-xs $spacing-s;
+      box-sizing: border-box;
+      border-radius: $radius-s;
+      background: color-mix(in oklch, black 68%, transparent);
       color: $light;
       font-size: $font-ui-small;
+      line-height: 1.3;
       text-align: center;
-      text-shadow: 0 1px 3px black, 0 0 12px black;
       pointer-events: none;
       transition: opacity $transition-normal $transition-ease;
 

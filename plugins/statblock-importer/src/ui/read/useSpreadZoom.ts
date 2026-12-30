@@ -13,8 +13,8 @@ interface Size {
 export interface SpreadMover {
   readonly panBy: (x: number, y: number) => void;
   readonly zoomBy: (doublings: number, at: { readonly x: number; readonly y: number }) => void;
-  /** Glides until `box`, a box on the screen, stands in the view's middle, `factor` times as large; the way back to how the spread stood. */
-  readonly showBox: (box: DOMRect, factor: number) => () => void;
+  /** Glides until `box`, a box on the screen, stands `factor` times as large in the middle of the view below `top` pixels of it; the way back to how the spread stood. */
+  readonly showBox: (box: DOMRect, factor: number, top?: number) => () => void;
 }
 
 export interface SpreadPan {
@@ -233,11 +233,11 @@ export function useSpreadZoom(
       if (view.current) panBy(view.current, glide, x, y);
     },
     zoomBy: (doublings, at) => glide.zoomBy(doublings, at),
-    showBox: (box, factor) => {
+    showBox: (box, factor, below = 0) => {
       const { left, top } = host.rect();
       const before = glide.place();
       const { zoom, start } = host.frame();
-      glide.show(zoom * factor, { x: ((box.left + box.right) / 2 - left - start.x) / zoom, y: ((box.top + box.bottom) / 2 - top - start.y) / zoom });
+      glide.show(zoom * factor, { x: ((box.left + box.right) / 2 - left - start.x) / zoom, y: ((box.top + box.bottom) / 2 - top - start.y) / zoom - below / 2 / (zoom * factor) });
       return () => glide.show(before.zoom, before.at);
     },
   }));
