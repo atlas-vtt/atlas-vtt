@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ImporterSettings, parseSettings } from '../../src/plugin/importerSettings';
 import { SIDE_WIDTH } from '../../src/ui/read/sideWidth';
 import { STRIP_WIDTH } from '../../src/ui/scan/book/stripWidth';
@@ -7,7 +7,7 @@ import { NO_WATCH } from '../../src/library/watchedFolders';
 /** Lets the saves asked for go through, one after the other. */
 const saves = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-const BASE = { stripWidth: STRIP_WIDTH.default, sideWidth: SIDE_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH };
+const BASE = { stripWidth: STRIP_WIDTH.default, sideWidth: SIDE_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, removeBackground: true, watch: NO_WATCH };
 
 describe('the importer\'s settings', () => {
   it('carry a page layout and Zen mode a data file still holds unread, each now the book\'s own', async () => {
@@ -94,5 +94,16 @@ describe('the watched folders in the settings', () => {
     await saves();
     // The first change is saved at once, and the ones made while it was written once it was.
     expect([settings.getSnapshot().watch, saved.length, saved.at(-1)]).toEqual([NO_WATCH, 2, expect.objectContaining({ watch: NO_WATCH })]);
+  });
+
+  it('remove the background of a square drawn unless it was last kept, and hold the choice', async () => {
+    const saved: unknown[] = [];
+    const settings = new ImporterSettings({ loadData: () => Promise.resolve({ removeBackground: 'perhaps' }), saveData: async (data: unknown) => void saved.push(data) });
+    await settings.load();
+    const first = settings.getSnapshot().removeBackground;
+    settings.setRemoveBackground(false);
+    settings.setRemoveBackground(false);
+    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    expect([first, parseSettings(saved[0]).removeBackground]).toEqual([true, false]);
   });
 });

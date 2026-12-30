@@ -119,7 +119,7 @@ function Bar({ owner }: { readonly owner: CutOwner }): React.JSX.Element {
         <span className="asi-cut-bar__size">
           <span id={sizeId} hidden>{t('cut.brushSize')}</span>
           <span className="asi-cut-bar__dot" data-size="least" aria-hidden="true" />
-          <Slider aria-labelledby={sizeId} value={brushStep(size)} min={0} max={100} step={1} getValueText={(step) => String(brushSize(step))} onValueChange={(step) => setBrush(stage, { size: brushSize(step) })} />
+          <Slider aria-labelledby={sizeId} value={brushStep(size)} min={0} max={100} step={1} getValueText={(step) => String(Math.round(brushSize(step)))} onValueChange={(step) => setBrush(stage, { size: brushSize(step) })} />
           <span className="asi-cut-bar__dot" aria-hidden="true" />
         </span>
         <span className="asi-cut-bar__back">

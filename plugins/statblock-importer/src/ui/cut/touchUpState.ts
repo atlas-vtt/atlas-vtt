@@ -52,6 +52,6 @@ export function touchUp(cut: CutChoice | undefined, { past, future }: TouchUpSte
 export const BRUSH = { least: 6, most: 160, first: 36 } as const;
 /** How far along the slider, from 0 to 100, a brush of `size` stands: each step widens it by the same share. */
 export const brushStep = (size: number): number => Math.round((Math.log(size / BRUSH.least) / Math.log(BRUSH.most / BRUSH.least)) * 100);
-export const brushSize = (step: number): number => Math.round(BRUSH.least * (BRUSH.most / BRUSH.least) ** (Math.min(100, Math.max(0, step)) / 100));
+export const brushSize = (step: number): number => Math.round(BRUSH.least * (BRUSH.most / BRUSH.least) ** (Math.min(100, Math.max(0, step)) / 100) * 10) / 10;
 /** What a press of [ or ] moves the slider by. */
 export const BRUSH_KEY_STEP = 6;

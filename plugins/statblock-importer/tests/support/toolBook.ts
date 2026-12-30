@@ -1,5 +1,6 @@
 import type { DiceRollOptions } from '../../src/atlas/atlasDice';
 import type { AtlasMaps } from '../../src/atlas/atlasMaps';
+import type { CutClient } from '../../src/cutOut/work/CutClient';
 import type { Shelf } from '../../src/shelf/Shelf';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -83,6 +84,8 @@ export interface ToolBookPlace {
   readonly imageDraws?: PageDraws;
   /** What the book's view leaves for its next view (`keptView.ts`), as a panel over Atlas's view has it. */
   readonly kept?: KeptView;
+  /** Cuts the figures out of the book's squares; nothing does by default. */
+  readonly cutter?: Pick<CutClient, 'ask'>;
 }
 
 /** A picture Atlas was handed to show the players. */
@@ -161,7 +164,7 @@ export async function pageWorkers(renders: number[], regions: Region[], regionMs
 }
 
 /** The book open in its panel, laid out by the importer's stylesheet in `place`. */
-export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, libraryMaps = null, dice = true, collectionId, holdShow = false, regionMs = 0, outline = [], pdf, paper, imageDraws = {}, shelf, kept }: ToolBookPlace): Promise<ToolBook> {
+export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, libraryMaps = null, dice = true, collectionId, holdShow = false, regionMs = 0, outline = [], pdf, paper, imageDraws = {}, shelf, kept, cutter }: ToolBookPlace): Promise<ToolBook> {
   const renders: number[] = [];
   const regions: Region[] = [];
   const shown: Shown[] = [];
@@ -205,7 +208,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
         rolls: bookRolls,
       } : null,
     }), { app: vault.app }),
-    stampOf: () => null, unopened: () => undefined, ...(extracts ? {} : { extracts: false as const }), ...(shelf ? { shelf } : {}),
+    stampOf: () => null, unopened: () => undefined, ...(extracts ? {} : { extracts: false as const }), ...(shelf ? { shelf } : {}), ...(cutter ? { cutter } : {}),
   });
   const read = (): Promise<ArrayBuffer> => Promise.resolve(pdf ? pdf.bytes.slice(0) : new TextEncoder().encode('b'.repeat(64)).buffer as ArrayBuffer);
   const job = await sessions.probe('Book.pdf', { kind: 'vault', path: 'Books/Book.pdf' }, read, pdf?.sha256 ?? 'b'.repeat(64));
