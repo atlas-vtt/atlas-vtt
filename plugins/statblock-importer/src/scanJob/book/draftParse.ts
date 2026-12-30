@@ -10,7 +10,7 @@ import { placesOf } from '../fieldRegions';
 import type { CreateMode } from '../../extract/extractionState';
 import type { OfferedPart } from '../../textReader/teach/boxes/boxTypes';
 import { cutChoiceOf } from '../../cutOut/cutChoice';
-import { sayingUncut, withLostCuts } from './lostCuts';
+import { HAS_CUTS, madeWhole, recordsApart, withKeptCuts } from './keptCuts';
 import { importedBefore } from './importedBefore';
 import type { Place } from './ground';
 import type { BookDraft, Crop, DraftArt, DraftStatblock, DraftToken, FileOf, Imported, LibraryToken, PendingToken, PendingTokens, SaveScope, TokenMade, WrittenFile } from './bookDraft';
@@ -98,7 +98,7 @@ function writtenOf(value: unknown): WrittenFile | null {
   if (!of) return null;
   const image = value.image === null || isString(value.image) ? { image: value.image } : {};
   const base = fieldsOf(value.base);
-  return { of, path: value.path, written: value.written, made: value.made, ...(isString(value.templateId) ? { templateId: value.templateId } : {}), ...image, ...(base ? { base } : {}) };
+  return { of, path: value.path, written: value.written, made: madeWhole(value.made, value.cut), ...(isString(value.templateId) ? { templateId: value.templateId } : {}), ...image, ...(base ? { base } : {}) };
 }
 
 /** Drafts written before a token's parts were kept hold one fingerprint of them: every part counts as changed, once. */
@@ -107,7 +107,7 @@ const MADE_BEFORE: TokenMade = { art: '', name: '', statblockPath: null };
 function tokenMadeOf(value: unknown): TokenMade | null {
   if (isString(value)) return MADE_BEFORE;
   if (!isPlainRecord(value) || !isString(value.art) || !isString(value.name) || !(value.statblockPath === null || isString(value.statblockPath))) return null;
-  return { art: value.art, name: value.name, statblockPath: value.statblockPath, ...(isString(value.ring) ? { ring: value.ring } : {}) };
+  return { art: madeWhole(value.art, value.cut), name: value.name, statblockPath: value.statblockPath, ...(isString(value.ring) ? { ring: value.ring } : {}) };
 }
 
 function libraryTokenOf(value: unknown): LibraryToken | null {
@@ -143,21 +143,14 @@ function importedOf(value: unknown): Imported | null {
   return Object.fromEntries(Object.entries(value).flatMap(([key, item]) => (isPlainRecord(item) && isString(item.asked) ? [[key, { at: isNumber(item.at) ? item.at : null, asked: item.asked }] as const] : [])));
 }
 
-/** The draft as its file keeps it. */
+/** The draft as its file keeps it; its cuts are kept in a file of their own too (`cutsFile`). */
 export function draftFile(draft: BookDraft): unknown {
-  const { imported, ...said } = sayingUncut(draft);
-  return { ...said, statblocks: storedStatblocks(said.statblocks), imports: imported };
+  const { imported, ...said } = draft;
+  return { ...said, ...(recordsApart(draft) as object), statblocks: storedStatblocks(said.statblocks), imports: imported, [HAS_CUTS]: true };
 }
 
-/** The square of the token or statblock `id` as its file has it. */
-function rawCropOf(list: unknown, id: string): Record<string, unknown> | null {
-  const owner: unknown = Array.isArray(list) ? list.find((each: unknown) => isPlainRecord(each) && each.id === id) : null;
-  if (!isPlainRecord(owner)) return null;
-  const crop = isPlainRecord(owner.crop) ? owner.crop : isPlainRecord(owner.art) ? owner.art.crop : null;
-  return isPlainRecord(crop) ? crop : null;
-}
-
-export function parseDraft(text: string, sha256: string): BookDraft | null {
+/** `cuts`: the file the book's cuts are kept in, for a draft a version that drops them wrote last. */
+export function parseDraft(text: string, sha256: string, cuts: string | null = null): BookDraft | null {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -179,6 +172,8 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
   const imported = importedOf(raw.imports);
   const schema = raw.schema === undefined ? null : bookSchemaOf(raw.schema);
   const through = listOf(raw.through, (each) => bookCorrectionOf(each, frameOf));
+  // A template made of the Book that cannot be read here, as a newer version's: without it the draft is another one.
+  if (raw.schema !== undefined && !schema) return null;
   if (!createMode || !isString(raw.folder) || !(raw.templateId === null || isString(raw.templateId)) || !statblocks || !tokens || !saved || !library || !(collectionId === null || isString(collectionId))) return null;
   const draft: Omit<BookDraft, 'imported'> = {
     version: 1,
@@ -199,7 +194,7 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
     ...(schema ? { schema } : {}),
     ...(through && through.length > 0 ? { through } : {}),
   };
-  const uncut = (kind: 'token' | 'art', id: string): boolean => rawCropOf(kind === 'token' ? raw.tokens : raw.statblocks, id)?.cut === undefined;
-  const whole = withLostCuts({ ...draft, imported: imported ?? {} }, uncut);
+  const read = { ...draft, imported: imported ?? {} };
+  const whole = raw[HAS_CUTS] === true ? read : withKeptCuts(read, cuts);
   return imported ? whole : { ...whole, imported: importedBefore(whole) };
 }

@@ -84,6 +84,8 @@ describe('a draft read back', () => {
     expect(parseDraft(text.replace('"included":true', '"included":"yes"'), 'f00d')).toBeNull();
     expect(parseDraft(text.replace('"createMode":"new"', '"createMode":"maybe"'), 'f00d')).toBeNull();
     expect(parseDraft(text.slice(0, -10), 'f00d')).toBeNull();
+    // The book's own template as a newer version keeps it: read without it, the draft would be written over that.
+    expect(parseDraft(JSON.stringify({ ...JSON.parse(text) as object, schema: { version: 99 } }), 'f00d')).toBeNull();
   });
 });
 

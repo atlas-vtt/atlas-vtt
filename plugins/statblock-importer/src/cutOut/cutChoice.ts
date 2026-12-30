@@ -85,16 +85,3 @@ export function cutKey(cut: CutChoice | undefined): string {
   const marks = (cut.marks ?? []).map(({ keep, radius, points }) => `${keep ? '+' : '-'}${radius.toFixed(1)}:${points.map((each) => each.toFixed(1)).join(',')}`);
   return `|cut${cut.at ? placeKey(cut.at) : ''}${marks.length > 0 ? `|${marks.join(';')}` : ''}`;
 }
-
-/** The choice behind `key`, where it is that of the square `square` stands for, cut out (`square` and then `cutKey`); `null` for any other. */
-export function cutOfKey(key: string | undefined, square: string): CutChoice | null {
-  const [head, written = ''] = key?.startsWith(square) ? key.slice(square.length + 1).split('|') : [];
-  const [kind, asked] = head?.split('@') ?? [];
-  if (kind !== 'cut') return null;
-  const [x, y, turn, told] = asked?.split(',') ?? [];
-  const marks = written.split(';').flatMap((each) => {
-    const [radius, points] = each.slice(1).split(':');
-    return markOf({ keep: each.startsWith('+'), radius: Number(radius), points: points?.split(',').map(Number) }) ?? [];
-  });
-  return cutWith(asked ? placeOf({ x: Number(x), y: Number(y), turn: Number(turn), told: told !== undefined }) : null, marks);
-}

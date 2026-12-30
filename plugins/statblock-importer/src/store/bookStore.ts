@@ -3,6 +3,7 @@ import { seenPdf, type DraftPdf } from '../book/pdfRecord';
 import { sameChoice, type SystemChoice } from '../extract/bookSystem';
 import type { BookDraft } from '../scanJob/book/bookDraft';
 import { draftFile, parseDraft } from '../scanJob/book/draftParse';
+import { cutsFile } from '../scanJob/book/keptCuts';
 import { keptReadingFile, parseKeptReading, type KeptReading } from '../scanJob/reading/keptReading';
 import { parseReaderRecord, readerFile } from '../read/readerRecord';
 import type { KeptTeaching } from '../teach/bookTeaching';
@@ -77,7 +78,7 @@ export class BookStore {
       notices.unwritten?.(sha256);
     };
     const setAside = (pdf: DraftPdf, part: SetAsidePart): void => notices.setAside?.(pdf, part);
-    this.drafts = new BookFiles(disk, `${dir}/drafts`, { kind: 'draft', parse: parseDraft, hashOf: (draft) => draft.pdf.sha256, file: draftFile, setAside: (pdf) => setAside(pdf, 'draft'), unwritten }, (draft, worked) => {
+    this.drafts = new BookFiles(disk, `${dir}/drafts`, { kind: 'draft', parse: parseDraft, hashOf: (draft) => draft.pdf.sha256, file: draftFile, apart: { dir: `${dir}/cuts`, of: cutsFile }, setAside: (pdf) => setAside(pdf, 'draft'), unwritten }, (draft, worked) => {
       const progress = draftProgress(draft);
       const alreadyLoaded = this.loaded;
       return this.change(draft.pdf.sha256, (entry) => (

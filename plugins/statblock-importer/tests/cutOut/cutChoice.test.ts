@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutChoiceOf, cutKey, cutOfKey, cutWith, placeAsked, placeKey, type CutChoice } from '../../src/cutOut/cutChoice';
+import { cutChoiceOf, cutKey, cutWith, placeAsked, placeKey, type CutChoice } from '../../src/cutOut/cutChoice';
 import { cropKey } from '../../src/scanJob/book/cropKey';
 
 const MARKED: CutChoice = { marks: [{ keep: true, radius: 3, points: [10, 20, 11.5, 21] }, { keep: false, radius: 5, points: [1, 2] }] };
@@ -26,14 +26,12 @@ describe('how a square is cut, as a draft keeps it', () => {
     expect(cutChoiceOf({ marks: [long, long, long] })).toEqual({ marks: [long] });
   });
 
-  it('keeps the place a creature was pointed at, through a file and through the name of its picture', () => {
+  it('keeps the place a creature was pointed at, through a file', () => {
     for (const at of [{ x: 12.5, y: 80 }, { x: 12.5, y: 80, turn: 2 }, { x: 12.5, y: 80, told: true }]) {
       for (const choice of [{ at }, { at, ...MARKED }]) {
         expect(cutChoiceOf(JSON.parse(JSON.stringify(choice)))).toEqual(choice);
-        expect(cutOfKey(`square${cutKey(choice)}`, 'square')).toEqual(choice);
       }
     }
-    expect(cutOfKey(`square${cutKey(MARKED)}`, 'square')).toEqual(MARKED);
   });
 
   it('is a cut of the square alone where the place is none of a page', () => {
