@@ -1,4 +1,4 @@
-import { degrees, rgb } from 'pdf-lib';
+import { degrees, PDFName, PDFString, rgb } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { at, content, cut, frame, paint, sheet } from './drawing';
 
@@ -63,5 +63,50 @@ describe('the drawing under the square', () => {
     expect(at(result.art, 20, 70)).toEqual([20, 70, 240, 255]);
     expect(at(result.art, 20, 30)[3]).toBe(0);
     expect(at(result.art, 80, 70)[3]).toBe(0);
+  });
+
+  it('lifts a centred outlined label and its tab without losing the illustration below', async () => {
+    const result = await cut((page) => {
+      paint(page, frame, (x) => [23, 80, 180, x < 15 ? 0 : 255]);
+      content(page, '0 g 70 80 60 40 re f 1 g 77 94 m 81 106 l 85 94 l h 89 94 m 93 106 l 97 94 l h 101 94 m 105 106 l 109 94 l h 113 94 m 117 106 l 121 94 l h f\n');
+    });
+    expect(at(result.bare, 81, 100)).toEqual([23, 80, 180, 255]);
+    expect(at(result.bare, 110, 110)).toEqual([23, 80, 180, 255]);
+  });
+
+  it('uses the silhouette of a vector clip around an otherwise opaque image', async () => {
+    const result = await cut((page) => {
+      content(page, 'q 100 160 m 160 100 l 100 40 l 40 100 l h W n\n');
+      paint(page, frame, () => [44, 80, 120, 255]);
+      content(page, 'Q\n');
+    });
+    expect(at(result.art, 50, 50)[3]).toBe(0);
+    expect(at(result.art, 100, 100)).toEqual([44, 80, 120, 255]);
+  });
+
+  it('respects disabled optional content and ignores invisible OCR', async () => {
+    const result = await cut((page) => {
+      const context = page.doc.context;
+      const hidden = context.register(context.obj({ Type: 'OCG', Name: PDFString.of('Notes') }));
+      page.doc.catalog.set(PDFName.of('OCProperties'), context.obj({ OCGs: [hidden], D: { OFF: [hidden], Order: [hidden] } }));
+      page.node.Resources()!.set(PDFName.of('Properties'), context.obj({ Hidden: hidden }));
+      paint(page, frame, (x) => [23, 80, 180, x < 15 ? 0 : 255]);
+      content(page, '/OC /Hidden BDC\n');
+      paint(page, frame, (x) => [200, 80, 20, x < 10 ? 0 : 255]);
+      content(page, 'EMC\nq 3 Tr\n');
+      page.drawText('hidden', { x: 50, y: 90, size: 25 });
+      content(page, 'Q\n');
+    });
+    expect(at(result.art, 100, 100)).toEqual([23, 80, 180, 255]);
+    expect(at(result.bare, 100, 100)).toEqual([23, 80, 180, 255]);
+  });
+
+  it('bounds a very long region while retaining its far end', async () => {
+    const result = await cut((page) => {
+      page.setSize(50000, 200);
+      content(page, '1 0 0 rg 49000 0 1000 200 re f\n');
+    }, [49000, 0, 50000, 200], [0, 0, 50000, 200]);
+    expect(result.bare.width).toBe(8192);
+    expect(at(result.bare, 8150, 10)).toEqual([255, 0, 0, 255]);
   });
 });

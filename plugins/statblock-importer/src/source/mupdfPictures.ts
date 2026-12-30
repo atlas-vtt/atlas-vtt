@@ -1,4 +1,4 @@
-import type { Device, DisplayList, Image, Matrix, Page, PDFPage, Rect as MupdfRect } from 'mupdf';
+import type { Device, DisplayList, Image, Matrix, Page, Path, PDFPage, Rect as MupdfRect } from 'mupdf';
 import type { Rect } from '../geometry/rect';
 import type { Mupdf } from './mupdfLoader';
 import type { ImageDraw } from './pdfTypes';
@@ -20,6 +20,25 @@ function intersect(a: Rect, b: Rect): Rect | null {
 
 function toRect(rect: MupdfRect): Rect {
   return [rect[0], rect[1], rect[2], rect[3]];
+}
+
+export function rectangularPath(path: Path): boolean {
+  let moves = 0;
+  let lines = 0;
+  let straight = true;
+  let px = 0;
+  let py = 0;
+  path.walk({
+    moveTo(x, y) { moves++; px = x; py = y; },
+    lineTo(x, y) {
+      lines++;
+      if (x !== px && y !== py) straight = false;
+      px = x;
+      py = y;
+    },
+    curveTo() { straight = false; },
+  });
+  return straight && moves === 1 && (lines === 3 || lines === 4);
 }
 
 export interface DrawDetails {
@@ -73,7 +92,13 @@ export function pageImageDraws(mupdf: Mupdf, page: Page | PDFPage | DisplayList,
     draws.push({ bbox, visible: area ? intersect(bbox, area) : null, kind: masks > 0 ? 'mask' : tiles > 0 ? 'pattern' : kind });
   };
   const device: Device = new mupdf.Device({
-    clipPath: (path, _evenOdd, ctm) => clipBy(path as unknown as Bounded, ctm),
+    clipPath: (path, _evenOdd, ctm) => {
+      try {
+        if (details && !rectangularPath(path)) maskClips.add(clips.length + 1);
+      } finally {
+        clipBy(path as unknown as Bounded, ctm);
+      }
+    },
     clipStrokePath: (path, stroke, ctm) => {
       stroke.destroy();
       clipBy(path as unknown as Bounded, ctm);

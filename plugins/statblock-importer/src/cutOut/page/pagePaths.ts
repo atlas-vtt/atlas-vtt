@@ -1,6 +1,8 @@
 import type { DisplayList, Matrix, Path, Text } from 'mupdf';
 import { containsRect, intersection, overlapArea, rectArea, rectHeight, rectWidth, type Rect } from '../../geometry/rect';
 import type { Mupdf } from '../../source/mupdfLoader';
+import { rectangularPath } from '../../source/mupdfPictures';
+import { outlinedWord } from './outlinedWord';
 
 interface Shape {
   readonly rect: Rect;
@@ -11,25 +13,6 @@ interface Shape {
 function bounds(shape: Path | Text, ctm: Matrix): Rect {
   // MuPDF accepts a null stroke for the fill bounds, though the binding only types stroked bounds.
   return (shape as unknown as { getBounds(stroke: null, matrix: Matrix): Rect }).getBounds(null, ctm);
-}
-
-function rectangle(path: Path): boolean {
-  let moves = 0;
-  let lines = 0;
-  let straight = true;
-  let px = 0;
-  let py = 0;
-  path.walk({
-    moveTo(x, y) { moves++; px = x; py = y; },
-    lineTo(x, y) {
-      lines++;
-      if (x !== px && y !== py) straight = false;
-      px = x;
-      py = y;
-    },
-    curveTo() { straight = false; },
-  });
-  return straight && moves === 1 && (lines === 3 || lines === 4);
 }
 
 function follows(a: Shape, b: Shape): boolean {
@@ -45,11 +28,24 @@ export function pagePaths(mupdf: Mupdf, list: DisplayList, area: Rect, framed: R
 } {
   const shapes: (Shape | null)[] = [];
   const text: Rect[] = [];
+  const omit = new Set<number>();
   let depth = 0;
   const record = (path: Path, ctm: Matrix, colour: number[]): void => {
     if (depth) return;
     const rect = bounds(path, ctm);
-    shapes.push(intersection(rect, area) ? { rect, rectangle: rectangle(path), colour: colour.join(',') } : null);
+    if (!intersection(rect, area)) {
+      shapes.push(null);
+      return;
+    }
+    const rectangle = rectangularPath(path);
+    if (!rectangle && outlinedWord(path, ctm, rect)) {
+      omit.add(shapes.length);
+      const panel = shapes.at(-1)?.rect;
+      if (picture && panel && containsRect(panel, rect) && !containsRect(panel, picture)
+        && Math.abs(panel[0] + panel[2] - rect[0] - rect[2]) < rectWidth(panel) * 0.4
+        && rectArea(rect) > rectArea(panel) * 0.05) omit.add(shapes.length - 1);
+    }
+    shapes.push({ rect, rectangle, colour: colour.join(',') });
   };
   const device = new mupdf.Device({
     beginMask: (_area, _luminosity, space) => { space.destroy(); depth++; },
@@ -89,16 +85,20 @@ export function pagePaths(mupdf: Mupdf, list: DisplayList, area: Rect, framed: R
     device.destroy();
   }
 
-  const omit = new Set<number>();
   const vectors = new Set<number>();
   let row = 0;
+  let letters = false;
   let touches = false;
   let spansFrame = false;
   shapes.forEach((shape, index) => {
     const previous = shapes[index - 1];
-    if (!shape || !previous || !follows(previous, shape)) row = index;
+    if (!shape || !previous || !follows(previous, shape)) {
+      row = index;
+      letters = false;
+    }
     if (!shape) return;
-    if (index - row >= 4) {
+    if (!shape.rectangle) letters = true;
+    if (letters && index - row >= 4) {
       for (let i = index - 4; i <= index; i++) omit.add(i);
     }
     const { rect } = shape;
