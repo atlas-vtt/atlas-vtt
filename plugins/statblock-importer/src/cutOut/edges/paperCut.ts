@@ -35,10 +35,37 @@ function backing({ width, rgba }: RenderedImage, known: Uint8Array): Paper | nul
 const pending = 255;
 const interior = 10;
 
+/** Pixels from which on a pocket of plain paper in a painted figure is worth asking about: a gap between two legs, or a white shirt. */
+const DOUBTED = 150;
+/** One this large close to the outline is asked about as well, though it is most often a gap. */
+const DOUBTED_NEAR = 400;
+/** So far around a pocket the figure must have been seen for what was seen in the pocket to count. */
+const BESIDE = 6;
+
+/** Whether a pocket, `queue`'s first `count` pixels, was seen as a gap in the figure around it; `null` where the figure around it was not seen either. */
+function seenAsGap(seen: Uint8Array, queue: Int32Array, count: number, known: Uint8Array, w: number): boolean | null {
+  let within = 0;
+  let beside = 0;
+  let figure = 0;
+  for (let n = 0; n < count; n++) {
+    const at = queue[n]!;
+    within += seen[at]!;
+    for (const step of [-BESIDE, BESIDE, -BESIDE * w, BESIDE * w]) {
+      if (known[at + step] !== 255) continue;
+      beside++;
+      figure += seen[at + step]!;
+    }
+  }
+  if (beside === 0 || figure < 150 * beside) return null;
+  return within < 110 * count;
+}
+
+/** Clears the pockets that are gaps in the figure; whether any stays doubtful, which a look at the figure (`seen`) would settle. */
 function pockets(
-  state: Uint8Array, distance: Uint8Array, known: Uint8Array, w: number, ink: boolean,
-): void {
+  state: Uint8Array, distance: Uint8Array, known: Uint8Array, w: number, ink: boolean, seen: Uint8Array | null,
+): boolean {
   const size = known.length;
+  let doubtful = false;
   const queue = new Int32Array(size);
   for (let i = 0; i < size; i++) {
     if (state[i] !== pending) continue;
@@ -78,10 +105,16 @@ function pockets(
     // A flat opening near the silhouette can be smaller than the finder's resolution.
     // Deep white regions, tiny highlights and monochrome line art keep their paper.
     const opening = flat >= tail / 4 || (elongated && tail < 60 && flat > 0);
-    if (exterior || (!ink && tail >= 12 && near && opening)) {
+    let gap = !ink && tail >= 12 && near && opening;
+    if (!exterior && !ink && flat >= tail / 2 && tail >= (gap ? DOUBTED_NEAR : DOUBTED)) {
+      if (seen) gap = seenAsGap(seen, queue, tail, known, w) ?? gap;
+      else doubtful = true;
+    }
+    if (exterior || gap) {
       for (let j = 0; j < tail; j++) state[queue[j]!] = distance[queue[j]!]! <= 6 ? 0 : 1;
     }
   }
+  return doubtful;
 }
 
 // Distance to exterior paper through a fade. Crossing a stronger outline shields
@@ -103,8 +136,14 @@ function depth(state: Uint8Array, d: Uint8Array, w: number): void {
   }
 }
 
-/** Return null when the placement and paper alone cannot identify the figure. */
-export function cutFromPaper(bare: RenderedImage, known: Mask): RenderedImage | null {
+/** A figure on paper. `doubtful`: it holds plain paper of which the page does not tell whether it is a gap in the figure or white cloth. */
+export interface PaperFigure {
+  readonly image: RenderedImage;
+  readonly doubtful: boolean;
+}
+
+/** The figure placed on paper; `null` when the placement and paper alone cannot identify it. `seen`: the figure as it looks (`FigureFinder`), which settles what is doubtful. */
+export function cutFromPaper(bare: RenderedImage, known: Mask, seen: Mask | null = null): PaperFigure | null {
   const { width: w, height: h, rgba } = bare;
   const k = known.data;
   if (!k.includes(255) || !k.includes(0)) return null;
@@ -124,7 +163,7 @@ export function cutFromPaper(bare: RenderedImage, known: Mask): RenderedImage | 
     tone[i] = (r + g + b) / 3;
     state[i] = d[i]! > 34 || k[i] === 255 ? interior : pending;
   }
-  pockets(state, d, k, w, paper.ink);
+  const doubtful = pockets(state, d, k, w, paper.ink, seen && seen.data);
   depth(state, d, w);
   const out = new Uint8ClampedArray(rgba.length);
   for (let i = 0; i < k.length; i++) {
@@ -162,5 +201,5 @@ export function cutFromPaper(bare: RenderedImage, known: Mask): RenderedImage | 
     for (let c = 0; c < 3; c++) out[at + c] = rgb[c]! + (rgba[at + c]! - rgb[c]!) / alpha;
     out[at + 3] = 255 * alpha;
   }
-  return { width: w, height: h, rgba: out };
+  return { image: { width: w, height: h, rgba: out }, doubtful };
 }

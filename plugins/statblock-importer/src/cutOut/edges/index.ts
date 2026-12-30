@@ -4,7 +4,7 @@ import { solveComplexMatte } from './complexMatte';
 import { estimateForeground } from './foreground';
 import { prepareEdgePicture } from './preparePicture';
 
-export { cutFromPaper } from './paperCut';
+export { cutFromPaper, type PaperFigure } from './paperCut';
 
 export const settleEdges: SettleEdges = (bare, likely, known) => {
   const { width, height } = bare;

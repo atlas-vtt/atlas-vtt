@@ -1,6 +1,7 @@
 import type { Rect } from '../../geometry/rect';
 import type { RenderedImage } from '../../source/pdfTypes';
 import type { Mask, PageArt } from '../cutOut';
+import type { PaperFigure } from '../edges';
 import type { Place, PointedFigures } from '../figure/pointedFigure';
 import { onPrint, printBlocks } from '../figure/printBlocks';
 import { tokenSquare } from '../figure/tokenSquare';
@@ -15,7 +16,7 @@ export interface PointSteps {
   /** What a place of an image may mean, by its look (`FigureFinder.pointed`). */
   readonly pointed: (image: RenderedImage, at: Place, print: readonly Rect[]) => Promise<PointedFigures | null>;
   /** A figure placed on paper, by its page alone; `null` where it must be looked for. */
-  readonly paper: (bare: RenderedImage, known: Mask) => RenderedImage | null;
+  readonly paper: (bare: RenderedImage, known: Mask) => PaperFigure | null;
   /** Keeps what the figure of a square is, for the cuts that follow. */
   readonly know: (key: string, found: FoundFigure) => void;
 }
@@ -34,7 +35,7 @@ export class PointHost {
     const { art, place, turn, look, nearest } = request;
     const at: Place = { x: (request.at.x - place.area[0]) * place.scale, y: (request.at.y - place.area[1]) * place.scale };
     if (onPrint(printBlocks(art.print), at.x, at.y)) return { kind: 'nothing' };
-    const given = art.art ?? (art.source === 'ground' ? this.steps.paper(art.bare, art.known) : null);
+    const given = art.art ?? (art.source === 'ground' ? this.steps.paper(art.bare, art.known)?.image ?? null : null);
     const outline = given && maskOf(given);
     const under = outline && figureUnder(outline, at, nearest);
     // What fills the box around it is a framed picture on the paper, in which the creature is yet to be found.

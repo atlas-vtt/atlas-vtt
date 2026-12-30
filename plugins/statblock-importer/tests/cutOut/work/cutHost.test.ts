@@ -55,6 +55,8 @@ async function figureOf(host: CutHost, request: CutRequest): Promise<{ rgba: Uin
   return answer.figure;
 }
 
+const placedAsk = (): CutRequest => asked({ from: { art: { ...PAINTED, source: 'ground' }, framed: FRAMED } });
+
 describe('cutting figures', () => {
   it('takes a figure the book stores as it is, and looks for none', async () => {
     const made = steps();
@@ -87,7 +89,7 @@ describe('cutting figures', () => {
 
   it('takes a figure on paper by its page alone, and corrects it like one the book stores', async () => {
     const placed: PageArt = { ...PAINTED, source: 'ground' };
-    const made = steps({ paper: () => image([1, 2, 3], FIGURE) });
+    const made = steps({ paper: () => ({ image: image([1, 2, 3], FIGURE), doubtful: false }) });
     const host = new CutHost(made);
     expect(alphaAt(await figureOf(host, asked({ from: { art: placed, framed: FRAMED } })), 20, 20)).toBe(255);
     expect(made.look).not.toHaveBeenCalled();
@@ -111,6 +113,29 @@ describe('cutting figures', () => {
     const print: PageArt['print'] = [[1, 2, 30, 5]];
     await figureOf(new CutHost({ ...made, prepare }), asked({ from: { art: { ...PAINTED, print }, framed: FRAMED } }));
     expect(prepare).toHaveBeenCalledWith(PAGE, FRAMED, print, null);
+  });
+
+  it('looks at a figure on paper once where its page leaves something doubtful, and cuts it by both', async () => {
+    const given: (Mask | null)[] = [];
+    const paper: CutSteps['paper'] = (_bare, _known, seen) => {
+      given.push(seen);
+      return { image: image([1, 2, 3], seen ? within([10, 10, 30, 20]) : FIGURE), doubtful: !seen };
+    };
+    const made = steps({ paper });
+    const host = new CutHost(made);
+    const figure = await figureOf(host, placedAsk());
+    await figureOf(host, placedAsk());
+    expect([alphaAt(figure, 20, 15), alphaAt(figure, 20, 25)]).toEqual([255, 0]);
+    expect([made.look.mock.calls.length, given.map((seen) => seen !== null)]).toEqual([1, [false, true, true]]);
+  });
+
+  it('cuts a doubtful figure by its page alone where it cannot be looked at', async () => {
+    const blind = (): Promise<never> => Promise.reject(new Error('No graphics card.'));
+    const made = steps({ paper: () => ({ image: image([1, 2, 3], FIGURE), doubtful: true }), prepare: () => ({ mask: blind, steer: blind }) });
+    const told = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(alphaAt(await figureOf(new CutHost(made), placedAsk()), 20, 20)).toBe(255);
+    expect(told).toHaveBeenCalledOnce();
+    told.mockRestore();
   });
 
   it('tells the edge what the user said for certain', async () => {

@@ -3,10 +3,11 @@ import type { RenderedImage } from '../../source/pdfTypes';
 import { outlineOfRgba } from '../../tokens/figureOutline';
 import type { PageBitmap } from '../../worker/protocol';
 import type { Mask, PageArt, SettleEdges } from '../cutOut';
+import type { PaperFigure } from '../edges';
 import { constrainedDevice, isAllocationError } from '../figure/deviceBudget';
 import type { PreparedFigure } from '../figure/figureFinder';
 import type { CutAnswer, CutRequest, CutWish, Stroke, TokenPictures } from './cutProtocol';
-import { resized, spread } from './compactMask';
+import { compact, resized, spread, type CompactMask } from './compactMask';
 import { cutAgain, cutFigure, givenOf, movedTo, type FoundFigure, type GivenFigure } from './cutting';
 import { boundsOf, shareFilled } from './figurePixels';
 
@@ -14,8 +15,8 @@ import { boundsOf, shareFilled } from './figurePixels';
 export interface CutSteps {
   /** The figure framed in an image, looked for when it is first asked for, and not where the page's `print` is; a stroke of the user's wins where it was made. `found`: the figure, where it is known. */
   readonly prepare: (bare: RenderedImage, framed: Rect, print: readonly Rect[], found: Mask | null) => PreparedFigure;
-  /** A figure placed on paper, by its page alone; `null` where it must be looked for. */
-  readonly paper: (bare: RenderedImage, known: Mask) => RenderedImage | null;
+  /** A figure placed on paper, by its page and, where that leaves doubts, by what was `seen` of it; `null` where it must be looked for. */
+  readonly paper: (bare: RenderedImage, known: Mask, seen: Mask | null) => PaperFigure | null;
   readonly settle: SettleEdges;
   readonly toBitmap: (image: RenderedImage) => Promise<PageBitmap>;
   /** `square` of the image, `side` pixels wide, or the whole of it as it is, as a picture's bytes; clear where the image ends. */
@@ -86,7 +87,7 @@ export class CutHost {
       const side = this.found.get(foundKey(key, strokes))?.side;
       if (side !== undefined) return { kind: 'answered', answer: { kind: 'found', side } };
     }
-    const held = from ? this.taken(key, from) : this.held.get(key);
+    const held = from ? await this.taken(key, from) : this.held.get(key);
     if (!held) return { kind: 'answered', answer: { kind: 'gone' } };
     if (!from?.onlyArt) keep(this.held, key, held, keptLimit());
     const figure = await this.figure(key, held, strokes);
@@ -106,17 +107,32 @@ export class CutHost {
   /** The figure of the square of this key is known before it is cut. */
   readonly know = (key: string, found: FoundFigure): void => keep(this.found, foundKey(key, []), { found }, keptFoundLimit());
 
-  private taken(key: string, { art, framed, like }: NonNullable<CutRequest['from']>): Held {
+  private async taken(key: string, { art, framed, like }: NonNullable<CutRequest['from']>): Promise<Held> {
     const { width, height } = art.bare;
     const near = like && this.found.get(foundKey(like.key, []))?.found;
     if (near && !this.found.has(foundKey(key, []))) this.know(key, movedTo(near, like.area, width, height));
     const known = this.found.get(foundKey(key, []))?.found;
     const mask = known?.is ? resized(spread(known.is), width, height) : null;
-    return { art, framed, figure: this.steps.prepare(art.bare, framed, art.print, known?.given ? null : mask), given: this.given(art), start: known?.given ? mask : null, last: null };
+    const figure = this.steps.prepare(art.bare, framed, art.print, known?.given ? null : mask);
+    return { art, framed, figure, given: await this.given(art, known?.seen ?? null, figure), start: known?.given ? mask : null, last: null };
   }
 
-  private given(art: PageArt): GivenFigure | null {
-    return givenOf(art.art ?? (art.source === 'ground' ? this.steps.paper(art.bare, art.known) : null));
+  /** The figure as its page gives it; looked at where the page leaves plain paper in it doubtful. */
+  private async given(art: PageArt, seen: CompactMask | null, figure: PreparedFigure): Promise<GivenFigure | null> {
+    const first = this.givenBy(art, seen);
+    if (seen || !first?.doubtful) return first;
+    try {
+      return this.givenBy(art, compact(await figure.mask()));
+    } catch (error: unknown) {
+      console.warn('[Atlas Books] A figure could not be looked at, and is cut by its page alone', error);
+      return first;
+    }
+  }
+
+  private givenBy({ art, source, bare, known }: PageArt, seen: CompactMask | null): (GivenFigure & { readonly doubtful: boolean }) | null {
+    if (art || source !== 'ground') return art && { ...givenOf(art), doubtful: false };
+    const placed = this.steps.paper(bare, known, seen && resized(spread(seen), bare.width, bare.height));
+    return placed && { ...givenOf(placed.image), ...(seen ? { seen } : {}), doubtful: placed.doubtful };
   }
 
   /** The figure found under `of`, from finer art of its square; `null` where that is not known any more, or cannot be cut the same. */
@@ -124,7 +140,7 @@ export class CutHost {
     const kept = this.found.get(of);
     if (!kept) return null;
     try {
-      const figure = cutAgain(art, this.given(art), kept.found, strokes, this.steps.settle);
+      const figure = cutAgain(art, this.givenBy(art, kept.found.seen ?? null), kept.found, strokes, this.steps.settle);
       return figure && shareFilled(figure, framed) >= LEAST_SHARE ? figure : null;
     } catch (error: unknown) {
       if (!isAllocationError(error)) throw error;

@@ -14,12 +14,15 @@ export interface FoundFigure {
   readonly is: CompactMask | null;
   /** The outline the page gives, where it was corrected. */
   readonly was: CompactMask | null;
+  /** What the figure looks like, where its page left something doubtful (`PaperFigure`). */
+  readonly seen?: CompactMask;
 }
 
 /** The figure as the page itself gives it, and its outline. */
 export interface GivenFigure {
   readonly image: RenderedImage;
   readonly outline: Mask;
+  readonly seen?: CompactMask;
 }
 
 /** How far around a stroke that keeps, by its radius, the page's word is open again: the figure is wider than the stroke. */
@@ -32,9 +35,9 @@ const MARGIN = 48;
 /** The figure of the user's strokes on `art`, and what it came to. `start`: what they are made on, where that is not all the page gives. */
 export async function cutFigure({ bare, known }: PageArt, given: GivenFigure | null, start: Mask | null, figure: PreparedFigure, strokes: readonly Stroke[], settle: SettleEdges): Promise<{ readonly image: RenderedImage; readonly found: FoundFigure }> {
   if (given) {
-    if (strokes.length === 0) return { image: given.image, found: { given: true, is: null, was: null } };
+    if (strokes.length === 0) return { image: given.image, found: { given: true, is: null, was: null, ...seenOf(given) } };
     const steered = await figure.steer(strokes, start ?? given.outline);
-    return { image: corrected(given.image, given.outline, steered, settle(bare, steered, unsaid(bare))), found: { given: true, is: compact(steered), was: compact(given.outline) } };
+    return { image: corrected(given.image, given.outline, steered, settle(bare, steered, unsaid(bare))), found: { given: true, is: compact(steered), was: compact(given.outline), ...seenOf(given) } };
   }
   const likely = strokes.length === 0 ? await figure.mask() : await figure.steer(strokes);
   return { image: settle(bare, likely, overKnown(known, strokes)), found: { given: false, is: compact(likely), was: null } };
@@ -72,7 +75,9 @@ function around({ width, height, data }: Mask): Rect | null {
   return x1 > x0 ? [Math.max(0, x0 - MARGIN), Math.max(0, y0 - MARGIN), Math.min(width, x1 + MARGIN), Math.min(height, y1 + MARGIN)] : null;
 }
 
-export const givenOf = (image: RenderedImage | null): GivenFigure | null => image && { image, outline: maskOf(image) };
+const seenOf = ({ seen }: GivenFigure): Pick<FoundFigure, 'seen'> => (seen ? { seen } : {});
+
+export const givenOf = (image: RenderedImage): GivenFigure => ({ image, outline: maskOf(image) });
 
 /** Nothing said for certain of an image. */
 function unsaid({ width, height }: RenderedImage): Mask {
@@ -105,7 +110,7 @@ function overKnown(known: Mask, strokes: readonly Stroke[]): Mask {
 }
 
 /** `found` as it is in art of `width` by `height` pixels that shows the part `area` of its own. */
-export function movedTo({ given, is, was }: FoundFigure, area: Rect, width: number, height: number): FoundFigure {
-  const moved = (mask: CompactMask | null): CompactMask | null => mask && compact(partOf(spread(mask), area, width, height));
-  return { given, is: moved(is), was: moved(was) };
+export function movedTo({ given, is, was, seen }: FoundFigure, area: Rect, width: number, height: number): FoundFigure {
+  const moved = (mask: CompactMask): CompactMask => compact(partOf(spread(mask), area, width, height));
+  return { given, is: is && moved(is), was: was && moved(was), ...(seen ? { seen: moved(seen) } : {}) };
 }
