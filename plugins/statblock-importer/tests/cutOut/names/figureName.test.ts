@@ -57,6 +57,17 @@ describe('the name a book prints for a figure', () => {
     expect(figureName(beside, left)).toBe('Red Hart');
   });
 
+  it('keeps neighbouring entries in consideration when only one heading is printed twice', () => {
+    const both = page([
+      heading('Golden Hart', 40, 90), heading('Winter Fox', 340, 90), prose,
+      line('The winter fox grows a long, pale coat.', 330, 480),
+      line('The golden hart is a forest spirit.', 40, 480),
+      line('Golden Hart', 36, 590, 15, 'Block'),
+    ]);
+    expect(figureName(both, left)).toBe('Golden Hart');
+    expect(figureName(both, right)).toBe('Winter Fox');
+  });
+
   it('leaves a figure between entries or far from the title of a shared picture unnamed', () => {
     const between = page([heading('Golden Hart', 35, 75), prose, heading('Winter Fox', 35, 450)], [left]);
     expect(figureName(between, left)).toBeNull();

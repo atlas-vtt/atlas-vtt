@@ -14,12 +14,15 @@ function repeatedHeadings(list: Candidate[], page: FigurePage, body: number): Ca
   const copies = page.lines.filter((line) => line.size >= body * 0.95).map((line) => ({
     ...line, letters: keyOf(line.text).replace(/^[•.]/, '').replaceAll(' ', ''),
   }));
-  return headings.filter((line) => {
+  const repeated = headings.filter((line) => {
     if (headings.some((peer) => peer.key === line.key && (peer.font !== line.font || Math.abs(peer.size - line.size) > line.size * 0.08))) return true;
     // A scan may put spaces inside a word. Keep the intact printing when the letters agree.
     const letters = line.key.replaceAll(' ', '');
     return copies.some((peer) => peer.font !== line.font && peer.letters === letters && peer.text.length > line.text.length);
   });
+  // Repetition identifies a heading style. Other entries set in it still belong to their own pictures.
+  return headings.filter((line) => repeated.includes(line)
+    || (line.size >= body * 1.3 && repeated.some((peer) => sameStyle(line, peer))));
 }
 
 function echoed(line: Candidate, page: FigurePage): boolean {
