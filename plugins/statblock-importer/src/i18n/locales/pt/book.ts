@@ -69,7 +69,7 @@ export const book = {
   'book.zoomIn': 'Aumentar zoom',
   'book.zoomOut': 'Diminuir zoom',
   'book.zoomFit': 'Ajustar páginas',
-  'book.cropHint': 'Arraste um quadrado na página para a arte de {name}. Esc cancela.',
+  'book.cropHint': 'Clique na arte para {name} ou arraste um quadrado em volta dela. Esc cancela.',
   'book.tokenHint': 'Clique em uma criatura ou arraste um quadrado em volta dela.',
   'book.boxHint': 'Arraste uma caixa em volta de uma ficha na página. Esc cancela.',
   'book.strip.tokensLabel': 'Tokens nestas páginas',

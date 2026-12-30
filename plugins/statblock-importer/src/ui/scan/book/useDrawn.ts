@@ -17,8 +17,8 @@ import type { WordCache } from './wordCache';
  * Where a square or box drawn on a page goes, as the tool says: a statblock's frame, or a further part of the one the
  * tool was taken up for (`BookFrames`), which the strip then shows, the view staying where it is; a statblock's art; a new
  * token, that of the statblock below it, whose name it takes, else named, and always where the book makes tokens alone (`tokensOnly`) and shows
- * no statblock, after the book and the page it was drawn on, so it is found in Atlas's library by the book's name, until
- * the name the book prints for it is read. The square's background
+ * no statblock, after the book and the page it was drawn on, so it is found in Atlas's library by the book's name; both
+ * until the name the book prints for it is read. The square's background
  * is removed where the user last had it so, and a token's figure then comes into the list from its page (`FigureLifts`).
  */
 export function useDrawn(tool: Tool, dispatch: React.Dispatch<ViewerAction>, words: WordCache, stage: CutStage, tokensOnly = false): (crop: Crop) => void {
@@ -49,12 +49,13 @@ export function useDrawn(tool: Tool, dispatch: React.Dispatch<ViewerAction>, wor
       const named = t('book.token.fromPage', { book, page: numbers.label(crop.page) });
       const fromPage = freeTokenName(draft.tokens, named, (count) => t('book.token.counted', { name: named, count }));
       const statblock = tokensOnly ? null : drawnFor(draft, crop);
-      work.book.edit({ type: 'addToken', crop, name: statblock?.name ?? fromPage, ...(statblock ? { statblock: statblock.id } : {}) });
+      const name = statblock?.name ?? fromPage;
+      work.book.edit({ type: 'addToken', crop, name, ...(statblock ? { statblock: statblock.id } : {}) });
       const id = work.store.getState().draft?.tokens.at(-1)?.id;
       if (id !== undefined && crop.cut) arrive(stage, id, crop);
-      if (id !== undefined && crop.cut?.at) takenAs(stage, { id, rects: [crop.rect], name: fromPage });
+      if (id !== undefined && crop.cut?.at) takenAs(stage, { id, rects: [crop.rect], name });
       else stage.setState(({ offer }) => ({ taken: null, offer: offer && null }));
-      if (id !== undefined && !statblock) work.book.coming.add(nameTaken(session, work, stage, { id, name: fromPage, crop }));
+      if (id !== undefined) work.book.coming.add(nameTaken(session, work, stage, { id, name, crop }));
     }
     dispatch({ type: 'dragEnd' });
   }, [work, target, boxing, partOf, dispatch, words, tokensOnly, book, stage, settings, session, numbers]);

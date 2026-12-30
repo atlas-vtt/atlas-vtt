@@ -67,7 +67,7 @@ export type DraftAction =
   | { readonly type: 'addToken'; readonly name: string; readonly crop: Crop; readonly statblock?: string }
   | { readonly type: 'renameToken'; readonly id: string; readonly name: string }
   /** The name a book prints for a token's figure in place of the one it was drawn with, `from`: read a moment after, it is no step of the user's. */
-  | { readonly type: 'nameToken'; readonly id: string; readonly from: string; readonly name: string; readonly at?: CutPlace }
+  | { readonly type: 'nameToken'; readonly id: string; readonly from: string; readonly name: string; readonly statblock?: string; readonly at?: CutPlace }
   /** The token's square moved or resized on its page. */
   | { readonly type: 'moveToken'; readonly id: string; readonly rect: Rect }
   /** How the art of these tokens is freed from its page; `null`: taken as printed. */
@@ -234,7 +234,7 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
       // Named otherwise it is a token of its own, or that of the statblock whose name it now bears.
       return { ...draft, tokens: draft.tokens.map((token) => (token.id === action.id && token.name !== action.name ? { id: token.id, name: action.name, crop: token.crop } : token)) };
     case 'nameToken':
-      return draft.tokens.some((token) => isNamed(token, action)) ? { ...draft, tokens: draft.tokens.map((token) => (isNamed(token, action) ? { ...token, name: action.name } : token)) } : draft;
+      return draft.tokens.some((token) => isNamed(token, action)) ? { ...draft, tokens: draft.tokens.map((token) => (isNamed(token, action) ? { id: token.id, name: action.name, crop: token.crop, ...(action.statblock === undefined ? {} : { statblock: action.statblock }) } : token)) } : draft;
     case 'moveToken':
       return movedToken(draft, action.id, action.rect);
     case 'cutTokens':

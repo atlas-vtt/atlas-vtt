@@ -205,6 +205,19 @@ describe('a brush over a figure', () => {
     return context?.getImageData(Math.round(((at.clientX - box.left) / box.width) * canvas.width), Math.round(((at.clientY - box.top) / box.height) * canvas.height), 1, 1).data[3] ?? -1;
   }
 
+  /** Waits until the pages have gone up to the figure touched up and stand still, its picture painted. */
+  async function open(shown: ToolBook): Promise<void> {
+    const start = pageOf(shown).getBoundingClientRect().width;
+    let before = '';
+    await until(() => {
+      const { left, top, width } = pageOf(shown).getBoundingClientRect();
+      const now = [left, top, width].join();
+      const still = now === before && width > start * 1.05;
+      before = now;
+      return still && shown.host.querySelector('.asi-cut-touch__ghost') !== null && paintedAt(shown, 210, 250) > 250;
+    }, 'open');
+  }
+
   it('paints where it is drawn and keeps the stroke there, as the pages were and zoomed in', async () => {
     const shown = await opened();
     drawSquare(shown, SQUARE);
@@ -274,7 +287,7 @@ describe('a brush over a figure', () => {
     drawSquare(shown, SQUARE);
     await until(() => shown.host.querySelector('.asi-token-row canvas[data-drawn]') !== null && !lifting(shown), 'in the list');
     act(() => element(shown.host, `.asi-token-row__figure button:last-of-type`).click());
-    await settle(600);
+    await open(shown);
     act(() => element(shown.host, '.asi-cut-bar [role="radio"]:last-of-type').click());
     const layer = element(shown.host, '.asi-cut-touch');
     const ghost = element<HTMLCanvasElement>(shown.host, '.asi-cut-touch__ghost');
@@ -283,7 +296,7 @@ describe('a brush over a figure', () => {
     send(layer, 'pointermove', onScreen(shown, 225, 250));
     const [erased, during] = [paintedAt(shown, 210, 250), seen()];
     send(layer, 'pointerup', onScreen(shown, 225, 250));
-    await settle(500);
+    await until(() => seen() === 0 && paintedAt(shown, 210, 250) === 0, 'faded');
     expect([erased, during > 0.2 && during < 0.4, seen(), paintedAt(shown, 210, 250), paintedAt(shown, 210, 215)]).toEqual([0, true, 0, 0, 255]);
   });
 });

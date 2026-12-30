@@ -22,7 +22,7 @@ const TokenPictures = React.memo(function TokenPictures(): React.JSX.Element | n
     const inAtlas = library?.filter(({ of }) => of.kind === 'token') ?? [];
     const made = inAtlas.filter(({ tokenId }) => now.has(tokenId));
     // Without Atlas's library a token is a picture in the book's folder.
-    const ids = new Set((made.length > 0 ? made : [...inAtlas, ...files?.filter(({ of }) => of.kind === 'token') ?? []]).map(({ of }) => of.id));
+    const ids = new Set((made.length > 0 ? made : [...inAtlas, ...files ?? []]).flatMap(({ of }) => (of.kind === 'token' ? [of.id] : [])));
     return tokens.filter(({ id }) => ids.has(id)).toSorted((a, b) => a.crop.page - b.crop.page);
   }, [tokens, library, files, last]);
   if (sorted.length === 0) return null;

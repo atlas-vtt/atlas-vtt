@@ -17,7 +17,7 @@ export const SAME_PLACE = 14;
 /** As many readings as a place has at most, and the page's own: after them all have been seen. */
 const MOST = 5;
 /** Two figures that share more than this of what they cover are the same one. */
-const SAME = 0.93;
+const SAME = 0.85;
 
 export interface Rereading {
   /** The token just clicked into the list, where `at` lies on its creature and nothing of it was corrected by hand; `null` for any other place. */

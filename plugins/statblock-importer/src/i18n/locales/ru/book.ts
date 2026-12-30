@@ -70,7 +70,7 @@ export const book: Translation = {
   'book.zoomIn': 'Увеличить',
   'book.zoomOut': 'Уменьшить',
   'book.zoomFit': 'Вписать страницы',
-  'book.cropHint': 'Выделите квадратную область на странице для изображения «{name}». Escape — отмена.',
+  'book.cropHint': 'Нажмите на изображение для «{name}» или обведите его квадратом. Escape — отмена.',
   'book.tokenHint': 'Нажмите на существо или обведите его квадратом.',
   'book.boxHint': 'Обведите статблок на странице рамкой. Escape — отмена.',
   'book.strip.tokensLabel': 'Токены на этих страницах',

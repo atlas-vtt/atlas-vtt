@@ -76,4 +76,13 @@ describe('the name a book prints for a figure', () => {
     const again = await nameFromBook({ nameFor: async () => 'Bog Hag' }, book, book.draft, { id: 't1', name: 'Bog Hag', page: 1, rect: RECT }, counted);
     expect([again, names(book)]).toEqual(['Bog Hag', ['Bog Hag']]);
   });
+
+  it('makes the token that of the statblock of this name, not of the one it was drawn above', async () => {
+    const statblock = (id: string, name: string): unknown => ({ id, fields: { name } });
+    const token = { id: 't1', name: 'Bog Hag', crop: { page: 1, rect: RECT }, statblock: 's1' };
+    const draft = { ...rig().draft(), statblocks: [statblock('s1', 'Bog Hag'), statblock('s2', 'WINTER FOX')], tokens: [token] } as unknown as BookDraft;
+    let next = draft;
+    await nameFromBook({ nameFor: async () => 'Winter Fox' }, { edit: (action) => { next = draftReducer(draft, action); } }, () => draft, { id: 't1', name: 'Bog Hag', page: 1, rect: RECT }, counted);
+    expect(next.tokens).toEqual([{ ...token, name: 'Winter Fox', statblock: 's2' }]);
+  });
 });
