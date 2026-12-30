@@ -2,7 +2,7 @@ import type { Rect } from '../../../geometry/rect';
 import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
 import { regionOf } from '../../../scanJob/fieldRegions';
 import { useBookView } from './BookContext';
-import { useStatblocksInView } from './shownStatblock';
+import { useShownStatblock } from './shownStatblock';
 import type { ViewerState } from './viewerState';
 
 const NONE: readonly Rect[] = [];
@@ -23,5 +23,5 @@ export function highlightOn(viewer: Pick<ViewerState, 'mode' | 'field' | 'tool'>
 /** `highlightOn` for the book view as it is now. */
 export function useFieldHighlight(page: number): readonly Rect[] {
   const { viewer } = useBookView();
-  return highlightOn(viewer, useStatblocksInView().shown, page);
+  return highlightOn(viewer, useShownStatblock(), page);
 }

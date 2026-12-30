@@ -110,33 +110,27 @@ async function turn(opened: ToolBook, label: string, times: number, ms = 260): P
   }
 }
 
-async function list(opened: ToolBook, label: string): Promise<void> {
-  const tab = [...opened.host.querySelectorAll<HTMLElement>('.asi-token-side [role="radio"]')].find((each) => each.textContent === label);
-  if (!tab) throw new Error(`no ${label}`);
-  await userEvent.click(tab);
-  await settle();
-}
-
 describe('a token\'s picture in the list', () => {
-  it('shows the same pixels in every frame while each of three rows is pressed in turn', async () => {
+  it('shows the same pixels in every frame while each of three tokens is opened and the grid given back', async () => {
     const { opened, before } = await withThree();
     expect([...before.values()].filter((each) => each === 'empty' || each === 'none')).toEqual([]);
     const stop = watch(opened);
     for (const name of [NAMES[2], NAMES[0], NAMES[1]]) {
-      const row = canvasOf(opened, name)?.closest('.asi-token-row');
-      const show = row?.querySelector<HTMLButtonElement>('.asi-token-row__show');
-      const target = show && !show.disabled ? show : row?.querySelector<HTMLElement>('.asi-token-row__name');
-      if (!target) throw new Error(`no row ${name}`);
-      await userEvent.click(target);
-      await settle(1000);
+      const cell = canvasOf(opened, name)?.closest('.asi-token-cell')?.querySelector<HTMLElement>('.asi-token-cell__open');
+      if (!cell) throw new Error(`no cell ${name}`);
+      await userEvent.click(cell);
+      await settle(500);
+      const back = opened.host.querySelector<HTMLElement>('.asi-back-bar__back');
+      if (!back) throw new Error('nothing opened');
+      await userEvent.click(back);
+      await settle(500);
     }
     const frames = stop();
     expect([unlike(frames, before), [...frames.values()].every((shown) => shown.length > 30)]).toEqual([[], true]);
   });
 
-  it('shows the same pixels in every frame of five pages away and back, three times, the rows of the pages in view coming and going', async () => {
+  it('shows the same pixels in every frame of five pages away and back, three times', async () => {
     const { opened, before } = await withThree('single');
-    await list(opened, t('book.tokens.onPage'));
     const stop = watch(opened);
     for (let round = 0; round < 3; round++) {
       await turn(opened, t('book.nextPage'), 5);
@@ -146,14 +140,12 @@ describe('a token\'s picture in the list', () => {
     expect([unlike(frames, before), canvasOf(opened, NAMES[0]) !== null]).toEqual([[], true]);
   });
 
-  it('shows the same pixels in every frame once the book rested, the renders of its pages let go, as rows come back', async () => {
+  it('shows the same pixels in every frame once the book rested, the renders of its pages let go', async () => {
     const { opened, before } = await withThree('single');
-    await list(opened, t('book.tokens.onPage'));
     await turn(opened, t('book.nextPage'), 3);
     act(() => opened.job.rest());
     const stop = watch(opened);
     await turn(opened, t('book.previousPage'), 3);
-    await list(opened, t('book.tokens.all'));
     await settle(600);
     const frames = stop();
     expect([unlike(frames, before), NAMES.every((name) => canvasOf(opened, name) !== null)]).toEqual([[], true]);
@@ -164,10 +156,9 @@ describe('a token\'s picture in the list', () => {
     const work = opened.job.tokens;
     const moved = work?.store.getState().draft?.tokens.find((token) => token.name === NAMES[0]);
     if (!work || !moved) throw new Error('no token');
-    await list(opened, t('book.tokens.onPages'));
     const stop = watch(opened);
     act(() => work.book.edit({ type: 'moveToken', id: moved.id, rect: [86, 124, 266, 304] }));
-    // Its row is made anew while the moved square is drawn, its page turned away and back: it shows the old picture too.
+    // Its page is turned away and back while the moved square is drawn: it shows the old picture too.
     await turn(opened, t('book.next'), 1, 10);
     await turn(opened, t('book.previous'), 1, 10);
     await settle(SLOW_REGION_MS + 500);

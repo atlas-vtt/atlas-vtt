@@ -17,7 +17,7 @@ import { useBookWork, useExtractionState, useOwnPrint, useTeaches } from '../use
 import { useBookView, useDraft } from './BookContext';
 import { FrameActions } from './FrameActions';
 import { FrameGrips } from './FrameGrips';
-import { useStatblocksInView } from './shownStatblock';
+import { useShownStatblock } from './shownStatblock';
 import { useArtSrc } from './useBookArt';
 import { useBoxMenu } from './useBoxMenu';
 import { useMissing } from './useMissing';
@@ -51,7 +51,7 @@ export function StatblockBox({ part, page }: { part: StatblockPart; page: PageSi
   const again = imported && main && missing('statblock', id) !== null;
   const settled = imported && !again && statblock.included;
   const art = main ? statblock.art : null;
-  const shown = useStatblocksInView().shown?.id === id;
+  const shown = useShownStatblock()?.id === id;
   const picked = shown && viewer.picked && viewer.tool.kind === 'browse';
   const doubts = main ? shownDoubts(statblock).length : 0;
   const changed = useExtractionState((state) => main && (state.teach.result?.unseen.includes(id) ?? false));

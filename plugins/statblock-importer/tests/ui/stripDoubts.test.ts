@@ -57,7 +57,9 @@ function Box(): React.JSX.Element | null {
 
 function render(atlas: ReturnType<typeof atlasSheet>): BookHarness {
   const draft = book();
-  return renderInBook(React.createElement(React.Fragment, null, React.createElement(Strip), React.createElement(Box)), draft, atlas.library, { template: bookTemplate(draft) }, 1);
+  const strip = renderInBook(React.createElement(React.Fragment, null, React.createElement(Strip), React.createElement(Box)), draft, atlas.library, { template: bookTemplate(draft) }, 1);
+  strip.open('statblock-1');
+  return strip;
 }
 
 const badge = (view: BookHarness): string | null => view.host.querySelector('.asi-book-box__doubt')?.textContent ?? null;

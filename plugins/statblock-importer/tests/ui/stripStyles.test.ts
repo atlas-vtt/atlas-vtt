@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { declarations } from '../support/stylesheet';
 
-describe('the statblock the strip shows', () => {
-  it('keeps All right at the strip\'s top over the sheet scrolled under it, where it can be pressed', () => {
-    expect(declarations('.asi-importer .asi-book-statblock__head')).toEqual(expect.arrayContaining(['position: sticky', 'top: 0', 'background: var(--background-primary)']));
+describe('a list and what is open in its place', () => {
+  it('lie on each other, and the one that is away takes no room, no press and no key', () => {
+    expect(declarations('.asi-importer .asi-side-stage__side')).toContain('grid-area: 1/1');
+    expect(declarations('.asi-importer .asi-side-stage__side[data-away]')).toEqual(expect.arrayContaining(['visibility: hidden', 'pointer-events: none']));
   });
 });
 

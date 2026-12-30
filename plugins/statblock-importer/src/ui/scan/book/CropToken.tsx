@@ -52,12 +52,12 @@ export function TokenArt({ box, children }: { readonly box?: React.Ref<HTMLDivEl
  * Atlas hands its ring's picture (`--asi-token-ring`, which `TokenRingPicture` sets once for all tokens under it), else
  * round and alone. Drawn under `TokenRingPicture`, which reads the ring.
  */
-export const CropToken = React.memo(function CropToken({ token, label }: { token: DraftToken; label: string }): React.JSX.Element {
+export const CropToken = React.memo(function CropToken({ token, label, children }: { readonly token: DraftToken; readonly label: string; /** Drawn over its picture. */ readonly children?: React.ReactNode }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null);
   const art = artInToken(useFramedRing());
   const ratio = Math.min(MOST_RATIO, box.current?.win.devicePixelRatio ?? window.devicePixelRatio ?? 1);
   const bitmap = useTokenPicture(token, Math.ceil(SIDE * art.side * ratio));
-  return <TokenArt box={box}><BitmapCanvas bitmap={bitmap} className="asi-book-token-art__canvas asi-region__canvas" label={label} clear /></TokenArt>;
+  return <TokenArt box={box}><BitmapCanvas bitmap={bitmap} className="asi-book-token-art__canvas asi-region__canvas" label={label} clear />{children}</TokenArt>;
 });
 
 /** The height of the picture at `url` over its width, once it has loaded; 1 until then and without a picture. */

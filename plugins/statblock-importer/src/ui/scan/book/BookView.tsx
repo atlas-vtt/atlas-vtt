@@ -17,7 +17,7 @@ import { useBookViewValue } from './useBookViewValue';
 
 /**
  * The book under review: its bar, the open spread (or page) with every statblock's box on its page,
- * and beside it the strip of the statblock in view, the import list or the tokens, on the pages it shares with the reader,
+ * and beside it the strip with the lists of its statblocks and its tokens, on the pages it shares with the reader,
  * with the keys `useBookViewValue` gives it. The arrow keys, Space and Shift+Space turn its spreads or pages unless a
  * dialog over the book holds them.
  */
@@ -41,8 +41,9 @@ export function BookView({ viewer, dispatch, onUndo }: { viewer: ViewerState; di
   const ended = useExtractionState((state) => (state.step === 'saved' ? state.summary : null));
   useEffect(() => {
     if (!ended) return;
-    dispatch({ type: 'mode', mode: 'statblocks' });
-    dispatch({ type: 'side', side: 'list' });
+    // The list of what it took: the tokens where it took nothing else.
+    dispatch({ type: 'mode', mode: ended.notes.length === 0 && (ended.library !== null || ended.tokens > 0) ? 'tokens' : 'statblocks' });
+    dispatch({ type: 'back' });
   }, [ended, dispatch]);
 
   return (

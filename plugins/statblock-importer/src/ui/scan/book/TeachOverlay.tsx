@@ -7,7 +7,7 @@ import { placed, type PageSize } from '../../read/placed';
 import { useBookView, useDraft } from './BookContext';
 import { FieldHighlight } from './PageOverlays';
 import { useRevealed } from './revealPlace';
-import { useStatblocksInView } from './shownStatblock';
+import { useShownStatblock } from './shownStatblock';
 import { useSubject } from './useSubject';
 
 /** The place on its page the view turned to, brought into the view where the spread is zoomed in past it. */
@@ -26,7 +26,7 @@ export function TeachOverlay({ page, size }: { page: number; size: PageSize }): 
   const { viewer } = useBookView();
   const draft = useDraft();
   const subject = useSubject(viewer);
-  const { shown } = useStatblocksInView();
+  const shown = useShownStatblock();
   if (viewer.mode !== 'statblocks') return null;
   const about = subject ? draft.statblocks.find((statblock) => statblock.id === subject.statblockId) ?? null : null;
   const rects = about && subject && subject.kind !== 'box' ? regionOf(about, subject.key) ?? [] : [];

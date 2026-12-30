@@ -65,6 +65,7 @@ describe('a creature imported, taken back with the keys and boxed again', () => 
     await boxed(screen, 'dragon');
     await setArt(screen, 'Mire Dragon');
     await imported(screen);
+    await screen.press(screen.frame(screen.named('Mire Dragon').id)?.querySelector('.asi-book-box__pick'));
     await screen.press(screen.button('Remove statblock'));
     await boxed(screen, 'dragon', [36, 485, 284, 764]);
     await setArt(screen, 'Mire Dragon');
@@ -163,6 +164,7 @@ describe('two books open side by side', () => {
       root.render(React.createElement('div', null, ...jobs.map(({ job }, at) => React.createElement(PanelProvider, { key: at, value: panelOf(job), children: React.createElement(Book) }))));
       await vi.waitFor(() => { if (books.some(({ store }) => !store.getState().template)) throw new Error('The templates are not read.'); });
     });
+    act(() => { host.querySelectorAll<HTMLElement>('.asi-import-row__open').forEach((open) => open.click()); });
     act(() => { host.querySelectorAll('.asi-book-spread')[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); });
     expect(books.map(({ store }) => store.getState().draft?.statblocks[0]?.accepted)).toEqual([undefined, ['hp-unchecked']]);
   });

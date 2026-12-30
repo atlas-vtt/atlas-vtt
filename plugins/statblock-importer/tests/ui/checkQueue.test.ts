@@ -145,7 +145,7 @@ describe('Next to check', () => {
   it('goes forward through every statblock left, the one teaching asks about at its place, though the question is not answered', () => {
     const draft = fiveInDoubt();
     expect(walk(draft, asking(2, 'speed'), 5)).toEqual(['statblock-1', 'statblock-2', 'statblock-3', 'statblock-4', 'statblock-5']);
-    expect(walk(draft, asking(2, 'speed'), 5, { page: 2, layout: 'single', firstPagePaired: false, shown: null })).toEqual(['statblock-3', 'statblock-4', 'statblock-5', 'statblock-1', 'statblock-2']);
+    expect(walk(draft, asking(2, 'speed'), 5, { page: 2, layout: 'single', firstPagePaired: false, shown: null })).toEqual(['statblock-2', 'statblock-3', 'statblock-4', 'statblock-5', 'statblock-1']);
   });
 
   it('neither counts nor turns to a statblock that is not ticked, though teaching asks about it or a fix changed it', () => {
@@ -175,8 +175,9 @@ describe('checking a taught book', () => {
     const { harness, fix } = open();
     // Aboleth's hit points, Goblin's name and Ogre's speed; the lines no field took are no question.
     expect(said(harness)).toBe('3 to check');
-    // The view stays where the user is, and the card asks about the statblock the strip shows there.
-    expect(where(harness)[0]).toBe(1);
+    // The view stays where the user is, and nothing is asked over the list; the card asks about the statblock that is open.
+    expect([where(harness), card(harness)]).toEqual([[1, null], null]);
+    harness.open('statblock-1');
     expect(card(harness)).toBe('HP');
 
     // Next to check goes forward from where the user is: to Goblin, then to Ogre, whose speed teaching asks about.
@@ -212,6 +213,7 @@ describe('checking a taught book', () => {
       fiveE(4, 'Ogre', {}, ['field-check:hp', 'field-check:morale']),
     ], CHOICE);
     const { harness } = open(teach({ phase: { kind: 'asking', question: { kind: 'value', statblock: OGRE, key: 'morale', why: 'doubt', certainty: 0 } } }), 1, draft);
+    harness.open('statblock-1');
     expect([said(harness), card(harness)]).toEqual(['2 to check', 'HP']);
     harness.click(buttonNamed(harness, 'Next to check'));
     expect([where(harness), card(harness)]).toEqual([[4, 'statblock-4'], 'HP']);

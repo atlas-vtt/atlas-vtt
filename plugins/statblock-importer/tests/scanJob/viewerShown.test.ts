@@ -13,10 +13,11 @@ describe('the statblock the strip shows', () => {
     expect(viewerReducer(picked, { type: 'select', id: 'ogre' }).shown).toBe('ogre');
   });
 
-  it('is the first in view where none is picked, and then stays though another is found before it', () => {
-    const settled = after({ type: 'settle', id: 'goblin' });
-    expect([settled.shown, settled.picked]).toEqual(['goblin', false]);
-    expect(viewerReducer(settled, { type: 'select', id: 'goblin' }).picked).toBe(true);
+  it('is none until one is opened, and the pages stay where they are as one is', () => {
+    const open = after({ type: 'open', id: 'goblin' });
+    expect([open.shown, open.picked, open.page]).toEqual(['goblin', false, 1]);
+    expect(viewerReducer(open, { type: 'select', id: 'goblin' }).picked).toBe(true);
+    expect(viewerReducer(open, { type: 'back' }).shown).toBeNull();
   });
 
   it('is the one turned to by name, on another spread or the same', () => {
@@ -29,10 +30,33 @@ describe('the statblock the strip shows', () => {
     expect(viewerReducer(viewerReducer(chosen, { type: 'turned' }), { type: 'goto', page: 6, pageCount: 8, show: 'ogre' }).turn).toBe(6);
   });
 
-  it('goes back to the first in view when the pages turn, and stays on a page of the same spread', () => {
-    const picked = after({ type: 'select', id: 'goblin' });
-    expect(viewerReducer(picked, { type: 'goto', page: 2, pageCount: 8 }).shown).toBe('goblin');
-    expect(viewerReducer(picked, { type: 'step', step: 1, pageCount: 8 }).shown).toBeNull();
-    expect(viewerReducer(picked, { type: 'goto', page: 6, pageCount: 8 }).shown).toBeNull();
+  it('stays as the pages turn, until the user goes back, opens another or lets go of it with Escape', () => {
+    const picked = after({ type: 'select', id: 'goblin' }, { type: 'step', step: 1, pageCount: 8 }, { type: 'goto', page: 6, pageCount: 8 });
+    expect([picked.shown, picked.picked]).toEqual(['goblin', false]);
+    expect(viewerReducer(picked, { type: 'select', id: 'ogre' }).shown).toBe('ogre');
+    expect(viewerReducer(picked, { type: 'cancel' }).shown).toBeNull();
+  });
+
+  it('is the one art is picked for, on whatever page the picture is found', () => {
+    const found = after({ type: 'open', id: 'goblin' }, { type: 'pickArt', statblockId: 'goblin' }, { type: 'step', step: 1, pageCount: 8 }, { type: 'dragEnd' });
+    expect([found.shown, found.tool.kind]).toEqual(['goblin', 'browse']);
+  });
+
+  it('lets go of what was pointed at or asked of it as the user goes back, and stays closed where a step is taken back over the list', () => {
+    const pointing = after({ type: 'point', statblockId: 'goblin', key: 'hp' });
+    const back = viewerReducer(pointing, { type: 'back' });
+    expect([back.shown, back.tool.kind, back.field]).toEqual([null, 'browse', null]);
+    expect(viewerReducer(back, { type: 'wentBack', id: 'goblin' }).shown).toBeNull();
+    expect(viewerReducer(after({ type: 'open', id: 'ogre' }), { type: 'wentBack', id: 'goblin' }).shown).toBe('goblin');
+  });
+});
+
+describe('the token open in the strip', () => {
+  it('closes on the way back and by Escape, and with a change of what the strip lists', () => {
+    const open = after({ type: 'mode', mode: 'tokens' }, { type: 'openToken', key: 'token:t1' });
+    expect(open.token).toBe('token:t1');
+    expect([viewerReducer(open, { type: 'back' }).token, viewerReducer(open, { type: 'cancel' }).token, viewerReducer(open, { type: 'mode', mode: 'statblocks' }).token]).toEqual([null, null, null]);
+    const statblock = viewerReducer(open, { type: 'open', id: 'goblin' });
+    expect([statblock.mode, statblock.shown, statblock.tool.kind]).toEqual(['statblocks', 'goblin', 'browse']);
   });
 });

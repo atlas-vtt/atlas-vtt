@@ -35,7 +35,9 @@ async function opened(book: ScreenBook = beastBook()): Promise<TaughtScreen> {
   // The sheets of the print measure themselves; jsdom has no layout.
   vi.stubGlobal('ResizeObserver', class { observe(): void { /* nothing is laid out */ } disconnect(): void { /* nothing is watched */ } });
   vi.stubGlobal('activeWindow', window);
-  return taughtScreen({ page: 0, book });
+  const screen = await taughtScreen({ page: 0, book });
+  await screen.open('Marsh Hound');
+  return screen;
 }
 
 describe('the screen of a book read by its own print', () => {

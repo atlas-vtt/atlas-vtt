@@ -66,7 +66,7 @@ describe('the rows of a side list', () => {
     expect(gaps(host, '.asi-reader-side__highlight')).toEqual([GAP, GAP]);
   });
 
-  it('stand that room apart in the token list at the right too', async () => {
+  it('stand that room apart in the token grid at the right too, two beside each other in its width', async () => {
     book = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 3, theme: 'dark' });
     const { job, host } = book;
     await settle();
@@ -77,7 +77,10 @@ describe('the rows of a side list', () => {
     act(() => {
       for (const at of [0, 1, 2]) work.book.edit({ type: 'addToken', crop: { page: 3, rect: [60, 60 + at * 150, 200, 200 + at * 150] }, name: `Wight ${at}` });
     });
-    await settle();
-    expect(gaps(host, '.asi-token-row')).toEqual([GAP, GAP]);
+    // The cells glide to their places.
+    await settle(600);
+    const [first, second, third] = [...host.querySelectorAll('.asi-token-cell')].map((each) => each.getBoundingClientRect());
+    if (!first || !second || !third) throw new Error('no cells');
+    expect([second.top - first.top, second.left - first.right, third.left - first.left, third.top - first.bottom].map(Math.round)).toEqual([0, 0, 0, GAP]);
   });
 });

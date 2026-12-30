@@ -46,6 +46,7 @@ describe('a fix on the statblock the user is at', () => {
     const draft = book();
     const harness = renderInBook(React.createElement(Book), draft, null, { template: bookTemplate(draft), ...asking(6, 'speed') }, 6, { settings: { setPageLayout: () => undefined } as unknown as ImporterSettings }, { teacher, teaches: true });
     unloadAfterTest(() => harness.unmount());
+    harness.open(draft.statblocks.find(({ page }) => page === 6)?.id ?? '');
     harness.click([...harness.host.querySelectorAll('button')].find((each) => each.textContent === 'Type'));
     const input = harness.host.querySelector<HTMLInputElement>('.asi-value-card__input');
     React.act(() => {

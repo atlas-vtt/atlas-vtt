@@ -55,6 +55,7 @@ describe('the question about a value', () => {
     const taught = teacher();
     const draft = book();
     harness = renderInBook(React.createElement(Follow), draft, null, { template: bookTemplate(draft), ...teach(ASKING) }, 1, {}, { teacher: taught, teaches: true });
+    harness.open('statblock-1');
     expect(harness.host.querySelector('.asi-value-card__field')?.textContent).toBe('Speed');
     expect(harness.host.querySelector('.asi-value-card .asi-question__text')?.textContent).toBe('Nothing read here');
     expect(harness.host.querySelector('.asi-teach-asked')).not.toBeNull();
@@ -88,6 +89,7 @@ describe('the question about a value', () => {
     const taught = teacher();
     const draft = book();
     harness = renderInBook(React.createElement(Question), draft, null, { template: bookTemplate(draft), ...teach(ASKING) }, 1, {}, { teacher: taught, teaches: true });
+    harness.open('statblock-1');
     harness.click(button(harness, 'Right'));
     harness.click(button(harness, 'Empty'));
     harness.click(button(harness, 'Type'));
@@ -108,6 +110,7 @@ describe('the question about a value', () => {
     for (const answer of ['Right', 'Empty', 'Type']) {
       const draft = book();
       harness = renderInBook(React.createElement(React.Fragment, null, React.createElement(Follow), React.createElement(Line)), draft, null, { template: bookTemplate(draft), ...teach(ASKING) }, 1, {}, { teacher: teacher(), teaches: true });
+      harness.open('statblock-1');
       harness.click(harness.host.querySelector('[aria-label="Point on page"]'));
       expect(harness.viewer().tool.kind).toBe('point');
       harness.click(button(harness, answer));
@@ -191,6 +194,7 @@ describe('a value armed for pointing from the sheet', () => {
       if (!statblock) throw new Error('no statblock');
       const cr = React.createElement(FieldEditor, { statblock, listed: { key: 'cr', label: 'CR', field: { key: 'cr', label: 'CR', type: 'rating' } } });
       harness = renderInBook(React.createElement(React.Fragment, null, React.createElement(Follow), React.createElement(Line), cr, React.createElement(Sheet)), draft, null, { template: bookTemplate(draft), ...teach({ phase: { kind: 'settled' } }) }, 1, {}, { teacher: teacher(), teaches: true });
+      harness.open('statblock-1');
       harness.click(harness.host.querySelector('.asi-book-field__point'));
       harness.click(button(harness, answer));
       expect([answer, armedKey(harness), cards(harness).includes('CR')]).toEqual([answer, null, false]);
@@ -206,6 +210,7 @@ describe('a value armed for pointing from the sheet', () => {
     // Speed, nothing read and no question of teaching's, is the statblock's value question: its card's own Point on page.
     const unread = book();
     harness = renderInBook(React.createElement(Follow), unread, null, { template: bookTemplate(unread), ...teach({ phase: { kind: 'settled' }, unsure: [{ statblock: FRAME, key: 'speed', why: 'empty', certainty: 0 }] }) }, 1, {}, { teacher: teacher(), teaches: true });
+    harness.open('statblock-1');
     expect([harness.viewer().tool.kind, harness.viewer().turn]).toEqual(['browse', null]);
     harness.click(harness.host.querySelector('.asi-value-card [aria-label="Point on page"]'));
     expect([armedKey(harness), harness.viewer().turn]).toEqual(['speed', 1]);

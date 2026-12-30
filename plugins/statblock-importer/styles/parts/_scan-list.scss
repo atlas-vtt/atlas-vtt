@@ -1,4 +1,4 @@
-// The strip's import list (`ImportList.tsx`), and the heads of a list's sections, which the tokens' list has too: what
+// The strip's list of statblocks (`StatblockList.tsx`), and the heads of a list's sections, which the tokens' grid has too: what
 // waits for the next import over what earlier ones took, which stands back until it is pointed at.
 @use '../kit/tokens' as *;
 @use '../kit/mixins' as *;
@@ -11,6 +11,8 @@ $head: 32px;
 $act: 28px;
 /// What was imported, beside what waits.
 $behind: 0.62;
+/// A row or cell goes to its new place as the list changes around it.
+$glide-duration: 260ms;
 
 @mixin scan-list {
   .asi-importer {
@@ -28,14 +30,10 @@ $behind: 0.62;
       font-size: $font-ui-small;
       font-weight: $font-weight-medium;
       line-height: 1.3;
-    }
+      transition: transform $glide-duration $transition-ease-out;
 
-    .asi-book-strip[data-list] {
-      grid-template-rows: auto auto auto minmax(0, 1fr);
-
-      > .asi-import-list,
-      .asi-import-list {
-        grid-row: 4;
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
       }
     }
 
@@ -65,11 +63,11 @@ $behind: 0.62;
       padding: $spacing-s;
       border-radius: $radius-m;
       contain: layout style;
-      transition: background-color $transition-fast $transition-ease;
+      transition: background-color $transition-fast $transition-ease, transform $glide-duration $transition-ease-out;
 
       &:hover {
         background: var(--background-modifier-hover);
-        transition-duration: 0s;
+        transition-duration: 0s, $glide-duration;
       }
 
       .asi-book-token-art {
@@ -236,18 +234,18 @@ $behind: 0.62;
     }
 
     .asi-import-row,
-    .asi-token-row {
-      &[data-done]:not(:hover, :focus-within) > :not(.asi-import-row__open) {
+    .asi-token-cell {
+      &[data-done]:not(:hover, :focus-within) > :not(.asi-import-row__open, .asi-token-cell__open, .asi-token-cell__remove) {
         opacity: $behind;
       }
 
       > * {
         transition: opacity $transition-fast $transition-ease;
       }
-    }
 
-    .asi-token-row__again {
-      grid-area: again;
+      @media (prefers-reduced-motion: reduce) {
+        transition-property: background-color;
+      }
     }
 
     // What an import just did, over the list whose rows show what it took; long only where notes were left as they were.

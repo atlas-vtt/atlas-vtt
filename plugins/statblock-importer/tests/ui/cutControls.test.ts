@@ -20,7 +20,7 @@ afterEach(() => {
 const named = (root: ParentNode, name: string): HTMLButtonElement | null => [...root.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === name || button.textContent === name) ?? null;
 
 /** A book with the token tool on and one token drawn, whose figures `answer` cuts. */
-async function drawn(answer: (request: CutRequest) => CutAnswer): Promise<{ readonly panel: MountedPanel; readonly crop: (token?: number) => unknown; readonly edit: (action: DraftAction) => void; readonly row: () => HTMLElement; readonly frames: (find: FrameFinder['frameAt']) => void; readonly rig: OpenedBook; readonly library: ReturnType<typeof tokenLibrary> }> {
+async function drawn(answer: (request: CutRequest) => CutAnswer): Promise<{ readonly panel: MountedPanel; readonly crop: (token?: number) => unknown; readonly edit: (action: DraftAction) => void; readonly row: () => HTMLElement; /** The first token open in the panel, opened where the grid shows. */ readonly one: () => HTMLElement; readonly frames: (find: FrameFinder['frameAt']) => void; readonly rig: OpenedBook; readonly library: ReturnType<typeof tokenLibrary> }> {
   // jsdom scrolls nothing and escapes no selector.
   vi.stubGlobal('CSS', { escape: (text: string) => text });
   const vault = memoryApp();
@@ -36,13 +36,20 @@ async function drawn(answer: (request: CutRequest) => CutAnswer): Promise<{ read
   const work = rig.job.tokens;
   if (!work) throw new Error('no token work');
   const row = (): HTMLElement => {
-    const found = panel.host.querySelector<HTMLElement>('.asi-token-row');
+    const found = panel.host.querySelector<HTMLElement>('.asi-token-cell');
     if (!found) throw new Error('no row');
+    return found;
+  };
+  const one = (): HTMLElement => {
+    const open = (): HTMLElement | null => panel.host.querySelector<HTMLElement>('.asi-open-token');
+    if (!open()) panel.click(row().querySelector('.asi-token-cell__open'));
+    const found = open();
+    if (!found) throw new Error('nothing opened');
     return found;
   };
   const { frames } = rig.job;
   if (!frames) throw new Error('nothing finds squares');
-  return { panel, row, rig, library, frames: (find) => void vi.spyOn(frames, 'frameAt').mockImplementation(find), crop: (token = 0) => work.store.getState().draft?.tokens[token]?.crop.cut, edit: (action) => act(() => work.book.edit(action)) };
+  return { panel, row, one, rig, library, frames: (find) => void vi.spyOn(frames, 'frameAt').mockImplementation(find), crop: (token = 0) => work.store.getState().draft?.tokens[token]?.crop.cut, edit: (action) => act(() => work.book.edit(action)) };
 }
 
 const NONE = (): CutAnswer => ({ kind: 'figure', figure: null });
@@ -55,40 +62,40 @@ describe('a square drawn', () => {
   it('has its background removed, and says in its row and to a screen reader where no figure was found', async () => {
     const { panel, row, crop } = await drawn(NONE);
     const said = [...panel.host.querySelectorAll('[role="status"].asi-visually-hidden')].map((each) => each.textContent);
-    expect([crop(), row().querySelector('.asi-token-row__told')?.textContent, said.includes(t('cut.none'))]).toEqual([{}, t('cut.none'), true]);
+    expect([crop(), row().querySelector('.asi-token-cell__told')?.textContent, said.includes(t('cut.none'))]).toEqual([{}, t('cut.none'), true]);
   });
 
   it('keeps its background on a press, with Touch up greyed out and why, and so does the next one', async () => {
-    const { panel, row, crop } = await drawn(NONE);
-    panel.click(named(row(), t('cut.keepBackground')));
-    const why = named(row(), t('cut.touchUp'));
+    const { panel, one, crop } = await drawn(NONE);
+    panel.click(named(one(), t('cut.keepBackground')));
+    const why = named(one(), t('cut.touchUp'));
     const described = document.getElementById(why?.getAttribute('aria-labelledby') ?? '')?.textContent;
     const first = [crop(), why?.getAttribute('aria-disabled'), described];
     panel.drag(panel.host.querySelector('.asi-token-layer'), [160, 160], [240, 240]);
     await panel.settle();
-    expect([first, panel.host.querySelectorAll('.asi-token-row').length, [...panel.host.querySelectorAll('.asi-token-row')].map((each) => named(each, t('cut.removeBackground')) !== null)]).toEqual([[undefined, 'true', t('cut.backgroundFirst')], 2, [true, true]]);
+    expect([first, panel.host.querySelectorAll('.asi-token-cell').length, [crop(0), crop(1)]]).toEqual([[undefined, 'true', t('cut.backgroundFirst')], 2, [undefined, undefined]]);
   });
 
   it('takes no strokes over from a token removed before it, whose name it was given', async () => {
-    const { panel, row, crop, edit } = await drawn(NONE);
+    const { panel, row, one, crop, edit } = await drawn(NONE);
     edit({ type: 'cutTokens', ids: [row().dataset.token ?? ''], cut: { marks: [{ keep: false, radius: 20, points: [100, 100] }] } });
-    panel.click(named(row(), t('cut.keepBackground')));
+    panel.click(named(one(), t('cut.keepBackground')));
     panel.click(named(row(), t('book.token.remove')));
     await panel.settle();
     panel.drag(panel.host.querySelector('.asi-token-layer'), [40, 40], [120, 120]);
     await panel.settle();
-    panel.click(named(row(), t('cut.removeBackground')));
+    panel.click(named(one(), t('cut.removeBackground')));
     expect(crop()).toEqual({});
   });
 
   it('has its strokes back once its background is removed again', async () => {
-    const { panel, row, crop, edit } = await drawn(NONE);
+    const { panel, row, one, crop, edit } = await drawn(NONE);
     const marks = [{ keep: true, radius: 5, points: [100, 100] }];
     const id = row().dataset.token ?? '';
     edit({ type: 'cutTokens', ids: [id], cut: { marks } });
-    panel.click(named(row(), t('cut.keepBackground')));
+    panel.click(named(one(), t('cut.keepBackground')));
     const kept = crop();
-    panel.click(named(row(), t('cut.removeBackground')));
+    panel.click(named(one(), t('cut.removeBackground')));
     expect([kept, crop()]).toEqual([undefined, { marks }]);
   });
 });
@@ -112,7 +119,7 @@ describe('a click on a page', () => {
     const waiting = panel.host.querySelectorAll('.asi-cut-taking').length;
     await act(async () => answer([350, 450, 470, 570]));
     await panel.settle();
-    expect([asked, waiting, panel.host.querySelectorAll('.asi-token-row').length, row().dataset.token]).toEqual([[[0, { x: 400, y: 500 }]], 1, 2, 't1']);
+    expect([asked, waiting, panel.host.querySelectorAll('.asi-token-cell').length, row().dataset.token]).toEqual([[[0, { x: 400, y: 500 }]], 1, 2, 't1']);
     // Its place is kept with it, so the same creature is found after a restart.
     expect([crop(0), crop(1)]).toEqual([{}, { at: { x: 400, y: 500 } }]);
   });
@@ -124,12 +131,12 @@ describe('a click on a page', () => {
     frames(async () => found);
     panel.drag(square, [60, 60], [60, 60]);
     await panel.settle();
-    const own = [panel.host.querySelectorAll('.asi-token-row').length, line(panel)];
+    const own = [panel.host.querySelectorAll('.asi-token-cell').length, line(panel)];
     found = [70, 70, 130, 130];
     // Elsewhere than before, where a second click so soon would be a double click.
     panel.drag(square, [48, 48], [48, 48]);
     await panel.settle();
-    expect([own, panel.host.querySelectorAll('.asi-token-row').length]).toEqual([[1, [t('book.tokenHint')]], 2]);
+    expect([own, panel.host.querySelectorAll('.asi-token-cell').length]).toEqual([[1, [t('book.tokenHint')]], 2]);
   });
 
   it('that finds nothing makes no token, and the line over the pages says so', async () => {
@@ -138,7 +145,7 @@ describe('a click on a page', () => {
     const before = line(panel);
     click(panel, [200, 250]);
     await panel.settle();
-    expect([before, line(panel), panel.host.querySelectorAll('.asi-token-row').length]).toEqual([[t('book.tokenHint')], [t('cut.nothing')], 1]);
+    expect([before, line(panel), panel.host.querySelectorAll('.asi-token-cell').length]).toEqual([[t('book.tokenHint')], [t('cut.nothing')], 1]);
   });
 
   /** Presses Import, and what it asks. */
@@ -224,7 +231,7 @@ describe('a click on a page', () => {
     await panel.settle();
     await act(async () => answer([350, 450, 470, 570]));
     await panel.settle();
-    expect(panel.host.querySelectorAll('.asi-token-row')).toHaveLength(1);
+    expect(panel.host.querySelectorAll('.asi-token-cell')).toHaveLength(1);
   });
 });
 
@@ -233,8 +240,8 @@ describe('touching a figure up', () => {
   const stroke = (panel: MountedPanel, from: readonly [number, number], to: readonly [number, number]): void => panel.drag(panel.host.querySelector('.asi-cut-touch'), from, to);
 
   it('adds and erases by strokes kept in page points, with one bar over the pages in place of the hint', async () => {
-    const { panel, row, crop } = await drawn(NONE);
-    panel.click(named(row(), t('cut.touchUp')));
+    const { panel, one, crop } = await drawn(NONE);
+    panel.click(named(one(), t('cut.touchUp')));
     const bar = panel.host.querySelector('.asi-cut-bar');
     const hint = [...panel.host.querySelectorAll('.asi-book-status')].some((each) => each.textContent === t('book.tokenHint'));
     stroke(panel, [40, 40], [60, 40]);
@@ -247,8 +254,8 @@ describe('touching a figure up', () => {
   });
 
   it('answers to its keys: brackets size the brush, Alt held swaps it, Ctrl+Z takes back, Enter and Escape are Done', async () => {
-    const { panel, row, crop } = await drawn(NONE);
-    panel.click(named(row(), t('cut.touchUp')));
+    const { panel, one, crop } = await drawn(NONE);
+    panel.click(named(one(), t('cut.touchUp')));
     const layer = panel.host.querySelector('.asi-cut-touch');
     if (!layer) throw new Error('no layer');
     const chosen = (): string | null | undefined => panel.host.querySelector('.asi-cut-bar [role="radio"][aria-checked="true"]')?.textContent;
@@ -265,15 +272,15 @@ describe('touching a figure up', () => {
     const back = crop();
     press(layer, 'Enter');
     expect([larger > 0, held, chosen(), drawnOnce !== undefined, back, panel.host.querySelector('.asi-cut-bar')]).toEqual([true, t('cut.erase'), undefined, true, {}, null]);
-    panel.click(named(row(), t('cut.touchUp')));
+    panel.click(named(one(), t('cut.touchUp')));
     expect(panel.key(panel.host.querySelector('.asi-cut-touch'), 'Escape')).toBe(true);
     // The tool stays on: Escape was Done.
-    expect([panel.host.querySelector('.asi-cut-bar'), panel.host.querySelector('.asi-token-row') !== null]).toEqual([null, true]);
+    expect([panel.host.querySelector('.asi-cut-bar'), panel.host.querySelector('.asi-token-cell') !== null]).toEqual([null, true]);
   });
 
   it('greys Undo and Start over out in their places while there is no stroke, and takes Start over back', async () => {
-    const { panel, row, crop } = await drawn(NONE);
-    panel.click(named(row(), t('cut.touchUp')));
+    const { panel, one, crop } = await drawn(NONE);
+    panel.click(named(one(), t('cut.touchUp')));
     const bar = panel.host.querySelector('.asi-cut-bar');
     if (!bar) throw new Error('no bar');
     const off = (): (string | null)[] => [t('cut.undo'), t('cut.startOver')].map((name) => named(bar, name)?.getAttribute('aria-disabled') ?? null);
@@ -287,23 +294,23 @@ describe('touching a figure up', () => {
   });
 
   it('has the picture of its own row drawn again with each stroke, and of no other', async () => {
-    const { panel, row } = await drawn(NONE);
+    const { panel, row, one } = await drawn(NONE);
     panel.drag(panel.host.querySelector('.asi-token-layer'), [160, 160], [240, 240]);
     await panel.settle();
-    panel.click(named(row(), t('cut.touchUp')));
+    panel.click(named(one(), t('cut.touchUp')));
     const wanted = vi.spyOn(TokenPictures.prototype, 'want');
     stroke(panel, [40, 40], [60, 40]);
     await panel.settle();
-    expect(wanted.mock.calls.map(([token]) => token.id)).toEqual([row().dataset.token]);
+    expect([...new Set(wanted.mock.calls.map(([token]) => token.id))]).toEqual([row().dataset.token]);
   });
 
   it('ends with its token, and as its page is turned away', async () => {
-    const { panel, row, edit } = await drawn(NONE);
-    panel.click(named(row(), t('cut.touchUp')));
+    const { panel, row, one, edit } = await drawn(NONE);
+    panel.click(named(one(), t('cut.touchUp')));
     panel.click(named(panel.host, t('book.next')));
     await panel.settle();
     const turned = panel.host.querySelector('.asi-cut-bar');
-    panel.click(named(row(), t('cut.touchUp')));
+    panel.click(named(one(), t('cut.touchUp')));
     await panel.settle();
     const back = panel.host.querySelector('.asi-cut-bar') !== null;
     edit({ type: 'removeToken', id: row().dataset.token ?? '' });

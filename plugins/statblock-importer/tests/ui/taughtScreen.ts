@@ -19,7 +19,7 @@ import { PagesProvider } from '../../src/ui/read/PagesContext';
 import { viewOf, viewSlots } from '../../src/read/spreads';
 import { listenScanKeys, ScanKeys } from '../../src/ui/read/scanKeys';
 import { ExtractView } from '../../src/ui/scan/ExtractView';
-import { initialViewer, viewerReducer, type ViewerState } from '../../src/ui/scan/book/viewerState';
+import { initialViewer, viewerReducer, type ViewerAction, type ViewerState } from '../../src/ui/scan/book/viewerState';
 import type { TeachReply } from '../../src/worker/protocol';
 import { makeJob, type MadeJob } from '../scanJob/scanJobFixtures';
 import { bookPdf } from '../scanJob/scanFixtures';
@@ -82,6 +82,8 @@ export interface TaughtScreen {
   readonly sheet: () => string | null;
   /** The line over the spread; `null` where it says nothing. */
   readonly line: () => string | null;
+  /** The user opens statblock `name` in the strip. */
+  readonly open: (name: string) => Promise<void>;
   /** Ends an edit of values in Atlas's sheet, as the user would. */
   readonly edit: (values: Record<string, unknown>) => Promise<void>;
   readonly button: (name: string) => HTMLButtonElement;
@@ -143,9 +145,11 @@ export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) =>
   if (extraction.recognition) Reflect.set(extraction.recognition, 'lines', linesOn);
   const keys = new ScanKeys();
   let viewer = initialViewer(page, 'spread');
+  let turn: React.Dispatch<ViewerAction> = () => undefined;
   function Book(): React.JSX.Element {
     const [state, dispatch] = useReducer(viewerReducer, viewer);
     viewer = state;
+    turn = dispatch;
     return React.createElement(PagesProvider, { value: { viewer: state, dispatch }, children: React.createElement(ExtractView, { viewer: state, dispatch }) });
   }
   const host = document.createElement('div');
@@ -202,6 +206,7 @@ export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) =>
     },
     sheet: () => host.querySelector('.asi-book-sheet')?.textContent ?? null,
     line: () => host.querySelector('.asi-book-status')?.textContent ?? null,
+    open: (name) => change(() => turn({ type: 'open', id: draft().statblocks.find((statblock) => statblock.fields.name === name)?.id ?? '' })),
     edit: (values) => change(() => last?.onChange({ ...last.values, ...values })),
     button: (name) => {
       const button = [...document.querySelectorAll('button')].find((each) => each.textContent === name || each.getAttribute('aria-label') === name);

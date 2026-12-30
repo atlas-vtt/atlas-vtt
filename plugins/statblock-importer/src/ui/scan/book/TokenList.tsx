@@ -1,76 +1,77 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../../i18n';
 import { itemKey, tokenStatus } from '../../../scanJob/book/importList';
-import type { DraftToken } from '../../../scanJob/book/bookDraft';
-import { SegmentedControl, TooltipProvider } from '../../common/primitives';
-import { usePageCount } from '../../panel/PanelContext';
-import { shownPages } from '../../read/pageView';
+import { tokenGrid, type GridToken } from '../../../scanJob/book/tokenGrid';
+import { TooltipProvider } from '../../common/primitives';
+import { SCROLL_AREA } from '../../kit/scrollArea';
 import { useBookWork } from '../useExtraction';
 import { useBookView, useDraft } from './BookContext';
 import { TokenRingPicture } from './CropToken';
 import { ListHead } from './ListHead';
-import { EmptyTokens, TokenRow } from './TokenRow';
-import { useMissing } from './useMissing';
+import { EmptyTokens, TokenCell } from './TokenCell';
+import { useColumns } from './useColumns';
+import { useKeptScroll } from './useKeptScroll';
 import { HEAD_HEIGHT, useListRows, type ListRow } from './useListRows';
-import type { TokenList as Listed } from './viewerState';
-import { SCROLL_AREA } from '../../kit/scrollArea';
+import { useMissing } from './useMissing';
 
-/** A token row's height: 80 px of token and 8 px of padding above and below (`_scan-art.scss`). */
-const ROW_HEIGHT = 96;
+/** A cell's height: the token, three lines of its name, and the room around them (`_scan-art.scss`). */
+const CELL_HEIGHT = 148;
 
-/** The tokens still to import over those imported, each under a head once there are any of these. */
-function sections(tokens: readonly DraftToken[], isDone: (token: DraftToken) => boolean): ListRow<DraftToken>[] {
-  const row = (token: DraftToken): ListRow<DraftToken> => ({ kind: 'item', key: token.id, size: ROW_HEIGHT, item: token });
-  const [waiting, done] = [tokens.filter((token) => !isDone(token)), tokens.filter(isDone)];
-  if (done.length === 0) return waiting.map(row);
+type Cells = readonly GridToken[];
+
+/** The tokens still to import over those imported, each under a head once there are any of these, `columns` in a row. */
+function sections(waiting: Cells, done: Cells, columns: number): ListRow<Cells>[] {
+  const rows = (tokens: Cells, of: string): ListRow<Cells>[] => Array.from({ length: Math.ceil(tokens.length / columns) }, (_, at) => ({ kind: 'item', key: `${of}:${at}`, size: CELL_HEIGHT, item: tokens.slice(at * columns, (at + 1) * columns) }));
+  if (done.length === 0) return rows(waiting, 'waiting');
   return [
-    ...(waiting.length > 0 ? [{ kind: 'head', key: 'waiting', size: HEAD_HEIGHT, says: t('list.toImport') } as const, ...waiting.map(row)] : []),
+    ...(waiting.length > 0 ? [{ kind: 'head', key: 'waiting', size: HEAD_HEIGHT, says: t('list.toImport') } as const, ...rows(waiting, 'waiting')] : []),
     { kind: 'head', key: 'done', size: HEAD_HEIGHT, says: t('list.imported') },
-    ...done.map(row),
+    ...rows(done, 'done'),
   ];
 }
 
 /**
- * The strip's tokens: those of the pages in view or all of the book's, as the tabs over them say, in the order of
- * their pages, those imported under those still to import. Only rows near the viewport mount, so books with hundreds of tokens render and scroll in constant time.
- * The list of one spread starts at its top; the list of all keeps its place as the pages turn.
+ * The book's tokens as a grid, as many across as the strip has room for, in the order of their pages, those imported
+ * under those still to import; `art`: with those an import makes of statblocks' art. Each is named where it stands, and
+ * opens in the strip. Only rows near the viewport mount, so books with hundreds of tokens render and scroll in constant
+ * time.
  */
-export function TokenList(): React.JSX.Element {
-  const { viewer, dispatch } = useBookView();
+export function TokenList({ art = false }: { readonly art?: boolean }): React.JSX.Element {
+  const { dispatch } = useBookView();
   const work = useBookWork();
   const draft = useDraft();
-  const pageCount = usePageCount();
   const scroller = useRef<HTMLDivElement>(null);
-  const inView = shownPages(viewer, pageCount);
-  const inViewKey = inView.join(',');
-  const pages = useMemo(() => new Set(inViewKey ? inViewKey.split(',').map(Number) : []), [inViewKey]);
-  const all = viewer.tokenList === 'all';
-  const sortedAll = useMemo(() => draft.tokens.toSorted((a, b) => a.crop.page - b.crop.page), [draft.tokens]);
-  const tokens = useMemo(() => (all ? sortedAll : draft.tokens.filter((token) => pages.has(token.crop.page))), [all, sortedAll, draft.tokens, pages]);
-  const empty = all ? 'book.strip.noTokens' : inView.length > 1 ? 'book.strip.emptyTokens' : 'book.strip.emptyTokensPage';
-
-  const scrollResetKey = all ? 'all' : inViewKey;
-  useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = 0;
-  }, [scrollResetKey]);
-
-  // The row being named keeps its section until the typing ends: moved, it would lose the focus.
+  const track = useRef<HTMLDivElement>(null);
+  const columns = useColumns(track);
+  const grid = tokenGrid(draft, art);
+  // The token being named keeps its section until the typing ends: moved, it would lose the focus.
   const [naming, setNaming] = useState<{ readonly id: string; readonly done: boolean } | null>(null);
-  const isDone = useCallback((token: DraftToken): boolean => (naming?.id === token.id ? naming.done : tokenStatus(draft, token) === 'imported'), [draft, naming]);
+  const { waiting, done } = useMemo(() => {
+    const held = (each: GridToken): boolean => each.kind === 'token' && each.token.id === naming?.id;
+    const [from, to] = naming?.done ? [grid.waiting, grid.done] : [grid.done, grid.waiting];
+    const moved = from.find(held);
+    if (!moved) return grid;
+    const [without, withIt] = [from.filter((each) => each !== moved), [...to, moved].sort((a, b) => a.crop.page - b.crop.page)];
+    return naming?.done ? { waiting: without, done: withIt } : { waiting: withIt, done: without };
+  }, [grid, naming]);
+  const list = useMemo(() => sections(waiting, done, columns), [waiting, done, columns]);
+  const isDone = useMemo(() => new Set(done), [done]);
   const missing = useMissing();
-  const list = useMemo(() => sections(tokens, isDone), [tokens, isDone]);
   const rows = useListRows(list, scroller);
-  // A token drawn is scrolled into view, where its figure lands: in the whole book's list it takes its page's place.
+  useKeptScroll(scroller, 'tokens');
+  // A token drawn is scrolled into view, where its figure lands, whatever was open over the grid.
   const drawn = useRef(draft.tokens.length);
   const newest = draft.tokens.at(-1)?.id;
   useEffect(() => {
     const added = draft.tokens.length > drawn.current;
     drawn.current = draft.tokens.length;
-    const at = list.findIndex((row) => row.key === newest);
-    if (added && at >= 0) rows.scrollToIndex(at);
+    if (!added) return;
+    dispatch({ type: 'back' });
+    const at = list.findIndex((row) => row.kind === 'item' && row.item.some((each) => each.kind === 'token' && each.token.id === newest));
+    if (at >= 0) rows.scrollToIndex(at);
   });
 
-  const onShow = useCallback((page: number): void => dispatch({ type: 'goto', page, pageCount }), [dispatch, pageCount]);
+  const onOpen = useCallback((key: string): void => dispatch({ type: 'openToken', key }), [dispatch]);
   const onRename = useCallback((id: string, name: string, statblock?: string): void => work.book.edit({ type: 'renameToken', id, name, ...(statblock === undefined ? {} : { statblock }) }), [work]);
   const onNaming = useCallback((id: string | null): void => {
     const now = work.store.getState().draft;
@@ -79,47 +80,36 @@ export function TokenList(): React.JSX.Element {
   }, [work]);
   const onAgain = useCallback((id: string): void => work.book.edit({ type: 'again', kind: 'token', id }), [work]);
   const onRemove = useCallback((id: string): void => work.book.edit({ type: 'removeToken', id }), [work]);
+  const empty = waiting.length + done.length === 0;
 
   return (
     <TooltipProvider delayDuration={300}>
       <TokenRingPicture className="asi-token-ring-picture">
-        <div className="asi-token-tabs">
-          <SegmentedControl<Listed>
-            compact
-            ariaLabel={t('book.tokens.list')}
-            value={viewer.tokenList}
-            onChange={(list) => dispatch({ type: 'tokenList', list })}
-            options={[{ value: 'all', label: t('book.tokens.all') }, { value: 'pages', label: t(inView.length > 1 ? 'book.tokens.onPages' : 'book.tokens.onPage') }]}
-          />
-        </div>
         <div ref={scroller} className={`asi-book-strip__scroller asi-token-list ${SCROLL_AREA}`}>
-          {tokens.length === 0 ? (
-            <EmptyTokens says={t(empty)} />
-          ) : (
-            <div className="asi-token-list__track" style={{ height: rows.getTotalSize() }}>
-              {rows.getVirtualItems().map((row) => {
-                const listed = list[row.index];
-                if (!listed) return null;
-                if (listed.kind === 'head') return <ListHead key={row.key} says={listed.says} top={row.start} />;
-                const token = listed.item;
-                return (
-                  <TokenRow
-                    key={row.key}
-                    token={token}
-                    inView={pages.has(token.crop.page)}
-                    importedAt={isDone(token) ? draft.imported[itemKey('token', token.id)]?.at ?? null : undefined}
-                    missing={isDone(token) ? missing('token', token.id) : null}
-                    top={row.start}
-                    onShow={onShow}
-                    onRename={onRename}
-                    onNaming={onNaming}
-                    onRemove={onRemove}
-                    onAgain={onAgain}
-                  />
-                );
-              })}
-            </div>
-          )}
+          {empty && <EmptyTokens />}
+          <div ref={track} className="asi-token-list__track" style={{ height: empty ? 0 : rows.getTotalSize() }}>
+            {rows.getVirtualItems().flatMap(({ index, start, key }) => {
+              const row = list[index];
+              if (!row) return [];
+              if (row.kind === 'head') return [<ListHead key={key} says={row.says} top={start} />];
+              return row.item.map((each, column) => (
+                <TokenCell
+                  key={each.key}
+                  of={each}
+                  done={isDone.has(each)}
+                  missing={isDone.has(each) && each.key === itemKey('token', each.kind === 'token' ? each.token.id : '') ? missing('token', each.kind === 'token' ? each.token.id : '') : null}
+                  column={column}
+                  columns={columns}
+                  top={start}
+                  onOpen={onOpen}
+                  onRename={onRename}
+                  onNaming={onNaming}
+                  onRemove={onRemove}
+                  onAgain={onAgain}
+                />
+              ));
+            })}
+          </div>
         </div>
       </TokenRingPicture>
     </TooltipProvider>

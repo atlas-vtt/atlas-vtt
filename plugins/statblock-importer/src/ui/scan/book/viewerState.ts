@@ -12,18 +12,13 @@ import type { Mark } from './markWords';
  * reducer: Read's page view (the page, the layout and the zoom), and over it the mode (statblocks or
  * tokens), the tool (browsing, drawing a square for a statblock's art or a token, drawing the box
  * of a statblock or of a part of one, or pointing at the words a value stands in), the square or frame being moved or
- * resized, the statblock under the pointer, the one the strip shows and whether the user picked it, the card that
- * follows a pointing, and the page the view was just turned to. The strip's statblock changes by a click, a box drawn, a
- * turn of the pages or a way to a statblock, never by the pointer passing over one. Pure.
+ * resized, the statblock under the pointer, the one or the token open in the strip and whether the user picked it on its
+ * page, the card that follows a pointing, and the page the view was just turned to. The strip lists what the mode is
+ * about until the user opens one of it, by a click, a box drawn or a way to a statblock; that one stays whatever pages
+ * are in view, until the user goes back or opens another. Pure.
  */
 
 export type ViewerMode = 'statblocks' | 'tokens';
-
-/** Which of the book's tokens the strip lists: those of the pages in view, or all of them. */
-export type TokenList = 'pages' | 'all';
-
-/** What the strip shows: one statblock, or what is to be imported and what was (`ImportList`). */
-export type StripSide = 'statblock' | 'list';
 
 export type CropTarget = { readonly kind: 'art'; readonly statblockId: string } | { readonly kind: 'token' };
 
@@ -86,16 +81,14 @@ export interface HoveredField {
 
 export interface ViewerState extends PageView {
   readonly mode: ViewerMode;
-  readonly tokenList: TokenList;
   readonly tool: Tool;
   readonly edit: SquareEdit | null;
   /** The statblock under the pointer, on the page or in the strip. */
   readonly hovered: string | null;
-  /** The statblock the strip shows; `null`: the first in view. */
+  /** The statblock open in the strip; `null`: the strip lists them. */
   readonly shown: string | null;
-  /** The user opened that statblock from the list, or picks art for it: the strip keeps it whatever pages are in view. */
-  readonly pinned: boolean;
-  readonly side: StripSide;
+  /** The token open in the strip, by its key in the grid (`tokenGrid`); `null`: the strip lists them. */
+  readonly token: string | null;
   /** The user picked that statblock: its frame carries what can be done with it. */
   readonly picked: boolean;
   /** A box was just drawn, moved or taken away and nothing done since: Escape, pressed to end a tool that is off already, leaves nothing. */
@@ -114,20 +107,20 @@ export type ViewerAction =
   /** `goto`'s `show` names the statblock the strip shows there. */
   | PageViewAction
   | { readonly type: 'mode'; readonly mode: ViewerMode }
-  | { readonly type: 'tokenList'; readonly list: TokenList }
-  | { readonly type: 'side'; readonly side: StripSide }
-  /** The strip shows this statblock and keeps it as the pages turn; the view stays where it is. */
-  | { readonly type: 'pin'; readonly id: string }
+  /** The strip opens this statblock; the view stays where it is. */
+  | { readonly type: 'open'; readonly id: string }
+  /** The strip opens a token, by its key in the grid. */
+  | { readonly type: 'openToken'; readonly key: string }
+  /** From what is open in the strip back to the list it is of. */
+  | { readonly type: 'back' }
   | { readonly type: 'pickArt'; readonly statblockId: string }
   /** The user picked a statblock; the strip shows it. */
   | { readonly type: 'select'; readonly id: string }
-  /** The strip shows this statblock where the user picked none: the first in view, which then stays though another is found before it. */
-  | { readonly type: 'settle'; readonly id: string }
   /** The page is armed for a statblock's box, or with `partOf` for a further part of that statblock. */
   | { readonly type: 'addBox'; readonly partOf?: string }
   /** A box was drawn, moved or taken away: the tool is off, and the strip shows the statblock it frames where there is one. */
   | { readonly type: 'boxed'; readonly id: string | null }
-  /** A step was taken back or made again: the tool and what is held are off, and the strip shows the statblock it was about; `null` for none, which shows what it showed. */
+  /** A step was taken back or made again: the tool and what is held are off, and a strip that shows a statblock shows the one it was about; `null` for none. */
   | { readonly type: 'wentBack'; readonly id: string | null }
   /**
    * The user armed the page to point at the words of value `key` of a statblock; its region lit. `turn`: the page the view
@@ -145,7 +138,7 @@ export type ViewerAction =
   | { readonly type: 'turned' }
   /** Value `key` of a statblock was answered, a part of it or every value (`null`): pointing at it and its follow-up end. */
   | { readonly type: 'answered'; readonly statblockId: string; readonly key: string | null }
-  /** Escape: what is held or drawn goes, then the card or the tool, then the user's pick. */
+  /** Escape: what is held or drawn goes, then the card or the tool, then the user's pick, then what is open in the strip. */
   | { readonly type: 'cancel' }
   | { readonly type: 'dragStart'; readonly page: number; readonly at: PagePoint }
   | { readonly type: 'dragMove'; readonly at: PagePoint }
@@ -168,7 +161,7 @@ function restingTool(mode: ViewerMode): Tool {
 }
 
 export function initialViewer(page = 0, layout: PageLayout = 'spread', firstPagePaired = false): ViewerState {
-  return { mode: 'statblocks', tokenList: 'all', tool: BROWSE, page: Math.max(0, page), layout, firstPagePaired, zoom: MIN_ZOOM, moved: 'jump', edit: null, hovered: null, shown: null, pinned: false, side: 'statblock', picked: false, boxed: false, field: null, card: null, mark: null, fixedHere: null, turn: null };
+  return { mode: 'statblocks', tool: BROWSE, page: Math.max(0, page), layout, firstPagePaired, zoom: MIN_ZOOM, moved: 'jump', edit: null, hovered: null, shown: null, token: null, picked: false, boxed: false, field: null, card: null, mark: null, fixedHere: null, turn: null };
 }
 
 export function sameOwner(a: SquareOwner, b: SquareOwner): boolean {
@@ -185,12 +178,17 @@ function undrawn(tool: Tool): Tool {
 
 /** The strip shows statblock `id`, `picked` by the user: a value of the one before is no longer under the pointer, nor pointed at. */
 function showing(state: ViewerState, id: string, picked: boolean): ViewerState {
-  if (state.shown === id) return state.picked === picked && !state.pinned ? state : { ...state, picked, pinned: false };
-  return { ...state, shown: id, picked, pinned: false, field: null, tool: state.tool.kind === 'point' ? BROWSE : state.tool, card: null, mark: null };
+  if (state.shown === id) return state.picked === picked ? state : { ...state, picked };
+  return { ...state, shown: id, picked, field: null, tool: state.tool.kind === 'point' ? BROWSE : state.tool, card: null, mark: null };
 }
 
-/** The strip on its statblock, which the user just turned to; the same state where it was there. */
-const onStatblock = (state: ViewerState): ViewerState => (state.side === 'statblock' ? state : { ...state, side: 'statblock' });
+/** The strip on its list again: what was pointed at, asked or picked of the statblock it showed goes with it. */
+function listing(state: ViewerState): ViewerState {
+  if (state.mode === 'tokens') return state.token === null ? state : { ...state, token: null };
+  if (state.shown === null) return state;
+  const ofOne = state.tool.kind === 'point' || state.tool.kind === 'mark' || (state.tool.kind === 'box' && state.tool.partOf !== null);
+  return { ...state, shown: null, picked: false, field: null, card: null, mark: null, ...(ofOne ? { tool: BROWSE } : {}) };
+}
 
 /**
  * The viewer after its pages moved: what was being drawn, moved or hovered on the pages it leaves goes, and a drag
@@ -203,25 +201,23 @@ function viewed(state: ViewerState, action: PageViewAction): ViewerState {
   if (action.type === 'layout') return next === state ? state : { ...next, tool: undrawn(state.tool), edit: null, hovered: null };
   // A square or box half drawn belongs to the pages it was started on.
   const left = viewOf(next.page, next) !== viewOf(state.page, state);
-  // The statblock art is picked for stays in the strip while its picture is looked for on other pages.
-  const kept = state.tool.kind === 'crop' && state.tool.for.kind === 'art' ? state.tool.for.statblockId : state.pinned ? state.shown : null;
-  const turned = left ? { ...next, tool: undrawn(state.tool), edit: null, hovered: null, shown: kept, pinned: kept !== null, picked: false, boxed: false, field: null, card: null, mark: null, fixedHere: null } : next;
+  const turned = left ? { ...next, tool: undrawn(state.tool), edit: null, hovered: null, picked: false, boxed: false, field: null, card: null, mark: null, fixedHere: null } : next;
   if (action.type !== 'goto') return turned;
   const away = turned.tool.kind === 'point' || turned.card !== null ? { ...turned, tool: turned.tool.kind === 'point' ? BROWSE : turned.tool, card: null } : turned;
-  const shown = action.show === undefined ? away : onStatblock(showing(away, action.show, true));
+  const shown = action.show === undefined ? away : showing(away, action.show, true);
   return shown.turn === next.page ? shown : { ...shown, turn: next.page };
 }
 
 export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerState {
   switch (action.type) {
     case 'mode':
-      return state.mode === action.mode ? state : { ...state, mode: action.mode, tool: restingTool(action.mode), edit: null, hovered: null, mark: null };
-    case 'tokenList':
-      return state.tokenList === action.list ? state : { ...state, tokenList: action.list };
-    case 'side':
-      return state.side === action.side ? state : { ...state, side: action.side, pinned: false };
-    case 'pin':
-      return { ...showing(state, action.id, false), mode: 'statblocks', side: 'statblock', pinned: true };
+      return state.mode === action.mode ? state : { ...state, mode: action.mode, tool: restingTool(action.mode), shown: null, token: null, picked: false, field: null, card: null, edit: null, hovered: null, mark: null };
+    case 'open':
+      return showing(state.mode === 'statblocks' ? state : viewerReducer(state, { type: 'mode', mode: 'statblocks' }), action.id, false);
+    case 'openToken':
+      return state.token === action.key ? state : { ...state, token: action.key };
+    case 'back':
+      return listing(state);
     case 'goto':
     case 'step':
     case 'layout':
@@ -233,20 +229,19 @@ export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerS
       return { ...state, mode: 'statblocks', tool: { kind: 'box', partOf: action.partOf ?? null, drag: null }, hovered: null, card: null, mark: null, boxed: false };
     case 'boxed': {
       const done: ViewerState = { ...state, tool: restingTool(state.mode), edit: null, mark: null };
-      return { ...(action.id === null ? { ...done, picked: false } : onStatblock(showing(done, action.id, true))), boxed: true };
+      return { ...(action.id === null ? { ...done, picked: false } : showing(done, action.id, true)), boxed: true };
     }
     case 'wentBack': {
       const done: ViewerState = { ...state, tool: restingTool(state.mode), edit: null, boxed: false };
-      return action.id === null ? done : showing(done, action.id, true);
+      // The list shows a step in it as well as the statblock does.
+      return action.id === null || state.shown === null ? done : showing(done, action.id, true);
     }
     case 'select':
-      return { ...onStatblock(showing(state, action.id, true)), boxed: false };
-    case 'settle':
-      return showing(state, action.id, false);
+      return { ...showing(state, action.id, true), boxed: false };
     case 'point':
-      return { ...(action.turn === undefined ? state : viewed(state, { type: 'goto', page: action.turn, pageCount: action.turn + 1, show: action.statblockId })), mode: 'statblocks', side: 'statblock', pinned: false, tool: { kind: 'point', statblockId: action.statblockId, key: action.key, drag: null }, shown: action.statblockId, picked: true, boxed: false, field: { statblockId: action.statblockId, key: action.key }, card: null, mark: null };
+      return { ...(action.turn === undefined ? state : viewed(state, { type: 'goto', page: action.turn, pageCount: action.turn + 1, show: action.statblockId })), mode: 'statblocks', tool: { kind: 'point', statblockId: action.statblockId, key: action.key, drag: null }, shown: action.statblockId, picked: true, boxed: false, field: { statblockId: action.statblockId, key: action.key }, card: null, mark: null };
     case 'markStart':
-      return { ...onStatblock(showing(state, action.statblockId, true)), boxed: false, mark: null, tool: { kind: 'mark', statblockId: action.statblockId, drag: { page: action.page, origin: action.from, to: action.to } } };
+      return { ...showing(state, action.statblockId, true), boxed: false, mark: null, tool: { kind: 'mark', statblockId: action.statblockId, drag: { page: action.page, origin: action.from, to: action.to } } };
     case 'marked':
       return { ...state, mark: action.mark, tool: state.tool.kind === 'mark' ? BROWSE : state.tool };
     case 'fixedHere':
@@ -269,7 +264,7 @@ export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerS
       if (state.tool.kind === 'browse' && state.card) return { ...state, card: null };
       if (state.tool.kind === 'box' || state.tool.kind === 'point' || (state.tool.kind === 'crop' && state.tool.for.kind === 'art')) return { ...state, tool: restingTool(state.mode) };
       if (state.picked) return { ...state, picked: false };
-      return state.pinned ? { ...state, pinned: false, shown: null } : state;
+      return listing(state);
     case 'dragStart':
       return state.tool.kind !== 'browse' ? { ...state, tool: { ...state.tool, drag: { page: action.page, origin: action.at, to: action.at } } } : state;
     case 'dragMove':

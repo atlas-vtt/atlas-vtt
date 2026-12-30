@@ -59,7 +59,7 @@ describe('an import of new tokens', () => {
     const { opened, importNow, library, work, user, panel } = await book(CLOSES);
     await importNow();
     const { draft, step, saving, lastImport } = work.store.getState();
-    expect([library.made, step, saving.kind, lastImport, draft?.library, draft?.pending, panel.host.querySelectorAll('.asi-token-row').length]).toEqual([[], 'book', 'idle', null, [], undefined, 3]);
+    expect([library.made, step, saving.kind, lastImport, draft?.library, draft?.pending, panel.host.querySelectorAll('.asi-token-cell').length]).toEqual([[], 'book', 'idle', null, [], undefined, 3]);
     user.does = KEEPS;
     await importNow();
     expect([opened.length, library.made.length]).toEqual([2, 3]);

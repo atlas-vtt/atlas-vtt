@@ -28,7 +28,7 @@ import { rectArea, type Rect } from '../../../geometry/rect';
 import { partsOn } from '../../../scanJob/book/statblockParts';
 import { offersOf } from '../../../scanJob/book/offers';
 import { OfferedPlace } from './OfferedPlace';
-import { useStatblocksInView } from './shownStatblock';
+import { useShownStatblock } from './shownStatblock';
 import { TeachOverlay } from './TeachOverlay';
 import { useMarking } from './useMarking';
 import type { PageSlot } from '../../read/SpreadView';
@@ -136,7 +136,7 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
   const square = cropping ?? (edit?.page === page ? editBox(edit.rect, edit.grip, edit.from, edit.to, size) : !squareDrawn && framed?.page === page ? framed.rect : null);
   const squareInSpread = squareDrawn || framed !== null;
   const highlight = useFieldHighlight(page);
-  const { shown } = useStatblocksInView();
+  const shown = useShownStatblock();
   const offers = shown && viewer.mode === 'statblocks' && (tool.kind === 'browse' || tool.kind === 'mark') ? offersOf(shown, draft.statblocks).filter((offer) => offer.page === page) : [];
   return (
     <div

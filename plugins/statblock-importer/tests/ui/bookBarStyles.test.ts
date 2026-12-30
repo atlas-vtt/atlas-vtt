@@ -3,10 +3,9 @@ import { declarations, declarationsWithin } from '../support/stylesheet';
 
 const NARROW_BAR = '@container asi-view (max-width: 1440px)';
 
-describe('the book bar\'s mode switch', () => {
-  it('splits its fixed track equally between its segments, over the bar\'s rule that keeps a button as wide as its label', () => {
-    expect(declarations('.asi-importer .asi-book-bar .btn')).toContain('flex: none');
-    expect(declarations('.asi-importer .asi-book-bar .asi-book-bar__mode .asi-segmented__option')).toContain('flex: 1 1 0');
+describe('the strip\'s switch', () => {
+  it('splits its track equally between its segments', () => {
+    expect(declarations('.asi-importer .asi-strip-tabs .asi-segmented__option')).toContain('flex: 1 1 0');
     // The importer's button rule centres a button's label.
     expect(declarations('.asi-importer .btn:where(:not(.atlas-vtt-plugin *))')).toContain('justify-content: center');
   });

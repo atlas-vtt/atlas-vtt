@@ -4,7 +4,7 @@ import { t } from '../../../i18n';
 import { importList } from '../../../scanJob/book/importList';
 import { nextStatblock, type StatblockPlace } from '../../../scanJob/book/nextStatblock';
 import { statblockNames } from '../../../scanJob/scanJobTypes';
-import { Button, SegmentedControl } from '../../common/primitives';
+import { Button } from '../../common/primitives';
 import { LibraryButton } from '../LibraryButton';
 import { usePageCount } from '../../panel/PanelContext';
 import { useExtraction, useExtractionState, useTeaches } from '../useExtraction';
@@ -15,15 +15,14 @@ import { ImportButton } from './ImportButton';
 import { BookFind } from '../../read/BookFind';
 import { BookmarkButtons } from '../../read/BookmarkButtons';
 import { PageSteps, ViewButtons } from '../../read/PageButtons';
-import type { ViewerMode } from './viewerState';
 import { checkBarRoom, checkBarText, teachBarText } from './teachTexts';
 import { nextToCheckPlace } from './checkQueue';
 import { useChecks } from './useChecks';
 
 /**
- * The book's bar: the way back to the library, the mode, the way through the pages and to the next statblock and the next thing to check, the
+ * The book's bar: the way back to the library, the way through the pages and to the next statblock and the next thing to check, the
  * search, the bookmarks, one page or two and the zoom, then at its end the way to add a statblock the reading missed
- * (its room kept in the tokens mode; on a book with text it teaches the book one statblock after another), how much
+ * (its room kept while the strip is on the tokens; on a book with text it teaches the book one statblock after another), how much
  * is left to check, how many statblocks are ticked with the ways to tick and to untick them all, and the one way to
  * import. Its menu (`BookBarMore`) changes the game system and lists the fixes; a narrow bar puts the bookmarks, the view and
  * the ticking into it too, and goes on in another row where its controls still do not fit.
@@ -52,14 +51,6 @@ export function BookBar({ onOptions, onSystem, onFixes, onUndo }: { onOptions: (
   return (
     <div className="asi-book-bar asi-book-bar--extract">
       <LibraryButton />
-      <SegmentedControl<ViewerMode>
-        compact
-        className="asi-book-bar__mode"
-        ariaLabel={t('book.mode.label')}
-        value={viewer.mode}
-        onChange={(mode) => dispatch({ type: 'mode', mode })}
-        options={[{ value: 'statblocks', label: t('book.mode.statblocks') }, { value: 'tokens', label: t('book.mode.tokens') }]}
-      />
       <PageSteps>
         <Button type="button" variant="secondary" size="sm" disabled={statblock === null} onClick={() => turnTo(statblock)}>{t('book.nextStatblock')}</Button>
         <Button type="button" variant="secondary" size="sm" disabled={toCheck === null} onClick={() => turnTo(toCheck)}>{t('book.nextToCheck')}</Button>

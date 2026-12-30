@@ -3,8 +3,6 @@
 @use '../kit/tokens' as *;
 @use '../kit/mixins' as *;
 
-/// The mode switch: wide enough for both modes in every language it is written in.
-$mode-width: 220px;
 /// Below this width Extract's bar no longer holds all its controls in one row, and puts some into its menu.
 $bar-full-width: 1440px;
 
@@ -39,16 +37,6 @@ $bar-full-width: 1440px;
         width: var(--input-height);
         height: var(--input-height);
       }
-
-      // The bar's buttons keep their own width; the switch's segments share its track equally instead.
-      .asi-book-bar__mode .asi-segmented__option {
-        flex: 1 1 0;
-      }
-    }
-
-    .asi-book-bar__mode {
-      flex: none;
-      width: $mode-width;
     }
 
     // The way back to the library stands first, its chevron on the bar's text edge.

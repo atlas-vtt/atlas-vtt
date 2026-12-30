@@ -47,6 +47,7 @@ describe('a statblock imported and then taken out of the book', () => {
   it('leaves its note and its token when another is imported, and asks about both by their name once it is boxed again', async () => {
     const { screen, tokens } = await dragonImported();
     const text = screen.vault.files.get(DRAGON);
+    await screen.press(screen.frame(screen.named('Mire Dragon').id)?.querySelector('.asi-book-box__pick'));
     await screen.press(screen.button('Remove statblock'));
     await boxed(screen, 'owl');
     await imported(screen);
@@ -92,6 +93,7 @@ describe('a statblock imported and then taken out of the book', () => {
 
   it('has its note and its token back with the step that took it away, though not once something was imported since', async () => {
     const { screen, tokens } = await dragonImported();
+    await screen.press(screen.frame(screen.named('Mire Dragon').id)?.querySelector('.asi-book-box__pick'));
     await screen.press(screen.button('Remove statblock'));
     await screen.key('z', { ctrl: true });
     await screen.edit({ hp: 140 });
@@ -112,6 +114,7 @@ describe('a statblock imported and then taken out of the book', () => {
   it('is recorded again once the import that let it go is undone', async () => {
     const { screen } = await dragonImported();
     const recorded = (): unknown => [screen.draft().saved.some(({ path }) => path === DRAGON), screen.draft().library.some(({ tokenId }) => tokenId === 't1')];
+    await screen.press(screen.frame(screen.named('Mire Dragon').id)?.querySelector('.asi-book-box__pick'));
     await screen.press(screen.button('Remove statblock'));
     await boxed(screen, 'owl');
     await imported(screen);

@@ -71,12 +71,13 @@ describe('the spreads of a book', () => {
     const draft = book();
     const pageOf = (from: BookDraft, page: number, paging: Paging): number | undefined => nextDoubt(from, { page, ...paging, shown: null })?.page;
     expect(pageOf(draft, 0, SPREAD)).toBe(1);
-    expect(pageOf(draft, 2, SPREAD)).toBe(7);
-    expect(pageOf(draft, 7, SPREAD)).toBe(1);
-    expect(pageOf(draft, 1, SINGLE)).toBe(7);
-    // The second page stands beside the first: its statblock is in view, and the next in doubt is the one after it.
-    expect(pageOf(draft, 0, PAIRED)).toBe(7);
-    expect(pageOf(apply(draft, ...drawn(2, [300, 60, 560, 500], 'added-1')), 1, SINGLE)).toBe(2);
+    expect(pageOf(draft, 3, SPREAD)).toBe(7);
+    // One in view that is not open yet is the next.
+    expect(pageOf(draft, 2, SPREAD)).toBe(1);
+    expect(pageOf(draft, 7, SPREAD)).toBe(7);
+    expect(pageOf(draft, 1, SINGLE)).toBe(1);
+    expect(pageOf(draft, 0, PAIRED)).toBe(1);
+    expect(pageOf(apply(draft, ...drawn(2, [300, 60, 560, 500], 'added-1')), 2, SINGLE)).toBe(2);
     const unticked = apply(draft, { type: 'toggle', id: 'statblock-7' }, { type: 'toggle', id: 'statblock-1' });
     expect(nextDoubt(unticked, { page: 0, ...SPREAD, shown: null })).toBeNull();
   });

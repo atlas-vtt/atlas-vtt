@@ -9,7 +9,7 @@ export type ListRow<Item> =
 
 /** The height of a section's head (`_scan-list.scss`). */
 export const HEAD_HEIGHT = 32;
-const ROW_GAP = 4;
+export const ROW_GAP = 4;
 const INITIAL_RECT = { width: 260, height: 600 };
 const observeScroller = observeScrollerRect(INITIAL_RECT);
 

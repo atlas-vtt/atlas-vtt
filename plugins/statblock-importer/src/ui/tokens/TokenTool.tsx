@@ -46,7 +46,7 @@ function TokensOn({ viewer, dispatch, end }: ToolProps): React.JSX.Element {
   return (
     <BookViewProvider value={value}>
       <p className="asi-visually-hidden" role="status">{told}</p>
-      {end.open && <TokenSide tokensOnly={tokensOnly} tokenList={viewer.tokenList} onOptions={openOptions} onUndo={openUndo} />}
+      {end.open && <TokenSide tokensOnly={tokensOnly} onOptions={openOptions} onUndo={openUndo} />}
       {end.compact && hosts.bar && createPortal(<TokenBarEnd tokensOnly={tokensOnly} open={end.open} onOpen={end.setOpen} onOptions={openOptions} onUndo={openUndo} />, hosts.bar)}
       {pageHosts.map(([page, host]) => createPortal(<TokenLayer page={page} />, host, `page-${page}`))}
       {hosts.spread && createPortal(<StatusLine viewer={viewer} />, hosts.spread)}

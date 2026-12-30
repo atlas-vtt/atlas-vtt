@@ -14,7 +14,7 @@ import { WordCache } from './wordCache';
  * What the parts of a book view share, as Extract and the token tool make it: the art's addresses, the words a pointing
  * snaps to, where a drawn square goes (`useDrawn`, which `tokensOnly` is handed on to), and the book's keys. Escape puts
  * back a square or frame being moved, lets go of the square or box being drawn, then of picking art, adding a statblock or
- * pointing at a value, puts away a value's card, then the grips of the statblock picked; else it is the tool's to leave,
+ * pointing at a value, puts away a value's card, then the grips of the statblock picked, then goes back from what is open in the strip; else it is the tool's to leave,
  * but right after a box, whose tool ended by itself, it leaves nothing.
  */
 export function useBookViewValue(viewer: ViewerState, dispatch: React.Dispatch<ViewerAction>, tokensOnly = false): BookView {
@@ -32,7 +32,7 @@ export function useBookViewValue(viewer: ViewerState, dispatch: React.Dispatch<V
     return lines ? Promise.resolve(lines) : session.document.pageText(page, work.letters);
   }), [session, work, recognised, pictured]);
 
-  const escapes = viewer.picked || viewer.pinned || viewer.boxed || viewer.edit !== null || tool.kind === 'box' || tool.kind === 'point' || viewer.card !== null || viewer.mark !== null || tool.kind === 'mark' || (tool.kind === 'crop' && (tool.drag !== null || tool.for.kind === 'art'));
+  const escapes = viewer.picked || (viewer.mode === 'tokens' ? viewer.token : viewer.shown) !== null || viewer.boxed || viewer.edit !== null || tool.kind === 'box' || tool.kind === 'point' || viewer.card !== null || viewer.mark !== null || tool.kind === 'mark' || (tool.kind === 'crop' && (tool.drag !== null || tool.for.kind === 'art'));
   useEffect(() => (escapes ? keys.useEscape(() => {
     dispatch({ type: 'cancel' });
     return true;

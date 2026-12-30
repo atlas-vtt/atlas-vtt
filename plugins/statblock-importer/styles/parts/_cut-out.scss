@@ -292,8 +292,8 @@ $act: 28px;
       mask-image: linear-gradient(to top, transparent 18%, rgb(0 0 0 / 0.35) 38%, black 53%, rgb(0 0 0 / 0.5) 62%, transparent 74%);
     }
 
-    // Its row waits for it: the ring and its paper stand there already.
-    .asi-token-row[data-arriving] .asi-book-token-art__canvas {
+    // Its cell waits for it: the ring and its paper stand there already.
+    .asi-token-cell[data-arriving] .asi-book-token-art__canvas {
       opacity: 0;
       transition: none;
     }
@@ -458,7 +458,6 @@ $act: 28px;
 
     // Under a finger each control takes a press 44 px wide and high, and looks as it does under a mouse.
     @media (pointer: coarse) {
-      .asi-token-row__figure,
       .asi-cut-bar__back {
         gap: calc($touch - $act);
       }
@@ -467,7 +466,7 @@ $act: 28px;
         gap: calc($touch - $target-min);
       }
 
-      :is(.asi-token-row, .asi-book-token__acts, .asi-cut-bar) .btn {
+      :is(.asi-book-token__acts, .asi-cut-bar) .btn {
         position: relative;
 
         &::after {

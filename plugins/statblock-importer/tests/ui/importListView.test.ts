@@ -6,9 +6,7 @@ import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { Strip } from '../../src/ui/scan/book/Strip';
 import { TokenList } from '../../src/ui/scan/book/TokenList';
-import { viewerReducer, initialViewer, type ViewerAction, type ViewerState } from '../../src/ui/scan/book/viewerState';
-import { statblocksInView } from '../../src/ui/scan/book/shownStatblock';
-import { BAT, book, everythingIn } from '../scanJob/bookSaveSupport';
+import { ART, BAT, book, everythingIn } from '../scanJob/bookSaveSupport';
 import { renderInBook, type BookHarness } from './bookViewHarness';
 
 const apply = (draft: BookDraft, ...actions: DraftAction[]): BookDraft => actions.reduce(draftReducer, draft);
@@ -33,18 +31,21 @@ afterEach(() => view?.unmount());
 
 function list(draft: BookDraft, page = 4, app?: App): HTMLElement {
   view = renderInBook(React.createElement(Strip, { onUndo: () => undefined }), draft, null, {}, page, app ? { app } : {});
-  view.click([...view.host.querySelectorAll('.asi-segmented__option')].find((tab) => tab.textContent?.startsWith('Import list')));
   return view.host;
 }
+
+const tab = (host: HTMLElement, name: string): Element | undefined => [...host.querySelectorAll('.asi-strip-tabs .asi-segmented__option')].find((each) => each.textContent?.startsWith(name));
+/** The tokens in the grid, by name, those imported marked. */
+const cells = (host: HTMLElement): string[] => [...host.querySelectorAll<HTMLElement>('.asi-token-cell')].map((cell) => `${cell.querySelector<HTMLTextAreaElement>('textarea')?.value ?? cell.querySelector('.asi-token-cell__name')?.textContent ?? ''}${cell.dataset.done === undefined ? '' : ' (imported)'}`);
 
 const rows = (host: HTMLElement): string[] => [...host.querySelectorAll('.asi-list-head, .asi-import-row')].map((row) => [...row.querySelectorAll('.asi-import-row__name, .asi-import-row__page, .asi-import-row__said')].map((part) => part.textContent).join('|') || `# ${row.textContent}`);
 const act_ = (host: HTMLElement, name: string, label: string): Element | null | undefined => [...host.querySelectorAll('.asi-import-row')].find((row) => row.textContent?.includes(name))?.querySelector(`[aria-label="${label}"]`);
 
-describe('the import list in the strip', () => {
+describe('the statblocks in the strip', () => {
   it('shows what waits over what was imported, each with its page and the day it was', () => {
     const host = list(later());
-    expect(rows(host)).toEqual(['# To import', 'Goblin|Page 4', '# Imported', 'Aboleth|Page 2|May 7, 2001', 'Cave bat|Page 5|May 7, 2001']);
-    expect([...host.querySelectorAll('.asi-segmented__option')].map((tab) => tab.textContent)).toContain('Import list (1)');
+    expect(rows(host)).toEqual(['# To import', 'Goblin|Page 4', '# Imported', 'Aboleth|Page 2|May 7, 2001']);
+    expect([...host.querySelectorAll('.asi-segmented__option')].map((each) => each.textContent)).toEqual(['Statblocks (1)', 'Tokens']);
   });
 
   it('takes one off, opens the note of one imported, and offers to import none again that the user has', () => {
@@ -52,7 +53,7 @@ describe('the import list in the strip', () => {
     const host = list(later(), 4, { workspace: { openLinkText } } as unknown as App);
     view?.click(act_(host, 'Goblin', 'Take off the list'));
     expect(rows(host)[0]).toBe('# Imported');
-    expect(host.textContent).toContain('Tick statblocks on the pages');
+    expect(host.textContent).toContain('Click a statblock on the pages');
     view?.click(act_(host, 'Aboleth', 'Open note'));
     expect(openLinkText.mock.calls).toEqual([['Bestiary/Aboleth.md', '', 'tab']]);
     expect(host.querySelector('[aria-label="Import again"]')).toBeNull();
@@ -71,7 +72,7 @@ describe('the import list in the strip', () => {
       vi.runAllTimers();
     });
     vi.useRealTimers();
-    expect(rows(host).slice(3)).toEqual(['Aboleth|Page 2|May 7, 2001 · Deleted since', 'Cave bat|Page 5|May 7, 2001 · Deleted since']);
+    expect(rows(host).slice(3)).toEqual(['Aboleth|Page 2|May 7, 2001 · Deleted since']);
     expect(act_(host, 'Aboleth', 'Open note')).toBeNull();
     view?.click(act_(host, 'Aboleth', 'Import again'));
     expect(rows(host).slice(0, 2)).toEqual(['# To import', 'Aboleth|Page 2|Update · 1 to check']);
@@ -85,14 +86,20 @@ describe('the import list in the strip', () => {
     expect(rows(host)[1]).toBe('Aboleth|Page 2|Update · 1 to check');
   });
 
-  it('opens a statblock with the pages left as they are, and leads to its page only by its page', () => {
+  it('opens a statblock in the list\'s place with the pages left as they are, and gives the list back', () => {
     const host = list(later());
     const page = view?.viewer().page;
     view?.click(host.querySelector('[aria-label="Show Goblin"]'));
-    expect([view?.viewer().page, view?.viewer().shown, view?.viewer().pinned, view?.viewer().side]).toEqual([page, 'statblock-3', true, 'statblock']);
-    view?.click([...host.querySelectorAll('.asi-segmented__option')].find((tab) => tab.textContent?.startsWith('Import list')));
+    const away = (): boolean[] => [...host.querySelectorAll<HTMLElement>('.asi-side-stage__side')].map((side) => side.dataset.away !== undefined);
+    expect([view?.viewer().page, view?.viewer().shown, away()]).toEqual([page, 'statblock-3', [true, false]]);
+    view?.click(host.querySelector('.asi-back-bar__back'));
+    expect([view?.viewer().shown, away(), rows(host).length]).toEqual([null, [false], 4]);
+  });
+
+  it('leads to a statblock\'s page by its page alone, and stays the list', () => {
+    const host = list(later());
     view?.click([...host.querySelectorAll('.asi-import-row__page')].find((each) => each.textContent === 'Page 2'));
-    expect([view?.viewer().page, view?.viewer().side]).toEqual([1, 'list']);
+    expect([view?.viewer().page, view?.viewer().shown]).toEqual([1, null]);
   });
 
   it('asks for art of a statblock without any where its ring stands empty', () => {
@@ -102,14 +109,41 @@ describe('the import list in the strip', () => {
   });
 });
 
-describe('what the list leads to', () => {
-  it('is a token among the tokens, on its page, where it is named and mended', () => {
-    const host = list(later(), 1);
-    view?.click(host.querySelector('[aria-label="Show Cave bat"]'));
-    expect([view?.viewer().mode, view?.viewer().page]).toEqual(['tokens', 4]);
+describe('the tokens in the strip', () => {
+  /** Goblin\'s art picked from a page beside the bat imported before, and Ogre\'s token drawn. */
+  const dressed = (): BookDraft => apply(later(), { type: 'setArt', id: 'statblock-3', art: { kind: 'crop', crop: ART } }, { type: 'toggle', id: 'statblock-5' }, { type: 'addToken', name: 'Ogre', statblock: 'statblock-5', crop: ART });
+
+  it('are all an import makes, a statblock\'s art too, each with a sign where it belongs to one', () => {
+    const host = list(dressed());
+    view?.click(tab(host, 'Tokens'));
+    expect([tab(host, 'Tokens')?.textContent, cells(host).sort()]).toEqual(['Tokens (2)', ['Cave bat (imported)', 'Goblin', 'Ogre']]);
+    expect([...host.querySelectorAll('.asi-token-cell__of')].map((sign) => sign.getAttribute('aria-label')).sort()).toEqual(['Statblock: Goblin', 'Statblock: Ogre']);
   });
 
-  it('is the page of a statblock kept from another as one of its values is pointed at', () => {
+  it('open large in the grid\'s place, and lead on to the statblock they belong to', () => {
+    const host = list(dressed());
+    view?.click(tab(host, 'Tokens'));
+    view?.click(host.querySelector('[aria-label="Show Goblin"]'));
+    expect(host.querySelector('.asi-open-token .asi-open-token__name')?.textContent).toBe('Goblin');
+    view?.click([...host.querySelectorAll('.asi-open-token button')].find((button) => button.textContent === 'Statblock: Goblin'));
+    expect([view?.viewer().mode, view?.viewer().shown]).toEqual(['statblocks', 'statblock-3']);
+  });
+
+  it('close with the token that is removed, and give the grid back for one drawn', () => {
+    const host = list(dressed());
+    view?.click(tab(host, 'Tokens'));
+    view?.click(host.querySelector('[aria-label="Show Ogre"]'));
+    view?.click([...host.querySelectorAll('.asi-open-token button')].find((button) => button.textContent === 'Remove token'));
+    expect([host.querySelector('.asi-open-token'), cells(host).length]).toEqual([null, 2]);
+    view?.click(host.querySelector('[aria-label="Show Cave bat"]'));
+    expect(host.querySelector('.asi-open-token')).not.toBeNull();
+    view?.edit({ type: 'addToken', name: 'Newt', crop: ART });
+    expect([host.querySelector('.asi-open-token'), cells(host)]).toEqual([null, expect.arrayContaining(['Newt'])]);
+  });
+});
+
+describe('a value pointed at in a statblock opened from the list', () => {
+  it('turns the pages to it', () => {
     const host = list(later());
     view?.click(host.querySelector('[aria-label="Show Goblin"]'));
     view?.click(host.querySelector('.asi-book-field__point'));
@@ -131,27 +165,5 @@ describe('a token named in the list', () => {
     expect([view.draft().tokens[0]?.name, heads(), document.activeElement === field]).toEqual(['Bat swarm', ['Imported'], true]);
     React.act(() => field?.blur());
     expect(heads()).toEqual([]);
-  });
-});
-
-describe('a statblock kept in the strip', () => {
-  const draft = book();
-  const on = (state: ViewerState, ...actions: ViewerAction[]): ViewerState => actions.reduce(viewerReducer, state);
-  const shown = (state: ViewerState): string | undefined => statblocksInView(draft.statblocks, state, 8).shown?.id;
-  const TURN: ViewerAction = { type: 'step', step: 1, pageCount: 8 };
-
-  it('stays as the pages turn, until another is picked, the list is opened or Escape lets go of it', () => {
-    const kept = on(initialViewer(), { type: 'pin', id: 'statblock-5' }, TURN);
-    expect(shown(kept)).toBe('statblock-5');
-    expect(shown(on(kept, { type: 'select', id: 'statblock-1' }))).toBe('statblock-1');
-    expect(on(kept, { type: 'side', side: 'list' }).pinned).toBe(false);
-    expect(on(kept, { type: 'cancel' }).pinned).toBe(false);
-  });
-
-  it('is the one art is picked for, on whatever page the picture is found, and only once the pages turn for it', () => {
-    const picking = on(initialViewer(1), { type: 'select', id: 'statblock-1' }, { type: 'pickArt', statblockId: 'statblock-1' });
-    expect(on(picking, { type: 'dragEnd' }, TURN).pinned).toBe(false);
-    const found = on(picking, TURN, TURN, { type: 'dragEnd' });
-    expect([shown(found), found.pinned, found.tool.kind]).toEqual(['statblock-1', true, 'browse']);
   });
 });

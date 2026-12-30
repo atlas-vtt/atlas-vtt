@@ -46,7 +46,7 @@ function mount(draft: BookDraft, [width, height]: readonly [number, number], zoo
   }
   const spread = div('asi-book__spread', div('asi-book-spread', div('asi-book-spread__pages', div('asi-book-spread__layer', div('asi-book-slot', React.createElement(Sheet), sized)), sized)));
   const main = div('asi-book__main', [React.cloneElement(spread, { key: 'spread' }), React.createElement(Strip, { key: 'strip', onUndo: () => undefined })]);
-  const shell = div('asi-importer asi-view', div('asi-scan asi-book-shell', div('asi-scan__body', div('asi-book', [React.createElement('div', { key: 'bar', className: 'asi-book-bar', style: { height: 40 } }), React.cloneElement(main, { key: 'main' })]))), { position: 'fixed', left: 0, top: 0, width, height });
+  const shell = div('asi-importer asi-view', div('asi-scan asi-book-shell', div('asi-scan__body', div('asi-book', [React.createElement('div', { key: 'bar', className: 'asi-book-bar', style: { height: 40 } }), React.cloneElement(main, { key: 'main' })]), { height })), { position: 'fixed', left: 0, top: 0, width, height });
   harness = renderInBook(shell, draft, null, { template: bookTemplate(draft) }, 1, {}, { teacher: { frame: async () => undefined, unframe: async () => undefined, fix: async () => undefined, seen: () => undefined }, teaches: true });
   const root = harness.host.querySelector<HTMLElement>('.asi-importer');
   if (!root) throw new Error('no panel');
@@ -161,8 +161,11 @@ describe('the frame of the statblock picked', () => {
 
 describe('the question about the statblock shown', () => {
   for (const size of [[1400, 900], [900, 700], [374, 680]] as const) {
-    it(`stands whole in the strip of a panel ${size[0]} by ${size[1]}, nowhere over the pages, each answer pressed where it is`, () => {
+    it(`stands whole in the strip of a panel ${size[0]} by ${size[1]}, nowhere over the pages, each answer pressed where it is`, async () => {
       const root = mount(book(), size, 0.5);
+      harness?.open('statblock-1');
+      // The statblock has come in.
+      await new Promise((done) => setTimeout(done, 500));
       const question = one(root, '.asi-question');
       const [own, strip, pages] = [question, one(root, '.asi-book-strip'), one(root, '.asi-book__spread')].map((each) => each.getBoundingClientRect());
       if (!own || !strip || !pages) throw new Error('not laid out');

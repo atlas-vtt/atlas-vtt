@@ -79,7 +79,7 @@ function click(shown: ToolBook, [x, y]: readonly [number, number] = AT): void {
 
 const tokens = (shown: ToolBook): readonly DraftToken[] => shown.job.tokens?.store.getState().draft?.tokens ?? [];
 const line = (shown: ToolBook): string | null => element(shown.host, 'p.asi-book-status').textContent;
-const landed = (shown: ToolBook): boolean => shown.host.querySelector('.asi-token-row canvas[data-drawn]') !== null && shown.host.querySelector('.asi-cut-lift') === null;
+const landed = (shown: ToolBook): boolean => shown.host.querySelector('.asi-token-cell canvas[data-drawn]') !== null && shown.host.querySelector('.asi-cut-lift') === null;
 
 async function taken(readings?: readonly Rect[]): Promise<ToolBook> {
   const shown = await opened(0, readings);

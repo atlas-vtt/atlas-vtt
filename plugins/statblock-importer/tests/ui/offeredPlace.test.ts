@@ -26,6 +26,7 @@ async function opened(offers: readonly OfferedPart[]): Promise<TaughtScreen> {
   vi.stubGlobal('activeWindow', window);
   const screen = await taughtScreen({ page: 0, book: book(offers) });
   await screen.change(() => { void screen.extraction.teacher?.readAgain(); });
+  await screen.open('Marsh Hound');
   return screen;
 }
 

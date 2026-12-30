@@ -66,7 +66,7 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
         children: React.createElement(BookViewProvider, {
           value,
           children: [
-            React.createElement(Profiler, { key: 'side', id: 'side', onRender: () => { sideRenders++; } }, React.createElement(TokenSide, { tokensOnly: true, tokenList: viewer.tokenList, onOptions: noop, onUndo: noop })),
+            React.createElement(Profiler, { key: 'side', id: 'side', onRender: () => { sideRenders++; } }, React.createElement(TokenSide, { tokensOnly: true, onOptions: noop, onUndo: noop })),
             React.createElement(TokenLayer, { key: 'p0', page: 0 }),
             React.createElement(Profiler, { key: 'sibling', id: 'sibling', onRender: () => { siblingLayerRenders++; } }, React.createElement(TokenLayer, { page: 1 })),
           ],

@@ -16,7 +16,7 @@ import { BookViewProvider } from '../../src/ui/scan/book/BookContext';
 import { PagesProvider } from '../../src/ui/read/PagesContext';
 import { memoryReader } from '../read/readerFixtures';
 import { sessionStandIn } from '../support/sessionStandIn';
-import { initialViewer, viewerReducer, type ViewerState } from '../../src/ui/scan/book/viewerState';
+import { initialViewer, viewerReducer, type ViewerAction, type ViewerState } from '../../src/ui/scan/book/viewerState';
 import { PanelProvider, type Panel } from '../../src/ui/panel/PanelContext';
 import { panelOf } from '../support/panelStandIn';
 import { ScanKeys } from '../../src/ui/read/scanKeys';
@@ -35,6 +35,10 @@ export interface BookHarness {
   readonly record: () => ReaderRecord;
   readonly save: ReturnType<typeof vi.fn>;
   readonly edits: DraftAction[];
+  /** The user opens statblock `id` in the strip. */
+  readonly open: (id: string) => void;
+  /** An edit made beside what is shown, as a square drawn on a page is. */
+  readonly edit: (action: DraftAction) => void;
   readonly click: (element: Element | null | undefined) => void;
   /** Sets the extraction's state, as the Reading, the Draft or teaching would. */
   readonly set: (state: Partial<ExtractionState>) => void;
@@ -69,9 +73,11 @@ export function renderInBook(element: React.ReactElement, draft: BookDraft, atla
   const keys = new ScanKeys();
   const stage = createCutStage();
   const words = new WordCache(async () => layer);
+  let turn: React.Dispatch<ViewerAction> = () => undefined;
   function View(): React.JSX.Element {
     const [state, dispatch] = useReducer(viewerReducer, viewer);
     viewer = state;
+    turn = dispatch;
     const book = React.createElement(BookViewProvider, { value: { viewer: state, dispatch, drawn: () => undefined, art, keys, words, stage }, children: element });
     return React.createElement(PagesProvider, { value: { viewer: state, dispatch }, children: book });
   }
@@ -86,6 +92,8 @@ export function renderInBook(element: React.ReactElement, draft: BookDraft, atla
     record: () => fields.reader.store.getState(),
     save,
     edits,
+    open: (id) => act(() => turn({ type: 'open', id })),
+    edit: (action) => act(() => edit(action)),
     click: (target) => act(() => (target as HTMLElement | null)?.click()),
     set: (state) => act(() => store.setState(state)),
     unmount: () => {

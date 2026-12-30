@@ -42,9 +42,10 @@ describe('the statblock the sheet shows', () => {
     expect(screen.sheet()).toBe('Gloom Owl');
   });
 
-  it('stays the one shown first, though a reading finds others before it', async () => {
+  it('stays the one opened, though a reading finds others before it', async () => {
     const screen = await taughtScreen({ found: [read('statblock-0', { parts: [PRINTED.owl] }, { name: 'Gloom Owl', hp: 22 })] });
-    expect(screen.sheet()).toBe('Gloom Owl');
+    expect(screen.sheet()).toBeNull();
+    await screen.open('Gloom Owl');
     await screen.change(() => screen.extraction.frames.box({ page: 6, rect: around(PRINTED.moth.rect) }));
     expect([screen.draft().statblocks[0]?.fields.name, screen.sheet()]).toEqual(['Mire Wyrmling', 'Gloom Owl']);
   });
@@ -207,11 +208,11 @@ describe('going back', () => {
       expect(await screen.key('z', { ctrl: true })).toBe(true);
       return seen();
     };
-    // The token's page has the moth beside it, which is no statblock the step was about.
-    expect(await undone()).toEqual([5, 'Lamp Moth']);
+    // The token's page has the moth beside it, which is no statblock the step was about: the one open stays.
+    expect(await undone()).toEqual([5, 'Mire Dragon']);
     expect(screen.viewer().picked).toBe(false);
     expect(await undone()).toEqual([1, 'Gloom Owl']);
-    expect([await screen.key('Escape'), await screen.key('Escape')]).toEqual([true, false]);
+    expect([await screen.key('Escape'), await screen.key('Escape'), await screen.key('Escape')]).toEqual([true, true, false]);
   });
 
   it('changes nothing and is no step where an edge is pressed and let go where it was', async () => {
@@ -297,10 +298,10 @@ describe('Escape', () => {
     expect([await screen.key('Escape'), screen.viewer().tool.kind]).toEqual([true, 'browse']);
     await boxed(screen, 'dragon');
     expect([await screen.key('Escape'), await screen.key('Escape'), await screen.key('Escape')]).toEqual([true, true, true]);
-    expect(screen.sheet()).toBe('Mire Dragon');
-    // Something else done since: the pick goes first, then the key is no longer the screen's.
+    expect(screen.sheet()).toBeNull();
+    // Something else done since: the pick goes first, then what is open, then the key is no longer the screen's.
     await screen.press(screen.frame(screen.named('Gloom Owl').id)?.querySelector('.asi-book-box__pick'));
-    expect([await screen.key('Escape'), await screen.key('Escape')]).toEqual([true, false]);
+    expect([await screen.key('Escape'), await screen.key('Escape'), await screen.key('Escape')]).toEqual([true, true, false]);
   });
 });
 

@@ -55,7 +55,11 @@ describe('teaching a book with text in its bar', () => {
 });
 
 describe('the question whether a statblock is one', () => {
-  const asking = (draft = book()): BookHarness => renderInBook(React.createElement(React.Fragment, null, React.createElement(TeachOverlay, { page: 4, size: SIZE }), React.createElement(Question)), draft, null, teachState({ phase: { kind: 'asking', question: { kind: 'statblock', candidate: ASKED } }, step: 1, found: 12 }), 4, {}, { teacher: asked, teaches: true });
+  const asking = (draft = book()): BookHarness => {
+    const shown = renderInBook(React.createElement(React.Fragment, null, React.createElement(TeachOverlay, { page: 4, size: SIZE }), React.createElement(Question)), draft, null, teachState({ phase: { kind: 'asking', question: { kind: 'statblock', candidate: ASKED } }, step: 1, found: 12 }), 4, {}, { teacher: asked, teaches: true });
+    shown.open(draft.statblocks.find(({ page }) => page === 4)?.id ?? '');
+    return shown;
+  };
   let asked = teacher();
 
   it('is asked of the statblock shown, framed on its page, and its answer passed on', () => {

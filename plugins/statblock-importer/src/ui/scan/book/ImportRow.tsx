@@ -17,10 +17,14 @@ export interface RowAct {
 const ICONS = { note: FileText, again: RotateCcw, on: Plus, off: X } as const;
 
 interface ImportRowProps {
+  /** What it is known by, for its token to fly from here to what it opens (`SideStage`). */
+  readonly item: string;
   readonly name: string;
   /** What pressing the row does, for who cannot see it. */
   readonly open: string;
   readonly onOpen: () => void;
+  /** The pointer comes over the row, or leaves it. */
+  readonly onPoint: (over: boolean) => void;
   /** Zero-based page it stands on, and the way there; `null` while that page is in view. */
   readonly page: number;
   readonly onPage: (() => void) | null;
@@ -33,13 +37,13 @@ interface ImportRowProps {
 }
 
 /**
- * A statblock or token of the import list: its art, its name over its page and what is told of it, and what can be done
+ * A statblock of the list: its art, its name over its page and what is told of it, and what can be done
  * with it at its end. The whole row opens it; its page alone leads there.
  */
-export function ImportRow({ name, open, onOpen, page, onPage, told, art, acts, top, done }: ImportRowProps): React.JSX.Element {
+export function ImportRow({ item, name, open, onOpen, onPoint, page, onPage, told, art, acts, top, done }: ImportRowProps): React.JSX.Element {
   const label = t('book.pageLabel', { page: usePageNumbers().label(page) });
   return (
-    <div className="asi-import-row" data-done={done || undefined} style={{ transform: `translateY(${top}px)` }}>
+    <div className="asi-import-row" data-item={item} onPointerEnter={() => onPoint(true)} onPointerLeave={() => onPoint(false)} data-done={done || undefined} style={{ transform: `translateY(${top}px)` }}>
       <button type="button" className="asi-import-row__open" aria-label={open} onClick={onOpen} />
       <span className="asi-import-row__art">{art}</span>
       <span className="asi-import-row__name">{name}</span>

@@ -92,18 +92,24 @@ function left(shown: ToolBook): string[] {
     ...seen('.asi-cut-dim', (style) => style.opacity !== '0'),
     ...seen('.asi-book-dim', (style) => style.opacity !== '0'),
     ...seen('.asi-book-square', (style) => style.opacity !== '1'),
-    ...seen('.asi-token-row canvas', (style) => style.opacity !== '1'),
+    ...seen('.asi-token-cell canvas', (style) => style.opacity !== '1'),
   ];
 }
 
 const SQUARE: Rect = [120, 160, 300, 340];
 
+/** Opens the first token and takes its figure up. */
+function touchUp(shown: ToolBook): void {
+  act(() => element(shown.host, '.asi-token-cell__open').click());
+  act(() => [...shown.host.querySelectorAll<HTMLElement>('.asi-open-token button')].find((button) => button.textContent === t('cut.touchUp'))?.click());
+}
+
 describe('a figure cut out of a page', () => {
   it('shows its outline on its own edge while its row is pointed at', async () => {
     const shown = await opened();
     drawSquare(shown, SQUARE);
-    await until(() => shown.host.querySelector('.asi-token-row canvas[data-drawn]') !== null && !lifting(shown), 'in the list');
-    act(() => void element(shown.host, '.asi-token-row').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })));
+    await until(() => shown.host.querySelector('.asi-token-cell canvas[data-drawn]') !== null && !lifting(shown), 'in the list');
+    act(() => void element(shown.host, '.asi-token-cell').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })));
     await until(() => shown.host.querySelector('.asi-cut-taken__lines path') !== null, 'outlined');
     const line = element<SVGPathElement>(shown.host, '.asi-cut-taken__lines path:last-child');
     const { rect } = cropNow(shown);
@@ -121,7 +127,7 @@ describe('a figure cut out of a page', () => {
     expect(Math.max(...off)).toBeLessThan(0.75);
   });
 
-  it('leaves nothing behind once it is in the list, nor where it was put aside, and the next token of the same id comes too', async () => {
+  it('leaves nothing behind once it is in the list, nor where it was put aside, and the next token comes too', async () => {
     const shown = await opened();
     drawSquare(shown, SQUARE);
     await until(() => lifting(shown), 'lifted');
@@ -136,7 +142,7 @@ describe('a figure cut out of a page', () => {
     // The page is turned while the figure stands on it.
     act(() => element(shown.host, `.asi-reader-bar [aria-label="${t('book.next')}"]`).click());
     await settle(500);
-    expect([landed, again, left(shown)]).toEqual([[], [id], []]);
+    expect([landed, again?.length, again?.includes(id ?? ''), left(shown)]).toEqual([[], 1, false, []]);
   });
 
   it('waits for nothing: a second square is drawn while the first is still looked for, and both come into the list', async () => {
@@ -145,7 +151,7 @@ describe('a figure cut out of a page', () => {
     await settle(60);
     drawSquare(shown, [320, 400, 460, 540]);
     const drawn = shown.job.tokens?.store.getState().draft?.tokens.length;
-    await until(() => shown.host.querySelectorAll('.asi-token-row canvas[data-drawn]').length === 2, 'both drawn');
+    await until(() => shown.host.querySelectorAll('.asi-token-cell canvas[data-drawn]').length === 2, 'both drawn');
     await until(() => !lifting(shown), 'landed');
     await settle(300);
     expect([drawn, left(shown)]).toEqual([2, []]);
@@ -179,7 +185,7 @@ describe('a figure that stands on a page by itself', () => {
     const layer = element(pageOf(shown), '.asi-token-layer');
     send(layer, 'pointerdown', onScreen(shown, 210, 250));
     send(layer, 'pointerup', onScreen(shown, 210, 250));
-    await until(() => shown.host.querySelector('.asi-token-row canvas[data-drawn]') !== null, 'in the list');
+    await until(() => shown.host.querySelector('.asi-token-cell canvas[data-drawn]') !== null, 'in the list');
     const { rect } = cropNow(shown);
     expect([beside, after]).toEqual([false, false]);
     // The cutter's disc is 0.3 of the square's side: the square around the whole picture, with its room.
@@ -207,9 +213,10 @@ describe('a brush over a figure', () => {
     return context?.getImageData(Math.round(((at.clientX - box.left) / box.width) * canvas.width), Math.round(((at.clientY - box.top) / box.height) * canvas.height), 1, 1).data[3] ?? -1;
   }
 
-  /** Waits until the pages have gone up to the figure touched up and stand still, its picture painted. */
+  /** Takes the figure up, and waits until the pages have gone up to it and stand still, its picture painted. */
   async function open(shown: ToolBook): Promise<void> {
     const start = pageOf(shown).getBoundingClientRect().width;
+    touchUp(shown);
     let before = '';
     await until(() => {
       const { left, top, width } = pageOf(shown).getBoundingClientRect();
@@ -223,8 +230,8 @@ describe('a brush over a figure', () => {
   it('paints where it is drawn and keeps the stroke there, as the pages were and zoomed in', async () => {
     const shown = await opened();
     drawSquare(shown, SQUARE);
-    await until(() => shown.host.querySelector('.asi-token-row canvas[data-drawn]') !== null && !lifting(shown), 'in the list');
-    act(() => element(shown.host, `.asi-token-row__figure button:last-of-type`).click());
+    await until(() => shown.host.querySelector('.asi-token-cell canvas[data-drawn]') !== null && !lifting(shown), 'in the list');
+    touchUp(shown);
     await settle(600);
     const layer = (): Element => element(shown.host, '.asi-cut-touch');
     const widths: number[] = [];
@@ -258,8 +265,8 @@ describe('a brush over a figure', () => {
   it('gives way to a second finger, which takes the stroke back and pans and zooms the pages', async () => {
     const shown = await opened();
     drawSquare(shown, SQUARE);
-    await until(() => shown.host.querySelector('.asi-token-row canvas[data-drawn]') !== null && !lifting(shown), 'in the list');
-    act(() => element(shown.host, `.asi-token-row__figure button:last-of-type`).click());
+    await until(() => shown.host.querySelector('.asi-token-cell canvas[data-drawn]') !== null && !lifting(shown), 'in the list');
+    touchUp(shown);
     await settle(1100);
     const layer = element(shown.host, '.asi-cut-touch');
     const finger = (type: string, pointerId: number, x: number, y: number): void => act(() => {
@@ -287,8 +294,7 @@ describe('a brush over a figure', () => {
   it('leaves what it erases to fade: seen through while the stroke is drawn, and gone after', async () => {
     const shown = await opened();
     drawSquare(shown, SQUARE);
-    await until(() => shown.host.querySelector('.asi-token-row canvas[data-drawn]') !== null && !lifting(shown), 'in the list');
-    act(() => element(shown.host, `.asi-token-row__figure button:last-of-type`).click());
+    await until(() => shown.host.querySelector('.asi-token-cell canvas[data-drawn]') !== null && !lifting(shown), 'in the list');
     await open(shown);
     act(() => element(shown.host, '.asi-cut-bar [role="radio"]:last-of-type').click());
     const layer = element(shown.host, '.asi-cut-touch');

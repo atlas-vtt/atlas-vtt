@@ -7,6 +7,8 @@
 - **Touch up** adds or erases parts of a figure with a brush, and **Keep background** takes the square as printed.
 - Tokens get the name the book prints for a creature, where it is certain.
 - **Import** opens Atlas's token creator with your new tokens, where you choose names, ring, background, Overflow and 3D. They are in your library once you press Create there, and the asset manager shows them (needs the next version of Atlas VTT).
+- Extract statblocks lists the book's statblocks and tokens in one sidebar. Click one to open it, and go back to the list with the button at its top.
+- Tokens show as a grid, with a sign on those that belong to a statblock.
 - **Imported** tokens stand under those still to import, with the day they were, and Import takes only what is new or changed. **Import again** shows for what you deleted since.
 - A token you pick from your library as a statblock's art is used as it is, with its ring and Overflow, instead of a cropped copy.
 - Drop-down lists look as they do in Atlas, show long lists whole and open over the dialog they are in.

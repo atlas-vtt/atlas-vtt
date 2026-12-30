@@ -13,22 +13,24 @@ interface CutButtonProps {
   /** The square as it is now; `null` for art that is no square of a page. */
   readonly crop: Crop | null;
   readonly className?: string;
+  /** With its name beside its icon, where there is room for it. */
+  readonly named?: boolean;
 }
 
 /** A press here is the button's: it starts no square and moves none. */
 const own = (event: React.PointerEvent): void => event.stopPropagation();
 
 /** Takes the square's figure up to touch it up over its page, which the view turns to. */
-export function TouchUpButton({ owner, crop, className }: CutButtonProps): React.JSX.Element {
+export function TouchUpButton({ owner, crop, className, named = false }: CutButtonProps): React.JSX.Element {
   const { stage, dispatch } = useBookView();
   const pageCount = usePageCount();
   const why = crop === null ? t('cut.artFromPage') : crop.cut ? null : t('cut.backgroundFirst');
   return (
     <WhyButton
       variant="ghost"
-      size="icon"
+      size={named ? 'sm' : 'icon'}
       className={className}
-      label={t('cut.touchUp')}
+      label={named ? undefined : t('cut.touchUp')}
       why={why}
       onPointerDown={own}
       onClick={() => {
@@ -37,18 +39,20 @@ export function TouchUpButton({ owner, crop, className }: CutButtonProps): React
         touch(stage, owner);
       }}
     >
-      <Brush aria-hidden />
+      <Brush aria-hidden />{named && <span>{t('cut.touchUp')}</span>}
     </WhyButton>
   );
 }
 
 /** Removes the square's background, or turns it back on; it says what a press does. */
-export function BackgroundButton({ owner, crop, className }: CutButtonProps): React.JSX.Element {
+export function BackgroundButton({ owner, crop, className, named = false }: CutButtonProps): React.JSX.Element {
   const change = useBackground(owner);
   const removed = crop?.cut !== undefined;
+  const does = t(removed ? 'cut.keepBackground' : 'cut.removeBackground');
   return (
-    <WhyButton variant="ghost" size="icon" className={className} label={t(removed ? 'cut.keepBackground' : 'cut.removeBackground')} why={crop === null ? t('cut.artFromPage') : null} onPointerDown={own} onClick={() => change(!removed)}>
+    <WhyButton variant="ghost" size={named ? 'sm' : 'icon'} className={className} label={named ? undefined : does} why={crop === null ? t('cut.artFromPage') : null} onPointerDown={own} onClick={() => change(!removed)}>
       {removed ? <Image aria-hidden /> : <Scissors aria-hidden />}
+      {named && <span>{does}</span>}
     </WhyButton>
   );
 }
