@@ -69,20 +69,21 @@ function extract(mupdf: Mupdf, list: DisplayList, bounds: Rect, area: Rect, fram
 }
 
 /** Page coordinates follow the displayed crop and rotation. Parse the active layers only once.
- * `onlyArt`: skips `printedLines` and avoids rendering `bare` for colour stored art (used by fine-cut import). */
+ * `onlyArt`: skips rendering `bare` and `printedLines` for colour stored art (used by fine-cut import). */
 export function pageArt(mupdf: Mupdf, page: Page, area: Rect, framed: Rect, scale: number, onlyArt = false): PageArt {
   if (!Number.isFinite(rectArea(area)) || !rectArea(area) || !(scale > 0)) throw new RangeError('Invalid page region');
   // Several buffers live together in the worker. Scale down the whole region instead of truncating a side.
   const fit = Math.min(scale, MAX_RENDER_SIDE / Math.max(rectWidth(area), rectHeight(area)), Math.sqrt(12_000_000 / rectArea(area)));
   const list = page.toDisplayList(false);
   try {
-    const print = onlyArt ? [] : printedLines(list, area, fit);
     try {
-      return { ...extract(mupdf, list, page.getBounds(), area, framed, fit, onlyArt), print };
+      const drawing = extract(mupdf, list, page.getBounds(), area, framed, fit, onlyArt);
+      const print = onlyArt && drawing.source === 'stored' ? [] : printedLines(list, area, fit);
+      return { ...drawing, print };
     } catch {
       // A native render can still handle content the JS device cannot replay (e.g. spot colour spaces).
       const bare = renderRegion(mupdf, page, area, fit);
-      return { source: 'painted', bare, art: null, known: { width: bare.width, height: bare.height, data: new Uint8Array(bare.width * bare.height).fill(128) }, print };
+      return { source: 'painted', bare, art: null, known: { width: bare.width, height: bare.height, data: new Uint8Array(bare.width * bare.height).fill(128) }, print: printedLines(list, area, fit) };
     }
   } finally {
     list.destroy();
