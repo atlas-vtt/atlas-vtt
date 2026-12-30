@@ -28,8 +28,7 @@ export async function createWasmKernels(model: FigureModel, pool: WasmPool | nul
   const simd = await simdKernels(memory.memory);
   const layers = new PackedLayers(model, memory);
   const raised = new Map<string, number>();
-  const normVecs = new Map<string, { readonly stretch: number; readonly shift: number; readonly shiftArr: Float32Array }>();
-  const scratch = memory.take(8);
+  const normVecs = new Map<string, { readonly stretchArr: Float32Array; readonly shiftArr: Float32Array }>();
   const placed = new WeakMap<Tensor, Placed>();
   let turn = performance.now();
 
@@ -48,16 +47,10 @@ export async function createWasmKernels(model: FigureModel, pool: WasmPool | nul
     else if (bend === 'relu') simd.relu(at, at + count * 4);
   };
   const size = (x: Tensor): number => x.width * x.height * x.channels;
-  const normLayer = (layer: string): { readonly stretch: number; readonly shift: number; readonly shiftArr: Float32Array } => {
+  const normLayer = (layer: string): { readonly stretchArr: Float32Array; readonly shiftArr: Float32Array } => {
     const known = normVecs.get(layer);
     if (known) return known;
-    const stretchArr = layers.vector(`${layer}.weight`);
-    const shiftArr = layers.vector(`${layer}.bias`);
-    const stretch = memory.take(stretchArr.length);
-    const shift = memory.take(shiftArr.length);
-    memory.numbers.set(stretchArr, stretch / 4);
-    memory.numbers.set(shiftArr, shift / 4);
-    const entry = { stretch, shift, shiftArr };
+    const entry = { stretchArr: layers.vector(`${layer}.weight`), shiftArr: layers.vector(`${layer}.bias`) };
     normVecs.set(layer, entry);
     return entry;
   };
@@ -187,23 +180,29 @@ export async function createWasmKernels(model: FigureModel, pool: WasmPool | nul
     },
     normalise(x, layer, bend = 'none', filled = x): Tensor {
       const { channels } = x;
-      const { stretch, shift, shiftArr } = normLayer(layer);
+      const { stretchArr, shiftArr } = normLayer(layer);
       const out = make(filled.width, filled.height, channels);
       const { numbers } = memory;
-      numbers[scratch / 4 + 4] = 1 / channels;
-      const from = own(x).at;
-      const pixelBytes = channels * 4;
-      if (filled.width === x.width && filled.height === x.height) {
-        simd.normalise(from, x.width * x.height, pixelBytes, stretch, shift, out.at, scratch);
-      } else {
-        for (let y = 0; y < x.height; y++) {
-          const dstRow = out.at + y * filled.width * pixelBytes;
-          simd.normalise(from + y * x.width * pixelBytes, x.width, pixelBytes, stretch, shift, dstRow, scratch);
-          for (let col = x.width; col < filled.width; col++) numbers.set(shiftArr, dstRow / 4 + col * channels);
-        }
-        for (let y = x.height; y < filled.height; y++) {
-          const dstRow = out.at / 4 + y * filled.width * channels;
-          for (let col = 0; col < filled.width; col++) numbers.set(shiftArr, dstRow + col * channels);
+      const from = own(x).at / 4;
+      const dst = out.at / 4;
+      for (let y = 0; y < filled.height; y++) {
+        for (let col = 0; col < filled.width; col++) {
+          const to = dst + (y * filled.width + col) * channels;
+          if (y >= x.height || col >= x.width) {
+            numbers.set(shiftArr, to);
+            continue;
+          }
+          const at = from + (y * x.width + col) * channels;
+          let mean = 0;
+          for (let i = 0; i < channels; i++) mean += numbers[at + i]!;
+          mean /= channels;
+          let variance = 0;
+          for (let i = 0; i < channels; i++) {
+            const d = numbers[at + i]! - mean;
+            variance += d * d;
+          }
+          const factor = 1 / Math.sqrt(variance / channels + 1e-6);
+          for (let i = 0; i < channels; i++) numbers[to + i] = (numbers[at + i]! - mean) * factor * stretchArr[i]! + shiftArr[i]!;
         }
       }
       bent(out.at, size(out), bend);

@@ -11,7 +11,7 @@ export interface TentTable {
   readonly first: Int32Array;
   readonly offset: Int32Array;
   readonly count: Int32Array;
-  readonly shares: Float32Array;
+  readonly shares: Float64Array;
 }
 
 /** Flat typed-array tent filter weights: exact same weights as per-pixel arrays, without per-pixel object/closure overhead. */
@@ -31,7 +31,7 @@ export function tentTable(from: number, to: number): TentTable {
     count[index] = Math.max(0, end - f);
     totalShares += count[index]!;
   }
-  const shares = new Float32Array(totalShares);
+  const shares = new Float64Array(totalShares);
   for (let index = 0; index < to; index++) {
     const centre = (index + 0.5) * scale;
     const f = first[index]!;
@@ -43,8 +43,8 @@ export function tentTable(from: number, to: number): TentTable {
       shares[off + i] = h;
       sum += h;
     }
-    const inv = sum ? 1 / sum : 1;
-    for (let i = 0; i < n; i++) shares[off + i] = shares[off + i]! * inv;
+    const total = sum || 1;
+    for (let i = 0; i < n; i++) shares[off + i] = shares[off + i]! / total;
   }
   return { first, offset, count, shares };
 }
@@ -62,7 +62,7 @@ export function resample({ width, height, numbers }: Plane, channels: number, ne
         const off = across.offset[x]!;
         const n = across.count[x]!;
         let sum = 0;
-        for (let i = 0; i < n; i++) sum += numbers[srcRow + f + i]! * across.shares[off + i]!;
+        for (let i = 0; i < n; i++) sum = Math.fround(sum + numbers[srcRow + f + i]! * across.shares[off + i]!);
         narrowed[dstRow + x] = sum;
       }
     }

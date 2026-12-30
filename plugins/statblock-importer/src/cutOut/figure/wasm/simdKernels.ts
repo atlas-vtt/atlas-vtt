@@ -1,6 +1,6 @@
 import {
   abs, add, addInts, advance, assemble, div, floats, get, int, ints, load, loadSplat, max, min, minus, mul, nearest,
-  plus, set, shiftLeft, sqrt, store, sub, times, toInts, whileBelow, withSignOf, type Code, type KernelFunction,
+  plus, set, shiftLeft, store, sub, times, toInts, whileBelow, withSignOf, type Code, type KernelFunction,
 } from './assembler';
 
 /** The network's inner loops in WebAssembly SIMD, four numbers at a time. Addresses and strides are in bytes. */
@@ -14,7 +14,6 @@ export interface SimdKernels {
   multiply(rows: number, count: number, rowBytes: number, panels: number, panelsEnd: number, out: number, outStride: number): void;
   filterRow(above: number, middle: number, below: number, count: number, step: number, pixelBytes: number, weights: number, out: number): void;
   gatherRow(above: number, middle: number, below: number, count: number, step: number, pixelBytes: number, out: number): void;
-  normalise(src: number, count: number, pixelBytes: number, stretch: number, shift: number, out: number, scratch: number): void;
   match4(rows: number, count: number, rowBytes: number, weights: number, out: number): void;
   gelu(from: number, end: number): void;
   relu(from: number, end: number): void;
@@ -121,47 +120,6 @@ const gatherRow = ((): KernelFunction => {
         ...copyLine(middle),
         ...copyLine(below),
         ...[above, middle, below].flatMap((line) => advance(line, get(step))),
-        ...advance(done, int(1)),
-      ]),
-    ],
-  };
-})();
-
-const normalise = ((): KernelFunction => {
-  const [src, count, pixelBytes, stretch, shift, out, scratch, done, off, vSum, vMean, vVar, vScale, vDiff] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as const;
-  const reduceSum = (local: number): Code => [
-    ...store(get(scratch), get(local)),
-    ...set(local, [0, 4, 8, 12].map((offset) => loadSplat(get(scratch), offset)).reduce(add)),
-  ];
-  return {
-    name: 'normalise', parameters: 7, integers: 2, vectors: 5,
-    body: [
-      ...set(done, int(0)),
-      ...whileBelow(done, get(count), [
-        ...set(vSum, floats(0)),
-        ...set(off, int(0)),
-        ...whileBelow(off, get(pixelBytes), [
-          ...set(vSum, add(get(vSum), load(plus(get(src), get(off))))),
-          ...advance(off, int(LANES)),
-        ]),
-        ...reduceSum(vSum),
-        ...set(vMean, mul(get(vSum), loadSplat(get(scratch), 16))),
-        ...set(vVar, floats(0)),
-        ...set(off, int(0)),
-        ...whileBelow(off, get(pixelBytes), [
-          ...set(vDiff, sub(load(plus(get(src), get(off))), get(vMean))),
-          ...set(vVar, add(get(vVar), mul(get(vDiff), get(vDiff)))),
-          ...advance(off, int(LANES)),
-        ]),
-        ...reduceSum(vVar),
-        ...set(vScale, div(floats(1), sqrt(add(mul(get(vVar), loadSplat(get(scratch), 16)), floats(1e-6))))),
-        ...set(off, int(0)),
-        ...whileBelow(off, get(pixelBytes), [
-          ...store(plus(get(out), get(off)), add(mul(mul(sub(load(plus(get(src), get(off))), get(vMean)), get(vScale)), load(plus(get(stretch), get(off)))), load(plus(get(shift), get(off))))),
-          ...advance(off, int(LANES)),
-        ]),
-        ...advance(src, get(pixelBytes)),
-        ...advance(out, get(pixelBytes)),
         ...advance(done, int(1)),
       ]),
     ],
@@ -287,7 +245,7 @@ let compiledModule: Promise<WebAssembly.Module> | null = null;
 
 /** Compiled WASM SIMD module shared across all instances and worker threads. */
 export function simdModule(): Promise<WebAssembly.Module> {
-  compiledModule ??= WebAssembly.compile(assemble([multiply, filterRow, gatherRow, normalise, match4, gelu, relu, sum, softmax]));
+  compiledModule ??= WebAssembly.compile(assemble([multiply, filterRow, gatherRow, match4, gelu, relu, sum, softmax]));
   return compiledModule;
 }
 

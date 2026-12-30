@@ -13,12 +13,9 @@ import { resample, tentTable } from './resample';
 const MARGIN = 0.25;
 
 /** The mean and spread of each colour in the pictures the network was trained on, 0 to 255. */
-const MEAN_R = 123.675;
-const MEAN_G = 116.28;
-const MEAN_B = 103.53;
-const INV_R = 1 / 58.395;
-const INV_G = 1 / 57.12;
-const INV_B = 1 / 57.375;
+const LUT_R = Float32Array.from({ length: 256 }, (_, v) => (v - 123.675) / 58.395);
+const LUT_G = Float32Array.from({ length: 256 }, (_, v) => (v - 116.28) / 57.12);
+const LUT_B = Float32Array.from({ length: 256 }, (_, v) => (v - 103.53) / 57.375);
 
 /** A part of an image as the network sees it: its longer side is `INPUT_SIZE`. */
 export interface FigureView {
@@ -78,9 +75,9 @@ export function pixelsOfView(image: RenderedImage, { area, width, height }: Figu
       for (let i = 0; i < n; i++) {
         const p = (srcRow + f + i) * 4;
         const share = hTab.shares[off + i]!;
-        sr += (rgba[p]! - MEAN_R) * INV_R * share;
-        sg += (rgba[p + 1]! - MEAN_G) * INV_G * share;
-        sb += (rgba[p + 2]! - MEAN_B) * INV_B * share;
+        sr = Math.fround(sr + LUT_R[rgba[p]!]! * share);
+        sg = Math.fround(sg + LUT_G[rgba[p + 1]!]! * share);
+        sb = Math.fround(sb + LUT_B[rgba[p + 2]!]! * share);
       }
       const to = dstRow + x * 3;
       narrowed[to] = sr;
