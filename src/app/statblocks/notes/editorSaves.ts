@@ -1,14 +1,22 @@
 import type { App, Editor, MarkdownView, TAbstractFile, TFile } from 'obsidian';
 import { holdsUnsavedText } from '../../utils/unsavedText';
 import type { WriteResult } from './applyWrites';
-import { applyFrontmatterPatches } from './frontmatterPatch';
 import { loadedMarkdownViews } from './openEditors';
 import type { NotePatch } from './patchTypes';
+
+/** One write into an editor: its text before and after, and the patches it took. */
+interface EditorStep {
+  readonly before: string;
+  readonly after: string;
+  readonly patches: readonly NotePatch[];
+}
 
 interface EditedNote {
   readonly view: MarkdownView;
   readonly file: TFile;
-  readonly patches: NotePatch[];
+  steps: EditorStep[];
+  /** How many of `steps` the editor holds: the rest were undone there. */
+  held: number;
   /** What the file held after the last patches: read from it, since Obsidian takes a text for saved before its save went through. Null once the file read otherwise. */
   saved: Promise<string | null>;
   /** The editor's text, whatever was typed around the patches. */
@@ -31,36 +39,50 @@ export class EditorSaves {
 
   constructor(private readonly app: App, private readonly recover: (file: TFile, lost: LostText) => Promise<void>) {}
 
-  remember(view: MarkdownView, wasSaved: boolean, results: readonly WriteResult[]): void {
+  /** `before`: the editor's text before the write. */
+  remember(view: MarkdownView, wasSaved: boolean, before: string, results: readonly WriteResult[]): void {
     if (!view.file) return;
     let note = [...this.notes].find((item) => item.view === view && item.file === view.file);
     if (!note) {
-      note = { view, file: view.file, patches: [], saved: Promise.resolve(null), text: '', failed: false, saving: null };
+      note = { view, file: view.file, steps: [], held: 0, saved: Promise.resolve(null), text: '', failed: false, saving: null };
       this.notes.add(note);
     } else if (wasSaved && !note.failed && !note.saving) {
       // Obsidian saved the preceding edits between two transactions of ours.
-      note.patches.length = 0;
+      note.held = 0;
     }
     note.saved = this.app.vault.read(note.file).catch(() => null);
     note.text = view.editor.getValue();
     // Builders would take a new base on retry and could overwrite a later edit.
-    for (const result of results) note.patches.push(...result.applied);
+    note.steps = [...note.steps.slice(0, note.held), { before, after: note.text, patches: results.flatMap((result) => result.applied) }];
+    note.held = note.steps.length;
   }
 
   /** Someone typed, or undid, in an editor: a note written to goes by what it holds now, which nobody can read once it is closed. */
   typed(editor: Editor): void {
-    for (const note of this.notes) if (note.view.editor === editor && note.view.file === note.file) note.text = editor.getValue();
+    for (const note of this.notes) {
+      if (note.view.editor !== editor || note.view.file !== note.file) continue;
+      const text = editor.getValue();
+      note.text = text;
+      // Undo and redo give the editor the very text it had around a step.
+      const at = note.steps.findIndex(({ before, after }) => before === text || after === text);
+      if (at !== -1) note.held = note.steps[at]!.before === text ? at : at + 1;
+    }
   }
 
   /**
-   * The file was written, by Obsidian's save or anyone else. Once it reads otherwise than the text
-   * the editor was typed over, that text stops counting, also where the file reads so again later:
-   * the editor's text would then go over a later word. A write of the same bytes changes nothing.
+   * The file was written, by Obsidian's save or anyone else. Once it holds the editor's text there is
+   * nothing left to save. Once it reads otherwise than the text the editor was typed over, that text
+   * stops counting, also where the file reads so again later: the editor's text would then go over a
+   * later word. A write of the same bytes changes nothing.
    */
   modified(file: TAbstractFile): void {
     for (const note of this.notes) {
       if (note.file.path !== file.path) continue;
-      note.saved = note.saved.then(async (base) => (base !== null && base === await this.app.vault.read(note.file).catch(() => null) ? base : null));
+      note.saved = note.saved.then(async (base) => {
+        const disk = await this.app.vault.read(note.file).catch(() => null);
+        if (disk === note.text) this.notes.delete(note);
+        return disk === base ? base : null;
+      });
     }
   }
 
@@ -92,8 +114,7 @@ export class EditorSaves {
   }
 
   private async save(note: EditedNote): Promise<void> {
-    const { view, file, patches } = note;
-    const count = patches.length;
+    const { view, file, steps } = note;
     try {
       const current = this.app.vault.getFileByPath(file.path);
       if (current === file) {
@@ -104,7 +125,11 @@ export class EditorSaves {
           await view.save();
           note.saved = Promise.resolve(text);
         // Obsidian saves as it closes, and tells nobody where that fails: the file does.
-        } else await this.recover(current, { saved: await note.saved, text: note.text, patches: note.failed ? heldIn(note.text, patches) : [] });
+        } else {
+          const saved = await note.saved;
+          const patches = note.failed ? note.steps.slice(0, note.held).flatMap((step) => step.patches) : [];
+          if (saved !== null || patches.length) await this.recover(current, { saved, text: note.text, patches });
+        }
       }
     } catch (error) {
       if (this.notes.has(note) && this.app.vault.getFileByPath(file.path) === file) {
@@ -113,12 +138,9 @@ export class EditorSaves {
       }
     }
     note.failed = false;
-    patches.splice(0, count);
-    if (!patches.length) this.notes.delete(note);
+    const isLeft = (step: EditorStep): boolean => !steps.includes(step);
+    note.held = note.steps.slice(0, note.held).filter(isLeft).length;
+    note.steps = note.steps.filter(isLeft);
+    if (!note.steps.length) this.notes.delete(note);
   }
-}
-
-/** The patches the editor's last text still holds: one that would change it again was undone there, and a later step of the same value conflicts with it. */
-function heldIn(text: string, patches: readonly NotePatch[]): NotePatch[] {
-  return patches.filter((patch) => applyFrontmatterPatches(text, [patch]).text === text);
 }

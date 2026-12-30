@@ -110,6 +110,24 @@ describe('a closed editor’s text once its file has moved on', () => {
   });
 });
 
+describe('a saved and closed note whose file cannot be read for a moment', () => {
+  it('keeps what was written to it since', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    await vi.advanceTimersByTimeAsync(0);
+    await view.save();
+    harness.close(view);
+    await writeToDisk(hp(15, 14));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(harness.app.vault.read).mockRejectedValueOnce(new Error('EBUSY'));
+
+    await writer.flushAll();
+    await writer.flushAll();
+
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT);
+  });
+});
+
 describe('a failed save tried again after its editor closed', () => {
   it('brings back no patch the editor undid, where another device changed the note', async () => {
     const view = harness.open(NOTE);
@@ -156,5 +174,78 @@ describe('a failed save tried again after its editor closed', () => {
     await writer.flush(NOTE, true);
 
     expect(harness.files.get(NOTE)).toBe(other.replace('hp: 14', 'hp: 15'));
+  });
+
+  /** The writes land in an open editor, its save fails, `inEditor` happens, it closes, and `synced` arrives before the retry. */
+  async function retried(start: string, steps: readonly NotePatch[], synced: string, inEditor: (view: ReturnType<NoteHarness['open']>) => void = () => undefined): Promise<string> {
+    harness.files.set(NOTE, start);
+    const view = harness.open(NOTE);
+    for (const step of steps) await writer.write(NOTE, [step]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    inEditor(view);
+    harness.close(view);
+    deliver(synced);
+    await writer.flush(NOTE, true);
+    return harness.files.get(NOTE)!;
+  }
+  const listed = (key: string, items: readonly string[]): string => `---\nname: Marsh Warden\n${key}:\n${items.map((item) => `  - ${item}\n`).join('')}---\nA warden.\n`;
+  const PARAGRAPH = 'new paragraph from another device\n';
+
+  it.each<[string, string[], NotePatch[], string[]]>([
+    ['an entry added and then moved', ['Keen', 'Hardy'], [{ op: 'insert', list: 'traits', after: 'Hardy', item: 'Sly' }, { op: 'move', list: 'traits', item: 'Sly', after: null }], ['Sly', 'Keen', 'Hardy']],
+    ['a list put in order twice', ['A', 'B', 'C'], [{ op: 'move', list: 'traits', item: 'C', after: null }, { op: 'move', list: 'traits', item: 'B', after: null }], ['B', 'C', 'A']],
+    ['one of two like entries taken out', ['swamp', 'swamp'], [{ op: 'remove', list: 'traits', item: 'swamp' }], ['swamp']],
+  ])('brings back %s', async (_, before, steps, after) => {
+    const start = listed('traits', before);
+    expect(await retried(start, steps, start + PARAGRAPH)).toBe(listed('traits', after) + PARAGRAPH);
+  });
+
+  it('brings back an entry added and then edited', async () => {
+    const start = '---\nname: Marsh Warden\nactions:\n  - name: Bite\n    desc: 1d4\n---\nA warden.\n';
+    const text = await retried(start, [
+      { op: 'insert', list: 'actions', after: { name: 'Bite', desc: '1d4' }, item: { name: 'Claw', desc: '1d6' } },
+      { op: 'set', path: ['actions', 1, 'desc'], base: '1d6', next: '1d8' },
+    ], start + PARAGRAPH);
+    expect(text).toContain('Claw');
+    expect(text).toContain('1d8');
+  });
+
+  it('brings back no undone step where the properties were left broken in the editor', async () => {
+    const synced = NOTE_TEXT + PARAGRAPH;
+    expect(await retried(NOTE_TEXT, [hp(14, 15)], synced, (view) => {
+      view.editor.undo();
+      view.editor.type(view.editor.getValue().replace('ac: ', 'ac: [unclosed '));
+    })).toBe(synced);
+  });
+
+  it('puts no undone step over a value another device chose', async () => {
+    const synced = NOTE_TEXT.replace('hp: 14', 'hp: 15');
+    expect(await retried(NOTE_TEXT, [hp(14, 15), hp(15, 16)], synced, (view) => {
+      view.editor.undo();
+      view.editor.undo();
+    })).toBe(synced);
+  });
+
+  it('brings back a step undone and done again', async () => {
+    expect(await retried(NOTE_TEXT, [hp(14, 15)], NOTE_TEXT + PARAGRAPH, (view) => {
+      view.editor.undo();
+      view.editor.redo();
+    })).toBe(NOTE_TEXT.replace('hp: 14', 'hp: 15') + PARAGRAPH);
+  });
+
+  it('is over once Obsidian saved the text itself, whatever the file reads later', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    await view.save();
+    await vi.advanceTimersByTimeAsync(0);
+    harness.close(view);
+    deliver(NOTE_TEXT);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT);
   });
 });
