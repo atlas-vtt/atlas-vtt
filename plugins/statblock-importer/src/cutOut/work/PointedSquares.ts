@@ -1,31 +1,25 @@
 import { overlapArea, rectArea, type Rect } from '../../geometry/rect';
-import type { FoundSquare } from './frameAt';
-import type { SeenBefore } from './pointProtocol';
 
-type Seen = NonNullable<FoundSquare['seen']>;
-
-/** As many as the worker keeps the finds of. */
-const KEPT = 4;
 /** A square moved or resized by hand still means the creature pointed at while they share this much of all they cover. */
 const SAME = 0.4;
+/** The last squares made, all books together: more than a GM moves about at a time. */
+const KEPT = 8;
 
-/** The squares made for creatures pointed at, by the page: the cut from one starts from the creature found. */
+/** The squares made for creatures pointed at: the cut from one that was moved is still of the creature found. */
 export class PointedSquares {
-  private made: readonly { readonly page: string; readonly square: Rect; readonly seen: Seen }[] = [];
+  private made: readonly { readonly page: string; readonly square: Rect }[] = [];
 
-  keep(page: string, square: Rect, seen: Seen): void {
-    this.made = [{ page, square, seen }, ...this.made].slice(0, KEPT);
+  keep(page: string, square: Rect): void {
+    this.made = [{ page, square }, ...this.made].slice(0, KEPT);
   }
 
-  /** What was seen for the square nearest `rect`, with `area`, the part of the page the cut is made from, in the pixels it was seen in. */
-  under(page: string, rect: Rect, area: Rect): { readonly seen?: SeenBefore } {
+  /** The square made nearest to `rect`; `null` where none is near, or `rect` is one itself. */
+  near(page: string, rect: Rect): Rect | null {
     const shared = (square: Rect): number => {
       const both = overlapArea(square, rect);
       return both / (rectArea(square) + rectArea(rect) - both);
     };
-    const [near] = this.made.filter((each) => each.page === page && shared(each.square) >= SAME).sort((a, b) => shared(b.square) - shared(a.square));
-    if (!near) return {};
-    const { key, area: [x, y], scale } = near.seen;
-    return { seen: { key, area: [(area[0] - x) * scale, (area[1] - y) * scale, (area[2] - x) * scale, (area[3] - y) * scale] } };
+    const [nearest] = this.made.filter((each) => each.page === page && shared(each.square) >= SAME).sort((a, b) => shared(b.square) - shared(a.square));
+    return nearest && shared(nearest.square) < 1 ? nearest.square : null;
   }
 }

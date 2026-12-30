@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { Mask, PageArt } from '../../../src/cutOut/cutOut';
+import { settleEdges } from '../../../src/cutOut/edges';
 import { CutHost, type CutSteps } from '../../../src/cutOut/work/CutHost';
 import type { CutRequest, Stroke } from '../../../src/cutOut/work/cutProtocol';
 import type { Rect } from '../../../src/geometry/rect';
@@ -95,12 +96,13 @@ describe('cutting figures', () => {
     expect(corrected.rgba![(25 * SIDE + 25) * 4]).toBe(1);
   });
 
-  it('looks for a figure on a page whose paper alone does not tell, and takes no paper for its ground', async () => {
-    const settle = vi.fn(steps().settle);
-    const made = steps({ settle });
-    expect(alphaAt(await figureOf(new CutHost(made), asked({ from: { art: { ...PAINTED, source: 'ground' }, framed: FRAMED } })), 20, 20)).toBe(255);
+  it('uses the found outline where paper alone cannot distinguish the figure', async () => {
+    const made = steps({ settle: settleEdges });
+    const art: PageArt = { ...PAINTED, source: 'ground' };
+    const figure = await figureOf(new CutHost(made), asked({ from: { art, framed: FRAMED } }));
     expect(made.look).toHaveBeenCalledTimes(1);
-    expect(settle.mock.calls[0]![3]).toBe(true);
+    expect(alphaAt(figure, 20, 20)).toBe(255);
+    expect(alphaAt(figure, 2, 2)).toBe(0);
   });
 
   it('hands the print of the page to the one who looks', async () => {
@@ -108,7 +110,7 @@ describe('cutting figures', () => {
     const prepare = vi.fn(made.prepare);
     const print: PageArt['print'] = [[1, 2, 30, 5]];
     await figureOf(new CutHost({ ...made, prepare }), asked({ from: { art: { ...PAINTED, print }, framed: FRAMED } }));
-    expect(prepare).toHaveBeenCalledWith(PAGE, FRAMED, print, undefined);
+    expect(prepare).toHaveBeenCalledWith(PAGE, FRAMED, print, null);
   });
 
   it('tells the edge what the user said for certain', async () => {

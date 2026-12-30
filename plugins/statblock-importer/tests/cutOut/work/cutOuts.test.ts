@@ -1,9 +1,8 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
-import { containsPoint, type Rect } from '../../../src/geometry/rect';
+import type { Rect } from '../../../src/geometry/rect';
 import type { ImageDraw, RenderedImage } from '../../../src/source/pdfTypes';
 import type { CutClient } from '../../../src/cutOut/work/CutClient';
 import { PointHost } from '../../../src/cutOut/work/PointHost';
-import type { SeenBefore } from '../../../src/cutOut/work/pointProtocol';
 import type { Mask, PageArt } from '../../../src/cutOut/cutOut';
 import { CutHost } from '../../../src/cutOut/work/CutHost';
 import { CutOuts } from '../../../src/cutOut/work/CutOuts';
@@ -49,8 +48,8 @@ describe('the figures of a book\'s squares', () => {
     expect([pageArt.mock.calls.length, figure !== null, token !== null]).toEqual([1, true, true]);
   });
 
-  /** A page 600 by 800 with a creature on paper, or in a painting, from 200 to 400 across and 300 to 460 down. */
-  const CREATURE: Rect = [200, 300, 400, 460];
+  /** A page 600 by 800 with an oval creature on paper, or in a painting, from 200 to 400 across and 300 to 460 down. */
+  const isCreature = (x: number, y: number): boolean => ((x - 300) / 100) ** 2 + ((y - 380) / 80) ** 2 <= 1;
   function book(source: 'stored' | 'painted', images: readonly ImageDraw[]): { readonly cuts: CutOuts; readonly pageArt: Mock; readonly prepare: Mock; readonly pointed: Mock } {
     const pageArt = vi.fn((_page: number, area: Rect, _framed: Rect, scale: number): Promise<PageArt> => {
       const [width, height] = [Math.round((area[2] - area[0]) * scale), Math.round((area[3] - area[1]) * scale)];
@@ -58,7 +57,7 @@ describe('the figures of a book\'s squares', () => {
         const rgba = new Uint8ClampedArray(width * height * 4);
         for (let i = 0; i < width * height; i++) {
           const [x, y] = [area[0] + ((i % width) + 0.5) / scale, area[1] + (Math.floor(i / width) + 0.5) / scale];
-          rgba.set(containsPoint(CREATURE, x, y) ? [90, 30, 20, 255] : ground, i * 4);
+          rgba.set(isCreature(x, y) ? [90, 30, 20, 255] : ground, i * 4);
         }
         return { width, height, rgba };
       };
@@ -66,18 +65,25 @@ describe('the figures of a book\'s squares', () => {
       return Promise.resolve({ source, bare: draw([250, 250, 250, 255]), art, known: { width, height, data: new Uint8Array(width * height).fill(128) }, print: [] });
     });
     const maskOfDark = ({ width, height, rgba }: RenderedImage): Mask => ({ width, height, data: Uint8Array.from({ length: width * height }, (_, i) => (rgba[i * 4]! < 200 ? 255 : 0)) });
-    const pointed = vi.fn((image: RenderedImage) => Promise.resolve(maskOfDark(image)));
-    const points = new PointHost({ pointed, paper: () => null });
-    const prepare = vi.fn((bare: RenderedImage, _framed: Rect, _print: unknown, seen?: SeenBefore) => {
-      const found = seen && points.seen(seen, bare);
-      return { mask: () => (found ? Promise.resolve(found) : Promise.reject(new Error('Looked for twice.'))), steer: () => Promise.reject(new Error('Not corrected.')) };
-    });
+    /** The creature, and then its left half. */
+    const pointed = vi.fn((image: RenderedImage) => Promise.resolve({
+      count: 2,
+      mask: (index: number): Promise<Mask> => {
+        const { width, height, data } = maskOfDark(image);
+        const middle = data.reduce((sum, value, i) => sum + (value ? i % width : 0), 0) / Math.max(1, data.filter(Boolean).length);
+        return Promise.resolve({ width, height, data: index === 0 ? data : data.map((value, i) => (i % width < middle ? value : 0)) });
+      },
+    }));
+    const prepare = vi.fn((_bare: RenderedImage, _framed: Rect, _print: unknown, found: Mask | null) => (
+      { mask: () => Promise.reject(new Error('Looked for twice.')), steer: () => (found ? Promise.resolve(found) : Promise.reject(new Error('Looked for twice.'))) }
+    ));
     const host = new CutHost({
       prepare, paper: () => null,
       settle: (bare, likely) => ({ ...bare, rgba: bare.rgba.map((value, i) => (i % 4 === 3 ? likely.data[i >> 2]! : value)) }),
       toBitmap: ({ width, height, rgba }) => Promise.resolve({ width, height, bitmap: null, rgba }),
       encode: () => Promise.resolve(new ArrayBuffer(1)),
     });
+    const points = new PointHost({ pointed, paper: () => null, know: host.know });
     return { cuts: new CutOuts({ pageSize: () => ({ width: 600, height: 800 }), pageArt, imageDraws: () => Promise.resolve(images) }, asking(host, points)), pageArt, prepare, pointed };
   }
   const picture = (rect: Rect): ImageDraw => ({ bbox: rect, visible: rect, kind: 'image' });
@@ -108,7 +114,7 @@ describe('the figures of a book\'s squares', () => {
       const { width, rgba } = figure!.bitmap;
       const scale = width / (figure!.area[2] - figure!.area[0]);
       const alpha = (x: number, y: number): number => rgba![(Math.round((y - figure!.area[1]) * scale) * width + Math.round((x - figure!.area[0]) * scale)) * 4 + 3]!;
-      expect([alpha(300, 380), alpha(210, 310), alpha(190, 380), alpha(300, 470)].map((value) => value > 127)).toEqual([true, true, false, false]);
+      expect([alpha(300, 380), alpha(215, 380), alpha(190, 380), alpha(300, 470)].map((value) => value > 127)).toEqual([true, true, false, false]);
     }
     expect(pointed).toHaveBeenCalledTimes(1);
   });
@@ -117,7 +123,40 @@ describe('the figures of a book\'s squares', () => {
     const { cuts, prepare } = book('painted', []);
     await cuts.frameAt(0, { x: 300, y: 380 });
     await cuts.figure({ ...CROP, rect: [10, 560, 210, 760] }).catch(() => null);
-    expect(prepare.mock.calls[0]![3]).toBeUndefined();
+    expect(prepare.mock.calls[0]![3]).toBeNull();
+  });
+
+  const alphaOf = async (cuts: CutOuts, crop: Crop): Promise<(x: number, y: number) => number> => {
+    const { bitmap: { width, rgba }, area } = (await cuts.figure(crop))!;
+    const scale = width / (area[2] - area[0]);
+    return (x, y) => rgba![(Math.round((y - area[1]) * scale) * width + Math.round((x - area[0]) * scale)) * 4 + 3]!;
+  };
+
+  it('takes another meaning of the place when it is asked again, from the same look, and the first after the last', async () => {
+    const { cuts, pointed } = book('painted', []);
+    const asked = (turn: number): Promise<Rect | null> => cuts.frameAt(0, { x: 250, y: 380 }, undefined, turn);
+    const [whole, half, again] = [await asked(0), await asked(1), await asked(2)];
+    expect([again, pointed.mock.calls.length]).toEqual([whole, 1]);
+    const alpha = await alphaOf(cuts, { ...CROP, rect: half! });
+    expect([alpha(250, 380), alpha(370, 380)].map((value) => value > 127)).toEqual([true, false]);
+  });
+
+  it('finds one of a group in a picture the book stores, after the group itself', async () => {
+    const { cuts, pointed } = book('stored', [picture([180, 280, 420, 480])]);
+    const group = await cuts.frameAt(0, { x: 250, y: 380 });
+    expect(pointed).not.toHaveBeenCalled();
+    const one = await cuts.frameAt(0, { x: 250, y: 380 }, undefined, 2);
+    expect(one![2] - one![0]).toBeLessThan((group![2] - group![0]) * 0.9);
+    const alpha = await alphaOf(cuts, { ...CROP, rect: one! });
+    expect([alpha(250, 380), alpha(370, 380)].map((value) => value > 127)).toEqual([true, false]);
+  });
+
+  it('starts the user\'s strokes from the creature found', async () => {
+    const { cuts, prepare } = book('painted', []);
+    const square = await cuts.frameAt(0, { x: 300, y: 380 });
+    const alpha = await alphaOf(cuts, { ...CROP, rect: square!, cut: { marks: [{ keep: true, radius: 4, points: [300, 380] }] } });
+    expect(alpha(215, 380)).toBeGreaterThan(127);
+    expect(prepare.mock.calls[0]![3]).not.toBeNull();
   });
 
   it('stops asking once the pointer has gone on', async () => {

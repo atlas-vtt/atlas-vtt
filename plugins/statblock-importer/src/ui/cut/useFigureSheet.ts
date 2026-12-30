@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { figureArea } from '../../cutOut/work/CutOuts';
+import { figureArea } from '../../cutOut/work/squarePlace';
 import type { CutMark } from '../../cutOut/cutChoice';
 import type { Rect } from '../../geometry/rect';
 import type { Crop } from '../../scanJob/book/bookDraft';

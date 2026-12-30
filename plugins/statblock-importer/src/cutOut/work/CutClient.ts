@@ -53,6 +53,12 @@ export class CutClient {
     });
   }
 
+  /** Starts the worker and pre-loads the model & shaders when the token tool opens; no-op once already running or closed. */
+  warm(): void {
+    if (this.disposed || this.worker) return;
+    void this.ask({ key: '', strokes: [], wish: { kind: 'warm' } }).catch(() => undefined);
+  }
+
   dispose(): void {
     this.disposed = true;
     this.stop(new Error('The figure cutter was closed.'));

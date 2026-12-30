@@ -6,7 +6,7 @@ import { FigureEngine, type EngineOptions } from './figureEngine';
 import { logitsOfMask, maskOfLogits, pixelsOfView, viewAround, viewOfAll, type FigureView } from './figureView';
 import { runsOut } from './gridMask';
 import type { MaskDecoder } from './network/maskDecoder';
-import { pointedFigure, type Place } from './pointedFigure';
+import { pointedFigures, type Place, type PointedFigures } from './pointedFigure';
 import { besidePrint, printBlocks } from './printBlocks';
 import { correctedMask, firstMask, seenAgain } from './searchFigure';
 import { changedMask, drawStrokes, reachesPast } from './strokes';
@@ -18,8 +18,8 @@ import { changedMask, drawStrokes, reachesPast } from './strokes';
 export interface FigureFinder {
   /** Nothing is looked for until it is asked for. `print`: where the page's lines of type lie (`PageArt`). `found`: the figure, where it is known. */
   prepare(image: RenderedImage, framed: Framed, print?: readonly Rect[], found?: Mask | null): PreparedFigure;
-  /** The creature at a place of an image; `null` where there is print, or nothing that looks like one. */
-  pointed(image: RenderedImage, at: Place, print?: readonly Rect[]): Promise<Mask | null>;
+  /** What a place of an image may mean, the creature it most likely does first; `null` where there is print, or nothing that looks like one. */
+  pointed(image: RenderedImage, at: Place, print?: readonly Rect[]): Promise<PointedFigures | null>;
   dispose(): void;
 }
 
@@ -41,7 +41,7 @@ export function createFigureFinder(options: EngineOptions): FigureFinder {
   const sights = new Sights(engine);
   return {
     prepare: (image, framed, print = [], found = null) => new Prepared(sights, image, framed, print, found),
-    pointed: (image, at, print = []) => pointedFigure(image, at, print, (view, question) => sights.ask(image, view, question)),
+    pointed: (image, at, print = []) => pointedFigures(image, at, print, (view, question) => sights.ask(image, view, question)),
     dispose: () => engine.dispose(),
   };
 }

@@ -1,73 +1,90 @@
+import type { Rect } from '../../geometry/rect';
 import type { RenderedImage } from '../../source/pdfTypes';
-import type { Mask } from '../cutOut';
-import type { Place } from '../figure/pointedFigure';
-import { resample } from '../figure/resample';
+import type { Mask, PageArt } from '../cutOut';
+import type { Place, PointedFigures } from '../figure/pointedFigure';
 import { tokenSquare } from '../figure/tokenSquare';
 import { emptyAt, figureUnder } from '../figure/underPoint';
-import type { Rect } from '../../geometry/rect';
+import { compact, partOf, type CompactMask } from './compactMask';
+import type { FoundFigure } from './cutting';
 import { maskOf } from './figurePixels';
-import type { PointAnswer, PointRequest, SeenBefore } from './pointProtocol';
+import type { PointAnswer, PointRequest } from './pointProtocol';
+import { onPage, placeOf, squareKey, within } from './squarePlace';
 
 export interface PointSteps {
-  /** The creature at a place of an image, by its look (`FigureFinder.pointed`). */
-  readonly pointed: (image: RenderedImage, at: Place, print: readonly Rect[]) => Promise<Mask | null>;
+  /** What a place of an image may mean, by its look (`FigureFinder.pointed`). */
+  readonly pointed: (image: RenderedImage, at: Place, print: readonly Rect[]) => Promise<PointedFigures | null>;
   /** A figure placed on paper, by its page alone; `null` where it must be looked for. */
   readonly paper: (bare: RenderedImage, known: Mask) => RenderedImage | null;
+  /** Keeps what the figure of a square is, for the cuts that follow. */
+  readonly know: (key: string, found: FoundFigure) => void;
 }
 
 /** Even a creature printed as a solid block leaves more than this of the box around it free. */
 const PANEL = 0.94;
-/** Finds kept for the cuts from their squares: about a megabyte each. */
-const KEPT = 4;
 
-/** Says which creature lies at a place of page art, and the square for its token; keeps what it saw for the cut. */
+/** Says which creature lies at a place of a page, and the square for its token; the cut of that square asks nothing more. */
 export class PointHost {
-  private readonly finds = new Map<string, Mask>();
+  /** The place last looked at: a creature clicked again is another reading of the same look. */
+  private last: { readonly of: string; readonly figures: Promise<PointedFigures | null> } | null = null;
 
   constructor(private readonly steps: PointSteps) {}
 
-  async answer({ key, art, at, page, look }: PointRequest): Promise<PointAnswer> {
+  async answer(request: PointRequest): Promise<PointAnswer> {
+    const { art, place, turn, look } = request;
+    const at: Place = { x: (request.at.x - place.area[0]) * place.scale, y: (request.at.y - place.area[1]) * place.scale };
     const given = art.art ?? (art.source === 'ground' ? this.steps.paper(art.bare, art.known) : null);
-    const under = given && figureUnder(maskOf(given), at);
+    const outline = given && maskOf(given);
+    const under = outline && figureUnder(outline, at);
     // What fills the box around it is a framed picture on the paper, in which the creature is yet to be found.
-    if (under && shareOfBox(under) < PANEL) return squareOf(under, page, false);
-    if (emptyAt(art.bare, at)) return { kind: 'nothing' };
+    const told = under && shareOfBox(under) < PANEL ? under : null;
+    if (told && turn === 0) return this.square(request, told, outline);
+    if (!told && emptyAt(art.bare, at)) return { kind: 'nothing' };
     if (!look) return { kind: 'unsure' };
-    const mask = await this.steps.pointed(art.bare, at, art.print);
-    if (!mask) return { kind: 'nothing' };
-    this.keep(key, mask);
-    return squareOf(mask, page, true);
+    const figures = await this.look(request, art, at);
+    // A figure the page gives comes first, and again after all that was seen in it.
+    const index = turn % ((figures?.count ?? 0) + (told ? 1 : 0) || 1) - (told ? 1 : 0);
+    if (told && (index < 0 || !figures)) return this.square(request, told, outline);
+    if (!figures) return { kind: 'nothing' };
+    return this.square(request, await figures.mask(index), told ? outline : null);
   }
 
-  /** What was found before, as a mask of art that shows the part `area` of the art it was found in; `null` where it is not kept any more. */
-  seen({ key, area }: SeenBefore, { width, height }: { readonly width: number; readonly height: number }): Mask | null {
-    const found = this.finds.get(key);
-    return found ? partOf(found, area, width, height) : null;
+  private look({ page, at, place }: PointRequest, art: PageArt, inArt: Place): Promise<PointedFigures | null> {
+    const of = JSON.stringify([page, at.x, at.y, place.area]);
+    if (this.last?.of !== of) {
+      const figures = this.steps.pointed(art.bare, inArt, art.print);
+      this.last = { of, figures };
+      figures.catch(() => { this.last = null; });
+    }
+    return this.last?.figures ?? Promise.resolve(null);
   }
 
-  private keep(key: string, mask: Mask): void {
-    this.finds.delete(key);
-    this.finds.set(key, mask);
-    const oldest = this.finds.keys().next().value;
-    if (this.finds.size > KEPT && oldest !== undefined) this.finds.delete(oldest);
+  /** The square of `mask`, whose figure is kept for the cut: found by its look, or what is meant of the `outline` the page gives. */
+  private square({ page, size, place }: PointRequest, mask: Mask, outline: Mask | null): PointAnswer {
+    const inArt = tokenSquare(mask, within([0, 0, size.width, size.height], place));
+    if (!inArt) return { kind: 'nothing' };
+    const square = onPage(inArt, place);
+    const { area, scale } = placeOf(square, size);
+    const part = (of: Mask): CompactMask => compact(partOf(of, within(area, place), Math.round((area[2] - area[0]) * scale), Math.round((area[3] - area[1]) * scale)));
+    if (!outline) this.steps.know(squareKey(page, square), { given: false, is: part(mask), was: null });
+    else if (leavesOut(mask, outline)) this.steps.know(squareKey(page, square), { given: true, is: part(shared(mask, outline)), was: part(outline) });
+    return { kind: 'square', square };
   }
 }
 
-function squareOf(mask: Mask, page: Rect, seen: boolean): PointAnswer {
-  const square = tokenSquare(mask, page);
-  return square ? { kind: 'square', square, seen } : { kind: 'nothing' };
+/** A mask that lacks less than this of an outline is that outline. */
+const TRIFLE = 0.01;
+
+function leavesOut(mask: Mask, outline: Mask): boolean {
+  let [all, left] = [0, 0];
+  outline.data.forEach((value, at) => {
+    if (value <= 127) return;
+    all++;
+    if ((mask.data[at] ?? 0) <= 127) left++;
+  });
+  return left > all * TRIFLE;
 }
 
-/** `area` of a mask, which may reach past it, as `width` by `height` pixels. */
-function partOf(mask: Mask, area: Rect, width: number, height: number): Mask {
-  const [x0, y0, x1, y1] = area.map(Math.round) as [number, number, number, number];
-  const [across, down] = [Math.max(1, x1 - x0), Math.max(1, y1 - y0)];
-  const numbers = new Float32Array(across * down);
-  for (let y = Math.max(0, y0); y < Math.min(mask.height, y1); y++) for (let x = Math.max(0, x0); x < Math.min(mask.width, x1); x++) {
-    numbers[(y - y0) * across + x - x0] = mask.data[y * mask.width + x] ?? 0;
-  }
-  return { width, height, data: Uint8Array.from(resample({ width: across, height: down, numbers }, 1, width, height).numbers, Math.round) };
-}
+const shared = (mask: Mask, outline: Mask): Mask => ({ ...outline, data: outline.data.map((value, at) => Math.min(value, mask.data[at] ?? 0)) });
 
 function shareOfBox({ width, height, data }: Mask): number {
   let [x0, y0, x1, y1, count] = [width, height, 0, 0, 0];

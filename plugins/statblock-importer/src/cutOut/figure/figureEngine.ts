@@ -3,6 +3,7 @@ import { encodeImage, type ImageFeatures } from './network/imageEncoder';
 import { ContextLost, type Kernels, type Tensor } from './network/kernels';
 import { createMaskDecoder, type MaskDecoder } from './network/maskDecoder';
 import { createWasmKernels } from './wasm/wasmKernels';
+import { WasmPool, type WasmHelperLike } from './wasm/wasmPool';
 import { createGlKernels } from './webgl/glKernels';
 
 /** The network ready to work: on the graphics card where there is one that does, else on the processor. */
@@ -12,30 +13,54 @@ export interface EngineOptions {
   readonly loadModel: () => Promise<Uint8Array>;
   /** Makes the graphics card's kernels, `null` where there is none to use; `half` where memory may have been short. Tests give their own. */
   readonly onCard?: (model: FigureModel, options: { readonly half: boolean }) => Kernels | null;
+  /** Optional helper worker factory for multi-core WebAssembly fallback when WebGL2 is unavailable. */
+  readonly makeWasmWorker?: () => WasmHelperLike;
+  /** Receives the underlying engine's `warm` handle so the cut worker can pre-load without changing `FigureFinder`. */
+  readonly onEngine?: (engine: Pick<FigureEngine, 'warm'>) => void;
 }
 
 /** How often a card may be lost (sleep, a driver's reset, too little memory) before the processor takes over. */
 const MOST_LOSSES = 2;
 
+interface LoadedModel {
+  readonly bytes: Uint8Array;
+  readonly model: FigureModel;
+}
+
 export class FigureEngine {
-  private model: Promise<FigureModel> | null = null;
+  private loaded: Promise<LoadedModel> | null = null;
   private card: Kernels | null = null;
+  private pool: Promise<WasmPool | null> | null = null;
   private readonly cardOf = new WeakMap<MaskDecoder, Kernels>();
   private losses = 0;
   /** There is no card, or it does not do this work. */
   private refused = false;
   private ended = false;
 
-  constructor(private readonly options: EngineOptions) {}
+  constructor(private readonly options: EngineOptions) {
+    options.onEngine?.(this);
+  }
+
+  /** Pre-loads the model and initializes the graphics context (compiling shaders in parallel) without running inference. */
+  async warm(): Promise<void> {
+    if (this.ended) return;
+    const { bytes, model } = await this.load();
+    if (this.ended) return;
+    if (!this.refused && this.losses < MOST_LOSSES) {
+      this.card ??= (this.options.onCard ?? createGlKernels)(model, { half: this.losses > 0 });
+      if (this.card) {
+        this.card.warmWeights?.();
+        return;
+      }
+      this.refused = true;
+    }
+    await this.wasmPool(bytes);
+  }
 
   /** Encodes the network's picture (`FigureView.pixels`) and answers of it from then on. */
   async decoderFor(pixels: Float32Array): Promise<MaskDecoder> {
     if (this.ended) throw new Error('The figure finder was closed.');
-    this.model ??= this.options.loadModel().then(openFigureModel);
-    const model = await this.model.catch((error: unknown) => {
-      this.model = null;
-      throw error;
-    });
+    const { bytes, model } = await this.load();
     while (!this.refused && this.losses < MOST_LOSSES) {
       this.card ??= (this.options.onCard ?? createGlKernels)(model, { half: this.losses > 0 });
       const { card } = this;
@@ -50,7 +75,8 @@ export class FigureEngine {
       }
     }
     this.refused = this.card === null && this.losses < MOST_LOSSES;
-    return onProcessor(model, pixels);
+    const pool = await this.wasmPool(bytes);
+    return onProcessor(model, pixels, pool);
   }
 
   /** `decoder` failed. Says whether another may do better: what a card holds can vanish, what the processor holds cannot. */
@@ -58,6 +84,20 @@ export class FigureEngine {
     const card = this.cardOf.get(decoder);
     if (card) this.failed(card, error);
     return card !== undefined;
+  }
+
+  private load(): Promise<LoadedModel> {
+    this.loaded ??= this.options.loadModel().then((bytes) => ({ bytes, model: openFigureModel(bytes) })).catch((error: unknown) => {
+      this.loaded = null;
+      throw error;
+    });
+    return this.loaded;
+  }
+
+  private wasmPool(bytes: Uint8Array): Promise<WasmPool | null> {
+    if (!this.options.makeWasmWorker || this.ended) return Promise.resolve(null);
+    this.pool ??= WasmPool.create(bytes, this.options.makeWasmWorker);
+    return this.pool;
   }
 
   /** What `card` held is gone. One that fails otherwise than by being taken away is not asked again. */
@@ -76,15 +116,17 @@ export class FigureEngine {
     this.ended = true;
     this.card?.dispose();
     this.card = null;
-    this.model = null;
+    void this.pool?.then((pool) => pool?.dispose());
+    this.pool = null;
+    this.loaded = null;
   }
 }
 
 /** Encoding takes ten times the memory of answering, and a WebAssembly memory never shrinks: a second one answers. */
-async function onProcessor(model: FigureModel, pixels: Float32Array): Promise<MaskDecoder> {
-  const large = await createWasmKernels(model);
+async function onProcessor(model: FigureModel, pixels: Float32Array, pool: WasmPool | null): Promise<MaskDecoder> {
+  const large = await createWasmKernels(model, pool);
   const { embedding, early } = await encodeImage(large, pixels);
-  const small = await createWasmKernels(model);
+  const small = await createWasmKernels(model, pool);
   const moved = async (x: Tensor): Promise<Tensor> => small.input(await large.read(x), x.width, x.height, x.channels);
   const features: ImageFeatures = { embedding: await moved(embedding), early: await moved(early) };
   large.dispose();

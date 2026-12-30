@@ -29,35 +29,60 @@ const CELLS: readonly (readonly (readonly [from: number, to: number])[])[] = [
 
 /** The closed lines around the figure, a clear border around the image taken as given, so a figure cut by it is closed along it. */
 function traced({ width, height, data }: Mask): Point[][] {
-  const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= width || y >= height ? 0 : data[y * width + x]!);
   const across = width + 1;
-  // Each side of a cell between pixel middles is named once: the horizontal ones first, then the upright ones.
   const upright = across * (height + 2);
-  const next = new Map<number, number>();
-  const points = new Map<number, Point>();
+  const totalEdges = upright + (across + 1) * (height + 1);
+  // Typed arrays replace JS Maps for O(1) marching-squares lookup without per-edge object allocation.
+  const next = new Int32Array(totalEdges).fill(-1);
+  const px = new Float32Array(totalEdges);
+  const py = new Float32Array(totalEdges);
+  const active: number[] = [];
+
   for (let y = -1; y < height; y++) {
+    const yValid = y >= 0;
+    const yNextValid = y + 1 < height;
+    const row = y * width;
+    const nextRow = row + width;
+    const topBase = (y + 1) * across + 1;
+    const leftBase = upright + (y + 1) * (across + 1) + 1;
     for (let x = -1; x < width; x++) {
-      const [tl, tr, br, bl] = [at(x, y), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)];
+      const xValid = x >= 0;
+      const xNextValid = x + 1 < width;
+      const tl = yValid && xValid ? data[row + x]! : 0;
+      const tr = yValid && xNextValid ? data[row + x + 1]! : 0;
+      const br = yNextValid && xNextValid ? data[nextRow + x + 1]! : 0;
+      const bl = yNextValid && xValid ? data[nextRow + x]! : 0;
       const cell = (tl >= INSIDE ? 1 : 0) | (tr >= INSIDE ? 2 : 0) | (br >= INSIDE ? 4 : 0) | (bl >= INSIDE ? 8 : 0);
       if (cell === 0 || cell === 15) continue;
-      const top = (y + 1) * across + x + 1;
-      const left = upright + (y + 1) * (across + 1) + x + 1;
-      const sides = [top, left + 1, top + across, left];
-      const crossing = (side: number): number => {
-        const name = sides[side]!;
-        if (!points.has(name)) points.set(name, side === 0 ? [x + between(tl, tr), y] : side === 1 ? [x + 1, y + between(tr, br)] : side === 2 ? [x + between(bl, br), y + 1] : [x, y + between(tl, bl)]);
-        return name;
-      };
-      for (const [from, to] of CELLS[cell]!) next.set(crossing(from), crossing(to));
+      const top = topBase + x;
+      const left = leftBase + x;
+      const segments = CELLS[cell]!;
+      for (let s = 0; s < segments.length; s++) {
+        const [fromSide, toSide] = segments[s]!;
+        const edgeOf = (side: number): number => {
+          const id = side === 0 ? top : side === 1 ? left + 1 : side === 2 ? top + across : left;
+          if (side === 0) { px[id] = x + between(tl, tr); py[id] = y; }
+          else if (side === 1) { px[id] = x + 1; py[id] = y + between(tr, br); }
+          else if (side === 2) { px[id] = x + between(bl, br); py[id] = y + 1; }
+          else { px[id] = x; py[id] = y + between(tl, bl); }
+          return id;
+        };
+        const fromId = edgeOf(fromSide);
+        const toId = edgeOf(toSide);
+        if (next[fromId] === -1) active.push(fromId);
+        next[fromId] = toId;
+      }
     }
   }
   const lines: Point[][] = [];
-  for (const start of [...next.keys()]) {
+  for (let i = 0; i < active.length; i++) {
+    const start = active[i]!;
+    if (next[start] === -1) continue;
     const line: Point[] = [];
-    for (let side: number | undefined = start; side !== undefined && next.has(side);) {
-      line.push(points.get(side)!);
-      const following: number | undefined = next.get(side);
-      next.delete(side);
+    for (let side = start; side !== -1 && next[side] !== -1;) {
+      line.push([px[side]!, py[side]!]);
+      const following = next[side]!;
+      next[side] = -1;
       side = following;
     }
     if (line.length > 2) lines.push(line);
@@ -76,23 +101,32 @@ function areaOf(line: readonly Point[]): number {
 
 /** `line` without the points that lie on the way between their neighbours. */
 export function simplified(line: readonly Point[], tolerance: number): Point[] {
-  const kept = new Set([0, line.length - 1]);
-  const open: [number, number][] = [[0, line.length - 1]];
-  for (let part = open.pop(); part; part = open.pop()) {
-    const [from, to] = part;
-    const [[ax, ay], [bx, by]] = [line[from]!, line[to]!];
-    const length = Math.hypot(bx - ax, by - ay);
-    let [farthest, away] = [-1, tolerance];
+  const kept = new Uint8Array(line.length);
+  kept[0] = 1;
+  kept[line.length - 1] = 1;
+  const open: number[] = [0, line.length - 1];
+  while (open.length > 0) {
+    const to = open.pop()!;
+    const from = open.pop()!;
+    const [ax, ay] = line[from]!;
+    const [bx, by] = line[to]!;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const length = Math.hypot(dx, dy);
+    let farthest = -1;
+    let away = tolerance;
     for (let at = from + 1; at < to; at++) {
       const [x, y] = line[at]!;
-      const off = length === 0 ? Math.hypot(x - ax, y - ay) : Math.abs((bx - ax) * (ay - y) - (ax - x) * (by - ay)) / length;
-      if (off > away) [farthest, away] = [at, off];
+      const off = length === 0 ? Math.hypot(x - ax, y - ay) : Math.abs(dx * (ay - y) - (ax - x) * dy) / length;
+      if (off > away) { farthest = at; away = off; }
     }
     if (farthest < 0) continue;
-    kept.add(farthest);
-    open.push([from, farthest], [farthest, to]);
+    kept[farthest] = 1;
+    open.push(from, farthest, farthest, to);
   }
-  return line.filter((_, at) => kept.has(at));
+  const out: Point[] = [];
+  for (let at = 0; at < line.length; at++) if (kept[at]) out.push(line[at]!);
+  return out;
 }
 
 /** The outline of the figure `mask` shows of `area` of a page, as an SVG path in page points; empty for no figure. */
@@ -104,6 +138,37 @@ export function outlinePath(mask: Mask, area: Rect): string {
   // A pixel's value stands for its middle.
   const place = ([x, y]: Point): string => `${(area[0] + (x + 0.5) * across).toFixed(2)} ${(area[1] + (y + 0.5) * down).toFixed(2)}`;
   return lines.flatMap((line, at) => (areas[at]! < least ? [] : [`M${simplified(line, TOLERANCE).map(place).join('L')}Z`])).join('');
+}
+
+/** Traces an outline directly from RGBA bytes (downsampled to `maxSide`), avoiding any canvas or GPU readback on the main thread. */
+export function outlineOfRgba(rgba: Uint8ClampedArray, width: number, height: number, area: Rect, maxSide = 512): string {
+  if (width === 0 || height === 0) return '';
+  const scale = Math.min(1, maxSide / Math.max(width, height, 1));
+  const w = Math.max(1, Math.round(width * scale));
+  const h = Math.max(1, Math.round(height * scale));
+  const data = new Uint8Array(w * h);
+  if (w === width && h === height) {
+    for (let i = 0, a = 3; i < data.length; i++, a += 4) data[i] = rgba[a]!;
+  } else {
+    const sx = width / w;
+    const sy = height / h;
+    for (let y = 0; y < h; y++) {
+      const y0 = Math.floor(y * sy);
+      const y1 = Math.min(height, Math.max(y0 + 1, Math.ceil((y + 1) * sy)));
+      for (let x = 0; x < w; x++) {
+        const x0 = Math.floor(x * sx);
+        const x1 = Math.min(width, Math.max(x0 + 1, Math.ceil((x + 1) * sx)));
+        let sum = 0;
+        let count = 0;
+        for (let py = y0; py < y1; py++) {
+          const row = py * width;
+          for (let px = x0; px < x1; px++) { sum += rgba[(row + px) * 4 + 3]!; count++; }
+        }
+        data[y * w + x] = (sum / count + 0.5) | 0;
+      }
+    }
+  }
+  return outlinePath({ width: w, height: h, data }, area);
 }
 
 /** The box around an outline; `null` for none. */

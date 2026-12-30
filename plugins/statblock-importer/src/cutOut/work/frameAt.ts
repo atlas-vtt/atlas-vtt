@@ -1,9 +1,9 @@
 import type { PdfDocument } from '../../book/pdfDocument';
 import { containsPoint, intersection, rectHeight, rectWidth, type Rect } from '../../geometry/rect';
 import { pagePictures, type PagePicture } from '../../read/pagePictures';
-import type { PageArt } from '../cutOut';
 import type { Place } from '../figure/pointedFigure';
 import type { PointAnswer, PointRequest } from './pointProtocol';
+import { SIDE } from './squarePlace';
 
 /**
  * The square for the token of the creature a GM points at. Where the page draws a picture under the point, the picture is
@@ -13,51 +13,51 @@ import type { PointAnswer, PointRequest } from './pointProtocol';
 
 type Pages = Pick<PdfDocument, 'pageSize' | 'pageArt' | 'imageDraws'>;
 
-export interface FoundSquare {
-  /** In page points. */
-  readonly square: Rect;
-  /** Where the network found it: the art it looked at, for the cut to start from. */
-  readonly seen: { readonly key: string; readonly area: Rect; readonly scale: number } | null;
-}
-
-/** The longer side of the art, in pixels: small to ask what a picture's transparency says, and as large as a cut's to look. */
+/** The longer side in pixels of art that is only asked what a picture's transparency says. */
 const SMALL = 512;
-const LARGE = 1024;
 /** Room around a picture, by its longer side: a figure on paper is told by the paper around it. */
 const ROOM = 0.06;
 /** A click may miss a picture by this many points and still mean the thin limb at its edge. */
 const SLACK_PT = 4;
 
-export async function frameAt(document: Pages, page: number, at: Place, key: string, ask: (request: PointRequest) => Promise<PointAnswer>, signal?: AbortSignal): Promise<FoundSquare | null> {
+export interface Pointed {
+  /** What names the page as it is shown now. */
+  readonly key: string;
+  readonly page: number;
+  /** In page points. */
+  readonly at: Place;
+  readonly turn: number;
+}
+
+/** In page points; `null` where there is no creature. */
+export async function frameAt(document: Pages, { key, page, at, turn }: Pointed, ask: (request: PointRequest) => Promise<PointAnswer>, signal?: AbortSignal): Promise<Rect | null> {
   const size = document.pageSize(page);
   const { pageArt } = document;
   if (!pageArt) throw new Error('This book cuts nothing out.');
-  const whole: Rect = [0, 0, size.width, size.height];
-  const asked = async (area: Rect, framed: Rect, side: number, look: boolean): Promise<FoundSquare | 'nothing' | 'unsure'> => {
-    const scale = side / Math.max(rectWidth(area), rectHeight(area));
-    const art: PageArt = await pageArt.call(document, page, area, framed, scale);
+  const asked = async (area: Rect, framed: Rect, side: number, look: boolean): Promise<PointAnswer> => {
+    const place = { area, scale: side / Math.max(rectWidth(area), rectHeight(area)) };
+    const art = await pageArt.call(document, page, area, framed, place.scale);
     signal?.throwIfAborted();
-    const inArt = ([x0, y0, x1, y1]: Rect): Rect => [(x0 - area[0]) * scale, (y0 - area[1]) * scale, (x1 - area[0]) * scale, (y1 - area[1]) * scale];
-    const answer = await ask({ key, art, at: { x: (at.x - area[0]) * scale, y: (at.y - area[1]) * scale }, page: inArt(whole), look });
+    const answer = await ask({ page: key, size, art, place, at, turn, look });
     signal?.throwIfAborted();
-    if (answer.kind !== 'square') return answer.kind;
-    const [x0, y0, x1, y1] = answer.square;
-    return { square: [x0 / scale + area[0], y0 / scale + area[1], x1 / scale + area[0], y1 / scale + area[1]], seen: answer.seen ? { key, area, scale } : null };
+    return answer;
   };
 
+  const whole: Rect = [0, 0, size.width, size.height];
   const under = await picturesAt(document, page, at, size);
   signal?.throwIfAborted();
   for (const { rect } of under) {
-    const found = await asked(roomAround(rect, whole), rect, SMALL, false);
-    if (typeof found !== 'string') return found;
+    const answer = await asked(roomAround(rect, whole), rect, SMALL, false);
+    if (answer.kind === 'square') return answer.square;
   }
   const near = around(at, whole);
   const painting = under[0]?.rect;
   // A painting smaller than what would be looked at is all there is to see; the page around it only makes it smaller.
-  const area = painting && rectWidth(painting) <= rectWidth(near) && rectHeight(painting) <= rectHeight(near) ? painting : near;
+  const alone = painting && rectWidth(painting) <= rectWidth(near) && rectHeight(painting) <= rectHeight(near);
+  const area = alone ? painting : near;
   const quarter = Math.min(rectWidth(area), rectHeight(area)) / 4;
-  const found = await asked(area, [at.x - quarter, at.y - quarter, at.x + quarter, at.y + quarter], LARGE, true);
-  return typeof found === 'string' ? null : found;
+  const answer = await asked(area, alone ? area : [at.x - quarter, at.y - quarter, at.x + quarter, at.y + quarter], SIDE, true);
+  return answer.kind === 'square' ? answer.square : null;
 }
 
 /** The pictures drawn under a place, the one on top first. */

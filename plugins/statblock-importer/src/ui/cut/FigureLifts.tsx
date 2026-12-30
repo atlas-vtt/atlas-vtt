@@ -7,7 +7,7 @@ import { useBookView, useDraft } from '../scan/book/BookContext';
 import { arrived, cropOf, unframe } from './cutStage';
 import { Lift, type LiftPlan } from './Lift';
 import type { Box } from './liftFrames';
-import { liftPictures } from './liftPictures';
+import { letGo, prepareLiftPictures } from './liftPictures';
 import { useCutStage } from './useCut';
 
 /** Where a figure lands: its picture in the token list, else the button of a closed list. */
@@ -22,13 +22,16 @@ function targetIn(shell: HTMLElement, id: string): { readonly box: Box; readonly
 }
 
 /** The lift of `crop`'s figure from where its square stands on the screen; `null` where the pages do not show it. */
-function planOf(shell: HTMLElement, id: string, crop: Crop, figure: Figure): LiftPlan | null {
+async function planOf(shell: HTMLElement, id: string, crop: Crop, figure: Figure, signal: AbortSignal): Promise<LiftPlan | null> {
   const element = shell.querySelector(`[data-square-of="${CSS.escape(`token:${id}`)}"]`);
   const square = element?.getBoundingClientRect();
   const view = element?.closest('.asi-book-spread')?.getBoundingClientRect();
   if (!square || !view || square.width < 1) return null;
-  const pictures = liftPictures(figure, crop.rect, square, view, shell.ownerDocument.defaultView?.devicePixelRatio ?? 1);
-  return pictures && { id, pictures, outline: figure.outline(), square, origin: shell.getBoundingClientRect() };
+  const win = shell.ownerDocument.defaultView;
+  const pictures = await prepareLiftPictures(figure, crop.rect, square, view, win?.devicePixelRatio ?? 1, signal, win);
+  if (!pictures) return null;
+  const origin = shell.getBoundingClientRect();
+  return { id, pictures, outline: figure.outline(), square, origin };
 }
 
 interface Shown {
@@ -71,9 +74,14 @@ export function FigureLifts(): React.JSX.Element {
       }
       const controller = new AbortController();
       looking.current.set(id, { crop, controller });
-      figures.use(crop, (figure) => {
+      figures.use(crop, async (figure) => {
+        const plan = figure && !busy.current ? await planOf(shell, id, crop, figure, controller.signal) : null;
         unframe(stage, crop);
-        const plan = figure && !busy.current ? planOf(shell, id, crop, figure) : null;
+        if (controller.signal.aborted || busy.current) {
+          if (plan) letGo(plan.pictures);
+          if (!controller.signal.aborted) arrived(stage, id);
+          return;
+        }
         if (plan) setShown((before) => [...before, { plan, lit: true, aside: false }]);
         else arrived(stage, id);
       }, controller.signal).catch((error: unknown) => {

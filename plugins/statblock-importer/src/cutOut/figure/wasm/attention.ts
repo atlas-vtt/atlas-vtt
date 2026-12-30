@@ -53,16 +53,18 @@ class HeadRoom {
 
   setKey(index: number, from: number, scale: number): void {
     const { numbers } = this.memory;
-    const to = this.keys / 4 + Math.floor(index / PANEL) * PANEL * (this.depth + 1) + (index % PANEL) + PANEL;
-    for (let i = 0; i < this.depth; i++) numbers[to + i * PANEL] = (numbers[from + i] ?? 0) * scale;
+    const depth = this.depth;
+    const to = (this.keys >> 2) + ((index / PANEL) | 0) * PANEL * (depth + 1) + (index % PANEL) + PANEL;
+    for (let i = 0; i < depth; i++) numbers[to + i * PANEL] = numbers[from + i]! * scale;
   }
 
   setValue(index: number, from: number): void {
     const { numbers } = this.memory;
+    const depth = this.depth;
     const panel = PANEL * (this.columns + 1);
-    for (let i = 0; i < this.depth; i += PANEL) {
-      const to = this.values / 4 + (i / PANEL) * panel + (index + 1) * PANEL;
-      for (let lane = 0; lane < PANEL; lane++) numbers[to + lane] = numbers[from + i + lane] ?? 0;
+    const base = (this.values >> 2) + (index + 1) * PANEL;
+    for (let i = 0, pOff = base; i < depth; i += PANEL, pOff += panel) {
+      numbers.copyWithin(pOff, from + i, from + i + PANEL);
     }
   }
 

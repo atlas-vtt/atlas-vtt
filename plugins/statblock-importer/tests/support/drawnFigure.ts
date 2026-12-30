@@ -1,6 +1,6 @@
 import type { CutClient } from '../../src/cutOut/work/CutClient';
 import type { CutRequest } from '../../src/cutOut/work/cutProtocol';
-import { figureArea } from '../../src/cutOut/work/CutOuts';
+import { figureArea } from '../../src/cutOut/work/squarePlace';
 import type { Rect } from '../../src/geometry/rect';
 import { PAGE } from '../ui/pageTurnScene';
 

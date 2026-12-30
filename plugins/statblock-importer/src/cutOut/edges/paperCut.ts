@@ -36,7 +36,7 @@ const pending = 255;
 const interior = 10;
 
 function pockets(
-  state: Uint8Array, distance: Uint8Array, known: Uint8Array, likely: Uint8Array, w: number, ink: boolean,
+  state: Uint8Array, distance: Uint8Array, known: Uint8Array, w: number, ink: boolean,
 ): void {
   const size = known.length;
   const queue = new Int32Array(size);
@@ -47,7 +47,6 @@ function pockets(
     queue[0] = i;
     let flat = 0;
     let elongated = false;
-    let votes = 0;
     let exterior = false;
     let near = false;
     const visit = (j: number): void => {
@@ -62,7 +61,6 @@ function pockets(
       const x = j % w;
       if (distance[j]! <= 6) flat++;
       if (j - i >= 7 * w || Math.abs(x - i % w) >= 7) elongated = true;
-      votes += likely[j]!;
       if (x) visit(j - 1);
       if (x + 1 < w) visit(j + 1);
       if (j >= w) visit(j - w);
@@ -79,8 +77,8 @@ function pockets(
     }
     // A flat opening near the silhouette can be smaller than the finder's resolution.
     // Deep white regions, tiny highlights and monochrome line art keep their paper.
-    const opening = flat >= tail / 4 || (near && elongated && tail < 60 && flat > 0);
-    if (exterior || (!ink && tail >= 12 && opening && (near || votes < 125 * tail))) {
+    const opening = flat >= tail / 4 || (elongated && tail < 60 && flat > 0);
+    if (exterior || (!ink && tail >= 12 && near && opening)) {
       for (let j = 0; j < tail; j++) state[queue[j]!] = distance[queue[j]!]! <= 6 ? 0 : 1;
     }
   }
@@ -105,7 +103,8 @@ function depth(state: Uint8Array, d: Uint8Array, w: number): void {
   }
 }
 
-export function paperCut(bare: RenderedImage, likely: Mask, known: Mask): RenderedImage | null {
+/** Return null when the placement and paper alone cannot identify the figure. */
+export function cutFromPaper(bare: RenderedImage, known: Mask): RenderedImage | null {
   const { width: w, height: h, rgba } = bare;
   const k = known.data;
   if (!k.includes(255) || !k.includes(0)) return null;
@@ -125,7 +124,7 @@ export function paperCut(bare: RenderedImage, likely: Mask, known: Mask): Render
     tone[i] = (r + g + b) / 3;
     state[i] = d[i]! > 34 || k[i] === 255 ? interior : pending;
   }
-  pockets(state, d, k, likely.data, w, paper.ink);
+  pockets(state, d, k, w, paper.ink);
   depth(state, d, w);
   const out = new Uint8ClampedArray(rgba.length);
   for (let i = 0; i < k.length; i++) {

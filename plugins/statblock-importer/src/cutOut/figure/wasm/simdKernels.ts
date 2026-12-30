@@ -11,17 +11,13 @@ const LANES = 16;
 const PANEL_BYTES = PANEL * 4;
 
 export interface SimdKernels {
-  /**
-   * Rows times weights, plus bias. `panels` holds eight outputs at a time: their eight biases, then for each input the
-   * eight weights. The length of a row is a multiple of four numbers.
-   */
   multiply(rows: number, count: number, rowBytes: number, panels: number, panelsEnd: number, out: number, outStride: number): void;
-  /** A 3×3 filter for each channel along a row of `count` pixels; the weights lie by four channels: bias, then the nine. */
   filterRow(above: number, middle: number, below: number, count: number, step: number, pixelBytes: number, weights: number, out: number): void;
+  gatherRow(above: number, middle: number, below: number, count: number, step: number, pixelBytes: number, out: number): void;
+  match4(rows: number, count: number, rowBytes: number, weights: number, out: number): void;
   gelu(from: number, end: number): void;
   relu(from: number, end: number): void;
   sum(a: number, b: number, out: number, end: number): void;
-  /** Turns each row of scores, raised by its row of `raise`, into shares of one. `scratch` is sixteen bytes. */
   softmax(row: number, end: number, stride: number, raise: number, raiseStep: number, scratch: number): void;
 }
 
@@ -104,6 +100,72 @@ const filterRow = ((): KernelFunction => {
   };
 })();
 
+const gatherRow = ((): KernelFunction => {
+  const [above, middle, below, count, step, pixelBytes, out, done, triple, off] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+  const copyLine = (line: number): Code => [
+    ...set(off, int(0)),
+    ...whileBelow(off, get(triple), [
+      ...store(get(out), load(plus(get(line), get(off)))),
+      ...advance(out, int(LANES)),
+      ...advance(off, int(LANES)),
+    ]),
+  ];
+  return {
+    name: 'gatherRow', parameters: 7, integers: 3, vectors: 0,
+    body: [
+      ...set(triple, times(get(pixelBytes), int(3))),
+      ...set(done, int(0)),
+      ...whileBelow(done, get(count), [
+        ...copyLine(above),
+        ...copyLine(middle),
+        ...copyLine(below),
+        ...[above, middle, below].flatMap((line) => advance(line, get(step))),
+        ...advance(done, int(1)),
+      ]),
+    ],
+  };
+})();
+
+const match4 = ((): KernelFunction => {
+  const [rows, count, rowBytes, weights, out, done, w, end, in0, in1, in2, in3, t0, t1, t2, t3, wv, fac] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] as const;
+  const inputs = [in0, in1, in2, in3];
+  const totals = [t0, t1, t2, t3];
+  const batch = (height: number): Code => {
+    const lines = Array.from({ length: height }, (_, l) => l);
+    return [
+      ...lines.flatMap((l) => [
+        ...set(totals[l]!, floats(0)),
+        ...set(inputs[l]!, l === 0 ? get(rows) : plus(get(inputs[l - 1]!), get(rowBytes))),
+      ]),
+      ...set(w, get(weights)),
+      ...set(end, plus(get(rows), get(rowBytes))),
+      ...whileBelow(inputs[0]!, get(end), [
+        ...[0, 1, 2, 3].flatMap((offset) => [
+          ...set(wv, load(get(w), offset * LANES)),
+          ...lines.flatMap((l) => [
+            ...set(fac, loadSplat(get(inputs[l]!), offset * 4)),
+            ...set(totals[l]!, add(get(totals[l]!), mul(get(fac), get(wv)))),
+          ]),
+        ]),
+        ...advance(w, int(4 * LANES)),
+        ...lines.flatMap((l) => advance(inputs[l]!, int(16))),
+      ]),
+      ...lines.flatMap((l) => store(get(out), get(totals[l]!), l * LANES)),
+      ...advance(rows, times(get(rowBytes), int(height))),
+      ...advance(out, int(height * LANES)),
+      ...advance(done, int(height)),
+    ];
+  };
+  return {
+    name: 'match4', parameters: 5, integers: 7, vectors: 6,
+    body: [
+      ...set(done, int(0)),
+      ...whileBelow(done, minus(get(count), int(3)), batch(4)),
+      ...whileBelow(done, get(count), batch(1)),
+    ],
+  };
+})();
+
 const horner = (x: Code, coefficients: readonly number[]): Code => coefficients.slice(1).reduce<Code>((sum, next) => add(mul(sum, x), floats(next)), floats(coefficients[0] ?? 0));
 
 /** e to the power of `value`, to about a tenth of a millionth; `whole` and `rest` are vectors it may use. */
@@ -179,8 +241,17 @@ const softmax = ((): KernelFunction => {
   };
 })();
 
+let compiledModule: Promise<WebAssembly.Module> | null = null;
+
+/** Compiled WASM SIMD module shared across all instances and worker threads. */
+export function simdModule(): Promise<WebAssembly.Module> {
+  compiledModule ??= WebAssembly.compile(assemble([multiply, filterRow, gatherRow, match4, gelu, relu, sum, softmax]));
+  return compiledModule;
+}
+
 /** The compiled kernels working on `memory`, or an error where the engine knows no SIMD. */
-export async function simdKernels(memory: WebAssembly.Memory): Promise<SimdKernels> {
-  const { instance } = await WebAssembly.instantiate(assemble([multiply, filterRow, gelu, relu, sum, softmax]), { env: { memory } });
+export async function simdKernels(memory: WebAssembly.Memory, module?: WebAssembly.Module): Promise<SimdKernels> {
+  const mod = module ?? (await simdModule());
+  const instance = await WebAssembly.instantiate(mod, { env: { memory } });
   return instance.exports as unknown as SimdKernels;
 }
