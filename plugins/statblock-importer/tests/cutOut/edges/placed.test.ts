@@ -63,3 +63,18 @@ it('keeps a fine stroke and fades a soft shadow into the paper', () => {
   expect(ramp[1]).toBeLessThan(30);
   for (let i = 1; i < ramp.length; i++) expect(ramp[i]).toBeGreaterThan(ramp[i - 1]!);
 });
+
+it('unmixes saturated colour on tinted paper without amplifying detached compression noise', () => {
+  const size = 96;
+  const rgba = new Uint8ClampedArray(size * size * 4);
+  for (let y = 16; y < 80; y++) {
+    for (let x = 16; x < 80; x++) rgba.set([0, 40, 35, x === 16 ? 128 : 255], (y * size + x) * 4);
+  }
+  const { bare } = compositeOver(size, size, rgba, (x, y) => [220, 200, x === 7 && y === 7 ? 168 : 180]);
+  const { known } = ground(bare, bare, [0, 0, size, size], true);
+  const cut = settleEdges(bare, openKnown(size, size), known);
+  expect(cut.rgba[(7 * size + 7) * 4 + 3]).toBe(0);
+  const pixel = (35 * size + 16) * 4;
+  expect(cut.rgba[pixel]).toBeLessThan(4);
+  expect(Math.abs(cut.rgba[pixel + 3]! - 128)).toBeLessThan(3);
+});

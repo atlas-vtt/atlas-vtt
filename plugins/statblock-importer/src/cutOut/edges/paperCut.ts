@@ -20,7 +20,7 @@ function backing({ width, rgba }: RenderedImage, known: Uint8Array): Paper | nul
     if (known[i] === 255) {
       solid++;
       if (Math.max(rgba[p]!, rgba[p + 1]!, rgba[p + 2]!) - Math.min(rgba[p]!, rgba[p + 1]!, rgba[p + 2]!) > 22) colour++;
-    } else if (known[i] === 0 && (known[i - 1] || known[i + 1] || known[i - width] || known[i + width])) {
+    } else if (!known[i] && (known[i - width] || known[i + width] || (i % width && known[i - 1]) || ((i + 1) % width && known[i + 1]))) {
       const key = ((rgba[p]! >> 4) << 8) | ((rgba[p + 1]! >> 4) << 4) | (rgba[p + 2]! >> 4);
       if (++bins[key]! > bins[mode]!) mode = key;
       for (let c = 0; c < 3; c++) sums[3 * key + c]! += rgba[p + c]!;
@@ -32,27 +32,28 @@ function backing({ width, rgba }: RenderedImage, known: Uint8Array): Paper | nul
   return { rgb, ink: colour < solid / 12 };
 }
 
-function pockets(distance: Uint8Array, known: Uint8Array, likely: Uint8Array, w: number, ink: boolean): Uint8Array {
+const pending = 255;
+const interior = 10;
+
+function pockets(
+  state: Uint8Array, distance: Uint8Array, known: Uint8Array, likely: Uint8Array, w: number, ink: boolean,
+): void {
   const size = known.length;
-  const state = new Uint8Array(size);
   const queue = new Int32Array(size);
   for (let i = 0; i < size; i++) {
-    if (!known[i]) state[i] = 1;
-    else if (distance[i]! > 34 || known[i] === 255) state[i] = 2;
-  }
-  for (let i = 0; i < size; i++) {
-    if (state[i]) continue;
+    if (state[i] !== pending) continue;
     let tail = 1;
-    state[i] = 2;
+    state[i] = interior;
     queue[0] = i;
     let flat = 0;
+    let elongated = false;
     let votes = 0;
     let exterior = false;
     let near = false;
     const visit = (j: number): void => {
       if (!known[j]) exterior = true;
-      else if (!state[j]) {
-        state[j] = 2;
+      else if (state[j] === pending) {
+        state[j] = interior;
         queue[tail++] = j;
       }
     };
@@ -60,13 +61,14 @@ function pockets(distance: Uint8Array, known: Uint8Array, likely: Uint8Array, w:
       const j = queue[n]!;
       const x = j % w;
       if (distance[j]! <= 6) flat++;
+      if (j - i >= 7 * w || Math.abs(x - i % w) >= 7) elongated = true;
       votes += likely[j]!;
       if (x) visit(j - 1);
       if (x + 1 < w) visit(j + 1);
       if (j >= w) visit(j - w);
       if (j + w < size) visit(j + w);
       if (!near && !ink && !exterior) {
-        for (let r = 4; r <= 24; r *= 2) {
+        for (let r = 4; r <= 16; r *= 2) {
           if ((j >= w * r && !known[j - w * r]) || (j + w * r < size && !known[j + w * r])
             || (x >= r && !known[j - r]) || (x + r < w && !known[j + r])) {
             near = true;
@@ -77,17 +79,16 @@ function pockets(distance: Uint8Array, known: Uint8Array, likely: Uint8Array, w:
     }
     // A flat opening near the silhouette can be smaller than the finder's resolution.
     // Deep white regions, tiny highlights and monochrome line art keep their paper.
-    if (exterior || (!ink && tail >= 12 && flat >= tail / 4 && (near || votes < 125 * tail))) {
-      for (let j = 0; j < tail; j++) state[queue[j]!] = distance[queue[j]!]! <= 6 ? 1 : 3;
+    const opening = flat >= tail / 4 || (near && elongated && tail < 60 && flat > 0);
+    if (exterior || (!ink && tail >= 12 && opening && (near || votes < 125 * tail))) {
+      for (let j = 0; j < tail; j++) state[queue[j]!] = distance[queue[j]!]! <= 6 ? 0 : 1;
     }
   }
-  return state;
 }
 
 // Distance to exterior paper through a fade. Crossing a stronger outline shields
 // the pale cloth or highlights immediately behind it.
 function depth(state: Uint8Array, d: Uint8Array, w: number): void {
-  for (let i = 0; i < state.length; i++) state[i] = state[i] === 2 ? 20 : state[i] === 1 ? 0 : 1;
   for (let i = 0; i < state.length; i++) {
     if (state[i]! <= 1) continue;
     const up = i - w;
@@ -111,6 +112,7 @@ export function paperCut(bare: RenderedImage, likely: Mask, known: Mask): Render
   const paper = backing(bare, k);
   if (!paper) return null;
   const rgb = paper.rgb;
+  const state = new Uint8Array(k.length);
   const d = new Uint8Array(k.length);
   const tone = new Uint8Array(k.length);
   for (let i = 0; i < k.length; i++) {
@@ -121,15 +123,16 @@ export function paperCut(bare: RenderedImage, likely: Mask, known: Mask): Render
     const b = Math.abs(rgba[a + 2]! - rgb[2]!);
     d[i] = Math.max(r, g, b);
     tone[i] = (r + g + b) / 3;
+    state[i] = d[i]! > 34 || k[i] === 255 ? interior : pending;
   }
-  const state = pockets(d, k, likely.data, w, paper.ink);
+  pockets(state, d, k, likely.data, w, paper.ink);
   depth(state, d, w);
   const out = new Uint8ClampedArray(rgba.length);
   for (let i = 0; i < k.length; i++) {
     if (!state[i]) continue;
     const at = i * 4;
     let alpha = 1;
-    if (state[i]! < 10 && k[i] !== 255) {
+    if (state[i]! < interior && k[i] !== 255) {
       const x = i % w;
       const y = (i / w) | 0;
 
@@ -140,10 +143,19 @@ export function paperCut(bare: RenderedImage, likely: Mask, known: Mask): Render
           if (tone[b]! > peak) peak = tone[b]!;
         }
       }
-      alpha = Math.max(d[i]! / 255, tone[i]! / Math.max(peak, 112));
+      // Discard isolated near-paper compression specks without clipping the ramp beside a stroke.
+      if (peak < 20 && d[i]! < 13) continue;
+      // Near a contour, contrast relative to the strongest neighbouring stroke estimates coverage.
+      // Bound saturated colours on tinted paper, ignoring channels with only noise-level range.
+      alpha = tone[i]! / Math.max(peak, 112);
+      for (let c = 0; c < 3; c++) {
+        const change = rgba[at + c]! - rgb[c]!;
+        const range = change > 0 ? 255 - rgb[c]! : rgb[c]!;
+        if (range > 16) alpha = Math.max(alpha, Math.abs(change) / range);
+      }
       if (d[i]! < 18) alpha *= Math.max(0, d[i]! - 6) / 12;
       if (state[i]! > 2) {
-        const t = (state[i]! - 2) / 8;
+        const t = (state[i]! - 2) / (interior - 2);
         alpha += (1 - alpha) * t * t * (3 - 2 * t);
       }
     }
