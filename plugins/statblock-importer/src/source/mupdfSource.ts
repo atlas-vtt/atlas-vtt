@@ -1,3 +1,5 @@
+import type { PageArt } from '../cutOut/cutOut';
+import { pageArt } from '../cutOut/page/pageArt';
 import type { Document, PDFPage, Page } from 'mupdf';
 import type { Rect } from '../geometry/rect';
 import { coverageOf, looksLikePdf, outlineOf, samplePages } from './docInfo';
@@ -197,6 +199,10 @@ class MupdfSource implements PdfSource {
 
   renderRegion(index: number, rect: Rect, scale: number, draws?: readonly number[]): RenderedImage {
     return this.renderAndTrim(index, (page) => (draws && renderPictureShown(this.mupdf, page, rect, scale, draws)) || renderRegion(this.mupdf, page, rect, scale));
+  }
+
+  pageArt(index: number, area: Rect, framed: Rect, scale: number): PageArt {
+    return this.renderAndTrim(index, (page) => pageArt(this.mupdf, page, area, framed, scale));
   }
 
   renderRegions(index: number, regions: readonly RegionRender[]): RenderedImage[] {

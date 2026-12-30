@@ -33,6 +33,8 @@ import { BookWindowView } from './src/plugin/BookWindowView';
 import { SetAsideNotices } from './src/plugin/setAsideNotices';
 import { setAsideText, unopenedText, unwrittenText } from './src/plugin/unopenedText';
 import { WorkerClients } from './src/plugin/WorkerClients';
+import CutWorker from './src/cutOut/work/cutWorker?worker&inline';
+import { CutClient } from './src/cutOut/work/CutClient';
 import { BookSessions, type SessionsParts } from './src/book/BookSessions';
 import { BUILD_EXTRACTS } from './src/plugin/extracts';
 import { extractingParts } from './src/plugin/extractingParts';
@@ -48,6 +50,7 @@ import { settleFormer } from './src/plugin/formerPlugin';
  */
 export default class AtlasBooks extends Plugin {
   readonly workers = new WorkerClients();
+  readonly cutter = new CutClient(() => new CutWorker({ name: 'atlas-books-cut' }));
   private sessions: BookSessions | null = null;
   private atlas: AtlasWatch | null = null;
   private books: BookLibrary | null = null;
@@ -77,6 +80,7 @@ export default class AtlasBooks extends Plugin {
     const parts: Omit<SessionsParts, 'unnamed'> = {
       app: this.app,
       workers: this.workers,
+      cutter: this.cutter,
       unnamedToken: t('book.token.unnamed'),
       missingFile: t('found.refused.missing-file'),
       books: bookFiles,
@@ -177,5 +181,6 @@ export default class AtlasBooks extends Plugin {
     if (this.books && this.sessions) void this.books.dispose(this.sessions.dispose());
     this.atlas?.stop();
     this.workers.disposeAll();
+    this.cutter.dispose();
   }
 }
