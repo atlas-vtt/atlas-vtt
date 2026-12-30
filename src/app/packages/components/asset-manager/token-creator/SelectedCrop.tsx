@@ -4,8 +4,8 @@ import { Button } from '../../primitives/button';
 import { Slider } from '../../primitives/slider';
 import { LabelTooltip } from '../../primitives/tooltip';
 import { TokenSizeSelect } from './TokenSizeSelect';
-import { cropReset } from './cropMath';
-import { clampZoom, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, type TokenPreview } from './types';
+import { cropReset, zoomedTo, zoomMin } from './cropMath';
+import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, type TokenPreview } from './types';
 import type { TokenPreviewsApi } from './useTokenPreviews';
 import { t } from '../../../../i18n';
 
@@ -25,7 +25,8 @@ export function SelectedCrop({ chosen, previews }: { chosen: readonly TokenPrevi
   const scale = chosen[0]?.imageScale ?? 1;
   const mixed = !off && shared(chosen.map((preview) => preview.imageScale)) === null;
   const said = (value: number): string => (mixed ? t('ringPanel.mixed') : `${Math.round(value * 100)}%`);
-  const zoom = (next: number): void => previews.updateSelected({ imageScale: clampZoom(next) });
+  const min = Math.min(ZOOM_MIN, ...chosen.map((preview) => zoomMin(preview, previews.framed(preview))));
+  const zoom = (next: number): void => previews.updateSelected((preview) => zoomedTo(preview, previews.framed(preview), next));
   const reset = (): void => { for (const preview of chosen) previews.update(preview.id, cropReset(preview, previews.framed(preview))); };
 
   return (
@@ -45,11 +46,11 @@ export function SelectedCrop({ chosen, previews }: { chosen: readonly TokenPrevi
         </div>
         <div className="atlas-token-creator__slider-row">
           <LabelTooltip label={t('creator.zoomOutSelected')}>
-            <Button variant="ghost" size="icon" className="atlas-collection-header-btn" onClick={() => zoom(scale - ZOOM_STEP)} disabled={off || scale <= ZOOM_MIN}>
+            <Button variant="ghost" size="icon" className="atlas-collection-header-btn" onClick={() => zoom(scale - ZOOM_STEP)} disabled={off || scale <= min}>
               <Minus />
             </Button>
           </LabelTooltip>
-          <Slider value={[scale]} min={ZOOM_MIN} max={ZOOM_MAX} step={0.01} disabled={off} onValueChange={(v) => zoom(v[0] ?? scale)} aria-labelledby={zoomLabelId} getValueText={said} />
+          <Slider value={[scale]} min={min} max={ZOOM_MAX} step={0.01} disabled={off} onValueChange={(v) => zoom(v[0] ?? scale)} aria-labelledby={zoomLabelId} getValueText={said} />
           <LabelTooltip label={t('creator.zoomInSelected')}>
             <Button variant="ghost" size="icon" className="atlas-collection-header-btn" onClick={() => zoom(scale + ZOOM_STEP)} disabled={off || scale >= ZOOM_MAX}>
               <Plus />

@@ -3,6 +3,8 @@ import { t } from '../../../i18n';
 import { editBox, LEAST_SIDE } from '../../../read/boxEdit';
 import { pointIn, rectFrom, squareFrom, type PagePoint } from '../../../read/spreads';
 import { BitmapCanvas } from '../../common/BitmapCanvas';
+import { CutLayer } from '../../cut/TouchUpLayer';
+import { useCutStage } from '../../cut/useCut';
 import { Skeleton } from '../../common/primitives';
 import { useBookSession } from '../../panel/PanelContext';
 import { useExtractionState, useOwnPrint } from '../useExtraction';
@@ -100,8 +102,10 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
   const parts = viewer.mode === 'statblocks' ? partsOn(draft.statblocks, page).sort((a, b) => rectArea(b.rect) - rectArea(a.rect)) : [];
   const edit = viewer.edit?.of.kind === 'frame' ? null : viewer.edit;
   const cropping = drag && tool.kind === 'crop' ? squareFrom(drag.origin, drag.to, size) : null;
-  const square = cropping ?? (edit?.page === page ? editBox(edit.rect, edit.grip, edit.from, edit.to, size) : null);
-  const squareInSpread = (tool.kind === 'crop' && tool.drag !== null) || edit !== null;
+  const squareDrawn = (tool.kind === 'crop' && tool.drag !== null) || edit !== null;
+  const framed = useCutStage((state) => state.framed);
+  const square = cropping ?? (edit?.page === page ? editBox(edit.rect, edit.grip, edit.from, edit.to, size) : !squareDrawn && framed?.page === page ? framed.rect : null);
+  const squareInSpread = squareDrawn || framed !== null;
   const highlight = useFieldHighlight(page);
   const { shown } = useStatblocksInView();
   const offers = shown && viewer.mode === 'statblocks' && (tool.kind === 'browse' || tool.kind === 'mark') ? offersOf(shown, draft.statblocks).filter((offer) => offer.page === page) : [];
@@ -148,6 +152,7 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
       {drag && pointed && <PointPreview drag={rectFrom(drag.origin, drag.to, size)} words={pointed.words} text={chip} page={size} />}
       {marks.overlay}
       <SquareDim rect={square} active={squareInSpread} page={size} />
+      <CutLayer page={page} size={size} />
       {cropping && <CropPreview rect={cropping} page={size} />}
     </div>
   );

@@ -20,6 +20,10 @@ import { UpdatesStore, watchedParts } from '../../../src/app/updates/updatesStor
 import { UpdateWatch } from '../../../src/app/updates/UpdateWatch';
 import { UpdatesModal } from '../../../src/app/updates/window/UpdatesModal';
 import { UpdatesWindow, type UpdatesActions } from '../../../src/app/updates/window/UpdatesWindow';
+import { CURRENT_API } from '../../../src/app/api/apiVersion';
+
+/** One this Atlas does not offer yet. */
+const NEWER_API = { major: CURRENT_API.major, minor: CURRENT_API.minor + 1 };
 
 interface WorkspaceStub {
   onLayoutReady: (cb: () => void) => void;
@@ -208,7 +212,7 @@ describe('updates as Obsidian loads, reloads and unloads the parts', () => {
     expect(openedModals).toHaveLength(0);
 
     // Obsidian updates Books from 0.1.4 -> 0.2.0, which requires API 0.5 (newer than Atlas's 0.4).
-    env.signIn('atlas-books', '0.2.0', { needsApi: { major: 0, minor: 5 } });
+    env.signIn('atlas-books', '0.2.0', { needsApi: NEWER_API });
     await act(async () => { vi.advanceTimersByTime(QUIET_MS); });
 
     expect(openedModals).toHaveLength(1);
@@ -217,7 +221,7 @@ describe('updates as Obsidian loads, reloads and unloads the parts', () => {
   it('opens on the companion that needs a newer Atlas where others went up too', async () => {
     vi.useFakeTimers();
     const env = makeAtlasEnv({ storage: { [ATLAS_ACKNOWLEDGED_KEY]: '0.24.0', [COMPANIONS_ACKNOWLEDGED_KEY]: { 'atlas-books': '0.1.4' } } });
-    env.signIn('atlas-books', '0.1.5', { needsApi: { major: 0, minor: 5 } });
+    env.signIn('atlas-books', '0.1.5', { needsApi: NEWER_API });
     env.updates.service.start();
     await act(async () => { vi.advanceTimersByTime(QUIET_MS); });
     expect(openedModals[0]!.contentEl.querySelector('.atlas-updates__title h3')!.textContent).toBe('Books');

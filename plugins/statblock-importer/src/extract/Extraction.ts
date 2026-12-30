@@ -2,6 +2,7 @@ import type { OcrTextJson } from '../textReader/ocr/ocrText';
 import type { App } from 'obsidian';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { AtlasSource } from '../atlas/atlas';
+import type { CutOuts } from '../cutOut/work/CutOuts';
 import type { PdfDocument } from '../book/pdfDocument';
 import { readStatblocks, type BookDraft, type DraftPdf } from '../scanJob/book/bookDraft';
 import { watchNotes } from '../scanJob/book/noteWatch';
@@ -40,6 +41,8 @@ import type { NoteOrigins } from '../store/noteOrigins';
 export interface ExtractionDeps {
   readonly app: App;
   readonly document: PdfDocument;
+  /** Cuts the figures out of squares that ask for it; `null` where nothing can. */
+  readonly cutOuts?: CutOuts | null;
   readonly pdf: DraftPdf;
   readonly reader: RoutedReader;
   readonly reading: BookReading;
@@ -108,6 +111,7 @@ export class Extraction {
       store: this.state,
       vault: () => obsidianNoteVault(app),
       picture: (crop, side) => document.picture(crop.page, crop.rect, side),
+      cutOut: (crop, ring, side) => deps.cutOuts?.token(crop, ring, side) ?? Promise.resolve(null),
       withPictureHelpers: (pages, use) => (document.withPictureHelpers ? document.withPictureHelpers(pages, use) : use()),
       vaultPicture: (path) => vaultPicture(obsidianNoteVault(app), path),
       edited: (before, after, action) => this.history.drafted(before, after, action),

@@ -1,4 +1,5 @@
 import type { MupdfRuntime } from '../source/mupdfLoader';
+import { pixelsOf } from '../cutOut/work/figurePixels';
 import { MAX_FILE_BYTES, openMupdf } from '../source/mupdfSource';
 import { openByteSource, PdfSourceGoneError } from '../source/pdfByteSource';
 import type { PageText, PdfSource } from '../source/PdfSource';
@@ -117,6 +118,12 @@ export class WorkerHost {
         const images = source.renderRegions ? source.renderRegions(request.page, specs) : specs.map(({ rect, scale }) => source.renderRegion(request.page, rect, scale));
         const encoded = await Promise.all(images.map((image, index) => encode(image, request.pictures[index]!)));
         return { result: encoded, transfer: encoded };
+      }
+      case 'page-art': {
+        const source = this.opened();
+        if (!source.pageArt) throw new Error('This source cuts nothing out.');
+        const art = source.pageArt(request.page, request.area, request.framed, request.scale);
+        return { result: art, transfer: pixelsOf(art) };
       }
       case 'read-text': {
         if (!BUILD_EXTRACTS) throw new Error(NO_STATBLOCKS);

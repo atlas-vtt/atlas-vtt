@@ -12,6 +12,8 @@ import type { FixResult } from '../../../teach/fixResult';
 import type { BookUndo } from '../../../extract/extractionState';
 import { Button } from '../../common/primitives';
 import { usePageCount } from '../../panel/PanelContext';
+import { TouchUpBar } from '../../cut/TouchUpBar';
+import { useCutStage } from '../../cut/useCut';
 import { useBookWork, useExtractionState, useTeaches } from '../useExtraction';
 import { useBookView, useDraft } from './BookContext';
 import { fixLine, teachLine } from './teachTexts';
@@ -139,6 +141,12 @@ function MoreLine({ id, page }: { id: string; page: number }): React.JSX.Element
 
 /** One line over the spread: what the tool asks for, how the save goes, what went wrong, what checking says, what a fix did. It takes no room. */
 export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Element | null {
+  // The bar of a figure touched up stands in its place.
+  const touching = useCutStage((state) => state.touching !== null);
+  return touching ? <TouchUpBar /> : <Line viewer={viewer} />;
+}
+
+function Line({ viewer }: { viewer: ViewerState }): React.JSX.Element | null {
   const teaches = useTeaches();
   const draft = useDraft();
   const saving = useExtractionState((state) => state.saving);

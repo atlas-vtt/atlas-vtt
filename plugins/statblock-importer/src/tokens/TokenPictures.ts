@@ -1,3 +1,4 @@
+import { cutKey } from '../cutOut/cutChoice';
 import type { Crop, DraftToken } from '../scanJob/book/bookDraft';
 
 /** A picture held for a token: closed once let go. */
@@ -26,7 +27,7 @@ interface Entry<P> {
   making: { readonly key: string; readonly controller: AbortController } | null;
 }
 
-const keyOf = (crop: Crop, side: number): string => `${crop.page}|${crop.rect.join(',')}|${side}`;
+const keyOf = (crop: Crop, side: number): string => `${crop.page}|${crop.rect.join(',')}${cutKey(crop.cut)}|${side}`;
 
 /**
  * Each token's picture in the token list, drawn once from the book's pages at the list's size and held for that token:

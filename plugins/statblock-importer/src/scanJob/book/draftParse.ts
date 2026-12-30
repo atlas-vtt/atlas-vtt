@@ -9,6 +9,7 @@ import { statblockOf as frameOf } from '../../teach/teachingParse';
 import { placesOf } from '../fieldRegions';
 import type { CreateMode } from '../../extract/extractionState';
 import type { OfferedPart } from '../../textReader/teach/boxes/boxTypes';
+import { cutChoiceOf } from '../../cutOut/cutChoice';
 import type { Place } from './ground';
 import type { BookDraft, Crop, DraftArt, DraftStatblock, DraftToken, FileOf, LibraryToken, PendingToken, PendingTokens, SaveScope, TokenMade, WrittenFile } from './bookDraft';
 
@@ -23,7 +24,8 @@ const SCOPES: readonly SaveScope[] = ['ticked', 'art', 'tokens'];
 function cropOf(value: unknown): Crop | null {
   if (!isPlainRecord(value) || !isNumber(value.page)) return null;
   const rect = rectOf(value.rect);
-  return rect ? { page: value.page, rect } : null;
+  const cut = cutChoiceOf(value.cut);
+  return rect ? { page: value.page, rect, ...(cut ? { cut } : {}) } : null;
 }
 
 /** A place a statblock was offered to go on at. */

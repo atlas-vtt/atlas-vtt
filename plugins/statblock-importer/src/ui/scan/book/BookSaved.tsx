@@ -137,7 +137,7 @@ export function BookSaved({ onUndo, tokensOnly = false }: { onUndo: () => void; 
           {mapLines(summary.notes, hasLibrary).map((line) => <p key={line} className="asi-muted">{line}</p>)}
         </div>
         <div className="asi-scan-card__actions">
-          {showTokens && <Button type="button" variant="secondary" onClick={showTokens}>{t('book.saved.showTokens')}</Button>}
+          {showTokens && <Button type="button" variant="secondary" onClick={showTokens.open}>{t(showTokens.edits ? 'cut.editTokens' : 'book.saved.showTokens')}</Button>}
           {undoable && <Button type="button" variant="secondary" onClick={onUndo}>{t('undo.confirm')}</Button>}
           <Button type="button" variant="default" onClick={() => work.book.reopen()}>{t('book.saved.back')}</Button>
         </div>

@@ -1,4 +1,5 @@
 import type { OcrTextJson } from '../textReader/ocr/ocrText';
+import type { PageArt } from '../cutOut/cutOut';
 import type { Rect } from '../geometry/rect';
 import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import type { PdfFileInput } from '../source/pdfByteSource';
@@ -38,6 +39,8 @@ export type WorkerRequest =
   | { readonly method: 'render-regions'; readonly page: number; readonly regions: readonly RegionSpec[] }
   /** One or more token crops of a page rendered through one display list and encoded to PNG in the worker. */
   | { readonly method: 'render-pictures'; readonly page: number; readonly pictures: readonly PictureSpec[] }
+  /** What the page itself says of the figure framed in a part of it, for cutting it out: its pixels are transferred. */
+  | { readonly method: 'page-art'; readonly page: number; readonly area: Rect; readonly framed: Rect; readonly scale: number }
   /** The book read by its text in one go; it reports each step (`TextStep`) as it comes to it. */
   | ({ readonly method: 'read-text' } & TextBookRequest)
   /**
@@ -111,6 +114,7 @@ export interface WorkerResults {
   render: PageBitmap;
   'render-regions': PageBitmap[];
   'render-pictures': ArrayBuffer[];
+  'page-art': PageArt;
   'read-text': TextBookReading;
   'teach-text': TeachReply;
   'pages-without-text': PagesWithoutText;

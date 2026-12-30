@@ -80,6 +80,20 @@ export class SpreadGlide {
     this.glideTo(clampZoom(from * 2 ** doublings), anchor);
   }
 
+  /** Glides to `zoom`, with the point `at` of the content (at zoom 1) in the view's middle as far as the view allows. */
+  show(zoom: number, at: Point): void {
+    const target = clampZoom(zoom);
+    const { view, base } = this.host.frame();
+    this.glide({ zoom: target, start: { x: clampStart(view.x / 2 - at.x * target, view.x, base.x * target), y: clampStart(view.y / 2 - at.y * target, view.y, base.y * target) } });
+  }
+
+  /** The zoom shown, or glided to, and the point of the content (at zoom 1) in the view's middle there. */
+  place(): { readonly zoom: number; readonly at: Point } {
+    const frame = this.host.frame();
+    const { zoom, start } = this.goal ?? this.shown ?? frame;
+    return { zoom, at: { x: (frame.view.x / 2 - start.x) / zoom, y: (frame.view.y / 2 - start.y) / zoom } };
+  }
+
   /** Moves the shown content by `x`, `y` while it glides; false when nothing glides (the view scrolls itself). */
   panBy(x: number, y: number): boolean {
     if (!this.shown) return false;
@@ -130,14 +144,22 @@ export class SpreadGlide {
   private glideTo(target: number, anchor: Point): void {
     const frame = this.host.frame();
     const shown = (this.shown ??= { zoom: frame.zoom, start: frame.start });
-    this.goal = {
+    this.glide({
       zoom: target,
       start: {
         x: zoomedStart(shown.start.x, shown.zoom, target, anchor.x, frame.view.x, frame.base.x),
         y: zoomedStart(shown.start.y, shown.zoom, target, anchor.y, frame.view.y, frame.base.y),
       },
-    };
-    this.host.onGoal?.(target);
+    });
+  }
+
+  private glide(goal: Goal): void {
+    if (!this.shown) {
+      const { zoom, start } = this.host.frame();
+      this.shown = { zoom, start };
+    }
+    this.goal = goal;
+    this.host.onGoal?.(goal.zoom);
     if (this.host.reducedMotion()) {
       this.step(Infinity);
       return;

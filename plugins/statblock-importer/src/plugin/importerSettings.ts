@@ -21,11 +21,13 @@ export interface ImporterSettingsData {
   readonly pageTurnAnimation: boolean;
   /** A page turned page by page sounds as paper does. */
   readonly pageTurnSound: boolean;
+  /** A square drawn for a token or a statblock's art has its background removed, as was last chosen. */
+  readonly removeBackground: boolean;
   /** The vault folders whose PDFs are added as books. */
   readonly watch: FolderWatchData;
 }
 
-const DEFAULTS: ImporterSettingsData = { stripWidth: STRIP_WIDTH.default, sideWidth: SIDE_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH };
+const DEFAULTS: ImporterSettingsData = { stripWidth: STRIP_WIDTH.default, sideWidth: SIDE_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, removeBackground: true, watch: NO_WATCH };
 
 /** The data file read as untrusted data: what is no setting falls back to its default. Pure. */
 export function parseSettings(raw: unknown): ImporterSettingsData {
@@ -34,8 +36,9 @@ export function parseSettings(raw: unknown): ImporterSettingsData {
   const openLinksInAtlas = isPlainRecord(raw) && typeof raw.openLinksInAtlas === 'boolean' ? raw.openLinksInAtlas : DEFAULTS.openLinksInAtlas;
   const pageTurnAnimation = isPlainRecord(raw) && typeof raw.pageTurnAnimation === 'boolean' ? raw.pageTurnAnimation : DEFAULTS.pageTurnAnimation;
   const pageTurnSound = isPlainRecord(raw) && typeof raw.pageTurnSound === 'boolean' ? raw.pageTurnSound : DEFAULTS.pageTurnSound;
+  const removeBackground = isPlainRecord(raw) && typeof raw.removeBackground === 'boolean' ? raw.removeBackground : DEFAULTS.removeBackground;
   const watch = isPlainRecord(raw) ? parseWatch(raw.watch) : NO_WATCH;
-  return { stripWidth, sideWidth, openLinksInAtlas, pageTurnAnimation, pageTurnSound, watch };
+  return { stripWidth, sideWidth, openLinksInAtlas, pageTurnAnimation, pageTurnSound, removeBackground, watch };
 }
 
 /**
@@ -102,6 +105,11 @@ export class ImporterSettings {
   setPageTurnSound(pageTurnSound: boolean): void {
     if (pageTurnSound === this.data.pageTurnSound) return;
     this.write({ ...this.data, pageTurnSound });
+  }
+
+  setRemoveBackground(removeBackground: boolean): void {
+    if (removeBackground === this.data.removeBackground) return;
+    this.write({ ...this.data, removeBackground });
   }
 
   /** Watches the folder for PDFs, its books going to `collectionId` (`null`: Atlas's default collection); a folder watched already takes the collection. */

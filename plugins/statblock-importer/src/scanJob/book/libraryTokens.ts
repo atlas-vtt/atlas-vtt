@@ -1,4 +1,4 @@
-import type { LibraryTokenSummary, TokenChange, TokenLibrary } from '../../atlas/atlasLibrary';
+import type { LibraryTokenSummary, TokenChange, TokenLibrary, WholeArt } from '../../atlas/atlasLibrary';
 import type { TokenRing } from '../../atlas/tokenRing';
 import type { Crop, LibraryToken, PendingToken, TokenMade } from './bookDraft';
 import type { InitialsArt } from './initialsArt';
@@ -74,20 +74,29 @@ export function madeWithRing(planned: PlannedToken, ring: TokenRing | null): Tok
   return planned.art.kind !== 'vault' ? { ...planned.made, ring: ringKey(ring) } : planned.made;
 }
 
-/** Art as it is drawn for Atlas's ring, where Atlas names it: a square of a page grown so that its circle is the ring's opening, initials centred in that. */
+/** A token's art as Atlas takes it: its square, and where it was cut out of its page the whole figure. */
+export interface TokenPicture {
+  readonly image: ArrayBuffer;
+  readonly whole?: WholeArt;
+}
+
+/** The figure cut out of a square for a token in `ring`, its square `side` pixels wide; `null` where none was found. */
+export type CutTokenArt = (crop: Crop, ring: TokenRing | null, side: number) => Promise<TokenPicture | null>;
+
+/** Art as it is drawn for Atlas's ring, where Atlas names it: a square of a page grown so that its circle is the ring's opening, initials centred in that. A square to be cut out stays as framed: its figure is cut from more of the page. */
 export function ringedArt(tokens: TokenLibrary, art: TokenArt): TokenArt {
   const ring = tokens.ring();
   if (ring && art.kind === 'initials') return { ...art, opening: ring.opening };
-  return ring && art.kind === 'crop' ? { kind: 'crop', crop: { page: art.crop.page, rect: ringCrop(art.crop.rect, ring) } } : art;
+  return ring && art.kind === 'crop' && !art.crop.cut ? { kind: 'crop', crop: { page: art.crop.page, rect: ringCrop(art.crop.rect, ring) } } : art;
 }
 
 /** Draws art as a picture: a square of the book's pages (`picture`), a picture of the vault (`vaultPicture`) or initials. */
-export function artDrawer(picture: (crop: Crop) => Promise<ArrayBuffer>, vaultPicture: (path: string) => Promise<ArrayBuffer>, initials: (art: InitialsArt) => Promise<ArrayBuffer>): (art: TokenArt) => Promise<ArrayBuffer> {
-  return (art) => {
+export function artDrawer(picture: (crop: Crop) => Promise<TokenPicture>, vaultPicture: (path: string) => Promise<ArrayBuffer>, initials: (art: InitialsArt) => Promise<ArrayBuffer>): (art: TokenArt) => Promise<TokenPicture> {
+  return async (art) => {
     switch (art.kind) {
       case 'crop': return picture(art.crop);
-      case 'vault': return vaultPicture(art.path);
-      case 'initials': return initials(art);
+      case 'vault': return { image: await vaultPicture(art.path) };
+      case 'initials': return { image: await initials(art) };
     }
   };
 }
@@ -151,17 +160,17 @@ export function classifyPlannedToken(
 export async function applyPlannedToken(
   tokens: TokenLibrary,
   work: Extract<PlannedTokenWork, { readonly kind: 'create' | 'update' }>,
-  framed: (art: TokenArt) => Promise<ArrayBuffer>,
+  framed: (art: TokenArt) => Promise<TokenPicture>,
   record: TokenRecord,
   tag: string | null = null,
   pendingRecorded = false,
 ): Promise<LibraryToken> {
-  const picture = (): Promise<ArrayBuffer> => framed(ringedArt(tokens, work.planned.art));
+  const picture = (): Promise<TokenPicture> => framed(ringedArt(tokens, work.planned.art));
   if (work.kind === 'update') {
     const change: TokenChange = {
       ...(work.name !== undefined ? { name: work.name } : {}),
       ...(work.statblockPath !== null ? { statblockPath: work.statblockPath } : {}),
-      ...(work.artChanged ? { image: await picture() } : {}),
+      ...(work.artChanged ? await picture() : {}),
       ...(work.tags ? { tags: work.tags } : {}),
     };
     const updated = await tokens.update(work.before.tokenId, change);
@@ -183,7 +192,7 @@ export async function applyPlannedToken(
   const created = await tokens.create({
     collectionId: work.planned.collectionId,
     name: work.planned.name,
-    image: await picture(),
+    ...(await picture()),
     ...(work.planned.statblockPath !== null ? { statblockPath: work.planned.statblockPath } : {}),
     ...(tag !== null ? { tags: [tag] } : {}),
   });

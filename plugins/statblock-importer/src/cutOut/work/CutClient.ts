@@ -1,0 +1,83 @@
+import type { CutAnswer, CutAnswerMessage, CutRequest, CutRequestMessage } from './cutProtocol';
+
+/** The worker as the client uses it. */
+export interface CutWorkerLike {
+  postMessage(message: CutRequestMessage, options?: StructuredSerializeOptions): void;
+  addEventListener(type: 'message', listener: (event: MessageEvent<CutAnswerMessage>) => void): void;
+  addEventListener(type: 'error', listener: (event: ErrorEvent) => void): void;
+  terminate(): void;
+}
+
+/** A cut that gives no answer for this long hangs, on the slowest device there is. */
+export const CUT_HANG_MS = 60_000;
+/** The worker holds the figure finder and pixels of the last figures: it goes once nothing was cut for this long. */
+export const CUT_IDLE_MS = 90_000;
+
+interface Waiting {
+  readonly resolve: (answer: CutAnswer) => void;
+  readonly reject: (error: Error) => void;
+}
+
+/**
+ * The main thread's handle on the worker that cuts figures: started with the first cut, let go once none was asked for a
+ * while, and started anew after one that crashed or hung, whose questions are told.
+ */
+export class CutClient {
+  private worker: CutWorkerLike | null = null;
+  private readonly waiting = new Map<number, Waiting>();
+  private nextId = 1;
+  private timer: number | null = null;
+  private disposed = false;
+
+  constructor(private readonly makeWorker: () => CutWorkerLike) {}
+
+  ask(request: CutRequest, transfer: Transferable[] = []): Promise<CutAnswer> {
+    if (this.disposed) return Promise.reject(new Error('The figure cutter was closed.'));
+    return new Promise((resolve, reject) => {
+      const id = this.nextId++;
+      this.waiting.set(id, { resolve, reject });
+      this.started().postMessage({ id, request }, { transfer });
+      this.watch();
+    });
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.stop(new Error('The figure cutter was closed.'));
+  }
+
+  private started(): CutWorkerLike {
+    if (this.worker) return this.worker;
+    const worker = this.makeWorker();
+    this.worker = worker;
+    worker.addEventListener('message', ({ data: { id, answer } }) => {
+      if (this.worker !== worker) return;
+      const asked = this.waiting.get(id);
+      this.waiting.delete(id);
+      if (answer.kind === 'failed') asked?.reject(new Error(answer.message));
+      else asked?.resolve(answer);
+      this.watch();
+    });
+    worker.addEventListener('error', (event) => {
+      if (this.worker === worker) this.stop(new Error(event.message || 'The figure cutter crashed.'));
+    });
+    return worker;
+  }
+
+  /** Counts from now until the worker hangs, or while it has nothing to do, until it is let go. */
+  private watch(): void {
+    if (this.timer !== null) window.clearTimeout(this.timer);
+    const busy = this.waiting.size > 0;
+    this.timer = window.setTimeout(() => this.stop(new Error('The figure cutter gave no answer.')), busy ? CUT_HANG_MS : CUT_IDLE_MS);
+  }
+
+  private stop(reason: Error): void {
+    if (this.timer !== null) window.clearTimeout(this.timer);
+    this.timer = null;
+    this.worker?.terminate();
+    this.worker = null;
+    const left = [...this.waiting.values()];
+    this.waiting.clear();
+    for (const { reject } of left) reject(reason);
+  }
+}

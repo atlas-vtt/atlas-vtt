@@ -8,6 +8,7 @@ import { ScanKeys } from '../../src/ui/read/scanKeys';
 import { ArtSources } from '../../src/ui/scan/book/artSources';
 import { BookViewProvider } from '../../src/ui/scan/book/BookContext';
 import { initialViewer, viewerReducer, type ViewerAction } from '../../src/ui/scan/book/viewerState';
+import { createCutStage } from '../../src/ui/cut/cutStage';
 import { WordCache } from '../../src/ui/scan/book/wordCache';
 import { TokenLayer } from '../../src/ui/tokens/TokenLayer';
 import { TokenSide } from '../../src/ui/tokens/TokenSide';
@@ -43,6 +44,7 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
     let sideRenders = 0;
     let siblingLayerRenders = 0;
     const art = new ArtSources({ vaultSrc: () => null, cropPicture: () => new Promise(() => undefined) });
+    const stage = createCutStage();
     const words = new WordCache(async () => []);
     const keys = new ScanKeys();
     const noop = (): void => undefined;
@@ -57,7 +59,7 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
         committed.push(crop);
         rawDispatch({ type: 'dragEnd' });
       }, []);
-      const value = React.useMemo(() => ({ viewer, dispatch, drawn, art, keys, words }), [viewer, dispatch, drawn]);
+      const value = React.useMemo(() => ({ viewer, dispatch, drawn, art, keys, words, stage }), [viewer, dispatch, drawn]);
       return React.createElement(PanelProvider, {
         value: panelOf(session),
         children: React.createElement(BookViewProvider, {
@@ -133,6 +135,7 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
       art: new ArtSources({ vaultSrc: () => null, cropPicture: () => new Promise(() => undefined) }),
       keys: new ScanKeys(),
       words: new WordCache(async () => []),
+      stage: createCutStage(),
     };
     let page0Renders = 0;
     let page2Renders = 0;
@@ -186,6 +189,7 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
     const actions: ViewerAction[] = [];
     const committed: { page: number; rect: readonly number[] }[] = [];
     const art = new ArtSources({ vaultSrc: () => null, cropPicture: () => new Promise(() => undefined) });
+    const stage = createCutStage();
     const words = new WordCache(async () => []);
     const keys = new ScanKeys();
 
@@ -199,7 +203,7 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
         committed.push(crop);
         rawDispatch({ type: 'dragEnd' });
       }, []);
-      const value = React.useMemo(() => ({ viewer, dispatch, drawn, art, keys, words }), [viewer, dispatch, drawn]);
+      const value = React.useMemo(() => ({ viewer, dispatch, drawn, art, keys, words, stage }), [viewer, dispatch, drawn]);
       return React.createElement(PanelProvider, {
         value: panelOf(session),
         children: React.createElement(BookViewProvider, { value, children: React.createElement(TokenLayer, { page: 0 }) }),

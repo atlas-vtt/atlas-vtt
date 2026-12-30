@@ -36,7 +36,7 @@ describe('companions.signIn', () => {
       needsApi: { major: 0, minor: 4 }, icon: books.icon,
       notes: [{ version: '0.1.4', date: '2026-12-23', markdown: '- Dark pages.' }, { version: '0.1.3', markdown: '- Older.' }],
     }]);
-    expect(api.currentApi).toEqual({ major: 0, minor: 4 });
+    expect(api.currentApi).toEqual({ major: 0, minor: 5 });
     expect(api.apiVersion).toEqual({ major: 0, minor: 3 });
   });
 

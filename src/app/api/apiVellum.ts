@@ -1,9 +1,4 @@
 import type { App } from 'obsidian';
-import { storedArtExtension } from '../services/assetImageFiles';
-import { AssetService } from '../services/AssetService';
-import { writeLookPicture } from '../services/storedArt';
-import { picturesOfLooks } from '../tokenLooks/lookPictures';
-import { trashVaultItems } from '../utils/trashVaultItem';
 import { isAnimatedImageFile } from '../imageProcessing/animatedImages';
 import { videoPosterBlob } from '../pixi/mosaicCanvas/video/videoPoster';
 import { ringDefaultsOf } from '../ringPanel/cardFrame';
@@ -17,7 +12,7 @@ import type { Running } from './apiRunning';
 /** A library token a plugin makes or changes, as its vellum is made for it. */
 export interface ApiVellumToken {
   readonly name: string;
-  /** Its look and ring switch before the call; none for a token the call makes. */
+  /** Its look and ring switch before the call; none for a token the call makes, or gives whole art: vellum then comes by itself, as in Create tokens. */
   readonly before: { readonly look: TokenLook | undefined; readonly showRing: boolean } | null;
   readonly look: TokenLook | undefined;
   readonly showRing: boolean;
@@ -49,8 +44,8 @@ const withoutBackground = (look: TokenLook | undefined): TokenLook | undefined =
 
 /**
  * The look a plugin's call stores for `token`, with the vellum it brings made from the token's art and kept by `keeper`:
- * the one it had, made anew where the call gave it new art or a ring of another opening, as automatic as it was; and for
- * a token the call makes, the vellum that comes by itself with a ring on see-through art.
+ * the one it had, made anew where the call gave it new art or a ring of another opening, as automatic as it was; and
+ * without a `before`, the vellum that comes by itself with a ring on see-through art.
  */
 export async function apiLookWithVellum(app: App, token: ApiVellumToken, keeper: VellumKeeper, running: Running): Promise<TokenLook | undefined> {
   const { defaultRing, ringOf } = ringDefaultsOf(app);
@@ -68,38 +63,4 @@ export async function apiLookWithVellum(app: App, token: ApiVellumToken, keeper:
   // None was made: it could not be painted, or this art covers it. One the GM chose stays as it was, and so does one
   // that came by itself with the art it was made for.
   return asked.auto && token.artChanged ? withoutBackground(token.look) : token.look;
-}
-
-/**
- * The vellums one call writes into Atlas's assets folder; `discard` trashes those no library token names, for a call that
- * failed after it: Atlas may unload, or a later step fail, once the token is saved with one.
- */
-export class WrittenVellums implements VellumKeeper {
-  private readonly written: string[] = [];
-
-  constructor(private readonly app: App) {}
-
-  async keep(name: string, picture: Blob): Promise<string> {
-    const bytes = await picture.arrayBuffer();
-    const path = await writeLookPicture(this.app, name, bytes, storedArtExtension(bytes));
-    this.written.push(path);
-    return path;
-  }
-
-  async letGo(path: string): Promise<void> {
-    const index = this.written.indexOf(path);
-    if (index >= 0) await this.takeBack(this.written.splice(index, 1));
-  }
-
-  async discard(): Promise<void> {
-    const named = new Set(picturesOfLooks(AssetService.getInstance(this.app).loadedTokenAssets()));
-    await this.takeBack(this.written.splice(0).filter((path) => !named.has(path)));
-  }
-
-  private async takeBack(paths: readonly string[]): Promise<void> {
-    const files = paths.flatMap((path) => this.app.vault.getFileByPath(path) ?? []);
-    await trashVaultItems(this.app, files, (file, error) => {
-      if (error) console.error('[AtlasApi] Could not take back a picture of a failed call:', file.path, error);
-    });
-  }
 }

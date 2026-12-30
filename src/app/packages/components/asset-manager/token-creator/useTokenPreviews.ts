@@ -34,7 +34,8 @@ export interface TokenPreviewsApi {
   deselectAll: () => void;
   toggleSelected: (id: string) => void;
   update: (id: string, patch: TokenPreviewPatch) => void;
-  updateSelected: (patch: TokenPreviewPatch) => void;
+  /** Gives every selected card `patch`, or what it says for each. */
+  updateSelected: (patch: TokenPreviewPatch | ((card: TokenPreview) => TokenPreviewPatch)) => void;
   /** Changes what the ring panel touched on the selected cards, and only that. */
   changeSelectedLooks: (change: Parameters<typeof previewLookPatch>[1]) => void;
   /** Whether a card shows a ring now (`cardRing`): its frame, crop and saved switch follow it. */
@@ -258,8 +259,8 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
   const toggleSelected = useCallback((id: string): void => {
     changePreviews((prev) => prev.map((p) => (p.id === id ? { ...p, isSelected: !p.isSelected } : p)));
   }, [changePreviews]);
-  const updateSelected = useCallback((patch: TokenPreviewPatch): void => {
-    changePreviews((prev) => prev.map((p) => (p.isSelected ? updatedPreview(p, patch, framed) : p)));
+  const updateSelected = useCallback((patch: TokenPreviewPatch | ((card: TokenPreview) => TokenPreviewPatch)): void => {
+    changePreviews((prev) => prev.map((p) => (p.isSelected ? updatedPreview(p, typeof patch === 'function' ? patch(p) : patch, framed) : p)));
   }, [changePreviews, framed]);
 
   const waitForOptimized = useCallback(async (id: string, kind: PreviewConversionKind): Promise<ProcessedImage | undefined> => {

@@ -26,7 +26,10 @@ export interface PageArt {
   readonly bare: RenderedImage;
   /** The art as the book stores it, straight alpha, colours free of the ground; `null` where the book stores none. */
   readonly art: RenderedImage | null;
-  /** What the page says for certain: 255 figure, 0 not the figure; 128 where it does not say. */
+  /**
+   * What the page says for certain: 255 the figure and nothing of the ground, 0 the ground alone; 128 where it does not say.
+   * A pixel both share, as every edge has, is neither: marked 255 it would keep the ground's colour as a rim.
+   */
   readonly known: Mask;
 }
 

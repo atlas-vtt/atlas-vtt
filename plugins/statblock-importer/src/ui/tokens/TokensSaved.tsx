@@ -49,7 +49,7 @@ export const TokensSaved = React.memo(function TokensSaved({ tokensOnly, onUndo 
           {savedLines(summary, tokensOnly).map((line) => <p key={line.text} className={line.muted ? 'asi-muted' : undefined}>{line.text}</p>)}
         </div>
         <TokenPictures />
-        {showTokens && <Button type="button" variant="secondary" className="asi-tokens-saved__show" onClick={showTokens}>{t('book.saved.showTokens')}</Button>}
+        {showTokens && <Button type="button" variant="secondary" className="asi-tokens-saved__show" onClick={showTokens.open}>{t(showTokens.edits ? 'cut.editTokens' : 'book.saved.showTokens')}</Button>}
       </section>
       <div className="asi-token-foot">
         {undoable && <Button type="button" variant="ghost" size="sm" onClick={onUndo}>{t('undo.confirm')}</Button>}

@@ -1,0 +1,23 @@
+import type { Translation } from '../../types';
+
+/** Cutting a figure out of its page for a token or a statblock's art, and touching it up. */
+export const cut: Translation = {
+  'cut.removeBackground': 'Rimuovi sfondo',
+  'cut.keepBackground': 'Mantieni sfondo',
+  'cut.touchUp': 'Ritocca',
+  'cut.brush': 'Pennello',
+  'cut.add': 'Aggiungi',
+  'cut.erase': 'Cancella',
+  'cut.brushSize': 'Dimensione pennello',
+  'cut.undo': 'Annulla',
+  'cut.undoNothing': 'Ancora nessun tratto',
+  'cut.startOver': 'Ricomincia',
+  'cut.done': 'Fatto',
+  'cut.none': 'Nessuna figura trovata',
+  'cut.finding': 'Ricerca della figura…',
+  'cut.backgroundFirst': 'Rimuovi prima lo sfondo',
+  'cut.artFromPage': 'Scegli prima un’immagine dalla pagina',
+  'cut.editTokens': 'Modifica token',
+  'cut.keys.swap': 'Scambia Aggiungi e Cancella',
+  'cut.keys.hold': 'finché premuto',
+};

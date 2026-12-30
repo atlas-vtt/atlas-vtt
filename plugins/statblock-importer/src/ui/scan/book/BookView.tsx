@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { CutOutShown } from '../../cut/CutOutShown';
 import { usePageCount } from '../../panel/PanelContext';
 import { BookViewProvider } from './BookContext';
 import { BookBar } from './BookBar';
@@ -40,6 +41,7 @@ export function BookView({ viewer, dispatch, onUndo }: { viewer: ViewerState; di
         <BookBar onOptions={() => setAsking(true)} onSystem={() => setChoosing(true)} onFixes={() => setListing(true)} onUndo={onUndo} />
         <BookPages viewer={viewer} focusKey={armed} />
       </div>
+      <CutOutShown />
       <SaveDialog open={asking} onClose={() => setAsking(false)} />
       <SystemDialog open={choosing} onClose={() => setChoosing(false)} />
       <FixesDialog open={listing} onClose={() => setListing(false)} />

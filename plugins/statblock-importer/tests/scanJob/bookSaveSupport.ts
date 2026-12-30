@@ -66,12 +66,12 @@ export function bookTemplate(draft: BookDraft, mode: CreateMode = 'with'): BookT
   return templateFor({ statblocks, templates, fits: rankTemplates(keyCounts(statblocks), templates, FIVE_E), templateId: FIVE_E, mode, fileName: draft.pdf.fileName, unnamed: 'x' });
 }
 
-export async function save(vault: MemoryVault, draft: BookDraft, draw: (crop: Crop) => Promise<ArrayBuffer>, mode: CreateMode = 'with', tokens: TokenLibrary | null = null): Promise<{ draft: BookDraft; failed: number } & Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures'>> {
+export async function save(vault: MemoryVault, draft: BookDraft, draw: (crop: Crop) => Promise<ArrayBuffer>, mode: CreateMode = 'with', tokens: TokenLibrary | null = null, cutOut?: BookSaveInput['cutOut']): Promise<{ draft: BookDraft; failed: number } & Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures'>> {
   const book = bookTemplate(draft, mode);
   const kinds = kindTemplatesOf(readStatblocks(draft), templatesFrom([]), mode, 'x', book.made ? [book.template] : []);
   let current = draft;
   const input: BookSaveInput = {
-    vault, draft, book, kinds, picture: draw, names: NAMES, options: { pause: () => Promise.resolve() }, tokens,
+    vault, draft, book, kinds, picture: draw, names: NAMES, options: { pause: () => Promise.resolve() }, tokens, cutOut,
     vaultPicture: async (path) => {
       const bytes = await vault.readBinary(path);
       if (!bytes) throw new Error('No such picture.');

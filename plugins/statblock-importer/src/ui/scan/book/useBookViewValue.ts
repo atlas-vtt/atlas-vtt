@@ -1,5 +1,6 @@
 import type React from 'react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createCutStage } from '../../cut/cutStage';
 import { useBookSession, usePanel } from '../../panel/PanelContext';
 import { useBookWork, useExtractionState, useTeaches } from '../useExtraction';
 import { ArtSources } from './artSources';
@@ -21,7 +22,7 @@ export function useBookViewValue(viewer: ViewerState, dispatch: React.Dispatch<V
   const session = useBookSession();
   const { app, keys } = usePanel();
   const tool = viewer.tool;
-  const art = useMemo(() => new ArtSources(bookArtMaker(app, session.document)), [app, session]);
+  const art = useMemo(() => new ArtSources(bookArtMaker(app, session.document, session.cutOuts)), [app, session]);
   useEffect(() => () => art.dispose(), [art]);
   // A pictured page is read from its recognised lines, so a value is pointed at in those: read anew once there are more of them.
   const recognised = useTeaches() && work.recognition !== null;
@@ -37,6 +38,7 @@ export function useBookViewValue(viewer: ViewerState, dispatch: React.Dispatch<V
     return true;
   }) : undefined), [keys, dispatch, escapes]);
 
-  const drawn = useDrawn(tool, dispatch, words, tokensOnly);
-  return useMemo((): BookView => ({ viewer, dispatch, drawn, art, keys, words }), [viewer, dispatch, drawn, art, keys, words]);
+  const [stage] = useState(createCutStage);
+  const drawn = useDrawn(tool, dispatch, words, stage, tokensOnly);
+  return useMemo((): BookView => ({ viewer, dispatch, drawn, art, keys, words, stage }), [viewer, dispatch, drawn, art, keys, words, stage]);
 }

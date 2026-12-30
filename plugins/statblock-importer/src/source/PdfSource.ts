@@ -1,3 +1,4 @@
+import type { PageArt } from '../cutOut/cutOut';
 import type { Rect } from '../geometry/rect';
 import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import type { ReaderPage } from '../read/readerTypes';
@@ -22,6 +23,8 @@ export interface PdfSource {
    * (`renderPictureShown`); the region on white where none of them is drawn.
    */
   renderRegion(index: number, rect: Rect, scale: number, draws?: readonly number[]): RenderedImage;
+  /** What the page itself says of the figure `framed` in `area` of it, for cutting it out. */
+  pageArt?(index: number, area: Rect, framed: Rect, scale: number): PageArt;
   /** Several regions of one page on white, sharing one page parse when the engine supports it. */
   renderRegions?(index: number, regions: readonly { readonly rect: Rect; readonly scale: number }[]): RenderedImage[];
   /** The whole page on white as luminance, `width` pixels wide. */

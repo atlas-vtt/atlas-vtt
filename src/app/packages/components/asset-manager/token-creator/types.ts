@@ -86,6 +86,3 @@ export const ZOOM_MIN = 0.5;
 export const ZOOM_MAX = 3;
 export const ZOOM_STEP = 0.1;
 
-export function clampZoom(scale: number): number {
-  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, scale));
-}

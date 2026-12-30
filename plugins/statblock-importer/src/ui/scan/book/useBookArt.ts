@@ -5,6 +5,7 @@ import { chosenArt } from '../../../scanJob/book/artChoice';
 import type { DraftArt } from '../../../scanJob/book/bookDraft';
 import { artKey } from '../../../scanJob/book/bookPlan';
 import { pictureBlob } from '../../../scanJob/book/pictures';
+import type { CutOuts } from '../../../cutOut/work/CutOuts';
 import type { PdfDocument } from '../../../book/pdfDocument';
 import { useBookWork } from '../useExtraction';
 import type { ArtMaker } from './artSources';
@@ -14,13 +15,16 @@ import { useBookView } from './BookContext';
 const ART_SIDE = 256;
 
 /** Art's addresses as the book makes them: a vault file's resource path, a page square drawn from the book's PDF. */
-export function bookArtMaker(app: App, pdf: Pick<PdfDocument, 'pageImage'>): ArtMaker {
+export function bookArtMaker(app: App, pdf: Pick<PdfDocument, 'pageImage'>, cutOuts: Pick<CutOuts, 'token'> | null = null): ArtMaker {
   return {
     vaultSrc: (path) => {
       const file = app.vault.getFileByPath(path);
       return file ? app.vault.getResourcePath(file) : null;
     },
-    cropPicture: async (crop, signal) => pictureBlob(await pdf.pageImage(crop.page, crop.rect, ART_SIDE / Math.max(1, crop.rect[2] - crop.rect[0]), signal)),
+    cropPicture: async (crop, signal) => {
+      const cut = crop.cut ? await cutOuts?.token(crop, null, ART_SIDE) : null;
+      return cut ? new Blob([cut.image], { type: 'image/png' }) : pictureBlob(await pdf.pageImage(crop.page, crop.rect, ART_SIDE / Math.max(1, crop.rect[2] - crop.rect[0]), signal));
+    },
   };
 }
 
