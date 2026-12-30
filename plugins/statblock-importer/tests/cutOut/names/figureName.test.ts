@@ -57,11 +57,53 @@ describe('the name a book prints for a figure', () => {
     expect(figureName(beside, left)).toBe('Red Hart');
   });
 
+  it('keeps neighbouring entries in consideration when only one heading is printed twice', () => {
+    const both = page([
+      heading('Golden Hart', 40, 90), heading('Winter Fox', 340, 90), prose,
+      line('The winter fox grows a long, pale coat.', 330, 480),
+      line('The golden hart is a forest spirit.', 40, 480),
+      line('Golden Hart', 36, 590, 15, 'Block'),
+    ]);
+    expect(figureName(both, left)).toBe('Golden Hart');
+    expect(figureName(both, right)).toBe('Winter Fox');
+  });
+
   it('leaves a figure between entries or far from the title of a shared picture unnamed', () => {
     const between = page([heading('Golden Hart', 35, 75), prose, heading('Winter Fox', 35, 450)], [left]);
     expect(figureName(between, left)).toBeNull();
     const scene = page([heading('Golden Hart', 35, 75), heading('Winter Fox', 325, 75), prose], [left]);
     expect(figureName(scene, [75, 300, 225, 450])).toBeNull();
+  });
+
+  it('rejects a section title repeated with the page number, even when the prose also mentions it', () => {
+    const lines = [line('WINTER TRAVEL', 210, 62, 24), line('Winter travel requires warm clothes.', 40, 100)];
+    for (const header of ['Winter Travel • 28', '29 — Winter Travel']) {
+      expect(figureName(page([line(header, 35, 10), ...lines], [left]), left)).toBeNull();
+    }
+  });
+
+  it('requires local evidence for a detail of a scene even when the page repeats one name', () => {
+    const lines = [heading('Winter Fox', 40, 70), line('Winter Fox', 320, 70, 15, 'Block'), prose];
+    const scene: Rect = [35, 205, 565, 545];
+    const detail: Rect = [390, 350, 510, 470];
+    expect(figureName(page(lines, [scene]), left)).toBe('Winter Fox');
+    expect(figureName(page(lines, [scene]), detail)).toBeNull();
+    expect(figureName(page([...lines, caption('Winter Fox', 420, 470)], [scene]), detail)).toBe('Winter Fox');
+  });
+
+  it('accepts a noun-first index heading as confirmation of the normal printed name', () => {
+    const index = [heading('Fox, Winter', 40, 80), prose];
+    expect(figureName(page(index, [left]), left)).toBeNull();
+    expect(figureName(page([...index, line('Winter Fox', 330, 170, 16, 'Display')], [left]), left)).toBe('Winter Fox');
+  });
+
+  it('needs prose supporting both modest headings before treating them as neighbouring entries', () => {
+    const lines = [
+      line('Winter Fox', 40, 450, 14), line('The winter fox sleeps here.', 40, 473),
+      line('Golden Hart', 40, 600, 14),
+    ];
+    expect(figureName(page(lines, [left]), left)).toBeNull();
+    expect(figureName(page([...lines, line('The golden hart hides in tall grass.', 40, 624)], [left]), left)).toBe('Winter Fox');
   });
 
   it('uses the prose of a scan to confirm a broken word or a name set in body-sized capitals', () => {

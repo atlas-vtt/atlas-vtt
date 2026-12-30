@@ -1,7 +1,7 @@
 import { overlapArea, rectCentre, rectWidth, type Rect } from '../../geometry/rect';
 import { pageBodySize } from '../../read/headingDetect';
 import type { FigurePage, PrintedLine } from './figurePrint';
-import { closest, distance, entry, pictureOf } from './nearPicture';
+import { closest, detailOfPicture, distance, entry, pictureOf } from './nearPicture';
 import { candidates, keyOf, printedName, type Candidate } from './printedName';
 
 function sameStyle(a: PrintedLine, b: PrintedLine): boolean {
@@ -12,14 +12,19 @@ function sameStyle(a: PrintedLine, b: PrintedLine): boolean {
 function repeatedHeadings(list: Candidate[], page: FigurePage, body: number): Candidate[] {
   const headings = list.filter((line) => line.size >= body * 0.95);
   const copies = page.lines.filter((line) => line.size >= body * 0.95).map((line) => ({
-    ...line, letters: keyOf(line.text).replace(/^[•.]/, '').replaceAll(' ', ''),
+    ...line,
+    // Alphabetical headings may put the noun first. Only the matching natural-order printing supplies a name.
+    letters: keyOf(line.text).replace(/^[•.]/, '').replace(/^([^,]+), ([^,]+)$/, '$2 $1').replaceAll(' ', ''),
   }));
-  return headings.filter((line) => {
+  const repeated = headings.filter((line) => {
     if (headings.some((peer) => peer.key === line.key && (peer.font !== line.font || Math.abs(peer.size - line.size) > line.size * 0.08))) return true;
     // A scan may put spaces inside a word. Keep the intact printing when the letters agree.
     const letters = line.key.replaceAll(' ', '');
-    return copies.some((peer) => peer.font !== line.font && peer.letters === letters && peer.text.length > line.text.length);
+    return copies.some((peer) => !sameStyle(line, peer) && peer.letters === letters && peer.text.length > line.text.length);
   });
+  // Repetition identifies a heading style. Other entries set in it still belong to their own pictures.
+  return headings.filter((line) => repeated.includes(line)
+    || (line.size >= body * 1.3 && repeated.some((peer) => sameStyle(line, peer))));
 }
 
 function echoed(line: Candidate, page: FigurePage): boolean {
@@ -53,15 +58,22 @@ function label(page: FigurePage, list: Candidate[], body: number, picture: Rect)
   return line.size < body || aligned || alone ? line.name : null;
 }
 
+/** A chapter or section title often doubles as the running head beside the page number. */
+function runningHead(page: FigurePage, title: Candidate): boolean {
+  return page.lines.some((line) => (line.rect[3] < page.height * 0.05 || line.rect[1] > page.height * 0.95)
+    && keyOf(line.text.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '')) === title.key);
+}
+
 function heading(page: FigurePage, list: Candidate[], body: number, art: Rect, frame: Rect): string | null {
   const large = list.filter((line) => line.size >= body * 1.3 && line.size > page.height * 0.01);
   const largest = Math.max(...large.map((line) => line.size));
   const tops = large.filter((line) => line.size >= largest * 0.94);
   const title = tops[0];
-  if (!title || title.size > page.height * 0.09) return null;
+  if (!title || title.size > page.height * 0.09 || runningHead(page, title)) return null;
 
   // Several entries on the page repeat one heading style. A row of short table labels is not such a layout.
-  const peers = large.filter((line) => line.size >= body * 1.5 && large.some((other) => sameStyle(line, other) && other.key !== line.key));
+  const entries = large.filter((line) => line.size >= body * 1.5 || (line.size === largest && echoed(line, page)));
+  const peers = entries.filter((line) => entries.some((other) => sameStyle(line, other) && other.key !== line.key));
   const first = peers[0];
   if (first && peers.length <= 6 && peers.every((line) => sameStyle(line, first))
     && (first.size === largest || (first.size > largest / 2 && first.font !== title.font))
@@ -104,6 +116,7 @@ export function figureName(page: FigurePage, frame: Rect, facing: FigurePage | n
   const list = local.filter((line) => !other.some((peer) => peer.key === line.key && sameStyle(line, peer)));
   const labels = captions(page, list, other, body, art, frame);
   if (labels.length) return closest(labels, art, body * 0.5)?.name ?? null;
+  if (!picture && detailOfPicture(page, frame)) return null;
   const repeated = repeatedHeadings(list, page, body);
   if (repeated.length) {
     if (new Set(repeated.map((line) => line.key)).size === 1) return repeated[0]!.name;
@@ -115,7 +128,7 @@ export function figureName(page: FigurePage, frame: Rect, facing: FigurePage | n
   }
   if (page.lines.length <= 10 && facing) {
     const facingBody = pageBodySize(facing.lines);
-    const titles = other.filter((line) => line.size > facingBody * 1.35 && echoed(line, facing));
+    const titles = other.filter((line) => line.size > facingBody * 1.35 && !runningHead(facing, line) && echoed(line, facing));
     if (titles.length === 1) return titles[0]!.name;
   }
   const name = heading(page, list, body, art, frame);
