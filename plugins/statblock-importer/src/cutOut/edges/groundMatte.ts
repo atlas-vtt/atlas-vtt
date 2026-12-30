@@ -1,6 +1,6 @@
 import type { PreparedEdgePicture, SolveStats } from './edgeTypes';
 import type { GroundModel } from './groundField';
-import { collectFrontier, computeHalfDistToBg } from './groundHelpers';
+import { collectFrontier, chamferFromMask } from './groundHelpers';
 import { pullPushHalf } from './pullPush';
 
 /**
@@ -15,7 +15,7 @@ export function solveGroundMatte(
 ): SolveStats {
   const { width: w, height: h, rgba, scratch } = prep;
   const n = w * h;
-  const { cleanP, bgDiff, alpha, extBg, reachable, depth, bfsQ, bgHalfR, bgHalfG, bgHalfB, distHalf, halfQ } = scratch;
+  const { cleanP, bgDiff, alpha, extBg, reachable, depth, bfsQ, bgHalfR, bgHalfG, bgHalfB, distHalf } = scratch;
   const fsw = prep.pyramid[0]!.width;
   const fsh = prep.pyramid[0]!.height;
 
@@ -24,7 +24,7 @@ export function solveGroundMatte(
   const tauConnect = isPlain ? Math.max(7, Math.round(gm.noise * 1.5)) : Math.min(34, Math.max(13, Math.round(gm.noise * 1.35)));
   const tauSolid = isPlain ? 28 : Math.min(60, Math.max(30, Math.round(gm.noise * 2.4)));
 
-  // Step 1: Exterior background flood-fill. On B&W ink art where PageArt already cleared the exterior,
+  // Exterior background flood-fill. On B&W ink art where PageArt already cleared the exterior,
   // avoid seeding inside enclosed interiors whose white fill coarse neural masks often score low.
   extBg.fill(0);
   depth.fill(0);
@@ -72,7 +72,7 @@ export function solveGroundMatte(
     if (cy + 1 < h) tryEnqueueExt(cur + w, cd);
   }
 
-  // Step 2: Connected thin-part recovery BFS (spears, claws, whiskers, staffs, mist).
+  // Connected thin-part recovery BFS (spears, claws, whiskers, staffs, mist).
   reachable.fill(0);
   depth.fill(0);
   for (let i = 0; i < n; i++) {
@@ -104,10 +104,12 @@ export function solveGroundMatte(
     }
   }
 
-  // Step 3: Half-resolution distance from exterior background (capped at 16 half-px = 32 full-px).
-  computeHalfDistToBg(extBg, w, h, fsw, fsh, distHalf, halfQ);
+  for (let y = 0; y < fsh; y++) {
+    for (let x = 0; x < fsw; x++) distHalf[y * fsw + x] = extBg[2 * (y * w + x)] ? 0 : 16;
+  }
+  chamferFromMask(distHalf, fsw, fsh);
 
-  // Step 4: Local sure-FG color field seeded strictly from opaque non-background pixels:
+  // Local sure-FG color field seeded strictly from opaque non-background pixels:
   // either deep high-confidence interior, or strong non-background cores (e.g. recovered spears)
   // that are not touching extBg, keeping soft feathers and white bellies out of F.
   const fsn = fsw * fsh;
@@ -152,7 +154,7 @@ export function solveGroundMatte(
   if (seedFg(true, tauSolid) < 8) seedFg(false, Math.min(200, tauSolid * 2));
   const fgHalf = pullPushHalf(fr0, fg0, fb0, fw0, fsw, fsh);
 
-  // Step 5: Exact ground alpha solve.
+  // Exact ground alpha solve.
   alpha.fill(0);
   const tauDead = isPlain ? 2.5 : Math.min(18, gm.noise * 0.72);
   let confSum = 0;

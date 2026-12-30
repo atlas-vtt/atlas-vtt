@@ -32,26 +32,10 @@ export function settleEdgesWithFacts(
   if (image) return { image, facts: computeEdgeFacts(image.rgba, width, height, 'plain', 1, 2) };
 
   const prepared = prepareEdgePicture(bare);
-  const { pyramid, scratch } = prepared;
+  const { scratch } = prepared;
   const gm = estimateGround(rgba, likely.data, known.data, width, height);
   const isSimple = gm.kind !== 'complex';
-  const half = pyramid[0]!;
-
-  if (isSimple) {
-    fillGroundFieldAndDiff(
-      gm,
-      rgba,
-      width,
-      height,
-      half.width,
-      half.height,
-      scratch.bgHalfR,
-      scratch.bgHalfG,
-      scratch.bgHalfB,
-      scratch.bgDiff,
-    );
-  }
-
+  if (isSimple) fillGroundFieldAndDiff(gm, prepared);
   cleanCrumbs(likely.data, known.data, isSimple ? scratch.bgDiff : null, gm.noise, width, height, scratch.cleanP);
 
   const stats = isSimple

@@ -1,3 +1,5 @@
+import { expand } from './expand';
+import { halve } from './preparePicture';
 import type { PreparedEdgePicture } from './edgeTypes';
 
 /** Optional half-resolution smooth ground color anchor used to eliminate halos on paper/white grounds. */
@@ -6,46 +8,6 @@ export interface BackgroundAnchor {
   readonly g: Float32Array;
   readonly b: Float32Array;
   readonly weight: number;
-}
-
-function fillAlphaPyramid(prep: PreparedEdgePicture, alpha: Float32Array): void {
-  const { width: w, height: h, pyramid, fgScratch } = prep;
-  const numLevels = pyramid.length;
-  const l0 = pyramid[0]!;
-  const a0 = fgScratch[0]!.a;
-  for (let y = 0; y < l0.height; y++) {
-    const sy0 = y << 1;
-    const sy1 = sy0 + 1 < h ? sy0 + 1 : sy0;
-    const r0 = sy0 * w;
-    const r1 = sy1 * w;
-    const dr = y * l0.width;
-    for (let x = 0; x < l0.width; x++) {
-      const sx0 = x << 1;
-      const sx1 = sx0 + 1 < w ? sx0 + 1 : sx0;
-      a0[dr + x] = 0.25 * (alpha[r0 + sx0]! + alpha[r0 + sx1]! + alpha[r1 + sx0]! + alpha[r1 + sx1]!);
-    }
-  }
-
-  for (let li = 1; li < numLevels; li++) {
-    const prevA = fgScratch[li - 1]!.a;
-    const pw = pyramid[li - 1]!.width;
-    const ph = pyramid[li - 1]!.height;
-    const lw = pyramid[li]!.width;
-    const lh = pyramid[li]!.height;
-    const curA = fgScratch[li]!.a;
-    for (let y = 0; y < lh; y++) {
-      const sy0 = y << 1;
-      const sy1 = sy0 + 1 < ph ? sy0 + 1 : sy0;
-      const r0 = sy0 * pw;
-      const r1 = sy1 * pw;
-      const dr = y * lw;
-      for (let x = 0; x < lw; x++) {
-        const sx0 = x << 1;
-        const sx1 = sx0 + 1 < pw ? sx0 + 1 : sx0;
-        curA[dr + x] = 0.25 * (prevA[r0 + sx0]! + prevA[r0 + sx1]! + prevA[r1 + sx0]! + prevA[r1 + sx1]!);
-      }
-    }
-  }
 }
 
 /**
@@ -64,7 +26,10 @@ export function estimateForeground(
   if (n === 0 || pyramid.length === 0) return out;
 
   const numLevels = pyramid.length;
-  fillAlphaPyramid(prep, alpha);
+  for (let li = 0; li < numLevels; li++) {
+    const prev = pyramid[li - 1] ?? prep;
+    halve(fgScratch[li - 1]?.a ?? alpha, prev.width, prev.height, fgScratch[li]!.a);
+  }
   const last = pyramid[numLevels - 1]!;
   const lastBuf = fgScratch[numLevels - 1]!;
   lastBuf.fr.set(last.r);
@@ -85,107 +50,38 @@ export function estimateForeground(
     if (li < numLevels - 1) {
       const prev = pyramid[li + 1]!;
       const prevBuf = fgScratch[li + 1]!;
-      const pw = prev.width;
-      const ph = prev.height;
-      const sx = pw / lw;
-      const sy = ph / lh;
-      const pfr = prevBuf.fr;
-      const pfg = prevBuf.fg;
-      const pfb = prevBuf.fb;
-      const pbr = prevBuf.br;
-      const pbg = prevBuf.bg;
-      const pbb = prevBuf.bb;
-      for (let y = 0; y < lh; y++) {
-        const fy = (y + 0.5) * sy - 0.5;
-        const y0 = fy <= 0 ? 0 : fy >= ph - 1 ? ph - 1 : fy | 0;
-        const y1 = y0 + 1 < ph ? y0 + 1 : ph - 1;
-        const wy = fy <= 0 ? 0 : fy >= ph - 1 ? 0 : fy - y0;
-        const wy0 = 1 - wy;
-        const r0 = y0 * pw;
-        const r1 = y1 * pw;
-        const dr = y * lw;
-        for (let x = 0; x < lw; x++) {
-          const fx = (x + 0.5) * sx - 0.5;
-          const x0 = fx <= 0 ? 0 : fx >= pw - 1 ? pw - 1 : fx | 0;
-          const x1 = x0 + 1 < pw ? x0 + 1 : pw - 1;
-          const wx = fx <= 0 ? 0 : fx >= pw - 1 ? 0 : fx - x0;
-          const wx0 = 1 - wx;
-          const i00 = r0 + x0;
-          const i01 = r0 + x1;
-          const i10 = r1 + x0;
-          const i11 = r1 + x1;
-          const w00 = wy0 * wx0;
-          const w01 = wy0 * wx;
-          const w10 = wy * wx0;
-          const w11 = wy * wx;
-          const di = dr + x;
-          fr[di] = w00 * pfr[i00]! + w01 * pfr[i01]! + w10 * pfr[i10]! + w11 * pfr[i11]!;
-          fg[di] = w00 * pfg[i00]! + w01 * pfg[i01]! + w10 * pfg[i10]! + w11 * pfg[i11]!;
-          fb[di] = w00 * pfb[i00]! + w01 * pfb[i01]! + w10 * pfb[i10]! + w11 * pfb[i11]!;
-          br[di] = w00 * pbr[i00]! + w01 * pbr[i01]! + w10 * pbr[i10]! + w11 * pbr[i11]!;
-          bg[di] = w00 * pbg[i00]! + w01 * pbg[i01]! + w10 * pbg[i10]! + w11 * pbg[i11]!;
-          bb[di] = w00 * pbb[i00]! + w01 * pbb[i01]! + w10 * pbb[i10]! + w11 * pbb[i11]!;
-        }
-      }
+      const { width, height } = prev;
+      const { fr: pr, fg: pg, fb: pb, br: qr, bg: qg, bb: qb } = prevBuf;
+      expand({ width, height, r: pr, g: pg, b: pb }, { width: lw, height: lh, r: fr, g: fg, b: fb });
+      expand({ width, height, r: qr, g: qg, b: qb }, { width: lw, height: lh, r: br, g: bg, b: bb });
     }
 
     const ir = lv.r;
     const ig = lv.g;
     const ib = lv.b;
 
-    if (li === 0) {
-      // Half-resolution narrow-band pass updates only semi-transparent pixels and their immediate ring.
-      for (let y = 1; y < lh - 1; y++) {
-        const row = y * lw;
-        const rowU = row - lw;
-        const rowD = row + lw;
-        for (let x = 1; x < lw - 1; x++) {
-          const i = row + x;
-          const a = ia[i]!;
-          if (a <= 0.002 && ia[i - 1]! <= 0.002 && ia[i + 1]! <= 0.002 && ia[rowU + x]! <= 0.002 && ia[rowD + x]! <= 0.002) continue;
-          if (a >= 0.998 && ia[i - 1]! >= 0.998 && ia[i + 1]! >= 0.998 && ia[rowU + x]! >= 0.998 && ia[rowD + x]! >= 0.998) {
-            fr[i] = ir[i]!; fg[i] = ig[i]!; fb[i] = ib[i]!;
-            continue;
-          }
-          const b = 1 - a;
-          const mfr = 0.25 * (fr[i - 1]! + fr[i + 1]! + fr[rowU + x]! + fr[rowD + x]!);
-          const mfg = 0.25 * (fg[i - 1]! + fg[i + 1]! + fg[rowU + x]! + fg[rowD + x]!);
-          const mfb = 0.25 * (fb[i - 1]! + fb[i + 1]! + fb[rowU + x]! + fb[rowD + x]!);
-          const mbr = 0.25 * (br[i - 1]! + br[i + 1]! + br[rowU + x]! + br[rowD + x]!);
-          const mbg = 0.25 * (bg[i - 1]! + bg[i + 1]! + bg[rowU + x]! + bg[rowD + x]!);
-          const mbb = 0.25 * (bb[i - 1]! + bb[i + 1]! + bb[rowU + x]! + bb[rowD + x]!);
-          const invD = 1 / (a * a + b * b + reg);
-          const ab = a * b;
-          const bw = b * b + reg;
-          const aw = a * a + reg;
-          fr[i] = (a * ir[i]! + bw * mfr - ab * mbr) * invD;
-          fg[i] = (a * ig[i]! + bw * mfg - ab * mbg) * invD;
-          fb[i] = (a * ib[i]! + bw * mfb - ab * mbb) * invD;
-          br[i] = (b * ir[i]! + aw * mbr - ab * mfr) * invD;
-          bg[i] = (b * ig[i]! + aw * mbg - ab * mfg) * invD;
-          bb[i] = (b * ib[i]! + aw * mbb - ab * mfb) * invD;
-        }
-      }
-      continue;
-    }
-
-    const iters = li >= 2 ? 5 : 3;
+    // At the finest level only mixed pixels and their immediate ring need an update.
+    const inset = li === 0 ? 1 : 0;
+    const iters = li === 0 ? 1 : li === 1 ? 3 : 5;
     for (let it = 0; it < iters; it++) {
-      for (let y = 0; y < lh; y++) {
-        const yU = y > 0 ? y - 1 : 0;
-        const yD = y + 1 < lh ? y + 1 : lh - 1;
+      for (let y = inset; y < lh - inset; y++) {
         const row = y * lw;
-        const rowU = yU * lw;
-        const rowD = yD * lw;
-        for (let x = 0; x < lw; x++) {
+        const rowU = Math.max(y - 1, 0) * lw;
+        const rowD = Math.min(y + 1, lh - 1) * lw;
+        for (let x = inset; x < lw - inset; x++) {
           const i = row + x;
-          const xL = x > 0 ? x - 1 : 0;
-          const xR = x + 1 < lw ? x + 1 : lw - 1;
-          const iL = row + xL;
-          const iR = row + xR;
+          const iL = x > 0 ? i - 1 : i;
+          const iR = x + 1 < lw ? i + 1 : i;
           const iU = rowU + x;
           const iD = rowD + x;
           const a = ia[i]!;
+          if (li === 0 && a <= 0.002 && Math.max(ia[iL]!, ia[iR]!, ia[iU]!, ia[iD]!) <= 0.002) continue;
+          if (li === 0 && a >= 0.998 && Math.min(ia[iL]!, ia[iR]!, ia[iU]!, ia[iD]!) >= 0.998) {
+            fr[i] = ir[i]!;
+            fg[i] = ig[i]!;
+            fb[i] = ib[i]!;
+            continue;
+          }
           const b = 1 - a;
           const mfr = 0.25 * (fr[iL]! + fr[iR]! + fr[iU]! + fr[iD]!);
           const mfg = 0.25 * (fg[iL]! + fg[iR]! + fg[iU]! + fg[iD]!);

@@ -1,26 +1,14 @@
-/** Half-resolution connected-component filtering to remove crumbs, print blocks and frame lines. */
+import { chamferFromMask } from './groundHelpers';
 
-function chamferFromMask(dist: Int32Array, sw: number, sh: number): void {
-  for (let y = 0; y < sh; y++) {
-    const row = y * sw;
-    for (let x = 0; x < sw; x++) {
-      const i = row + x;
-      let d = dist[i]!;
-      if (x > 0 && dist[i - 1]! + 1 < d) d = dist[i - 1]! + 1;
-      if (y > 0 && dist[i - sw]! + 1 < d) d = dist[i - sw]! + 1;
-      dist[i] = d;
-    }
-  }
-  for (let y = sh - 1; y >= 0; y--) {
-    const row = y * sw;
-    for (let x = sw - 1; x >= 0; x--) {
-      const i = row + x;
-      let d = dist[i]!;
-      if (x + 1 < sw && dist[i + 1]! + 1 < d) d = dist[i + 1]! + 1;
-      if (y + 1 < sh && dist[i + sw]! + 1 < d) d = dist[i + sw]! + 1;
-      dist[i] = d;
-    }
-  }
+interface Island {
+  area: number;
+  confidence: number;
+  pinned: boolean;
+  pigment: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
 }
 
 /**
@@ -47,50 +35,27 @@ export function cleanCrumbs(
   const sh = (height + 1) >> 1;
   const sn = sw * sh;
   const bin = new Uint8Array(sn);
-  const conf = new Uint8Array(sn);
-  const hasKnown = new Uint8Array(sn);
-  const nonBg = new Uint8Array(sn);
   const nonBgThr = Math.min(254, Math.round(noise * 1.4 + 4));
-
   for (let y = 0; y < sh; y++) {
-    const sy = (y << 1) < height ? y << 1 : height - 1;
-    const row = sy * width;
-    const drow = y * sw;
     for (let x = 0; x < sw; x++) {
-      const sx = (x << 1) < width ? x << 1 : width - 1;
-      const si = row + sx;
-      const di = drow + x;
-      const k = known[si]!;
-      const p = outCleanP[si]!;
-      conf[di] = p;
-      if (k === 255) hasKnown[di] = 1;
-      if (p >= 107 || k === 255) bin[di] = 1;
-      if (bgDiff && bgDiff[si]! > nonBgThr) nonBg[di] = 1;
+      if (outCleanP[2 * (y * width + x)]! >= 107) bin[y * sw + x] = 1;
     }
   }
 
   const labels = new Int32Array(sn);
   const queue = new Int32Array(sn);
-  const areas: number[] = [0];
-  const confSums: number[] = [0];
-  const knownFlags: number[] = [0];
-  const nonBgCounts: number[] = [0];
-  const minXs: number[] = [0];
-  const maxXs: number[] = [0];
-  const minYs: number[] = [0];
-  const maxYs: number[] = [0];
-  let nextLabel = 0;
-
+  const islands: Island[] = [];
+  let mainArea = 0;
+  let mainScore = -1;
   for (let i = 0; i < sn; i++) {
-    if (!bin[i] || labels[i] !== 0) continue;
-    nextLabel++;
+    if (!bin[i] || labels[i]) continue;
+    const nextLabel = islands.length + 1;
     let head = 0;
     let tail = 0;
     queue[tail++] = i;
     labels[i] = nextLabel;
-    let area = 0;
     let cSum = 0;
-    let kFlag = 0;
+    let pinned = false;
     let nbCount = 0;
     let x0 = sw;
     let x1 = 0;
@@ -100,10 +65,10 @@ export function cleanCrumbs(
       const cur = queue[head++]!;
       const cy = (cur / sw) | 0;
       const cx = cur - cy * sw;
-      area++;
-      cSum += conf[cur]!;
-      kFlag |= hasKnown[cur]!;
-      nbCount += nonBg[cur]!;
+      const source = 2 * (cy * width + cx);
+      cSum += outCleanP[source]!;
+      if (known[source] === 255) pinned = true;
+      if (bgDiff && bgDiff[source]! > nonBgThr) nbCount++;
       if (cx < x0) x0 = cx;
       if (cx > x1) x1 = cx;
       if (cy < y0) y0 = cy;
@@ -113,61 +78,42 @@ export function cleanCrumbs(
       if (cy > 0 && bin[cur - sw] && labels[cur - sw] === 0) { labels[cur - sw] = nextLabel; queue[tail++] = cur - sw; }
       if (cy + 1 < sh && bin[cur + sw] && labels[cur + sw] === 0) { labels[cur + sw] = nextLabel; queue[tail++] = cur + sw; }
     }
-    areas.push(area);
-    confSums.push(cSum);
-    knownFlags.push(kFlag);
-    nonBgCounts.push(nbCount);
-    minXs.push(x0);
-    maxXs.push(x1);
-    minYs.push(y0);
-    maxYs.push(y1);
-  }
-
-  if (nextLabel <= 1) return;
-
-  let mainLabel = 1;
-  let mainScore = -1;
-  for (let l = 1; l <= nextLabel; l++) {
-    const score = confSums[l]! + (knownFlags[l] ? areas[l]! * 510 : 0);
+    islands.push({ area: tail, confidence: cSum / (tail * 255), pinned, pigment: nbCount, x0, x1, y0, y1 });
+    const score = cSum + (pinned ? tail * 510 : 0);
     if (score > mainScore) {
       mainScore = score;
-      mainLabel = l;
+      mainArea = tail;
     }
   }
-  const mainArea = areas[mainLabel]!;
-
-  const dist = new Int32Array(sn);
-  const inf = 1_000_000;
-  for (let i = 0; i < sn; i++) {
-    const l = labels[i]!;
-    dist[i] = l === mainLabel || (l > 0 && (knownFlags[l] || areas[l]! >= mainArea * 0.22)) ? 0 : inf;
-  }
+  if (islands.length <= 1) return;
+  const keepLabel = new Uint8Array(islands.length + 1);
+  islands.forEach(({ pinned, area }, i) => {
+    if (pinned || area >= mainArea * 0.22) keepLabel[i + 1] = 1;
+  });
+  const inf = sw + sh;
+  const dist = queue;
+  for (let i = 0; i < sn; i++) dist[i] = keepLabel[labels[i]!] ? 0 : inf;
   chamferFromMask(dist, sw, sh);
 
-  const minDists = new Int32Array(nextLabel + 1).fill(inf);
+  const minDists = new Int32Array(islands.length + 1).fill(inf);
   for (let i = 0; i < sn; i++) {
     const l = labels[i]!;
     if (l > 0 && dist[i]! < minDists[l]!) minDists[l] = dist[i]!;
   }
 
   const side = Math.min(sw, sh);
-  const keepLabel = new Uint8Array(nextLabel + 1);
   let droppedAny = false;
-  for (let l = 1; l <= nextLabel; l++) {
-    if (l === mainLabel || knownFlags[l] || areas[l]! >= mainArea * 0.22) {
-      keepLabel[l] = 1;
-      continue;
-    }
-    const a = areas[l]!;
+  for (let l = 1; l <= islands.length; l++) {
+    if (keepLabel[l]) continue;
+    const { x0, y0, x1, y1, confidence, pigment, area: a } = islands[l - 1]!;
     const md = minDists[l]!;
-    const meanC = confSums[l]! / (a * 255);
-    const bw = maxXs[l]! - minXs[l]! + 1;
-    const bh = maxYs[l]! - minYs[l]! + 1;
-    const touchesEdge = minXs[l]! <= 1 || minYs[l]! <= 1 || maxXs[l]! >= sw - 2 || maxYs[l]! >= sh - 2;
+    const bw = x1 - x0 + 1;
+    const bh = y1 - y0 + 1;
+    const touchesEdge = x0 <= 1 || y0 <= 1 || x1 >= sw - 2 || y1 >= sh - 2;
     const isFrameLine = touchesEdge && md > 4 && ((bw > bh * 8 && bh <= 6) || (bh > bw * 8 && bw <= 6));
-    const isPaperOnly = bgDiff !== null && nonBgCounts[l]! < a * 0.08;
+    const isPaperOnly = bgDiff !== null && pigment < a * 0.08;
     const isFarSpeck = a < Math.max(24, sn * 0.0012) && md > Math.max(8, side * 0.025);
-    const isDetachedSmudge = a < mainArea * 0.12 && md > Math.max(10, side * 0.03) && meanC < 0.72;
+    const isDetachedSmudge = a < mainArea * 0.12 && md > Math.max(10, side * 0.03) && confidence < 0.72;
     if (isFrameLine || isPaperOnly || isFarSpeck || isDetachedSmudge) {
       droppedAny = true;
     } else {
@@ -183,26 +129,20 @@ export function cleanCrumbs(
     for (let x = 0; x < sw; x++) {
       const l = labels[row + x]!;
       if (l === 0 || keepLabel[l]) continue;
-      const y0 = y - rad > 0 ? y - rad : 0;
-      const y1 = y + rad < sh ? y + rad : sh - 1;
-      const x0 = x - rad > 0 ? x - rad : 0;
-      const x1 = x + rad < sw ? x + rad : sw - 1;
-      for (let yy = y0; yy <= y1; yy++) {
-        const rr = yy * sw;
-        for (let xx = x0; xx <= x1; xx++) {
-          const nl = labels[rr + xx]!;
-          if (nl === 0 || !keepLabel[nl]) dropDil[rr + xx] = 1;
-        }
+      const x0 = Math.max(0, x - rad);
+      const x1 = Math.min(sw, x + rad + 1);
+      const bottom = Math.min(sh, y + rad + 1);
+      for (let yy = Math.max(0, y - rad); yy < bottom; yy++) {
+        dropDil.fill(1, yy * sw + x0, yy * sw + x1);
       }
     }
   }
 
   for (let y = 0; y < height; y++) {
-    const sy = ((y >> 1) < sh ? y >> 1 : sh - 1) * sw;
-    const row = y * width;
+    const sy = (y >> 1) * sw;
     for (let x = 0; x < width; x++) {
-      const i = row + x;
-      if (known[i] !== 255 && dropDil[sy + ((x >> 1) < sw ? x >> 1 : sw - 1)]) outCleanP[i] = 0;
+      const di = sy + (x >> 1);
+      if (dropDil[di] && !keepLabel[labels[di]!] && known[y * width + x] !== 255) outCleanP[y * width + x] = 0;
     }
   }
 }
