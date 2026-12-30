@@ -225,8 +225,8 @@ export async function createWasmKernels(model: FigureModel, pool: WasmPool | nul
       const out = make(windows.width, windows.height, x.channels / 3);
       const raise = raiseOf(windows);
       const from = own(x).at / 4;
-      await pool.attendInWindows(() => memory.numbers, from, out.at / 4, windows, (_wy0, wy1) => {
-        attendWindows(simd, memory, from, out.at / 4, { ...windows, height: Math.min(windows.height, wy1 * windows.size) }, raise);
+      await pool.attendInWindows(() => memory.numbers, from, out.at / 4, windows, (wy0, wy1) => {
+        attendWindows(simd, memory, from, out.at / 4, { ...windows, height: Math.min(windows.height, wy1 * windows.size) }, raise, wy0);
       });
       return out;
     },

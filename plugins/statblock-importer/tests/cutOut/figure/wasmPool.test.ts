@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { openFigureModel } from '../../../src/cutOut/figure/network/figureModel';
 import { createWasmKernels } from '../../../src/cutOut/figure/wasm/wasmKernels';
 import { WasmPool, type WasmHelperLike } from '../../../src/cutOut/figure/wasm/wasmPool';
-import type { WasmPoolReply, WasmPoolRequest } from '../../../src/cutOut/figure/wasm/wasmPoolProtocol';
+import { HELPER_MAX_PAGES, type WasmPoolReply, type WasmPoolRequest } from '../../../src/cutOut/figure/wasm/wasmPoolProtocol';
 import { readFigureModel } from '../../../vite/figureModel.mts';
 
 /**
@@ -117,6 +117,76 @@ describe('multi-worker WASM pool', () => {
       pool?.dispose();
       sync.dispose();
       par.dispose();
+    }
+  });
+
+  it('drops a helper that dies after handshake and completes the next job locally', async () => {
+    const listeners: { message?: (e: MessageEvent<WasmPoolReply>) => void; error?: (e: ErrorEvent) => void } = {};
+    let terminated = false;
+    const pool = await WasmPool.create(new Uint8Array(0), () => ({
+      postMessage(msg): void {
+        if (msg.kind === 'init') listeners.message?.({ data: { kind: 'ready' } } as MessageEvent<WasmPoolReply>);
+      },
+      addEventListener(type, listener): void {
+        if (type === 'message') listeners.message = listener as (e: MessageEvent<WasmPoolReply>) => void;
+        else listeners.error = listener as (e: ErrorEvent) => void;
+      },
+      terminate(): void { terminated = true; },
+    }), 1);
+    expect(pool).not.toBeNull();
+    listeners.error?.({} as ErrorEvent);
+    expect(terminated).toBe(true);
+    expect(pool!.lanes).toBe(1);
+    const out = new Float32Array(8);
+    let ranLocal = 0;
+    const done = await Promise.race([
+      pool!.project(() => out, 0, 0, 8, 1, 1, 'p', 'none', (_first, count) => { ranLocal += count; }).then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 150)),
+    ]);
+    pool!.dispose();
+    expect(done).toBe(true);
+    expect(ranLocal).toBe(8);
+  });
+
+  it('drops a silent helper after a bounded wait and finishes its strip locally', async () => {
+    const listeners: { message?: (e: MessageEvent<WasmPoolReply>) => void } = {};
+    let terminated = false;
+    const pool = await WasmPool.create(new Uint8Array(0), () => ({
+      postMessage(msg): void {
+        if (msg.kind === 'init') listeners.message?.({ data: { kind: 'ready' } } as MessageEvent<WasmPoolReply>);
+        // Intentionally never replies to any op.
+      },
+      addEventListener(type, listener): void {
+        if (type === 'message') listeners.message = listener as (e: MessageEvent<WasmPoolReply>) => void;
+      },
+      terminate(): void { terminated = true; },
+    }), 1, 50);
+    expect(pool).not.toBeNull();
+    const out = new Float32Array(8);
+    const covered: number[] = [];
+    await pool!.project(() => out, 0, 0, 8, 1, 1, 'p', 'none', (first, count) => {
+      for (let i = first; i < first + count; i++) covered.push(i);
+    });
+    expect(terminated).toBe(true);
+    expect(pool!.lanes).toBe(1);
+    expect(covered.sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    pool!.dispose();
+  });
+
+  it('fits a single helper running layers.0.blocks.0.conv2 (half of 256x256x256) within HELPER_MAX_PAGES', async () => {
+    // Reproduces the peak single-helper allocation (~75.8 MiB) that failed at the old 64 MiB ceiling.
+    const helper = await createWasmKernels(model, null, HELPER_MAX_PAGES);
+    try {
+      const strip = new Float32Array(256 * 130 * 256);
+      strip[0] = 0.25;
+      const input = helper.input(strip, 256, 130, 256);
+      const out = helper.filter(input, 'layers.0.blocks.0.conv2', 1, 'gelu');
+      expect(out.width).toBe(256);
+      expect(out.height).toBe(130);
+      expect(out.channels).toBe(256);
+      helper.free(input, out);
+    } finally {
+      helper.dispose();
     }
   });
 });
