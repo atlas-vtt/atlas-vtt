@@ -2,7 +2,7 @@ import { normalizePath, type App } from 'obsidian';
 import { convertTokenArt } from '../packages/components/asset-manager/token-creator/tokenImages';
 import { AssetRegistrationUncertainError } from '../services/assetRegistrationRecovery';
 import { AssetService, type TokenAsset } from '../services/AssetService';
-import { saveConvertedToken, updateConvertedToken, type TokenRecordChange } from '../services/convertedToken';
+import { saveConvertedToken, type TokenRecordChange } from '../services/convertedToken';
 import { isRecord } from '../utils/guards';
 import { safeRelative } from '../soundLibrary/soundPaths';
 import { stillRunning, type Running } from './apiRunning';
@@ -11,7 +11,7 @@ import { apiError } from './apiError';
 import { assetsChanged, NO_COLLECTION, nonEmpty, readArt, readTags, registeredTags, requireCollection } from './apiLibraryShared';
 import { checkLookRing, lookSummary, lookWithInput, readLookInput } from './apiLooks';
 import type { LookInput } from './apiLookTypes';
-import { changeTokenLook, givenLook } from './apiTokenLook';
+import { ArtAtCall, changeToken, givenLook } from './apiTokenLook';
 import { apiLookWithVellum } from './apiVellum';
 import { convertWhole, readWholeArt, writeWhole, type WholeInput } from './apiWholeArt';
 import { WrittenPictures } from './apiWrittenPictures';
@@ -114,7 +114,7 @@ export async function createToken(app: App, running: Running, value: unknown): P
   const showRing = ringSwitch(chosen, true);
   const [converted, whole] = await stillRunning(running, Promise.all([
     convertTokenArt(token.art, true),
-    token.whole && convertWhole(app, CREATE, token.whole, { look: chosen, showRing }),
+    token.whole && convertWhole(app, token.whole, { look: chosen, showRing }),
   ]));
   const pictures = new WrittenPictures(app);
   try {
@@ -155,8 +155,7 @@ export async function removeTokens(app: App, running: Running, ids: unknown): Pr
 
 /**
  * `libraryTokens.update`: changes a library token in place, so encounters and placed tokens keep it
- * (`updateConvertedToken`); new art is converted as `create` converts it. Null for an id that names
- * no token.
+ * (`changeToken`); new art is converted as `create` converts it. Null for an id that names no token.
  */
 export async function updateToken(app: App, running: Running, id: unknown, value: unknown): Promise<CreatedToken | null> {
   if (typeof id !== 'string') throw apiError(UPDATE, 'id is no token id.');
@@ -165,28 +164,29 @@ export async function updateToken(app: App, running: Running, id: unknown, value
   const assets = AssetService.getInstance(app);
   const before = await stillRunning(running, assets.getAssetById(id));
   if (before?.type !== 'token') return null;
+  const replaces = change.art && await stillRunning(running, ArtAtCall.of(app, before));
   const [converted, whole] = await stillRunning(running, Promise.all([
     change.art && convertTokenArt(change.art, true),
-    change.whole && convertWhole(app, UPDATE, change.whole, givenLook(before, change.look)),
+    change.whole && convertWhole(app, change.whole, givenLook(before, change.look)),
   ]));
   // Apart: a vellum the GM's own change outdates is dropped while the whole art still waits for its token.
   const [pictures, vellums] = [new WrittenPictures(app), new WrittenPictures(app)];
   try {
     // Read again under the index lock, which a delete and every other change of the API hold too: the token as it is now.
-    const updated = await stillRunning(running, assets.runExclusive(async () => {
+    const changed = await stillRunning(running, assets.runExclusive(async () => {
       const token = await stillRunning(running, assets.getAssetById(id));
       if (token?.type !== 'token') return null;
       const tags = change.tags && await stillRunning(running, registeredTags(assets, token.collection, 'tokens', change.tags));
       const stored = whole ? await stillRunning(running, writeWhole(pictures, change.record.name ?? token.name, whole)) : null;
-      const changed = await updateConvertedToken(app, assets, token, { ...change.record, ...(tags && { tags }) }, converted);
-      const { before, look } = await changeTokenLook(app, running, changed, change.look, converted && { whole: stored }, vellums);
-      return { changed, before, look };
+      return changeToken(app, running, id, {
+        record: { ...change.record, ...(tags && { tags }) }, look: change.look, art: converted && replaces && { converted, whole: stored, replaces },
+      }, vellums);
     }));
-    if (!updated) return null;
+    if (!changed) return null;
     // Read against the library as the change left it, once the lock is let go.
-    await trashReplacedLookPictures(app, assets, updated.before, updated.look);
+    await trashReplacedLookPictures(app, assets, changed.before, changed.after.look);
     assetsChanged(app);
-    return Object.freeze({ id: updated.changed.id, imagePath: updated.changed.imagePath });
+    return Object.freeze({ id: changed.after.id, imagePath: changed.after.imagePath });
   } finally {
     // Only what no token names: all of a call that failed, and whole art where the GM gave the token other art meanwhile.
     await pictures.discard();

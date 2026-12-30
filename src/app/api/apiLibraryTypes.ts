@@ -48,9 +48,8 @@ export interface WholeArt {
   readonly image: ArrayBuffer;
   /**
    * The square of this picture that the token's `image` shows. Atlas lays the art so that it lies in the ring as `image`
-   * alone would, by `libraryTokens.ring()`. Refused where the picture's longer side would then be more than 3 token
-   * diameters, give or take a pixel. A token diameter is `2 * ring().outer.radius` sides of this square, divided by the
-   * ring's `span` (`rings.list`), which is 1 for the rings that come with Atlas.
+   * alone would, by `libraryTokens.ring()`. A token holds art 3 token diameters long: of a longer
+   * picture, what lies farthest from this square is cut off, and the rest lies where it did.
    */
   readonly frame: PictureSquare;
 }
@@ -77,7 +76,10 @@ export interface NewToken {
 /** What to change on a library token; a field left out stays. */
 export interface TokenChange {
   readonly name?: string;
-  /** New art's bytes (PNG, JPEG, WebP, GIF, BMP), converted and cropped into the ring as `create` does. */
+  /**
+   * New art's bytes (PNG, JPEG, WebP, GIF, BMP), converted and cropped into the ring as `create` does. Where the GM gives
+   * the token other art while the call runs, theirs stays, and the call makes the rest of the change.
+   */
   readonly image?: ArrayBuffer;
   /**
    * Since API 0.5: the art the new `image` is a square of; refused without `image`. It takes the place of the whole art the

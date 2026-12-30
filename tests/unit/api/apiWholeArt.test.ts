@@ -10,7 +10,7 @@ import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../../src/app
 import { IRON_RING_ID, shownBuiltInRing } from '../../../src/app/tokenLooks/builtInRings';
 import { layOutLook, type LookBox } from '../../../src/app/tokenLooks/lookLayout';
 import type { TokenLook } from '../../../src/app/tokenLooks/lookTypes';
-import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
+import { resolveShownLook, type RingOf } from '../../../src/app/tokenLooks/resolveLook';
 import { TokenLookResolver } from '../../../src/app/services/tokenLooks/TokenLookResolver';
 import { installLookSource } from '../../../src/app/tokenLooks/lookSource';
 import { createInMemoryApp, interceptWrites } from '../../mocks/inMemoryVault';
@@ -88,7 +88,7 @@ const assetFiles = (files: Map<string, string>): string[] => [...files.keys()].f
 const FOOTPRINT = { diameter: computeTokenPixelSize(70, 1), inset: computeTokenStrokeWidth(70) };
 
 /** Where the map draws the art of a token with `look`, whose picture is `size`. */
-function artBox(look: TokenLook, size: { width: number; height: number }, ringOf: Parameters<typeof resolveShownLook>[3] = shownBuiltInRing): LookBox {
+function artBox(look: TokenLook, size: { width: number; height: number }, ringOf: RingOf = shownBuiltInRing): LookBox {
   const { parts } = layOutLook(resolveShownLook({ look }, null, IRON_RING_ID, ringOf), FOOTPRINT, size);
   return parts.find((part) => part.part === 'art')!.box;
 }
@@ -97,6 +97,19 @@ function artBox(look: TokenLook, size: { width: number; height: number }, ringOf
 const squareIn = (box: LookBox, { x, y, side }: WholeArt['frame']): LookBox => ({ x: box.x + x * box.width, y: box.y + y * box.width, width: side * box.width, height: side * box.width });
 /** The square picture of which the map draws the middle 80 % in `box`. */
 const pictureOf = (box: LookBox): LookBox => ({ x: box.x - box.width / 8, y: box.y - box.height / 8, width: box.width / 0.8, height: box.height / 0.8 });
+
+const withoutWhole = ({ art: _whole, ...look }: TokenLook): TokenLook => look;
+
+/** Adds a ring of the GM's own whose picture loads, as in a running Atlas. */
+async function ownRing({ api, app }: Atlas, ring: { opening: { x: number; y: number; radius: number }; span: number }): Promise<{ id: string; ringOf: RingOf }> {
+  const { id } = await api.rings.add({ name: 'Own', picture: png(8), ...ring });
+  const ringOf: RingOf = (each) => RingLibrary.forApp(app).get(each)?.shown ?? null;
+  const none = (): (() => void) => () => undefined;
+  onTestFinished(installLookSource(new TokenLookResolver({
+    libraryTokens: () => [], onLibraryChange: none, ring: ringOf, onRingsChange: none, defaultRing: () => IRON_RING_ID, onDefaultRingChange: none, vaultUrl: (path) => `app://${path}`,
+  })));
+  return { id, ringOf };
+}
 
 function expectSameBox(actual: LookBox, wanted: LookBox): void {
   // A twentieth of a pixel on a 70 px grid: looks are stored to a ten-thousandth of a token.
@@ -164,18 +177,13 @@ describe('a token made with the whole art its picture is a square of', () => {
   });
 
   it('fits the opening of an own ring as the square picture does', async () => {
-    const { api, app, collection, token } = await atlas();
-    const { id } = await api.rings.add({ name: 'Narrow', picture: png(8), opening: { x: 0.1, y: -0.1, radius: 0.5 }, span: 1.4 });
-    const ringOf = (ring: string): ReturnType<typeof shownBuiltInRing> => RingLibrary.forApp(app).get(ring)?.shown ?? null;
-    const none = (): (() => void) => () => undefined;
-    onTestFinished(installLookSource(new TokenLookResolver({
-      libraryTokens: () => [], onLibraryChange: none, ring: ringOf, onRingsChange: none, defaultRing: () => IRON_RING_ID, onDefaultRingChange: none, vaultUrl: (path) => `app://${path}`,
-    })));
+    const vault = await atlas();
+    const { api, collection, token } = vault;
+    const { id, ringOf } = await ownRing(vault, { opening: { x: 0.1, y: -0.1, radius: 0.5 }, span: 1.4 });
     const frame = { x: 0.3, y: 0.02, side: 0.45 };
     await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), look: { ring: id }, whole: whole(WIDE, frame) });
     const { look } = token('Imp');
-    const { art: _art, ...plain } = look!;
-    expectSameBox(squareIn(artBox(look!, WIDE, ringOf), frame), pictureOf(artBox(plain, { width: 1, height: 1 }, ringOf)));
+    expectSameBox(squareIn(artBox(look!, WIDE, ringOf), frame), pictureOf(artBox(withoutWhole(look!), { width: 1, height: 1 }, ringOf)));
   });
 
   it('without a ring lies as in iron, which libraryTokens.ring() answers then', async () => {
@@ -191,45 +199,51 @@ describe('a token made with the whole art its picture is a square of', () => {
 });
 
 describe('whole art longer or shorter than a look can say', () => {
-  const tall = (times: number): WholeArt => whole({ width: 1000, height: 1000 * times }, { x: 0, y: 0, side: 1 });
+  /** All of the art as the map shows it, by where it was drawn into the square that stands for it. */
+  function drawnBox(look: TokenLook, size: { width: number; height: number }, ringOf?: RingOf): LookBox {
+    const { centerX, centerY, width } = work.frame.mock.lastCall![1] as FramePlacement;
+    const square = artBox(look, { width: 1, height: 1 }, ringOf);
+    const side = width * square.width;
+    const height = (side * size.height) / size.width;
+    return { x: square.x + centerX * square.width - side / 2, y: square.y + centerY * square.width - height / 2, width: side, height };
+  }
 
-  it('is refused where it is longer, writing nothing, and taken at the limit give or take a pixel', async () => {
-    const { api, files, collection, token } = await atlas();
-    // As a companion works it out: 3 token diameters in sides of the frame, for a ring of span 1.
-    const longest = 3 * 2 * api.libraryTokens.ring().outer.radius;
-    const { id } = await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png() });
-    const before = assetFiles(files);
-    const long = tall(longest * 1.02);
-    await expect(api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png(), whole: long })).rejects.toThrow('libraryTokens.create: whole.image would be 3.06 token diameters long in the ring, more than 3.');
-    await expect(api.libraryTokens.update(id, { image: png(1), whole: long })).rejects.toThrow('libraryTokens.update: whole.image would be 3.06');
-    expect(assetFiles(files)).toEqual(before);
-
-    const limit = tall(longest * 1.002);
-    await api.libraryTokens.create({ collectionId: collection, name: 'Ogre', image: png(), whole: limit });
-    const { look } = token('Ogre');
-    expect(look!.art!.scale).toBe(3);
-    const { art: _art, ...plain } = look!;
-    const frame = squareIn(artBox(look!, { width: 1000, height: 1000 * longest * 1.002 }), limit.frame);
-    const picture = pictureOf(artBox(plain, { width: 1, height: 1 }));
-    // Smaller by that hair, and still about the middle of the ring.
-    expect(Math.abs(frame.width - picture.width)).toBeLessThan(0.2);
-    expect(Math.abs(frame.y + frame.height / 2 - (picture.y + picture.height / 2))).toBeLessThan(0.05);
-  });
-
-  it('keeps its size and place where it is far smaller than its frame', async () => {
+  it.each([
+    { art: 'a long spear, the token at its left end', frame: { x: 0, y: 0.1, side: 0.2 }, scale: 3 },
+    { art: 'a long spear, the token at its middle', frame: { x: 0.4, y: 0.1, side: 0.2 }, scale: 3 },
+    { art: 'a figure far smaller than its frame', frame: { x: -1, y: -1.2, side: 3 }, scale: 0.5 },
+  ])('keeps its size and place in the ring ($art)', async ({ frame, scale }) => {
     const { api, collection, token } = await atlas();
-    const frame = { x: -1, y: -1.2, side: 3 };
     await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), whole: whole(WIDE, frame) });
     const { look } = token('Imp');
-    expect(look!.art!.scale).toBe(0.5);
+    expect(look!.art!.scale).toBe(scale);
     expect(work.fit).not.toHaveBeenCalled();
-    const { centerX, centerY, width } = work.frame.mock.calls[0]![1] as FramePlacement;
-    const square = artBox(look!, { width: 1, height: 1 });
-    const side = width * square.width;
-    const height = (side * WIDE.height) / WIDE.width;
-    const box = { x: square.x + centerX * square.width - side / 2, y: square.y + centerY * square.width - height / 2, width: side, height };
-    const { art: _art, ...plain } = look!;
-    expectSameBox(squareIn(box, frame), pictureOf(artBox(plain, { width: 1, height: 1 })));
+    expectSameBox(squareIn(drawnBox(look!, WIDE), frame), pictureOf(artBox(withoutWhole(look!), { width: 1, height: 1 })));
+  });
+
+  it('loses only its far end: what is kept begins where the art does, and is as long as a look can say', async () => {
+    const { api, collection, token } = await atlas();
+    await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), whole: whole(WIDE, { x: 0, y: 0.1, side: 0.2 }) });
+    const { look } = token('Imp');
+    const kept = artBox(look!, { width: 1, height: 1 });
+    const all = drawnBox(look!, WIDE);
+    expect(kept.x).toBeCloseTo(all.x, 1);
+    expect(kept.width).toBeCloseTo(3 * 70, 5);
+    expect(all.width).toBeGreaterThan(kept.width + 100);
+  });
+
+  it('is taken in a wide ring of the GM\'s own, whose opening lies off the middle', async () => {
+    const vault = await atlas();
+    const { api, collection, token } = vault;
+    const { id, ringOf } = await ownRing(vault, { opening: { x: 0.1, y: -0.1, radius: 0.8 }, span: 2 });
+    // A figure followed three fifths of the square's side around it.
+    const frame = { x: 0.27, y: 0.27, side: 0.6 };
+    await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), look: { ring: id }, whole: whole({ width: 1000, height: 1000 }, frame) });
+    const { look } = token('Imp');
+    expect(look!.art!.scale).toBe(3);
+    const all = drawnBox(look!, { width: 1, height: 1 }, ringOf);
+    expect(all.width / 70).toBeGreaterThan(3.3);
+    expectSameBox(squareIn(all, frame), pictureOf(artBox(withoutWhole(look!), { width: 1, height: 1 }, ringOf)));
   });
 });
 

@@ -131,3 +131,19 @@ it('opens nothing where Atlas unloads while it reads the library', async () => {
   await expect(answer).resolves.toEqual({ saved: false });
   expect(editor()).toBeNull();
 });
+
+it('goes with Atlas also before it is drawn for the first time, and can be opened again after', async () => {
+  const { api, ids } = await atlas();
+  let answer!: Promise<EditedTokens>;
+  await act(async () => {
+    answer = api.assetManager.editTokens([ids.Orc]);
+    // Within one act React has the editor's root and has not drawn it yet.
+    await vi.waitFor(() => expect(document.querySelector('.atlas-portal-host > .atlas-vtt-plugin')).not.toBeNull());
+    expect(editor()).toBeNull();
+    removeHostedDialogs();
+  });
+  await expect(answer).resolves.toEqual({ saved: false });
+  const again = await opened(api, [ids.Orc]);
+  await press('Cancel');
+  await expect(again.answer).resolves.toEqual({ saved: false });
+});
