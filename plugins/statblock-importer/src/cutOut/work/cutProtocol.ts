@@ -1,3 +1,4 @@
+import type { WholeArt } from '../../atlas/atlasLibrary';
 import type { Rect } from '../../geometry/rect';
 import type { PageBitmap } from '../../worker/protocol';
 import type { PageArt } from '../cutOut';
@@ -11,31 +12,24 @@ export interface Stroke {
   readonly points: readonly number[];
 }
 
-/** How a figure is asked for: with these corrections. */
-export interface CutAsk {
+/** A figure as its page shows it, or as a token's pictures: `square` of it `side` pixels wide, and the whole. */
+export type CutWish = { readonly kind: 'figure' } | { readonly kind: 'token'; readonly square: Rect; readonly side: number };
+
+export interface CutRequest {
   /** What names the art in the worker, which keeps the last few to answer corrections of them at once. */
   readonly key: string;
+  /** The art and the square framed on it, its pixels transferred; without, the art kept under `key`, or the answer is `gone`. */
+  readonly from?: { readonly art: PageArt; readonly framed: Rect };
   readonly strokes: readonly Stroke[];
+  readonly wish: CutWish;
 }
-
-export type CutRequest =
-  /** A figure cut from art handed over; its pixels are transferred. */
-  | ({ readonly kind: 'cut'; readonly art: PageArt; readonly framed: Rect } & CutAsk)
-  /** One of art the worker still has; it answers `gone` where it has let it go. */
-  | ({ readonly kind: 'again' } & CutAsk)
-  /** The same as a token's pictures: `square` of it `side` pixels wide, and the whole. */
-  | ({ readonly kind: 'token'; readonly square: Rect; readonly side: number } & CutAsk);
 
 /** What Atlas makes a token from (`WholeArt` of its API). */
 export interface TokenPictures {
   /** The token's square. */
   readonly image: ArrayBuffer;
-  readonly whole: {
-    /** The figure alone, trimmed to itself. */
-    readonly image: ArrayBuffer;
-    /** The token's square over it, in fractions of its width. */
-    readonly frame: { readonly x: number; readonly y: number; readonly side: number };
-  };
+  /** The figure alone, trimmed to itself. */
+  readonly whole: WholeArt;
 }
 
 export type CutAnswer =

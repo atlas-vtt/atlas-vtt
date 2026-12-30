@@ -1,8 +1,13 @@
 import type { Rect } from '../../geometry/rect';
 import type { RenderedImage } from '../../source/pdfTypes';
-import type { Mask } from '../cutOut';
+import type { Mask, PageArt } from '../cutOut';
 
 /** Small steps over a figure's pixels: straight RGBA, clear where the figure is not. Pure. */
+
+/** The buffers of page art, each once, to hand it over between threads. */
+export function pixelsOf({ bare, art, known }: PageArt): Transferable[] {
+  return [...new Set([bare.rgba.buffer, known.data.buffer, ...(art ? [art.rgba.buffer] : [])])] as ArrayBuffer[];
+}
 
 /** Fainter than this a pixel shows nothing. */
 const SEEN = 8;

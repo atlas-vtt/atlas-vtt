@@ -14,6 +14,7 @@ import { messageOf, saveBook, type BookSaveInput } from './bookSave';
 import type { Autosave } from '../../store/autosave';
 import { boxStatblock, draftReducer, QUIET_ACTIONS, type DraftAction } from './draftReducer';
 import { lookExisting } from './existingLookup';
+import type { CutTokenArt } from './libraryTokens';
 import { ImportJournal, wroteAnything } from './importJournal';
 import { endedImport, undoImport } from './importUndo';
 import { draftTemplates } from './draftTemplates';
@@ -37,6 +38,8 @@ export interface ScanBookDeps {
   readonly vault: () => NoteVault;
   /** The square of a page as a PNG; `side` caps the rendered square in pixels for Atlas tokens. */
   readonly picture: (crop: Crop, side?: number) => Promise<ArrayBuffer>;
+  /** The figure cut out of a square that asks for it, for a token in `ring`; `null` where none was found. */
+  readonly cutOut?: CutTokenArt;
   /** Opens helper PDF workers while a batch of token pictures renders across `pagesNeeded` distinct pages. */
   readonly withPictureHelpers?: <T>(pagesNeeded: number, use: () => Promise<T>) => Promise<T>;
   /** A picture of the vault, by its path, as Atlas's library takes it. */
@@ -210,7 +213,7 @@ export class ScanBook {
       enteredSave = true;
       const result = await saveBook({
         vault: journal.vault(vault), draft, ...templates,
-        picture: this.deps.picture, vaultPicture: this.deps.vaultPicture, withPictureHelpers: this.deps.withPictureHelpers,
+        picture: this.deps.picture, cutOut: this.deps.cutOut, vaultPicture: this.deps.vaultPicture, withPictureHelpers: this.deps.withPictureHelpers,
         names: this.deps.names,
         options: { pause: this.deps.pause, signal, onProgress: (done, total) => this.deps.store.setState({ saving: { kind: 'saving', done, total }, undone: null }) },
         tokens: journal.tokens(tokens), libraryNow: listed?.byId ?? null, knownByCollection: listed?.collectionIds,

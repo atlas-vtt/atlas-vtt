@@ -79,11 +79,19 @@ export interface SheetHandle {
 
 export type MountSheet = (host: HTMLElement, props: StatblockSheetProps) => SheetHandle;
 
+/** The whole art behind a token's square picture, which its GM can move and let come over the ring; an Atlas older than that takes the square alone. */
+export interface WholeArt {
+  readonly image: ArrayBuffer;
+  /** The square of it the token's picture shows, in fractions of its width. */
+  readonly frame: { readonly x: number; readonly y: number; readonly side: number };
+}
+
 export interface NewToken {
   readonly collectionId: string;
   readonly name: string;
   /** The token's picture as PNG bytes. */
   readonly image: ArrayBuffer;
+  readonly whole?: WholeArt;
   /** The statblock note the token is linked to; Atlas does not write the note. */
   readonly statblockPath?: string;
   /** Its tags, which Atlas registers in the collection; an Atlas older than tags makes the token without them. */
@@ -113,6 +121,7 @@ export interface TokenChange {
   readonly name?: string;
   /** The token's new picture as PNG bytes. */
   readonly image?: ArrayBuffer;
+  readonly whole?: WholeArt;
   readonly statblockPath?: string;
   /** Tags that replace the token's own; only for an Atlas that lists tags, as an older one refuses a change of them alone. */
   readonly tags?: readonly string[];

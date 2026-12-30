@@ -36,12 +36,12 @@ export class CutHost {
   constructor(private readonly steps: CutSteps) {}
 
   async answer(request: CutRequest): Promise<CutAnswer> {
-    if (request.kind === 'cut') this.hold(request.key, { art: request.art, framed: request.framed, likely: null, last: null });
-    const held = this.held.get(request.key);
+    const { key, from, strokes, wish } = request;
+    const held: Held | undefined = from ? { ...from, likely: null, last: null } : this.held.get(key);
     if (!held) return { kind: 'gone' };
-    this.hold(request.key, held);
-    const figure = await this.figure(held, request.strokes);
-    if (request.kind === 'token') return { kind: 'token', pictures: figure && (await this.pictures(figure, request.square, request.side)) };
+    this.hold(key, held);
+    const figure = await this.figure(held, strokes);
+    if (wish.kind === 'token') return { kind: 'token', pictures: figure && (await this.pictures(figure, wish.square, wish.side)) };
     return { kind: 'figure', figure: figure && (await this.steps.toBitmap(figure)) };
   }
 

@@ -1,3 +1,5 @@
+import type { CutClient } from '../cutOut/work/CutClient';
+import { CutOuts } from '../cutOut/work/CutOuts';
 import type { Shelf } from '../shelf/Shelf';
 import type { App } from 'obsidian';
 import type { AtlasSource } from '../atlas/atlas';
@@ -53,6 +55,8 @@ export interface ProbeAdd {
 export interface SessionsParts {
   readonly app: App;
   readonly workers: PdfWorkers;
+  /** Cuts figures out of the books' pages; without it every square is taken as printed. */
+  readonly cutter?: Pick<CutClient, 'ask'>;
   readonly unnamed: string;
   readonly unnamedToken: string;
   readonly missingFile: string;
@@ -226,11 +230,13 @@ export class BookSessions {
   private jobOf(fileName: string, source: BookSource, { document, info, pdf }: OpenedPdf, { readable, keptReading, keptDraft, reader }: KeptBook): BookSession {
     const { books } = this.deps;
     const system = storedSystem(books, pdf);
+    const cutOuts = this.deps.cutter ? new CutOuts(document, this.deps.cutter) : null;
     const parts = {
       sessionId: newSessionId(),
       fileName,
       source,
       document,
+      cutOuts,
       extractable: readable !== null,
       system,
       scannedFor: () => (readable === 'scan' ? this.statblockReaders().scan.template : null),
@@ -244,7 +250,7 @@ export class BookSessions {
     if (!BUILD_EXTRACTS || !this.extracts) {
       // What a build that extracts kept of the book's reading stays on disk as it is; its draft keeps its statblocks.
       const { app, atlas, unnamed, unnamedToken } = this.deps;
-      const tokens = (): TokenWork => new TokenWork({ app, document, pdf, draft: keptDraft, collectionId: books.entry(pdf.sha256)?.collectionId ?? null, drafts: books.drafts, atlas, unnamed, unnamedToken });
+      const tokens = (): TokenWork => new TokenWork({ app, document, cutOuts, pdf, draft: keptDraft, collectionId: books.entry(pdf.sha256)?.collectionId ?? null, drafts: books.drafts, atlas, unnamed, unnamedToken });
       return new BookSession({ ...parts, scannedFor: () => null, tokens, extracted: keptDraft !== null });
     }
     const extraction = (): Extraction => {
@@ -254,7 +260,7 @@ export class BookSessions {
       const reading = new BookReading({ reader: statblockReader, files: books.readings, pdf, kept: keptReading });
       const { app, atlas, unnamed, unnamedToken } = this.deps;
       const bookCollection = (): string | null => books.entry(pdf.sha256)?.collectionId ?? null;
-      return new Extraction({ app, document, pdf, reader: statblockReader, reading, extractable: readable !== null, draft: keptDraft, drafts: books.drafts, teachings: books.teachings, origins: books.origins, atlas, unnamed, unnamedToken, system, bookCollection, recognition, pictured });
+      return new Extraction({ app, document, cutOuts, pdf, reader: statblockReader, reading, extractable: readable !== null, draft: keptDraft, drafts: books.drafts, teachings: books.teachings, origins: books.origins, atlas, unnamed, unnamedToken, system, bookCollection, recognition, pictured });
     };
     return new BookSession({ ...parts, extraction, extracted: keptReading !== null || keptDraft !== null });
   }

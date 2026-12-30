@@ -1,4 +1,5 @@
 import { holdingRing, type TokenLibrary } from '../../atlas/atlasLibrary';
+import type { TokenRing } from '../../atlas/tokenRing';
 import { bytesFingerprint } from '../fingerprint';
 import { currentFingerprint, ensureFolder, pacer, type NoteVault, type WriteOptions } from '../noteWriter';
 import { pathIn } from '../noteNames';
@@ -8,11 +9,12 @@ import type { BookTemplate } from '../../extract/extractionState';
 import { fileKey, type BookDraft, type Crop, type FileOf, type PendingToken, type SavedRecord, type WrittenFile } from './bookDraft';
 import { foundPending, knownIds } from './pendingTokens';
 import { ART_FOLDER, cropKey, PICTURE_EXTENSION, planBook, TOKEN_FOLDER, type PlanNames, type PlannedPicture, type PlannedToken, type PlannedVaultImage } from './bookPlan';
-import { artDrawer, classifyPlannedToken, type LibraryNow, type TokenRecord } from './libraryTokens';
+import { artDrawer, classifyPlannedToken, type CutTokenArt, type LibraryNow, type TokenPicture, type TokenRecord } from './libraryTokens';
+import { ringCrop } from './ringCrop';
 import { withoutGone } from './linkExisting';
 import { drawInitials, type InitialsArt } from './initialsArt';
 import { ensureNote, UNMADE, type WantedImage } from './noteSave';
-import { TOKEN_PICTURE_SIDE } from './pictures';
+import { PICTURE_MIN_SIDE, TOKEN_PICTURE_SIDE } from './pictures';
 import { runTokenWork, type ActiveTokenWork } from './saveTokens';
 import { BUILD_EXTRACTS } from '../../plugin/extracts';
 
@@ -36,6 +38,8 @@ export interface BookSaveInput {
   readonly kinds: KindTemplates;
   /** The square of a page as a PNG; `side` caps the rendered square in pixels for Atlas tokens. */
   readonly picture: (crop: Crop, side?: number) => Promise<ArrayBuffer>;
+  /** The figure cut out of a square that asks for it, for a token in `ring`; `null` where none was found. */
+  readonly cutOut?: CutTokenArt | undefined;
   /** A picture of the vault, by its path, as Atlas's library takes it. */
   readonly vaultPicture: (path: string) => Promise<ArrayBuffer>;
   /** Draws the initials of a token without a picture, `side` pixels wide; by the window's canvas where not given. */
@@ -79,6 +83,15 @@ export function messageOf(error: unknown): string {
 /** The file is there, but the user changed it since it was written: it is not written over. */
 const EDITED = 'edited';
 
+/** A square as a token wears it in `ring`: its figure alone where it is to be cut out and one is found, else as printed. */
+async function cropPicture(input: BookSaveInput, ring: TokenRing | null, crop: Crop): Promise<TokenPicture> {
+  const cut = crop.cut ? await input.cutOut?.(crop, ring, TOKEN_PICTURE_SIDE) : null;
+  if (cut) return cut;
+  // A square to be cut out was not grown for the ring yet (`ringedArt`).
+  const rect = crop.cut && ring ? ringCrop(crop.rect, ring) : crop.rect;
+  return { image: await input.picture({ page: crop.page, rect }, TOKEN_PICTURE_SIDE) };
+}
+
 /** Makes the picture at its path the one the draft asks for, drawn only where it must be written; `EDITED` where the user changed it since. */
 async function ensurePicture(input: BookSaveInput, picture: PlannedPicture, before: WrittenFile | undefined): Promise<WrittenFile | typeof EDITED> {
   const { vault } = input;
@@ -88,7 +101,7 @@ async function ensurePicture(input: BookSaveInput, picture: PlannedPicture, befo
     if (now !== before.written) return EDITED;
     if (before.made === made) return before;
   }
-  const data = await input.picture(picture.crop);
+  const data = (picture.crop.cut && (await input.cutOut?.(picture.crop, null, PICTURE_MIN_SIDE))?.image) ?? (await input.picture(picture.crop));
   if (before && now !== null) await vault.replaceBinary(before.path, data);
   else await vault.createBinary(picture.path, data);
   return { of: picture.of, path: picture.path, written: bytesFingerprint(data), made };
@@ -217,7 +230,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     });
   }
   if (tokens) {
-    const artPicture = artDrawer((crop) => input.picture(crop, TOKEN_PICTURE_SIDE), input.vaultPicture, (art) => (input.initials ?? drawInitials)(art, TOKEN_PICTURE_SIDE));
+    const artPicture = artDrawer((crop) => cropPicture(input, tokens.ring(), crop), input.vaultPicture, (art) => (input.initials ?? drawInitials)(art, TOKEN_PICTURE_SIDE));
     await runTokenWork({
       tokens, work: workTokens, artPicture, library, tell,
       pending: (token, collectionId) => tokenRecord.pending(token, collectionId),

@@ -1,4 +1,5 @@
 import type { MupdfRuntime } from '../source/mupdfLoader';
+import { pixelsOf } from '../cutOut/work/figurePixels';
 import { MAX_FILE_BYTES, openMupdf } from '../source/mupdfSource';
 import { openByteSource, PdfSourceGoneError } from '../source/pdfByteSource';
 import type { PageText, PdfSource } from '../source/PdfSource';
@@ -122,7 +123,7 @@ export class WorkerHost {
         const source = this.opened();
         if (!source.pageArt) throw new Error('This source cuts nothing out.');
         const art = source.pageArt(request.page, request.area, request.framed, request.scale);
-        return { result: art, transfer: [...new Set([art.bare.rgba.buffer, art.known.data.buffer, ...(art.art ? [art.art.rgba.buffer] : [])])] };
+        return { result: art, transfer: pixelsOf(art) };
       }
       case 'read-text': {
         if (!BUILD_EXTRACTS) throw new Error(NO_STATBLOCKS);

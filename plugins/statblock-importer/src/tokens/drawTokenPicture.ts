@@ -1,4 +1,5 @@
 import type { PdfDocument } from '../book/pdfDocument';
+import type { CutOuts, PageFigure } from '../cutOut/work/CutOuts';
 import type { Crop } from '../scanJob/book/bookDraft';
 import { scaleStep } from '../worker/bitmapCache';
 import type { DrawPicture } from './TokenPictures';
@@ -43,14 +44,30 @@ async function cropFromCachedPage(
   }
 }
 
+/** The crop's square of a figure, which is let go. */
+async function squareOfFigure({ bitmap, area }: PageFigure, { rect }: Crop, side: number): Promise<ImageBitmap> {
+  const source = bitmap.bitmap;
+  if (!source) throw new Error('The figure came without a picture.');
+  const scale = source.width / (area[2] - area[0]);
+  const square = (rect[2] - rect[0]) * scale;
+  try {
+    return await createImageBitmap(source, Math.round((rect[0] - area[0]) * scale), Math.round((rect[1] - area[1]) * scale), Math.max(1, Math.round(square)), Math.max(1, Math.round(square)), { resizeWidth: side, resizeHeight: side, resizeQuality: 'high' });
+  } finally {
+    source.close();
+  }
+}
+
 /**
  * A token's square drawn from the book's pages and made its own picture `side` pixels across: when the page is
  * already cached at full sharpness, the thumbnail crops directly from that bitmap without a PDF worker round-trip;
  * otherwise the render comes from the pages' worker and its cache. The returned copy is the token's own, which that
- * cache closing a render cannot touch.
+ * cache closing a render cannot touch. A square to be cut out shows its figure on a clear ground, where one is found.
  */
-export function drawTokenPicture(document: TokenPictureDocument): DrawPicture<ImageBitmap> {
+export function drawTokenPicture(document: TokenPictureDocument, cutOuts: Pick<CutOuts, 'figure'> | null = null): DrawPicture<ImageBitmap> {
   return async (crop: Crop, side: number, signal: AbortSignal): Promise<ImageBitmap> => {
+    const figure = crop.cut ? await cutOuts?.figure(crop) : null;
+    if (figure) return squareOfFigure(figure, crop, side);
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
     const [x0, y0, x1, y1] = crop.rect;
     const wide = Math.max(1, x1 - x0);
     const targetHeight = Math.max(1, Math.round((side * Math.max(1, y1 - y0)) / wide));

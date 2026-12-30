@@ -1,7 +1,7 @@
 import type { TokenLibrary } from '../../atlas/atlasLibrary';
 import { fileKey, type LibraryToken, type PendingToken } from './bookDraft';
 import type { TokenArt } from './bookPlan';
-import { applyPlannedToken, ringedArt, type PlannedTokenWork, type TokenRecord } from './libraryTokens';
+import { applyPlannedToken, ringedArt, type PlannedTokenWork, type TokenPicture, type TokenRecord } from './libraryTokens';
 
 /** Bounded concurrent Atlas writes during an import: keeps worker pools busy while capping transient memory. */
 export const TOKEN_CONCURRENCY = 4;
@@ -20,7 +20,7 @@ export type ActiveTokenWork = Extract<PlannedTokenWork, { readonly kind: 'create
 export interface TokenBatchInput {
   readonly tokens: TokenLibrary;
   readonly work: readonly ActiveTokenWork[];
-  readonly artPicture: (art: TokenArt) => Promise<ArrayBuffer>;
+  readonly artPicture: (art: TokenArt) => Promise<TokenPicture>;
   readonly library: Map<string, LibraryToken>;
   readonly tell: () => void;
   readonly pending: (token: PendingToken, collectionId: string) => Promise<void>;
@@ -104,7 +104,7 @@ interface ReadyItem {
   readonly item: ActiveTokenWork;
   readonly nameKey: string | null;
   readonly nameSeq: number;
-  readonly outcome: { readonly ok: true; readonly image: ArrayBuffer | null } | { readonly ok: false; readonly error: unknown };
+  readonly outcome: { readonly ok: true; readonly image: TokenPicture | null } | { readonly ok: false; readonly error: unknown };
 }
 
 /** Counts how many consecutive items starting at `cursor` share the same PDF page (capped at `MAX_PAGE_BATCH`). */
@@ -247,7 +247,7 @@ export async function runTokenWork(input: TokenBatchInput): Promise<void> {
           try {
             if (!current.outcome.ok) throw current.outcome.error;
             const prefetched = current.outcome.image;
-            const drawer = (art: TokenArt): Promise<ArrayBuffer> => (prefetched !== null ? Promise.resolve(prefetched) : artPicture(art));
+            const drawer = (art: TokenArt): Promise<TokenPicture> => (prefetched !== null ? Promise.resolve(prefetched) : artPicture(art));
             const made = await applyPlannedToken(tokens, current.item, drawer, record, tag, batchedPending && current.item.kind === 'create');
             onDone(made);
           } catch (error: unknown) {
