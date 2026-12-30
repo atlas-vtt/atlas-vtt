@@ -19,9 +19,13 @@ export function tiled(width: number, height: number, channels: number): Pick<She
   return { size: [width, height, across], sheetWidth: width * across, sheetHeight: height * Math.ceil(layers / across) };
 }
 
+/** Maximum GPU bytes held in the spare texture pool between draws; avoids unbounded growth when prompt shapes vary. */
+const MAX_SPARE_BYTES = 24 * 1024 * 1024;
+
 /** The textures of one context: the network's numbers, used again for the same size, and its weights, kept. */
 export class GlTextures {
   private readonly spare = new Map<string, WebGLTexture[]>();
+  private spareBytes = 0;
   private readonly weights = new Map<string, WebGLTexture>();
 
   /** `half`: numbers of sixteen bits, which every card can draw to, in place of thirty-two. */
@@ -30,22 +34,38 @@ export class GlTextures {
   take(width: number, height: number, channels: number): Sheet {
     const { gl } = this;
     const layout = tiled(width, height, channels);
-    const texture = this.spare.get(`${layout.sheetWidth} ${layout.sheetHeight}`)?.pop()
-      ?? this.texture(this.half ? gl.RGBA16F : gl.RGBA32F, layout.sheetWidth, layout.sheetHeight, gl.RGBA, this.half ? gl.HALF_FLOAT : gl.FLOAT, null);
+    const key = `${layout.sheetWidth} ${layout.sheetHeight}`;
+    const pooled = this.spare.get(key)?.pop();
+    if (pooled) {
+      this.spareBytes -= this.sheetBytes(layout.sheetWidth, layout.sheetHeight);
+      return { width, height, channels, texture: pooled, ...layout };
+    }
+    const texture = this.texture(this.half ? gl.RGBA16F : gl.RGBA32F, layout.sheetWidth, layout.sheetHeight, gl.RGBA, this.half ? gl.HALF_FLOAT : gl.FLOAT, null);
     return { width, height, channels, texture, ...layout };
   }
 
   give({ sheetWidth, sheetHeight, texture }: Sheet): void {
+    const bytes = this.sheetBytes(sheetWidth, sheetHeight);
+    if (this.spareBytes + bytes > MAX_SPARE_BYTES) {
+      this.gl.deleteTexture(texture);
+      return;
+    }
     const key = `${sheetWidth} ${sheetHeight}`;
     const list = this.spare.get(key);
     if (list) list.push(texture);
     else this.spare.set(key, [texture]);
+    this.spareBytes += bytes;
   }
 
   /** Frees the memory of textures nothing uses now. */
   dropSpare(): void {
     for (const texture of [...this.spare.values()].flat()) this.gl.deleteTexture(texture);
     this.spare.clear();
+    this.spareBytes = 0;
+  }
+
+  private sheetBytes(width: number, height: number): number {
+    return width * height * (this.half ? 8 : 16);
   }
 
   fill({ texture, width, height, channels, size, sheetWidth, sheetHeight }: Sheet, numbers: Float32Array): void {

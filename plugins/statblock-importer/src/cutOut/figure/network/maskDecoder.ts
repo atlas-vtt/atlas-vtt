@@ -40,14 +40,35 @@ function everyFourth(numbers: Float32Array, from: number): Float32Array {
   return picked;
 }
 
-/** Takes the encoded picture over: `free` frees it. */
-export function createMaskDecoder(kernels: Kernels, model: FigureModel, image: ImageFeatures): MaskDecoder {
-  const vectorsOf = hintVectors(model);
-  const foldMask = foldedMask(model);
+/** Static decoder tensors (`positions`, `noMask`) depend only on the model; reuse them across images on the same kernels. */
+interface SharedDecoder {
+  readonly positions: Tensor;
+  readonly noMask: Tensor;
+}
+const sharedByKernels = new WeakMap<Kernels, WeakMap<FigureModel, SharedDecoder>>();
+
+function sharedFor(kernels: Kernels, model: FigureModel): SharedDecoder {
+  let byModel = sharedByKernels.get(kernels);
+  if (!byModel) {
+    byModel = new WeakMap();
+    sharedByKernels.set(kernels, byModel);
+  }
+  const existing = byModel.get(model);
+  if (existing) return existing;
   const positions = kernels.input(gridPositions(placeInWaves(model)), GRID, GRID, VECTOR);
   const nothing = kernels.input(new Float32Array(GRID * GRID * 4), GRID, GRID, 4);
   const noMask = kernels.project(nothing, 'mask.none');
   kernels.free(nothing);
+  const made = { positions, noMask };
+  byModel.set(model, made);
+  return made;
+}
+
+/** Takes the encoded picture over: `free` frees it. */
+export function createMaskDecoder(kernels: Kernels, model: FigureModel, image: ImageFeatures): MaskDecoder {
+  const vectorsOf = hintVectors(model);
+  const foldMask = foldedMask(model);
+  const { positions, noMask } = sharedFor(kernels, model);
   const detail = fineDetail(kernels, image);
 
   /** The picture with the mask found so far drawn into it. */
@@ -92,13 +113,14 @@ export function createMaskDecoder(kernels: Kernels, model: FigureModel, image: I
       const fineMask = kernels.match(fineFeatures, [{ vectors: fineLook, row: FINE_MASK }]);
       const [plain, fine, qualities] = await Promise.all([kernels.read(masks), kernels.read(fineMask), kernels.read(judged)]);
       kernels.free(asked, vectors, pixels, features, fineFeatures, ...looks, fineLook, judged, masks, fineMask);
+      kernels.rest();
       return {
         sure: everyFourth(plain, 0),
         readings: Array.from({ length: READINGS }, (_, index) => ({ logits: everyFourth(plain, index + 1), quality: qualities[index + 1] ?? 0 })),
         fine: everyFourth(fine, 0),
       };
     },
-    free: (): void => kernels.free(positions, noMask, detail, image.embedding),
+    free: (): void => kernels.free(detail, image.embedding),
   };
 }
 
