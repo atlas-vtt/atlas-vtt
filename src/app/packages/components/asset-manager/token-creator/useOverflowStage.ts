@@ -87,6 +87,11 @@ export function useStagedRow(stage: OverflowStage | null, previews: readonly Tok
       const rows = defaultRangeExtractor(range);
       return row === null || rows.includes(row) ? rows : [...rows, row].sort((a, b) => a - b);
     },
-    getItemKey: (index: number): string => (index === row && home !== undefined ? home : rowKey(columns, index)),
+    getItemKey: (index: number): string => {
+      if (index === row && home !== undefined) return home;
+      const key = rowKey(columns, index);
+      // A card taken out before it moves the staged one a row up, and another row to where it was.
+      return key === home ? `${key}+` : key;
+    },
   }), [row, home, columns]);
 }
