@@ -270,7 +270,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       const { collectionId } = first.planned;
       const answer = await makeWithUser({
         tokens, ask, work: withUser, collectionId, artPicture, withPictureHelpers: input.withPictureHelpers, tag: input.tag ?? null, signal: input.options.signal, onFailed, onStep: advance, onOpen: input.onCreator,
-        pending: async (work) => input.pendingBatch?.({ collectionId, known: await knownFor(collectionId), tokens: work.map(({ planned, targetMade }) => ({ of: planned.of, made: targetMade })) }),
+        pending: async (work) => input.pendingBatch?.({ collectionId, known: await knownFor(collectionId), tokens: work.map(({ planned, targetMade, key }) => ({ of: planned.of, made: targetMade, key })) }),
       });
       for (const token of answer.made) {
         library.set(fileKey(token.of), token);

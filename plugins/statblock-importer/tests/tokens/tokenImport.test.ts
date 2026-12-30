@@ -19,7 +19,8 @@ const SQUARE: Crop = { page: 2, rect: [40, 40, 200, 200] };
 
 /** Every call the import and its undo made of Atlas's library, in order of kind: listed, made, changed, taken out. */
 function callsOf(library: LibraryStandIn, list: ReturnType<typeof vi.spyOn>): unknown[] {
-  return [list.mock.calls, library.made, library.updated, library.removed];
+  // Each token has a key of its own.
+  return [list.mock.calls, library.made.map((token) => ({ ...token, key: typeof token.key })), library.updated, library.removed];
 }
 
 /** A token drawn on the book and named, imported into the collection Monsters, and the import taken back. */
@@ -50,7 +51,7 @@ describe('a token imported in a build that extracts no statblocks', () => {
     const off = await importAndUndo(rig.job.open());
 
     expect(callsOf(rig.library, listedOff)).toEqual(callsOf(extracting, listedOn));
-    expect(rig.library.made).toEqual([{ collectionId: 'c1', name: 'Gnoll', image: 'square', tags: ['Deep Dwellers'] }]);
+    expect(rig.library.made).toEqual([{ collectionId: 'c1', key: expect.any(String), name: 'Gnoll', image: 'square', tags: ['Deep Dwellers'] }]);
     expect(rig.library.removed).toEqual([['t1']]);
     expect(off).toEqual(on);
     await rig.sessions.dispose();

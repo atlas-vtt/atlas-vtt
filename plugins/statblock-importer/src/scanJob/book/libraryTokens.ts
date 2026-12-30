@@ -124,9 +124,10 @@ export type PlannedTokenWork =
     readonly tags: readonly string[] | undefined;
     readonly tagging: boolean;
   }
-  | { readonly kind: 'create'; readonly planned: PlannedToken; readonly targetMade: TokenMade };
+  /** `key`: what Atlas keeps with the token made, by which an import after one cut off knows it again (`pendingTokens`). */
+  | { readonly kind: 'create'; readonly planned: PlannedToken; readonly targetMade: TokenMade; readonly key: string };
 
-/** Pure classification of what a save must do for `planned` given the draft's record and Atlas's current tokens; `holds`: whether the vault has the file at a path. */
+/** Classification of what a save must do for `planned` given the draft's record and Atlas's current tokens; `holds`: whether the vault has the file at a path. */
 export function classifyPlannedToken(
   tokens: TokenLibrary,
   planned: PlannedToken,
@@ -139,7 +140,7 @@ export function classifyPlannedToken(
   const listed = tied && now?.get(tied.tokenId);
   // Its picture may lie elsewhere by now, moved with it or by itself.
   const before = tied && (now === null || listed) ? (listed && listed.imagePath !== tied.imagePath ? { ...tied, imagePath: listed.imagePath } : tied) : undefined;
-  if (!before) return { kind: 'create', planned, targetMade: madeNow };
+  if (!before) return { kind: 'create', planned, targetMade: madeNow, key: crypto.randomUUID() };
   const tagging = tag !== null && !before.tagged && Boolean(listed?.tags);
   const tags = tagging ? withBookTag(listed, tag) : undefined;
   // Atlas takes no link away: a token whose statblock has no note keeps the one it has.
@@ -192,10 +193,12 @@ export async function applyPlannedToken(
     }
     // The user deleted the token in Atlas between listing and updating: a new one takes its place.
   }
-  if (!pendingRecorded) await record.pending({ of: work.planned.of, made: work.targetMade }, work.planned.collectionId);
+  const key = work.kind === 'create' ? work.key : crypto.randomUUID();
+  if (!pendingRecorded) await record.pending({ of: work.planned.of, made: work.targetMade, key }, work.planned.collectionId);
   const created = await tokens.create({
     collectionId: work.planned.collectionId,
     name: work.planned.name,
+    key,
     ...(await picture()),
     ...(work.planned.statblockPath !== null ? { statblockPath: work.planned.statblockPath } : {}),
     ...(tag !== null ? { tags: [tag] } : {}),

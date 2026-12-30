@@ -125,7 +125,7 @@ function pendingTokenOf(value: unknown): PendingToken | null {
   if (!isPlainRecord(value) || !isPlainRecord(value.of)) return null;
   const { kind, id } = value.of;
   const made = tokenMadeOf(value.made);
-  return (kind === 'art' || kind === 'token') && isString(id) && made ? { of: { kind, id }, made } : null;
+  return (kind === 'art' || kind === 'token') && isString(id) && made ? { of: { kind, id }, made, ...(isString(value.key) ? { key: value.key } : {}) } : null;
 }
 
 /** The tokens an Import may have made unheard; a record that is none waits on nothing, and the draft stays. */

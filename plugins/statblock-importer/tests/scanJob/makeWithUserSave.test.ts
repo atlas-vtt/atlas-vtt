@@ -52,21 +52,48 @@ it('forgets an import the user closed, so a later undo gives back the book as th
   expect([store.getState().draft?.library, tokens.removed.flat()]).toEqual([[], ['t1', 't2', 't3']]);
 });
 
-it('takes in what the user made after the book closed under the open creator, and makes it no second time', async () => {
-  const tokens = library();
+/** An Atlas that keeps the keys it is handed, which says when each token was changed too. */
+const keeping = (tokens: ReturnType<typeof library>): ReturnType<typeof library> => ({ ...tokens, list: async (id) => (await tokens.list(id)).map((token) => ({ ...token, modifiedAt: 1 })) });
+
+/**
+ * Imports `named` tokens, closes the book under the open creator, has the user do what `user` does there, and imports again;
+ * resolves with what Atlas was asked to make in all, what the draft records by the token's name in it, and what waits.
+ */
+async function closedUnderCreator(tokens: ReturnType<typeof library>, named: readonly string[], user: User): Promise<{ readonly asked: readonly string[]; readonly recorded: Readonly<Record<string, string>> }> {
   const open = gate();
   const shown = vi.fn();
-  const base = book(IN_MONSTERS, { type: 'chooseScope', scope: 'tokens' }, drawnToken('Orc'));
-  const waiting = { ...tokens, makeWithUser: async (asked: Parameters<NonNullable<ReturnType<typeof withCreator>['makeWithUser']>>[0], into: string) => { shown(); await open.wait; return Promise.all(asked.map(async (token) => ({ ...await tokens.create({ ...token, collectionId: into }), collectionId: into }))); } };
+  const base = book(IN_MONSTERS, { type: 'chooseScope', scope: 'tokens' }, ...named.map((name, at) => drawnToken(name, at + 4)));
+  const made: Promise<unknown>[] = [];
+  const creator = withCreator(tokens, { does: user }, []).makeWithUser!;
+  const waiting = { ...tokens, makeWithUser: async (...asked: Parameters<typeof creator>) => { shown(); await open.wait; const answer = creator(...asked); made.push(answer); return answer; } };
   const { book: scan, drafts } = bookOver(base, { atlas: () => atlasWith({ tokens: waiting }) });
   const saving = scan.save();
   await vi.waitFor(() => expect(shown).toHaveBeenCalled());
   await Promise.all([scan.close(), saving]);
   open.open();
-  await vi.waitFor(() => expect(tokens.made).toHaveLength(1));
+  await vi.waitFor(() => expect(made).toHaveLength(1));
+  await Promise.all(made);
 
   const kept = await drafts.read(base.pdf.sha256);
-  const again = bookOver(kept!, { picture: async () => bytesOf('png'), atlas: () => atlasWith({ tokens: withCreator(tokens, { does: KEEPS }, []) }) });
+  const asked: string[] = [];
+  const again = bookOver(kept!, { picture: async () => bytesOf('png'), atlas: () => atlasWith({ tokens: withCreator(tokens, { does: (cards) => { asked.push(...cards.map(({ name }) => name)); return KEEPS(cards); } }, []) }) });
   await again.book.save();
-  expect([tokens.made.length, again.store.getState().draft?.library.map(({ tokenId }) => tokenId)]).toEqual([1, ['t1']]);
+  const { library: recorded = [], tokens: drawn = [] } = again.store.getState().draft ?? {};
+  return { asked, recorded: Object.fromEntries(recorded.map(({ of, tokenId }) => [drawn.find(({ id }) => id === of.id)?.name ?? of.id, tokenId])) };
+}
+
+it('takes in what the user made after the book closed under the open creator, and makes it no second time', async () => {
+  const tokens = library();
+  expect(await closedUnderCreator(tokens, ['Orc'], KEEPS)).toEqual({ asked: [], recorded: { Orc: 't1' } });
+  expect(tokens.made).toHaveLength(1);
+});
+
+it('knows a token it asked for again under another name and in another collection, where Atlas keeps its key', async () => {
+  const tokens = keeping(library());
+  expect(await closedUnderCreator(tokens, ['Bat'], () => ({ collectionId: 'c2', names: { Bat: 'King' } }))).toEqual({ asked: [], recorded: { Bat: 't1' } });
+});
+
+it('takes a token named as another left out in the creator for what it is, and asks for that one again', async () => {
+  const tokens = keeping(library());
+  expect(await closedUnderCreator(tokens, ['Owl', 'Bat'], () => ({ names: { Bat: 'Owl' } }))).toEqual({ asked: ['Owl'], recorded: { Owl: 't2', Bat: 't1' } });
 });

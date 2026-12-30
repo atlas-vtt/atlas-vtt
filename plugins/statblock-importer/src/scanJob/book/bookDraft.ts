@@ -162,6 +162,8 @@ export interface LibraryToken {
 export interface PendingToken {
   readonly of: LibraryToken['of'];
   readonly made: TokenMade;
+  /** What Atlas keeps with it (`NewToken.key`), so it is known again whatever the user made of it; absent in drafts written before. */
+  readonly key?: string;
 }
 
 /** The tokens Imports into `collectionId` asked Atlas for unheard (`pendingTokens`); `known`: the collection's token ids before the first of them. */
