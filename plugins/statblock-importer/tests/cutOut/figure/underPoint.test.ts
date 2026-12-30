@@ -33,6 +33,12 @@ describe('what the page tells of a place', () => {
     expect([emptyAt(page, { x: 40, y: 400 }), emptyAt(page, { x: 330, y: 300 })]).toEqual([true, false]);
   });
 
+  it('is not the black of a silhouette, though that runs out of the picture', () => {
+    const page: RenderedImage = { width: SIDE, height: SIDE, rgba: new Uint8ClampedArray(SIDE * SIDE * 4) };
+    for (let i = 0; i < SIDE * SIDE; i++) page.rgba.set(i % SIDE < 200 ? [8, 8, 10, 255] : [250, 250, 250, 255], i * 4);
+    expect([emptyAt(page, { x: 90, y: 240 }), emptyAt(page, { x: 380, y: 240 })]).toEqual([false, true]);
+  });
+
   it('is empty paper where one colour goes on to the edge, not a black robe on it nor a painting', () => {
     const page: RenderedImage = { width: SIDE, height: SIDE, rgba: new Uint8ClampedArray(SIDE * SIDE * 4) };
     for (let i = 0; i < SIDE * SIDE; i++) {

@@ -50,6 +50,8 @@ const ALL = 42;
 const GRAIN = 34;
 /** Paper goes on to an edge of the picture over at least this share of it. */
 const PAPER = 0.05;
+/** Darker than this, by its mean colour, no paper is: a silhouette runs into the night behind it, and is one of a creature. */
+const LIGHT = 100;
 /** Pixels looked at along each side of a part. */
 const SAMPLES = 4;
 
@@ -82,7 +84,7 @@ export function emptyAt({ width, height, rgba }: RenderedImage, at: Place): bool
   };
   const start = Math.min(down - 1, Math.max(0, Math.floor(at.y / part))) * across + Math.min(across - 1, Math.max(0, Math.floor(at.x / part)));
   const here = ground(start);
-  if (!here) return false;
+  if (!here || (here[0] + here[1] + here[2]) / 3 < LIGHT) return false;
   const seen = new Uint8Array(across * down);
   seen[start] = 1;
   const next = [start];
