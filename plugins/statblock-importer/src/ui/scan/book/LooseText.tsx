@@ -18,6 +18,7 @@ interface LooseTextProps {
   readonly bare?: boolean;
   readonly placeholder?: string;
   readonly onFocus?: () => void;
+  readonly onBlur?: () => void;
   /** Keys the field's owner ends the typing with; the field itself uses none. */
   readonly onKeyDown?: (event: React.KeyboardEvent<HTMLElement>) => void;
 }
@@ -28,7 +29,7 @@ interface LooseTextProps {
  * changed from outside (a reset) brings its own text. The field shows what the statblock will read, and what is typed is
  * read so; only a value with Markdown of the user's own, from its note or Atlas's sheet, is edited as it is written.
  */
-export function LooseText({ value, parse, onChange, multiline = false, label, id, className, numeric = false, bare = false, placeholder, onFocus, onKeyDown }: LooseTextProps): React.JSX.Element {
+export function LooseText({ value, parse, onChange, multiline = false, label, id, className, numeric = false, bare = false, placeholder, onFocus, onBlur, onKeyDown }: LooseTextProps): React.JSX.Element {
   const shown = (): { text: string; value: FieldValue | undefined; write: ReturnType<typeof writerOf> } => {
     const write = writerOf(value ?? null);
     return { text: write ? textOf(value) : asWritten(value), value, write };
@@ -42,7 +43,7 @@ export function LooseText({ value, parse, onChange, multiline = false, label, id
     onChange(next);
   };
   const box = bare ? '' : 'asi-input asi-book-input';
-  const shared = { id, className: [box, className].filter(Boolean).join(' '), 'aria-label': label, value: own.text, spellCheck: false, placeholder, onFocus, onKeyDown };
+  const shared = { id, className: [box, className].filter(Boolean).join(' '), 'aria-label': label, value: own.text, spellCheck: false, placeholder, onFocus, onBlur, onKeyDown };
   if (multiline) return <textarea {...shared} rows={2} onChange={(event) => change(event.target.value)} />;
   return <input {...shared} type="text" inputMode={numeric ? 'decimal' : undefined} onChange={(event) => change(event.target.value)} />;
 }

@@ -9,7 +9,7 @@ import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
 import type { BookCorrection } from '../../ownSchema/bookCorrection';
 import type { OfferedPart } from '../../textReader/teach/boxes/boxTypes';
 import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
-import { cutKey, type CutChoice } from '../../cutOut/cutChoice';
+import type { CutChoice } from '../../cutOut/cutChoice';
 import { placeOf, type Place } from './ground';
 import { newId } from './ownWork';
 
@@ -61,6 +61,8 @@ export interface DraftStatblock {
   readonly included: boolean;
   /** The user ticked it by itself, not with all the others. */
   readonly ticked?: true;
+  /** The next import takes it though it was imported as it stands: its note or token may be gone. */
+  readonly again?: true;
   /** The user took its tick away: nothing read, taught or fixed after ticks it, only the user. */
   readonly unticked?: true;
   /** The user framed it, or framed it anew: its box, frame and further parts are theirs, whatever a reading frames there. */
@@ -91,6 +93,8 @@ export interface DraftToken {
   readonly crop: Crop;
   /** The statblock it was drawn for, by id, until the user names it otherwise (`statblockTokens`). */
   readonly statblock?: string;
+  /** The next import makes it anew though it was imported as it stands. */
+  readonly again?: true;
 }
 
 /** What a written file stands for. */
@@ -293,9 +297,4 @@ export const isBlank = ({ fields }: Pick<DraftStatblock, 'fields'>): boolean => 
 /** Whether a save under `scope` writes the statblock: one that holds nothing yet, as a box without text does, is no note. */
 export function inSaveScope(statblock: Pick<DraftStatblock, 'included' | 'fields'>, scope: SaveScope): boolean {
   return scope !== 'tokens' && statblock.included && !isBlank(statblock);
-}
-
-/** What a picture is made from: the same crop makes the same picture. */
-export function cropKey(crop: Crop): string {
-  return `${crop.page}|${crop.rect.map((value) => value.toFixed(2)).join(',')}${cutKey(crop.cut)}`;
 }

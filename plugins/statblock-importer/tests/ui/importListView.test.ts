@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import React from 'react';
 import type { App } from 'obsidian';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { Strip } from '../../src/ui/scan/book/Strip';
+import { TokenList } from '../../src/ui/scan/book/TokenList';
 import { viewerReducer, initialViewer, type ViewerAction, type ViewerState } from '../../src/ui/scan/book/viewerState';
 import { statblocksInView } from '../../src/ui/scan/book/shownStatblock';
-import { BAT, book } from '../scanJob/bookSaveSupport';
+import { BAT, book, everythingIn } from '../scanJob/bookSaveSupport';
 import { renderInBook, type BookHarness } from './bookViewHarness';
 
 const apply = (draft: BookDraft, ...actions: DraftAction[]): BookDraft => actions.reduce(draftReducer, draft);
@@ -20,8 +21,12 @@ function later(): BookDraft {
     saved: [{ of: { kind: 'note', id: 'statblock-1' }, path: 'Bestiary/Aboleth.md', written: 'w', made: 'm' }],
     library: [{ of: { kind: 'token', id: first.tokens[0]?.id ?? '' }, tokenId: 'a1', imagePath: 'Atlas/bat.webp', made: { art: '4|10.00,10.00,74.00,74.00', name: 'Cave bat', statblockPath: null } }],
   });
-  return apply(recorded, { type: 'savedAll', from: recorded, at: new Date(2001, 4, 7).getTime() }, { type: 'toggle', id: 'statblock-3' });
+  return apply(recorded, { type: 'imported', from: recorded, finished: everythingIn(recorded), at: new Date(2001, 4, 7).getTime() }, { type: 'toggle', id: 'statblock-3' });
 }
+
+beforeAll(() => {
+  Object.defineProperty(HTMLElement.prototype, 'win', { configurable: true, get: () => window });
+});
 
 let view: BookHarness | null = null;
 afterEach(() => view?.unmount());
@@ -69,6 +74,38 @@ describe('the import list in the strip', () => {
     const host = list(later());
     view?.click(act_(host, 'Goblin', 'Pick art'));
     expect(view?.viewer().tool).toEqual({ kind: 'crop', for: { kind: 'art', statblockId: 'statblock-3' }, drag: null });
+  });
+});
+
+describe('what the list leads to', () => {
+  it('is a token among the tokens, on its page, where it is named and mended', () => {
+    const host = list(later(), 1);
+    view?.click(host.querySelector('[aria-label="Show Cave bat"]'));
+    expect([view?.viewer().mode, view?.viewer().page]).toEqual(['tokens', 4]);
+  });
+
+  it('is the page of a statblock kept from another as one of its values is pointed at', () => {
+    const host = list(later());
+    view?.click(host.querySelector('[aria-label="Show Goblin"]'));
+    view?.click(host.querySelector('.asi-book-field__point'));
+    expect([view?.viewer().tool.kind, view?.viewer().page, view?.viewer().shown]).toEqual(['point', 3, 'statblock-3']);
+  });
+});
+
+describe('a token named in the list', () => {
+  it('stays in its section while the name is typed, and waits once the typing ends', () => {
+    const host = document.body;
+    view = renderInBook(React.createElement(TokenList), later(), null, {}, 4);
+    const field = host.querySelector<HTMLTextAreaElement>('[data-token] textarea');
+    const heads = (): (string | null)[] => [...host.querySelectorAll('.asi-list-head')].map((head) => head.textContent);
+    React.act(() => field?.focus());
+    React.act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(field, 'Bat swarm');
+      field?.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect([view.draft().tokens[0]?.name, heads(), document.activeElement === field]).toEqual(['Bat swarm', ['Imported'], true]);
+    React.act(() => field?.blur());
+    expect(heads()).toEqual([]);
   });
 });
 

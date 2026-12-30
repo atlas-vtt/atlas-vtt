@@ -1,3 +1,4 @@
+import { everythingIn } from './bookSaveSupport';
 import { describe, expect, it } from 'vitest';
 import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
@@ -103,7 +104,7 @@ describe('what a draft knows of its PDF and its save', () => {
 
   it('reads back where its PDF lies and what to save', () => {
     const seen = draftReducer({ ...draft(), pdf: PDF }, { type: 'chooseScope', scope: 'tokens' });
-    const written = draftReducer(seen, { type: 'savedAll', from: seen, at: 1_700_000_000_000 });
+    const written = draftReducer(seen, { type: 'imported', from: seen, finished: everythingIn(seen), at: 1_700_000_000_000 });
     expect(parseDraft(JSON.stringify(draftFile(written)), SHA)).toEqual(written);
     expect(written).toMatchObject({ saveScope: 'tokens' });
     const odd = { ...written, saveScope: 'some', pdf: { ...PDF, vaultPath: '', firstPage: { width: 0, height: 9 } } };

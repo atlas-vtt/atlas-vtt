@@ -1,6 +1,7 @@
 import type { TokenChange, TokenLibrary } from '../../atlas/atlasLibrary';
 import type { NoteVault, UndoResult } from '../noteWriter';
-import { fileKey, type LibraryToken, type SavedRecord, type WrittenFile } from './bookDraft';
+import { fileKey, type LibraryToken, type WrittenFile } from './bookDraft';
+import { itemKey } from './importList';
 import { fingerprintNow, type ImportJournal, type JournalFile, type RecordBefore } from './importJournal';
 
 /**
@@ -62,7 +63,7 @@ export interface UndoneImport extends UndoResult {
   readonly changed: number;
   /** Files that could not be put back, which stay as the Import left them. */
   readonly failed: readonly string[];
-  readonly record: SavedRecord;
+  readonly record: RecordBefore;
   /** The pictures that are no more, its tokens' too, which the draft may still have as the art of a statblock. */
   readonly gone: readonly string[];
 }
@@ -72,7 +73,7 @@ export interface UndoneImport extends UndoResult {
  * Atlas refuses, it rejects before anything was taken back, and the Import stays to be undone. A file that cannot be
  * put back after that is told, and the rest are put back.
  */
-export async function undoImport(vault: NoteVault, tokens: TokenLibrary | null, undo: ImportUndo, now: SavedRecord): Promise<UndoneImport> {
+export async function undoImport(vault: NoteVault, tokens: TokenLibrary | null, undo: ImportUndo, now: RecordBefore): Promise<UndoneImport> {
   if (tokens && undo.made.length > 0) await tokens.remove(undo.made);
   const takenOut = new Set(tokens ? undo.made : []);
   const template = now.saved.filter((file) => file.of.kind === 'template');
@@ -103,8 +104,11 @@ export async function undoImport(vault: NoteVault, tokens: TokenLibrary | null, 
   const gone = new Set([...undo.removed, ...takenOut]);
   const stillMade = now.library.filter((token) => undo.made.includes(token.tokenId) && !takenOut.has(token.tokenId));
   const library: LibraryToken[] = [...undo.before.library.filter((token) => !gone.has(token.tokenId) && !leftIds.has(token.tokenId)), ...asLeft, ...stillMade];
+  // A token that stays as the Import changed it stays imported so.
+  const stays = new Set(asLeft.map(({ of }) => itemKey('token', of.id)));
+  const imported = { ...undo.before.imported, ...Object.fromEntries(Object.entries(now.imported).filter(([key]) => stays.has(key))) };
   const keys = new Set(undo.before.saved.map((file) => fileKey(file.of)));
   const saved = [...undo.before.saved, ...template.filter((file) => !keys.has(fileKey(file.of)))];
   const pictures = [...removed, ...now.library.flatMap((token) => (takenOut.has(token.tokenId) ? [token.imagePath] : []))];
-  return { gone: pictures, removed, restored, kept, tokens: takenOut.size, changed: changed.size, failed, record: { saved, library } };
+  return { gone: pictures, removed, restored, kept, tokens: takenOut.size, changed: changed.size, failed, record: { saved, library, imported } };
 }

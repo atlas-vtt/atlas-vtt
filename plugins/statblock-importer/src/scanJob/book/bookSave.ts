@@ -6,11 +6,13 @@ import { pathIn } from '../noteNames';
 import { templateFile } from './templateSave';
 import type { KindTemplates } from '../kindTemplates';
 import type { BookTemplate } from '../../extract/extractionState';
-import { cropKey, fileKey, type BookDraft, type Crop, type FileOf, type PendingToken, type SavedRecord, type WrittenFile } from './bookDraft';
+import { fileKey, type BookDraft, type Crop, type FileOf, type PendingToken, type SavedRecord, type WrittenFile } from './bookDraft';
+import { cropKey } from './cropKey';
 import { foundPending, knownIds } from './pendingTokens';
-import { ART_FOLDER, PICTURE_EXTENSION, planBook, TOKEN_FOLDER, type PlanNames, type PlannedPicture, type PlannedToken, type PlannedVaultImage } from './bookPlan';
+import { ART_FOLDER, PICTURE_EXTENSION, planBook, type PlannedArt, TOKEN_FOLDER, type PlanNames, type PlannedPicture, type PlannedToken, type PlannedVaultImage } from './bookPlan';
 import { artDrawer, classifyPlannedToken, type CutTokenArt, type LibraryNow, type TokenPicture, type TokenRecord } from './libraryTokens';
 import { ringCrop } from './ringCrop';
+import type { FinishedItems } from './importList';
 import { withoutGone } from './linkExisting';
 import { drawInitials, type InitialsArt } from './initialsArt';
 import { ensureNote, UNMADE, type WantedImage } from './noteSave';
@@ -78,6 +80,8 @@ export interface BookSaveResult extends SavedRecord {
   readonly keptPictures: readonly string[];
   /** Tokens already imported and unchanged in this save, skipped without redrawing or calling Atlas. */
   readonly unchangedTokens: number;
+  /** What was made as asked: each note with its picture, and each token. */
+  readonly finished: FinishedItems;
   /** The tokens the user was shown in Atlas's token creator and did not make. */
   readonly left: number;
   /** The user closed Atlas's token creator on all of them: nothing at all was written. */
@@ -130,6 +134,8 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   const conflicts: string[] = [];
   const keptPictures: string[] = [];
   let unchangedTokens = 0;
+  /** The notes brought to what was asked, whatever became of their pictures. */
+  const written = new Set<string>();
   const tell = (): void => input.record?.({ saved: [...saved.values()], library: [...library.values()] });
   if (draft !== input.draft) tell();
   const keep = (file: WrittenFile): void => {
@@ -218,7 +224,13 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   let left = 0;
   let cutOff = false;
   let madeIn: string | null = null;
-  const result = (declined = false): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures, unchangedTokens, left, declined, cutOff, madeIn });
+  // A picture is in `images` once it is there as asked.
+  const there = (art: PlannedArt | null): boolean => art === null || images.has(fileKey(art.of));
+  const finished = (): FinishedItems => ({
+    statblocks: plan.notes.filter((note) => written.has(note.id) && there(note.art) && plan.initials.every((token) => token.of.id !== note.id || there(token))).map(({ id }) => id),
+    tokens: plan.tokens.filter((token) => token.of.kind === 'token' && there(token)).map(({ of }) => (of.kind === 'template' ? '' : of.id)),
+  });
+  const result = (declined = false): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures, unchangedTokens, left, declined, cutOff, madeIn, finished: finished() });
   // Before anything is written: closed without making a token, Atlas's token creator cancels the import.
   const withUser = tokens?.makeWithUser ? workTokens.filter(isMadeWithUser) : [];
   const [first] = withUser;
@@ -292,6 +304,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       await step(note.path, async () => {
         const outcome = await ensureNote(vault, note, noteTemplate(note.templateId), wanted, saved.get(fileKey({ kind: 'note', id: note.id })));
         if (outcome.file) keep(outcome.file);
+        written.add(note.id);
         if (outcome.patched) patched.push(note.path);
         if (outcome.conflicts) conflicts.push(note.path);
         if (outcome.keptPicture) keptPictures.push(note.path);

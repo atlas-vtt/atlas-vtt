@@ -1,0 +1,73 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { importList } from '../../src/scanJob/book/importList';
+import { withCreator } from '../tokens/creatorStandIn';
+import { ART, BAT } from './bookSaveSupport';
+import { atlasWith, fiveE, tokenLibrary, type LibraryStandIn } from './scanFixtures';
+import { makeExtraction, settled } from './scanJobFixtures';
+
+beforeAll(() => {
+  vi.stubGlobal('window', globalThis);
+});
+
+/** A book of two statblocks over Atlas's library, whose token creator makes what `user` says. */
+async function opened(library: LibraryStandIn, user?: Parameters<typeof withCreator>[1]) {
+  const { extraction } = makeExtraction([fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')], 8, { atlas: atlasWith({ tokens: user ? withCreator(library, user, []) : library }) });
+  extraction.goOn();
+  await settled(extraction, (state) => state.step === 'book');
+  extraction.book.edit({ type: 'chooseInitials', on: false });
+  extraction.book.edit({ type: 'chooseCollection', collectionId: 'c1' });
+  const draft = () => extraction.store.getState().draft!;
+  const waiting = (): string[] => importList(draft()).waiting.map((item) => (item.kind === 'token' ? item.token.name : String(item.statblock.fields.name)));
+  return { extraction, draft, waiting, edit: extraction.book.edit.bind(extraction.book) };
+}
+
+describe('the import list of a book at work', () => {
+  it('is gone back over a step at a time: asking for a statblock again is one, and no other goes with it', async () => {
+    const { extraction, draft, waiting, edit } = await opened(tokenLibrary());
+    edit({ type: 'toggle', id: 'statblock-1' });
+    await extraction.book.save();
+    edit({ type: 'addToken', name: 'Rat', crop: BAT });
+    edit({ type: 'again', kind: 'statblock', id: 'statblock-1' });
+    expect(waiting()).toEqual(['Aboleth', 'Rat']);
+    extraction.history.undo();
+    expect([waiting(), draft().tokens.length]).toEqual([['Rat'], 1]);
+  });
+
+  it('has a token deleted in Atlas wait on where the user leaves it out of the token creator again', async () => {
+    const library = tokenLibrary();
+    const user = { does: (): { names: Record<string, string> } => ({ names: { Rat: 'Rat' } }) };
+    const { extraction, waiting, edit } = await opened(library, user);
+    edit({ type: 'addToken', name: 'Rat', crop: BAT });
+    await extraction.book.save();
+    library.gone.add('t1');
+    edit({ type: 'again', kind: 'token', id: 't1' });
+    edit({ type: 'addToken', name: 'Wolf', crop: ART });
+    user.does = () => ({ names: { Wolf: 'Wolf' } });
+    await extraction.book.save();
+    expect(waiting()).toEqual(['Rat']);
+  });
+
+  it('knows after an undo that a token changed where it lies stays changed', async () => {
+    const { extraction, waiting, edit } = await opened(tokenLibrary());
+    edit({ type: 'addToken', name: 'Rat', crop: BAT });
+    await extraction.book.save();
+    edit({ type: 'renameToken', id: 't1', name: 'Wolf' });
+    await extraction.book.save();
+    await extraction.book.undo();
+    expect(waiting()).toEqual([]);
+    edit({ type: 'renameToken', id: 't1', name: 'Rat' });
+    expect(waiting()).toEqual(['Rat']);
+  });
+
+  it('takes an edit made while the import runs for the next one', async () => {
+    const user = { does: (): { names: Record<string, string> } => ({ names: { Rat: 'Rat' } }) };
+    const { extraction, waiting, edit } = await opened(tokenLibrary(), user);
+    edit({ type: 'addToken', name: 'Rat', crop: BAT });
+    user.does = () => {
+      edit({ type: 'renameToken', id: 't1', name: 'Dog' });
+      return { names: { Rat: 'Rat' } };
+    };
+    await extraction.book.save();
+    expect(waiting()).toEqual(['Dog']);
+  });
+});

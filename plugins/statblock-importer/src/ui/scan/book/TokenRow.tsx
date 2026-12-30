@@ -25,6 +25,8 @@ interface TokenRowProps {
   readonly top: number;
   readonly onShow: (page: number) => void;
   readonly onRename: (id: string, name: string) => void;
+  /** The name of token `id` is being typed; `null` once it is not. */
+  readonly onNaming: (id: string | null) => void;
   readonly onRemove: (id: string) => void;
   readonly onAgain: (id: string) => void;
 }
@@ -58,7 +60,7 @@ function TokenFigure({ token, owner }: { readonly token: DraftToken; readonly ow
  * A token's picture and its name, which is typed where it stands, over what can be done with its figure, whose outline
  * shows on its page while the row is pointed at; and its removal. Off the pages in view, its picture leads to its page.
  */
-export const TokenRow = React.memo(function TokenRow({ token, inView, importedAt, top, onShow, onRename, onRemove, onAgain }: TokenRowProps): React.JSX.Element {
+export const TokenRow = React.memo(function TokenRow({ token, inView, importedAt, top, onShow, onRename, onNaming, onRemove, onAgain }: TokenRowProps): React.JSX.Element {
   const [remove, again] = [t('book.token.remove'), t('list.again')];
   const show = t('book.token.show', { page: usePageNumbers().label(token.crop.page) });
   const art = <CropToken token={token} label={token.name} />;
@@ -97,7 +99,9 @@ export const TokenRow = React.memo(function TokenRow({ token, inView, importedAt
         onChange={(name) => rename(typeof name === 'string' ? name : '')}
         onFocus={() => {
           before.current = token.name;
+          onNaming(token.id);
         }}
+        onBlur={() => onNaming(null)}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' && event.key !== 'Escape') return;
           // Escape here gives the typing up; it closes no book.

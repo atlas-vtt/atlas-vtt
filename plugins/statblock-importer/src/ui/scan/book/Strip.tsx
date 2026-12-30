@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { t } from '../../../i18n';
 import { doubtText } from '../../../scanJob/doubt';
 import { SegmentedControl, Skeleton, SkeletonGroup } from '../../common/primitives';
-import { waitingFor } from '../../../scanJob/book/importList';
+import { importList } from '../../../scanJob/book/importList';
 import { usePageCount } from '../../panel/PanelContext';
 import { useExtractionState } from '../useExtraction';
 import { useBookView, useDraft } from './BookContext';
@@ -18,8 +18,7 @@ import type { StripSide } from './viewerState';
 /** The strip's two sides: the statblock in view, and the import list with how many wait in it. */
 function StripTabs(): React.JSX.Element {
   const { viewer, dispatch } = useBookView();
-  const { statblocks, tokens } = waitingFor(useDraft(), 'ticked');
-  const count = statblocks.length + tokens.length;
+  const count = importList(useDraft()).waiting.length;
   return (
     <div className="asi-token-tabs">
       <SegmentedControl<StripSide>

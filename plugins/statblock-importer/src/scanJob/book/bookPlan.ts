@@ -1,7 +1,8 @@
 import { freeName, MAX_NAME_LENGTH, nameKey, pathIn, safeNoteName } from '../noteNames';
 import { statblockName, type StatblockFields } from '../scanJobTypes';
-import { cropKey, fileKey, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type FileOf, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
-import { waitingFor } from './importList';
+import { fileKey, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type FileOf, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
+import { cropKey } from './cropKey';
+import { waitingFor, wornToken } from './importList';
 import type { InitialsArt } from './initialsArt';
 import { drawnTokens, initialsOf, makesInitials, statblockOf } from './statblockTokens';
 
@@ -144,8 +145,8 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
   const nameOf = (statblock: DraftStatblock): string => statblockName(statblock) ?? names.unnamed;
   const notePaths = new Map(written.map((statblock) => [statblock.id, saved.get(fileKey({ kind: 'note', id: statblock.id }))?.path ?? pathIn(draft.folder, `${freeName(safeNoteName(nameOf(statblock), names.unnamed), notesTaken)}.md`)]));
   const drawn = drawnTokens(draft);
-  // A statblock's note names the token drawn for it, imported before or not.
-  const planning = new Set([...waiting, ...written.flatMap(({ id }) => drawn.get(id) ?? [])]);
+  // The note of a statblock without art names the token drawn for it, imported before or not.
+  const planning = new Set([...waiting, ...written.flatMap((statblock) => wornToken(draft, statblock) ?? [])]);
   const tokens = new Map(draft.tokens.filter((token) => planning.has(token)).map((token) => {
     const statblock = statblockOf(token, draft);
     const notePath = statblock && (notePaths.get(statblock.id) ?? saved.get(fileKey({ kind: 'note', id: statblock.id }))?.path);
@@ -174,10 +175,12 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
   const library = new Set([...notes.map((note) => note.art), ...tokens.values()].flatMap((each) => (each?.place === 'library' ? [fileKey(each.of)] : [])));
   // The art of a statblock this save writes is this save's to settle; any other's stays as it is.
   const settled = new Set(written.map((statblock) => fileKey({ kind: 'art', id: statblock.id })));
+  // A picture the note of a statblock this save does not write still names stays with it.
+  const named = new Set(draft.saved.flatMap((file) => (file.of.kind === 'note' && !planned.has(fileKey(file.of)) && file.image ? [file.image] : [])));
   return {
     notes,
     tokens: [...tokens.values()],
     initials,
-    stale: draft.saved.filter((file) => library.has(fileKey(file.of)) || (settled.has(fileKey(file.of)) && !planned.has(fileKey(file.of)))),
+    stale: draft.saved.filter((file) => !named.has(file.path) && (library.has(fileKey(file.of)) || (settled.has(fileKey(file.of)) && !planned.has(fileKey(file.of))))),
   };
 }

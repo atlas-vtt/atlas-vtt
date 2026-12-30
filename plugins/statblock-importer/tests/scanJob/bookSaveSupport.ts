@@ -3,6 +3,7 @@ import type { TokenLibrary } from '../../src/atlas/atlasLibrary';
 import { readStatblocks, type BookDraft, type Crop } from '../../src/scanJob/book/bookDraft';
 import { saveBook, type BookSaveInput, type BookSaveResult } from '../../src/scanJob/book/bookSave';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
+import { importList, type FinishedItems } from '../../src/scanJob/book/importList';
 import { kindTemplatesOf } from '../../src/scanJob/kindTemplates';
 import { templateFor } from '../../src/scanJob/scanCreate';
 import type { BookTemplate, CreateMode } from '../../src/extract/extractionState';
@@ -66,7 +67,13 @@ export function bookTemplate(draft: BookDraft, mode: CreateMode = 'with'): BookT
   return templateFor({ statblocks, templates, fits: rankTemplates(keyCounts(statblocks), templates, FIVE_E), templateId: FIVE_E, mode, fileName: draft.pdf.fileName, unnamed: 'x' });
 }
 
-export async function save(vault: MemoryVault, draft: BookDraft, draw: (crop: Crop) => Promise<ArrayBuffer>, mode: CreateMode = 'with', tokens: TokenLibrary | null = null, cutOut?: BookSaveInput['cutOut']): Promise<{ draft: BookDraft; failed: number } & Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures'>> {
+/** All that waits in the book, as an import that lost nothing finishes it. */
+export function everythingIn(draft: BookDraft): FinishedItems {
+  const { statblocks, tokens } = importList(draft);
+  return { statblocks: statblocks.map(({ id }) => id), tokens: tokens.map(({ id }) => id) };
+}
+
+export async function save(vault: MemoryVault, draft: BookDraft, draw: (crop: Crop) => Promise<ArrayBuffer>, mode: CreateMode = 'with', tokens: TokenLibrary | null = null, cutOut?: BookSaveInput['cutOut']): Promise<{ draft: BookDraft; failed: number } & Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures' | 'finished'>> {
   const book = bookTemplate(draft, mode);
   const kinds = kindTemplatesOf(readStatblocks(draft), templatesFrom([]), mode, 'x', book.made ? [book.template] : []);
   let current = draft;
@@ -85,5 +92,5 @@ export async function save(vault: MemoryVault, draft: BookDraft, draw: (crop: Cr
   const result = await saveBook(input);
   // What the save told as it went is what it hands back: a save cut off goes on from the same record.
   if (JSON.stringify([current.saved, current.library]) !== JSON.stringify([result.saved, result.library])) throw new Error('The save recorded otherwise than it returned.');
-  return { draft: current, failed: result.failed.length, patched: result.patched, conflicts: result.conflicts, keptPictures: result.keptPictures };
+  return { draft: current, failed: result.failed.length, patched: result.patched, conflicts: result.conflicts, keptPictures: result.keptPictures, finished: result.finished };
 }

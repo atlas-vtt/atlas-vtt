@@ -1,3 +1,4 @@
+import { canonical } from './canonical';
 import type { FieldValue } from '../../atlasModel/statblocks/model/templateTypes';
 import type { NoteProperties } from '../noteText';
 
@@ -17,13 +18,6 @@ export interface NoteMerge {
   /** Keys the draft and the note both changed, each otherwise: the note's value stayed. */
   readonly kept: readonly string[];
   readonly nextBase: NoteProperties;
-}
-
-function canonical(value: FieldValue | undefined): string {
-  if (value === undefined) return '';
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-  if (value !== null && typeof value === 'object') return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
-  return JSON.stringify(value);
 }
 
 /** Two property values alike, whatever order the keys of their records come in; a missing value is like none other. */

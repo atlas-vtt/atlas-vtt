@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CutChoice } from '../../src/cutOut/cutChoice';
 import type { BookDraft, Crop } from '../../src/scanJob/book/bookDraft';
-import { cropKey } from '../../src/scanJob/book/bookDraft';
+import { cropKey } from '../../src/scanJob/book/cropKey';
 import { draftFile, parseDraft } from '../../src/scanJob/book/draftParse';
 import { draftReducer } from '../../src/scanJob/book/draftReducer';
 import { BAT, book } from '../scanJob/bookSaveSupport';

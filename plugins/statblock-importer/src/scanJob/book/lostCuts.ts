@@ -1,5 +1,6 @@
 import { cutOfKey } from '../../cutOut/cutChoice';
-import { cropKey, fileKey, type BookDraft, type Crop } from './bookDraft';
+import { fileKey, type BookDraft, type Crop } from './bookDraft';
+import { cropKey } from './cropKey';
 
 /**
  * Figures cut out in a draft that an older version of the plugin wrote again. It knows no cuts, and drops them from the

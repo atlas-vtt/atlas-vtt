@@ -38,9 +38,11 @@ export function BookView({ viewer, dispatch, onUndo }: { viewer: ViewerState; di
   // The token tool leaves the viewer the two share on tokens.
   useEffect(() => dispatch({ type: 'mode', mode: 'statblocks' }), [dispatch]);
   // What an import did is said over the list of what it took.
-  const ended = useExtractionState((state) => state.step === 'saved' && state.summary !== null);
+  const ended = useExtractionState((state) => (state.step === 'saved' ? state.summary : null));
   useEffect(() => {
-    if (ended) dispatch({ type: 'side', side: 'list' });
+    if (!ended) return;
+    dispatch({ type: 'mode', mode: 'statblocks' });
+    dispatch({ type: 'side', side: 'list' });
   }, [ended, dispatch]);
 
   return (

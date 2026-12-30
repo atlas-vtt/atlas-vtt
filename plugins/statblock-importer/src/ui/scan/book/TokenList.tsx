@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../../i18n';
-import { importList, tokenStatus } from '../../../scanJob/book/importList';
+import { itemKey, tokenStatus } from '../../../scanJob/book/importList';
 import type { DraftToken } from '../../../scanJob/book/bookDraft';
 import { SegmentedControl, TooltipProvider } from '../../common/primitives';
 import { usePageCount } from '../../panel/PanelContext';
@@ -53,8 +53,9 @@ export function TokenList(): React.JSX.Element {
     if (scroller.current) scroller.current.scrollTop = 0;
   }, [scrollResetKey]);
 
-  const isDone = useCallback((token: DraftToken): boolean => tokenStatus(draft, token) === 'imported', [draft]);
-  const importedAt = useMemo(() => new Map(importList(draft).done.flatMap((each) => (each.kind === 'token' ? [[each.token.id, each.at] as const] : []))), [draft]);
+  // The row being named keeps its section until the typing ends: moved, it would lose the focus.
+  const [naming, setNaming] = useState<{ readonly id: string; readonly done: boolean } | null>(null);
+  const isDone = useCallback((token: DraftToken): boolean => (naming?.id === token.id ? naming.done : tokenStatus(draft, token) === 'imported'), [draft, naming]);
   const list = useMemo(() => sections(tokens, isDone), [tokens, isDone]);
   const rows = useListRows(list, scroller);
   // A token drawn is scrolled into view, where its figure lands: in the whole book's list it takes its page's place.
@@ -69,6 +70,11 @@ export function TokenList(): React.JSX.Element {
 
   const onShow = useCallback((page: number): void => dispatch({ type: 'goto', page, pageCount }), [dispatch, pageCount]);
   const onRename = useCallback((id: string, name: string): void => work.book.edit({ type: 'renameToken', id, name }), [work]);
+  const onNaming = useCallback((id: string | null): void => {
+    const now = work.store.getState().draft;
+    const token = now?.tokens.find((each) => each.id === id);
+    setNaming(now && token ? { id: token.id, done: tokenStatus(now, token) === 'imported' } : null);
+  }, [work]);
   const onAgain = useCallback((id: string): void => work.book.edit({ type: 'again', kind: 'token', id }), [work]);
   const onRemove = useCallback((id: string): void => work.book.edit({ type: 'removeToken', id }), [work]);
 
@@ -99,10 +105,11 @@ export function TokenList(): React.JSX.Element {
                     key={row.key}
                     token={token}
                     inView={pages.has(token.crop.page)}
-                    importedAt={isDone(token) ? importedAt.get(token.id) ?? null : undefined}
+                    importedAt={isDone(token) ? draft.imported[itemKey('token', token.id)]?.at ?? null : undefined}
                     top={row.start}
                     onShow={onShow}
                     onRename={onRename}
+                    onNaming={onNaming}
                     onRemove={onRemove}
                     onAgain={onAgain}
                   />

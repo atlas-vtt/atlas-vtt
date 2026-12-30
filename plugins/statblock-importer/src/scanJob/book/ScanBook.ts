@@ -239,6 +239,8 @@ export class ScanBook {
         pending: (pending) => this.kept({ type: 'tokenPending', ...pending }),
         pendingBatch: (pending) => this.kept({ type: 'tokenPending', ...pending }),
       });
+      // Whatever became of the rest, what was finished is not asked for again.
+      if (!result.declined) this.edit({ type: 'imported', from: draft, finished: result.finished, at: Date.now() });
       if (signal.aborted) {
         this.deps.store.setState({ saving: { kind: 'idle' }, ...this.unfinished() });
         // The next import finds what the user makes in a creator still open by what is pending.
@@ -260,7 +262,7 @@ export class ScanBook {
       const collectionId = result.madeIn ?? draft.collectionId;
       this.edit({ type: 'chooseCollection', collectionId });
       const lastImport = wroteAnything(journal) ? await endedImport(vault, journal) : this.state.lastImport;
-      this.edit({ type: 'savedAll', from: draft, at: Date.now() });
+      this.edit({ type: 'clearPending' });
       await this.deps.autosave.flush();
       this.deps.store.setState((state) => ({ saving: { kind: 'idle' }, undone: null, step: 'saved', lastImport, summary: state.draft ? saveSummary(journal.before, state.draft, tokens, result, journal.madeIn, answered?.leaveOut) : null }));
       const now = [...journal.made, ...journal.changed.keys()];
@@ -297,7 +299,7 @@ export class ScanBook {
     const { record, gone, ...undone } = done;
     // One that began before tells of a book as it was before this undo.
     this.journal = null;
-    this.edit({ type: 'recordUndone', ...record, imported: lastImport.before.imported });
+    this.edit({ type: 'recordUndone', ...record });
     this.edit({ type: 'artGone', pictures: gone });
     this.deps.store.setState({ undone, lastImport: null, step: this.workedOn, summary: null, saving: { kind: 'idle' } });
     // Once the draft that recorded them is written no more: a written draft says where its notes came from.

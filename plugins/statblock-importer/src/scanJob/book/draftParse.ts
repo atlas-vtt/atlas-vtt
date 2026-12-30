@@ -11,7 +11,7 @@ import type { CreateMode } from '../../extract/extractionState';
 import type { OfferedPart } from '../../textReader/teach/boxes/boxTypes';
 import { cutChoiceOf } from '../../cutOut/cutChoice';
 import { sayingUncut, withLostCuts } from './lostCuts';
-import { importedBefore } from './importList';
+import { importedBefore } from './importedBefore';
 import type { Place } from './ground';
 import type { BookDraft, Crop, DraftArt, DraftStatblock, DraftToken, FileOf, Imported, LibraryToken, PendingToken, PendingTokens, SaveScope, TokenMade, WrittenFile } from './bookDraft';
 
@@ -67,7 +67,7 @@ function statblockOf(value: unknown): DraftStatblock | null {
   const removed = art === null && value.artRemovedInVault === true ? { artRemovedInVault: true as const } : {};
   const accepted = Array.isArray(value.accepted) && value.accepted.length > 0 && value.accepted.every(isString) ? { accepted: value.accepted } : {};
   const kind = isString(value.kind) ? { kind: value.kind } : {};
-  const own = { ...(value.ticked === true ? { ticked: true as const } : {}), ...(value.unticked === true ? { unticked: true as const } : {}), ...(value.boxed === true ? { boxed: true as const } : {}), ...(value.drawn === true ? { drawn: true as const } : {}), ...(value.anew === true ? { anew: true as const } : {}), ...(value.otherwise === true ? { otherwise: true as const } : {}), ...(value.worked === true ? { worked: true as const } : {}) };
+  const own = { ...(value.ticked === true ? { ticked: true as const } : {}), ...(value.unticked === true ? { unticked: true as const } : {}), ...(value.again === true ? { again: true as const } : {}), ...(value.boxed === true ? { boxed: true as const } : {}), ...(value.drawn === true ? { drawn: true as const } : {}), ...(value.anew === true ? { anew: true as const } : {}), ...(value.otherwise === true ? { otherwise: true as const } : {}), ...(value.worked === true ? { worked: true as const } : {}) };
   return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), ...(offers?.length ? { offers } : {}), read, fields, doubts, ...placesOf(value), ...accepted, included: value.included, ...own, art, ...removed, templateId, ...kind };
 }
 
@@ -82,7 +82,7 @@ function removedOf(value: unknown): Place | null {
 function tokenOf(value: unknown): DraftToken | null {
   if (!isPlainRecord(value) || !isString(value.id) || !isString(value.name)) return null;
   const crop = cropOf(value.crop);
-  return crop ? { id: value.id, name: value.name, crop, ...(isString(value.statblock) ? { statblock: value.statblock } : {}) } : null;
+  return crop ? { id: value.id, name: value.name, crop, ...(isString(value.statblock) ? { statblock: value.statblock } : {}), ...(value.again === true ? { again: true as const } : {}) } : null;
 }
 
 function fileOfOf(value: unknown): FileOf | null {

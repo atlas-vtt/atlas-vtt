@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { SquareDashedMousePointer } from 'lucide-react';
 import { t } from '../../../i18n';
-import { waitingFor } from '../../../scanJob/book/importList';
+import { importList } from '../../../scanJob/book/importList';
 import { nextStatblock, type StatblockPlace } from '../../../scanJob/book/nextStatblock';
 import { statblockNames } from '../../../scanJob/scanJobTypes';
 import { Button, SegmentedControl } from '../../common/primitives';
@@ -42,8 +42,8 @@ export function BookBar({ onOptions, onSystem, onFixes, onUndo }: { onOptions: (
     if (place) dispatch({ type: 'goto', page: place.page, pageCount, show: place.statblockId });
   };
   const names = useMemo(() => statblockNames(draft.statblocks), [draft.statblocks]);
-  const waiting = waitingFor(draft, 'ticked');
-  const ticked = waiting.statblocks.length;
+  const { waiting, statblocks } = importList(draft);
+  const ticked = statblocks.length;
   const found = teaches ? teachBarText(teach.state, items.length, ticked > 0, draft.schema !== undefined) : checkBarText(items.length, ticked > 0);
   const tickAll: readonly TickAll[] = [
     { label: t('book.selectAll'), why: draft.statblocks.every(({ included }) => included) ? t('book.selectAll.none') : null, run: () => extraction.book.edit({ type: 'tickAll', included: true }) },
@@ -83,7 +83,7 @@ export function BookBar({ onOptions, onSystem, onFixes, onUndo }: { onOptions: (
           <SquareDashedMousePointer aria-hidden />{t('book.addStatblock')}
         </Button>
         <span className="asi-book-bar__teach" role="status" data-room={checkBarRoom(items.length)} data-busy={teach.state.phase.kind === 'reading' || undefined}>{found}</span>
-        <span className="asi-book-bar__count">{t('list.count', { count: ticked + waiting.tokens.length })}</span>
+        <span className="asi-book-bar__count">{t('list.count', { count: waiting.length })}</span>
         {tickAll.map((each) => <WhyButton key={each.label} variant="ghost" size="sm" className="asi-book-bar__tick-all" why={each.why} onClick={each.run}>{each.label}</WhyButton>)}
         <ImportButton onOptions={onOptions} onUndo={onUndo} />
       </div>

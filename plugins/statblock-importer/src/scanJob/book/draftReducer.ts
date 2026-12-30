@@ -12,7 +12,7 @@ import { withoutPending, withPending, withPendingBatch } from './pendingTokens';
 import type { Matches } from './existingMatches';
 import { sameValue, withoutKeys } from './fieldChanges';
 import { linkExisting } from './linkExisting';
-import { keepingImported, statblockStatus, withAgain, withImported, type ItemKind } from './importList';
+import { forgettingGone, keepingImported, statblockStatus, withImported, type FinishedItems, type ItemKind } from './importList';
 import { adoptNotes, movePaths, type VaultNote } from './vaultChanges';
 import { freeId } from './draftOrder';
 import type { Place } from './ground';
@@ -86,8 +86,8 @@ export type DraftAction =
   | { readonly type: 'tokenPending'; readonly collectionId: string; readonly known: readonly string[]; readonly token?: PendingToken; readonly tokens?: readonly PendingToken[] }
   /** A save stopped or ended cleanly without crashing: clear leftover upfront pending entries. */
   | { readonly type: 'clearPending' }
-  /** A save wrote everything it was asked for: the book is saved as `from`, the draft the save was made from. */
-  | { readonly type: 'savedAll'; readonly from: BookDraft; readonly at: number }
+  /** An import ended, however: what it `finished` of `from`, the draft it was made from, is imported as it stood there. */
+  | { readonly type: 'imported'; readonly from: BookDraft; readonly finished: FinishedItems; readonly at: number }
   /** The next import takes an item again that an earlier one took as it stands. */
   | { readonly type: 'again'; readonly kind: ItemKind; readonly id: string }
   /** An Import was taken back: the draft records again what it recorded before it, and counts as saved as it did then. */
@@ -104,7 +104,7 @@ export type DraftAction =
   | { readonly type: 'link'; readonly matches: Matches; readonly unnamed: string };
 
 /** Actions that are no edit made in the book (what saves record, what the vault says): what the last undo did is still said after them. */
-export const QUIET_ACTIONS: ReadonlySet<DraftAction['type']> = new Set(['recordSaved', 'tokenPending', 'clearPending', 'savedAll', 'recordUndone', 'artGone', 'seen', 'adopt', 'moved', 'nameToken']);
+export const QUIET_ACTIONS: ReadonlySet<DraftAction['type']> = new Set(['recordSaved', 'tokenPending', 'clearPending', 'imported', 'recordUndone', 'artGone', 'seen', 'adopt', 'moved', 'nameToken']);
 
 function withStatblock(draft: BookDraft, id: string, change: (statblock: DraftStatblock) => DraftStatblock): BookDraft {
   let changed = false;
@@ -122,7 +122,16 @@ export function boxStatblock(id: string, { page, rect }: Crop, reading: BoxReadi
   return { id, of: id, page, rect, fields: reading.fields, doubts: [plainDoubt('added-by-hand'), ...reading.doubts], ...(reading.regions ? { regions: reading.regions } : {}) };
 }
 
-/** Ticks the statblock or takes its tick away, which then stays away until the user ticks it. */
+/**
+ * Ticks the statblock or takes its tick away, which then stays away until the user ticks it. One imported as it stands
+ * is asked for again, and that taken back.
+ */
+function pressed(draft: BookDraft, statblock: DraftStatblock): DraftStatblock {
+  const { again, ...asked } = statblock;
+  if (again) return statblockStatus(draft, asked) === 'imported' ? asked : toggled(asked);
+  return statblock.included && statblockStatus(draft, statblock) === 'imported' ? { ...statblock, again: true } : toggled(statblock);
+}
+
 function toggled({ unticked: _away, ticked: _own, ...statblock }: DraftStatblock): DraftStatblock {
   return statblock.included ? { ...statblock, included: false, unticked: true } : { ...statblock, included: true, ticked: true };
 }
@@ -174,11 +183,8 @@ export const draftReducer = (draft: BookDraft, action: DraftAction): BookDraft =
 
 function reduced(draft: BookDraft, action: DraftAction): BookDraft {
   switch (action.type) {
-    case 'toggle': {
-      const statblock = draft.statblocks.find(({ id }) => id === action.id);
-      // What is imported and left alone is ticked to import it once more.
-      return statblock?.included && statblockStatus(draft, statblock) === 'imported' ? withAgain(draft, 'statblock', action.id) : withStatblock(draft, action.id, toggled);
-    }
+    case 'toggle':
+      return withStatblock(draft, action.id, (statblock) => pressed(draft, statblock));
     case 'tickAll':
       return allTicked(draft, action.included);
     case 'setField':
@@ -261,7 +267,7 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
       return action.on === (draft.initials !== false) ? draft : action.on ? rest : { ...rest, initials: false };
     }
     case 'recordSaved':
-      return withoutPending({ ...draft, saved: action.saved, library: action.library });
+      return forgettingGone(withoutPending({ ...draft, saved: action.saved, library: action.library }));
     case 'tokenPending':
       return action.tokens
         ? withPendingBatch(draft, action.collectionId, action.known, action.tokens)
@@ -272,10 +278,12 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
       return { ...draft, saved: action.saved, library: action.library, imported: action.imported };
     case 'artGone':
       return withoutGoneArt(draft, action.pictures);
-    case 'savedAll':
-      return withImported(withoutPending(draft, true), action.from, action.at);
+    case 'imported':
+      return withImported(draft, action.from, action.finished, action.at);
     case 'again':
-      return withAgain(action.kind === 'statblock' ? withStatblock(draft, action.id, (statblock) => (statblock.included ? statblock : toggled(statblock))) : draft, action.kind, action.id);
+      return action.kind === 'statblock'
+        ? withStatblock(draft, action.id, (statblock) => ({ ...(statblock.included ? statblock : toggled(statblock)), again: true }))
+        : { ...draft, tokens: draft.tokens.map((token) => (token.id === action.id ? { ...token, again: true } : token)) };
     case 'seen': {
       const pdf = seenPdf(draft.pdf, action.pdf);
       return pdf === draft.pdf ? draft : { ...draft, pdf };

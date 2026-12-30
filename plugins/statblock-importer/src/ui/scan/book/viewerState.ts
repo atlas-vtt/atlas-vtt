@@ -244,7 +244,7 @@ export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerS
     case 'settle':
       return showing(state, action.id, false);
     case 'point':
-      return { ...state, mode: 'statblocks', side: 'statblock', pinned: false, tool: { kind: 'point', statblockId: action.statblockId, key: action.key, drag: null }, shown: action.statblockId, picked: true, boxed: false, field: { statblockId: action.statblockId, key: action.key }, card: null, mark: null, ...(action.turn === undefined ? {} : { turn: action.turn }) };
+      return { ...(action.turn === undefined ? state : viewed(state, { type: 'goto', page: action.turn, pageCount: action.turn + 1, show: action.statblockId })), mode: 'statblocks', side: 'statblock', pinned: false, tool: { kind: 'point', statblockId: action.statblockId, key: action.key, drag: null }, shown: action.statblockId, picked: true, boxed: false, field: { statblockId: action.statblockId, key: action.key }, card: null, mark: null };
     case 'markStart':
       return { ...onStatblock(showing(state, action.statblockId, true)), boxed: false, mark: null, tool: { kind: 'mark', statblockId: action.statblockId, drag: { page: action.page, origin: action.from, to: action.to } } };
     case 'marked':

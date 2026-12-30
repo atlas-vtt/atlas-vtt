@@ -3,7 +3,7 @@ import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { planBook } from '../../src/scanJob/book/bookPlan';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { saveStateOf } from '../../src/scanJob/book/saveState';
-import { ART, BAT, book, NAMES, pictures, propertiesOf, save, WITH_INITIALS } from './bookSaveSupport';
+import { ART, BAT, book, NAMES, pictures, propertiesOf, save, WITH_INITIALS, everythingIn } from './bookSaveSupport';
 import { memoryVault, tokenLibrary } from './scanFixtures';
 
 const IN_MONSTERS: DraftAction = { type: 'chooseCollection', collectionId: 'c1' };
@@ -14,7 +14,7 @@ function apply(draft: BookDraft, ...actions: DraftAction[]): BookDraft {
 }
 
 /** The draft after an import of what waited in it, whose records `draft` holds. */
-const taken = (draft: BookDraft, at = 1): BookDraft => draftReducer(draft, { type: 'savedAll', from: draft, at });
+const taken = (draft: BookDraft, at = 1): BookDraft => draftReducer(draft, { type: 'imported', from: draft, finished: everythingIn(draft), at });
 
 describe('what an import takes', () => {
   it('is every ticked statblock not imported as it stands: an import later takes only what is new or changed', async () => {
@@ -51,7 +51,8 @@ describe('what an import takes', () => {
     const drawn: DraftAction = { type: 'addToken', name: 'Goblin', crop: BAT, statblock: 'statblock-3' };
     const alone = await save(vault, book(IN_MONSTERS, drawn, { type: 'chooseScope', scope: 'tokens' }), pictures().draw, 'with', library);
     const [token] = alone.draft.library;
-    await save(vault, apply(taken(alone.draft), { type: 'chooseScope', scope: 'ticked' }), pictures().draw, 'with', library);
+    const after = draftReducer(alone.draft, { type: 'imported', from: alone.draft, finished: alone.finished, at: 1 });
+    await save(vault, apply(after, { type: 'chooseScope', scope: 'ticked' }), pictures().draw, 'with', library);
     expect([library.made.length, propertiesOf(vault.files.get('Bestiary/Goblin.md')).image]).toEqual([1, token?.imagePath]);
     expect(library.updated).toEqual([{ id: token?.tokenId, change: { statblockPath: 'Bestiary/Goblin.md' } }]);
   });
@@ -113,7 +114,7 @@ describe('saving a book again', () => {
     expect(vault.files).toEqual(files);
     expect([library.made.length, library.removed, draw.drawn.length]).toEqual([2, [], 2]);
     expect(third.draft.saved).toEqual(second.draft.saved);
-    const marked = draftReducer(third.draft, { type: 'savedAll', from: third.draft, at: 1 });
+    const marked = draftReducer(third.draft, { type: 'imported', from: third.draft, finished: everythingIn(third.draft), at: 1 });
     expect([saveStateOf(third.draft), saveStateOf(marked), saveStateOf(apply(marked, { type: 'setField', id: 'statblock-1', key: 'hp', value: 7 }))]).toEqual(['changed', 'saved', 'changed']);
   });
 });

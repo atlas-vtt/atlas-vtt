@@ -1,11 +1,14 @@
 import { textFingerprint } from '../fingerprint';
-import { cropKey, fileKey, isBlank, type BookDraft, type DraftStatblock, type DraftToken, type Imported, type SaveScope } from './bookDraft';
+import { isBlank, type BookDraft, type DraftStatblock, type DraftToken, type SaveScope } from './bookDraft';
+import { canonical } from './canonical';
+import { cropKey } from './cropKey';
+import { drawnTokens } from './statblockTokens';
 
 /**
  * What the next import takes and what earlier ones took. A book is worked through a few creatures at a time, over days:
  * each ticked statblock and each token drawn waits until an import took it as it stands, and waits again once the user
- * changes it. It is told from what the import was asked for (`Imported`), so a tick is never taken away, and what was
- * imported and left alone is neither counted nor written again. Pure.
+ * changes it or asks for it again. It is told from what the import was asked for (`Imported`), so what was imported and
+ * left alone is neither counted nor written again. Pure.
  */
 
 export type ItemKind = 'statblock' | 'token';
@@ -14,55 +17,95 @@ export type ImportStatus = 'waiting' | 'imported';
 
 export const itemKey = (kind: ItemKind, id: string): string => `${kind}:${id}`;
 
-const askedOf = new WeakMap<DraftStatblock | DraftToken, { readonly book: string | null; readonly asked: string }>();
-
-/** What an import makes of the item, as a fingerprint; `book`, the book's own template, names the note's where the statblock names none. */
-function asked(item: DraftStatblock | DraftToken, book: string | null): string {
-  const known = askedOf.get(item);
-  if (known?.book === book) return known.asked;
-  const made = 'fields' in item ? [item.fields, item.art, item.templateId ?? book] : [item.name.trim(), item.crop];
-  const text = textFingerprint(JSON.stringify(made));
-  askedOf.set(item, { book, asked: text });
-  return text;
+/** The items of a draft an import finished, by id. */
+export interface FinishedItems {
+  readonly statblocks: readonly string[];
+  readonly tokens: readonly string[];
 }
 
-type Listed = Pick<BookDraft, 'imported' | 'templateId'>;
+type Drawn = Pick<BookDraft, 'statblocks' | 'tokens'>;
 
-export function statblockStatus({ imported, templateId }: Listed, statblock: DraftStatblock): ImportStatus | null {
-  const taken = imported[itemKey('statblock', statblock.id)];
-  if (statblock.included && !isBlank(statblock) && taken?.asked !== asked(statblock, templateId)) return 'waiting';
+const drawnOf = new WeakMap<Drawn, ReadonlyMap<string, DraftToken>>();
+
+/** The token drawn on the pages a statblock's note names, for want of art of its own; `null` for none. */
+export function wornToken(draft: Drawn, statblock: DraftStatblock): DraftToken | null {
+  if (statblock.art) return null;
+  let drawn = drawnOf.get(draft);
+  if (!drawn) {
+    drawn = drawnTokens(draft);
+    drawnOf.set(draft, drawn);
+  }
+  return drawn.get(statblock.id) ?? null;
+}
+
+const made = new WeakMap<object, { readonly from: string; readonly asked: string }>();
+
+/** `what` as a fingerprint, worked out once for `item` as long as `from`, what it depends on beside the item, is the same. */
+function fingerprint(item: object, from: string, what: () => unknown): string {
+  const known = made.get(item);
+  if (known?.from === from) return known.asked;
+  const asked = textFingerprint(canonical(what()));
+  made.set(item, { from, asked });
+  return asked;
+}
+
+/** What an import makes of a statblock: its values, its art or the token its note names instead, and its template. */
+function askedOfStatblock(draft: Pick<BookDraft, 'templateId'> & Drawn, statblock: DraftStatblock): string {
+  const worn = wornToken(draft, statblock);
+  const token = worn && [worn.id, cropKey(worn.crop), worn.again === true];
+  return fingerprint(statblock, `${draft.templateId ?? ''}|${token?.join('|') ?? ''}`, () => [statblock.fields, statblock.art ?? token, statblock.templateId ?? draft.templateId]);
+}
+
+const askedOfToken = (token: DraftToken): string => fingerprint(token, '', () => [token.name.trim(), token.crop]);
+
+export function statblockStatus(draft: Pick<BookDraft, 'imported' | 'templateId'> & Drawn, statblock: DraftStatblock): ImportStatus | null {
+  const taken = draft.imported[itemKey('statblock', statblock.id)];
+  if (statblock.included && !isBlank(statblock) && (statblock.again === true || taken?.asked !== askedOfStatblock(draft, statblock))) return 'waiting';
   return taken ? 'imported' : null;
 }
 
 export function tokenStatus({ imported }: Pick<BookDraft, 'imported'>, token: DraftToken): ImportStatus {
-  return imported[itemKey('token', token.id)]?.asked === asked(token, null) ? 'imported' : 'waiting';
+  return token.again !== true && imported[itemKey('token', token.id)]?.asked === askedOfToken(token) ? 'imported' : 'waiting';
 }
 
-/** An item an import took, with when it did; `null` for one taken before that was written down. */
-export type DoneItem = { readonly at: number | null } & ({ readonly kind: 'statblock'; readonly statblock: DraftStatblock } | { readonly kind: 'token'; readonly token: DraftToken });
+/** An item as the list shows it, a statblock with the token it wears; `at`: when it was imported, `null` where that was not written down. */
+export type ListedItem = { readonly at: number | null } & (
+  | { readonly kind: 'statblock'; readonly statblock: DraftStatblock; readonly worn: DraftToken | null }
+  | { readonly kind: 'token'; readonly token: DraftToken }
+);
 
 export interface ImportList {
-  /** In the order of the book. */
+  /** What waits: the statblocks in the order of the book, then the tokens in that of their pages. */
   readonly statblocks: readonly DraftStatblock[];
   readonly tokens: readonly DraftToken[];
-  /** The last imported first, those of one import in the order of the book. */
-  readonly done: readonly DoneItem[];
+  /** The same as rows: a token a waiting statblock wears shows on that statblock's. */
+  readonly waiting: readonly ListedItem[];
+  /** What was imported, the last first, that of one import in the order of the book. */
+  readonly done: readonly ListedItem[];
 }
 
 const lists = new WeakMap<BookDraft, ImportList>();
-const pageOf = (item: DoneItem): number => (item.kind === 'statblock' ? item.statblock.page : item.token.crop.page);
+const pageOf = (item: ListedItem): number => (item.kind === 'statblock' ? item.statblock.page : item.token.crop.page);
+const wornBy = (items: readonly ListedItem[]): ReadonlySet<DraftToken | null> => new Set(items.map((item) => (item.kind === 'statblock' ? item.worn : null)));
 
 export function importList(draft: BookDraft): ImportList {
   const known = lists.get(draft);
   if (known) return known;
   const at = (kind: ItemKind, id: string): number | null => draft.imported[itemKey(kind, id)]?.at ?? null;
-  const done: DoneItem[] = [
-    ...draft.statblocks.flatMap((statblock): DoneItem[] => (statblockStatus(draft, statblock) === 'imported' ? [{ kind: 'statblock', statblock, at: at('statblock', statblock.id) }] : [])),
-    ...draft.tokens.flatMap((token): DoneItem[] => (tokenStatus(draft, token) === 'imported' ? [{ kind: 'token', token, at: at('token', token.id) }] : [])),
-  ];
+  const ofStatblock = (statblock: DraftStatblock): ListedItem => ({ kind: 'statblock', statblock, worn: wornToken(draft, statblock), at: at('statblock', statblock.id) });
+  const ofToken = (token: DraftToken): ListedItem => ({ kind: 'token', token, at: at('token', token.id) });
+  const statblocks = draft.statblocks.filter((statblock) => statblockStatus(draft, statblock) === 'waiting');
+  const byPage = draft.tokens.toSorted((a, b) => a.crop.page - b.crop.page);
+  const tokens = byPage.filter((token) => tokenStatus(draft, token) === 'waiting');
+  const waiting = statblocks.map(ofStatblock);
+  const imported = draft.statblocks.filter((statblock) => statblockStatus(draft, statblock) === 'imported').map(ofStatblock);
+  const onWaiting = wornBy(waiting);
+  const shown = new Set([...onWaiting, ...wornBy(imported)]);
+  const done = [...imported, ...byPage.filter((token) => tokenStatus(draft, token) === 'imported' && !shown.has(token)).map(ofToken)];
   const list: ImportList = {
-    statblocks: draft.statblocks.filter((statblock) => statblockStatus(draft, statblock) === 'waiting'),
-    tokens: draft.tokens.filter((token) => tokenStatus(draft, token) === 'waiting').toSorted((a, b) => a.crop.page - b.crop.page),
+    statblocks,
+    tokens,
+    waiting: [...waiting, ...tokens.filter((token) => !onWaiting.has(token)).map(ofToken)],
     done: done.toSorted((a, b) => (b.at ?? 0) - (a.at ?? 0) || pageOf(a) - pageOf(b)),
   };
   lists.set(draft, list);
@@ -75,56 +118,53 @@ export function waitingFor(draft: BookDraft, scope: SaveScope): Pick<ImportList,
   return { statblocks: scope === 'tokens' ? [] : statblocks, tokens };
 }
 
-/**
- * The draft after an import of `from` ended at `at`: what it asked for and what was made of it is imported; what the
- * user left out of it still waits. Of what is no longer in the book nothing is remembered, as the import's records drop
- * it too (`withoutGone`): the same place framed again is a new creature's.
- */
-export function withImported(draft: BookDraft, from: BookDraft, at: number): BookDraft {
-  const { statblocks, tokens } = waitingFor(from, from.saveScope);
-  const notes = new Set(draft.saved.flatMap((file) => (file.of.kind === 'note' ? [file.of.id] : [])));
-  const pictures = new Map([...draft.saved.map((file) => [fileKey(file.of), file.made] as const), ...draft.library.map((token) => [fileKey(token.of), token.made.art] as const)]);
-  const there = new Set([...from.statblocks.map(({ id }) => itemKey('statblock', id)), ...from.tokens.map(({ id }) => itemKey('token', id))]);
-  const imported: Record<string, Imported[string]> = Object.fromEntries(Object.entries(draft.imported).filter(([key]) => there.has(key)));
-  for (const statblock of statblocks) if (notes.has(statblock.id)) imported[itemKey('statblock', statblock.id)] = { at, asked: asked(statblock, from.templateId) };
-  for (const token of tokens) if (pictures.get(fileKey({ kind: 'token', id: token.id })) === cropKey(token.crop)) imported[itemKey('token', token.id)] = { at, asked: asked(token, null) };
-  return { ...draft, imported };
+/** The list with `finished` no longer asked for again; the same list where none was. */
+function askedNoMore<Item extends { readonly id: string; readonly again?: true }>(items: readonly Item[], finished: readonly string[]): readonly Item[] {
+  const ids = new Set(finished);
+  if (!items.some((item) => item.again && ids.has(item.id))) return items;
+  return items.map((item) => {
+    if (!item.again || !ids.has(item.id)) return item;
+    const { again: _again, ...rest } = item;
+    return rest as Item;
+  });
 }
 
-/** The item waits for the next import though it was imported as it stands: its note or token may be gone. */
-export function withAgain(draft: BookDraft, kind: ItemKind, id: string): BookDraft {
-  const key = itemKey(kind, id);
-  const taken = draft.imported[key];
-  return taken ? { ...draft, imported: { ...draft.imported, [key]: { ...taken, asked: '' } } } : draft;
+/** The draft after an import of `from`, however it ended: what it finished by `at` is imported as `from` asked for it. */
+export function withImported(draft: BookDraft, from: BookDraft, finished: FinishedItems, at: number): BookDraft {
+  if (finished.statblocks.length + finished.tokens.length === 0) return draft;
+  // Asked for again no more, or a token a statblock wears would count as changed since.
+  const settled: BookDraft = { ...from, statblocks: askedNoMore(from.statblocks, finished.statblocks), tokens: askedNoMore(from.tokens, finished.tokens) };
+  const [statblocks, tokens] = [new Set(finished.statblocks), new Set(finished.tokens)];
+  return {
+    ...draft,
+    statblocks: askedNoMore(draft.statblocks, finished.statblocks),
+    tokens: askedNoMore(draft.tokens, finished.tokens),
+    imported: {
+      ...draft.imported,
+      ...Object.fromEntries(settled.statblocks.filter(({ id }) => statblocks.has(id)).map((statblock) => [itemKey('statblock', statblock.id), { at, asked: askedOfStatblock(settled, statblock) }])),
+      ...Object.fromEntries(settled.tokens.filter(({ id }) => tokens.has(id)).map((token) => [itemKey('token', token.id), { at, asked: askedOfToken(token) }])),
+    },
+  };
+}
+
+/** The draft without what it remembers of items neither it nor an import's records hold any more: what is framed in the same place next is another creature. */
+export function forgettingGone(draft: BookDraft): BookDraft {
+  const known = new Set([
+    ...draft.statblocks.map(({ id }) => itemKey('statblock', id)), ...draft.tokens.map(({ id }) => itemKey('token', id)),
+    ...[...draft.saved, ...draft.library].flatMap(({ of }) => (of.kind === 'template' ? [] : [itemKey(of.kind === 'token' ? 'token' : 'statblock', of.id)])),
+  ]);
+  const kept = Object.entries(draft.imported).filter(([key]) => known.has(key));
+  return kept.length === Object.keys(draft.imported).length ? draft : { ...draft, imported: Object.fromEntries(kept) };
 }
 
 /** `after`, changed as the vault has it: what was imported in `before` still is, as the vault holds that change already. */
 export function keepingImported(before: BookDraft, after: BookDraft): BookDraft {
   if (before === after) return after;
   const was = new Map(before.statblocks.map((statblock) => [statblock.id, statblock]));
-  const imported: Record<string, Imported[string]> = { ...after.imported };
-  let kept = false;
-  for (const statblock of after.statblocks) {
-    const old = was.get(statblock.id);
-    const key = itemKey('statblock', statblock.id);
+  const kept = after.statblocks.flatMap((statblock) => {
+    const [old, key] = [was.get(statblock.id), itemKey('statblock', statblock.id)];
     const taken = before.imported[key];
-    if (!old || old === statblock || !taken || taken.asked !== asked(old, before.templateId)) continue;
-    imported[key] = { ...taken, asked: asked(statblock, after.templateId) };
-    kept = true;
-  }
-  return kept ? { ...after, imported } : after;
-}
-
-/** The items a draft written before this was kept records as made: taken for imported as they stand, but a token drawn or framed otherwise since. */
-export function importedBefore(draft: Omit<BookDraft, 'imported'>): Imported {
-  const of = new Set([...draft.saved, ...draft.library].map((each) => fileKey(each.of)));
-  const pictures = new Map([...draft.saved.map((file) => [fileKey(file.of), file.made] as const), ...draft.library.map((token) => [fileKey(token.of), token.made.art] as const)]);
-  const names = new Map(draft.library.map((token) => [fileKey(token.of), token.made.name]));
-  return Object.fromEntries([
-    ...draft.statblocks.filter(({ id }) => of.has(fileKey({ kind: 'note', id }))).map((statblock) => [itemKey('statblock', statblock.id), { at: null, asked: asked(statblock, draft.templateId) }] as const),
-    ...draft.tokens.filter((token) => {
-      const key = fileKey({ kind: 'token', id: token.id });
-      return pictures.get(key) === cropKey(token.crop) && (names.get(key) ?? token.name.trim()) === token.name.trim();
-    }).map((token) => [itemKey('token', token.id), { at: null, asked: asked(token, null) }] as const),
-  ]);
+    return old && old !== statblock && taken?.asked === askedOfStatblock(before, old) ? [[key, { ...taken, asked: askedOfStatblock(after, statblock) }] as const] : [];
+  });
+  return kept.length === 0 ? after : { ...after, imported: { ...after.imported, ...Object.fromEntries(kept) } };
 }

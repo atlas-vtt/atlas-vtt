@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cutChoiceOf, cutKey, cutOfKey, cutWith, placeAsked, placeKey, type CutChoice } from '../../src/cutOut/cutChoice';
-import { cropKey } from '../../src/scanJob/book/bookDraft';
+import { cropKey } from '../../src/scanJob/book/cropKey';
 
 const MARKED: CutChoice = { marks: [{ keep: true, radius: 3, points: [10, 20, 11.5, 21] }, { keep: false, radius: 5, points: [1, 2] }] };
 

@@ -1,8 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { formatDay, t } from '../../../i18n';
-import type { BookDraft, DraftStatblock, DraftToken } from '../../../scanJob/book/bookDraft';
-import { importList, itemKey } from '../../../scanJob/book/importList';
-import { drawnTokens } from '../../../scanJob/book/statblockTokens';
+import type { BookDraft } from '../../../scanJob/book/bookDraft';
+import { importList, itemKey, type ListedItem } from '../../../scanJob/book/importList';
 import { statblockName } from '../../../scanJob/scanJobTypes';
 import { TooltipProvider } from '../../common/primitives';
 import { SCROLL_AREA } from '../../kit/scrollArea';
@@ -20,28 +19,15 @@ import { HEAD_HEIGHT, useListRows, type ListRow } from './useListRows';
 /** A row's height: a token's art and the row's padding (`_scan-list.scss`). */
 const ROW_HEIGHT = 64;
 
-type Listed =
-  | { readonly kind: 'statblock'; readonly statblock: DraftStatblock; readonly drawn: DraftToken | null; readonly done: { readonly at: number | null } | null }
-  | { readonly kind: 'token'; readonly token: DraftToken; readonly done: { readonly at: number | null } | null };
+const idOf = (item: ListedItem): string => (item.kind === 'statblock' ? item.statblock.id : item.token.id);
 
-const item = (listed: Listed): ListRow<Listed> => ({ kind: 'item', key: itemKey(listed.kind, listed.kind === 'statblock' ? listed.statblock.id : listed.token.id), size: ROW_HEIGHT, item: listed });
-const head = (key: string, says: string): ListRow<Listed> => ({ kind: 'head', key, size: HEAD_HEIGHT, says });
-
-/** What waits, then what was imported, the last first; the token drawn for a statblock shows as that statblock's art, not beside it. */
-function listed(draft: BookDraft): ListRow<Listed>[] {
-  const { statblocks, tokens, done } = importList(draft);
-  const drawn = drawnTokens(draft);
-  const worn = new Set([...statblocks, ...done.flatMap((each) => (each.kind === 'statblock' ? [each.statblock] : []))].flatMap(({ id }) => drawn.get(id) ?? []));
-  const waiting: Listed[] = [
-    ...statblocks.map((statblock): Listed => ({ kind: 'statblock', statblock, drawn: drawn.get(statblock.id) ?? null, done: null })),
-    ...tokens.filter((token) => !worn.has(token)).map((token): Listed => ({ kind: 'token', token, done: null })),
-  ];
-  const before = done.flatMap((each): Listed[] => (each.kind === 'statblock'
-    ? [{ kind: 'statblock', statblock: each.statblock, drawn: drawn.get(each.statblock.id) ?? null, done: { at: each.at } }]
-    : worn.has(each.token) ? [] : [{ kind: 'token', token: each.token, done: { at: each.at } }]));
+function rowsOf(draft: BookDraft): ListRow<ListedItem>[] {
+  const { waiting, done } = importList(draft);
+  const row = (item: ListedItem): ListRow<ListedItem> => ({ kind: 'item', key: itemKey(item.kind, idOf(item)), size: ROW_HEIGHT, item });
+  const head = (key: string, says: string): ListRow<ListedItem> => ({ kind: 'head', key, size: HEAD_HEIGHT, says });
   return [
-    ...(waiting.length > 0 ? [head('waiting', t('list.toImport')), ...waiting.map(item)] : []),
-    ...(before.length > 0 ? [head('done', t('list.imported')), ...before.map(item)] : []),
+    ...(waiting.length > 0 ? [head('waiting', t('list.toImport')), ...waiting.map(row)] : []),
+    ...(done.length > 0 ? [head('done', t('list.imported')), ...done.map(row)] : []),
   ];
 }
 
@@ -59,48 +45,56 @@ export function ImportList({ onUndo }: { readonly onUndo: () => void }): React.J
   const { items } = useChecks();
   const ended = useExtractionState((state) => state.step === 'saved' && state.summary !== null);
   const scroller = useRef<HTMLDivElement>(null);
-  const list = useMemo(() => listed(draft), [draft]);
+  const list = useMemo(() => rowsOf(draft), [draft]);
+  const done = useMemo(() => new Set(importList(draft).done), [draft]);
   const rows = useListRows(list, scroller);
   const inView = shownPages(viewer, pageCount);
 
-  const drawRow = (each: Listed, top: number): React.JSX.Element => {
-    const { id } = each.kind === 'statblock' ? each.statblock : each.token;
-    const page = each.kind === 'statblock' ? each.statblock.page : each.token.crop.page;
-    const name = (each.kind === 'statblock' ? statblockName(each.statblock) : each.token.name.trim()) || t(each.kind === 'statblock' ? 'scan.unnamed' : 'book.token.unnamed');
+  const drawRow = (item: ListedItem, top: number): React.JSX.Element => {
+    const id = idOf(item);
+    const imported = done.has(item);
+    const page = item.kind === 'statblock' ? item.statblock.page : item.token.crop.page;
+    const name = (item.kind === 'statblock' ? statblockName(item.statblock) : item.token.name.trim()) || t(item.kind === 'statblock' ? 'scan.unnamed' : 'book.token.unnamed');
     const goThere = (): void => {
-      dispatch({ type: 'goto', page, pageCount, ...(each.kind === 'statblock' ? { show: id } : {}) });
+      dispatch({ type: 'goto', page, pageCount, ...(item.kind === 'statblock' ? { show: id } : {}) });
       // The list stays, for the next of it.
       dispatch({ type: 'side', side: 'list' });
     };
-    const note = each.kind === 'statblock' ? draft.saved.find((file) => file.of.kind === 'note' && file.of.id === id)?.path : undefined;
-    const left = each.kind === 'statblock' && !each.done ? items.filter((check) => check.statblockId === id).length : 0;
-    const told = each.done ? (each.done.at === null ? [] : [formatDay(each.done.at)]) : [
-      ...(draft.imported[itemKey(each.kind, id)] ? [t('list.update')] : []),
+    /** A token is shown on its page, and among the tokens, where it is named and mended. */
+    const showToken = (): void => {
+      dispatch({ type: 'mode', mode: 'tokens' });
+      dispatch({ type: 'tokenList', list: 'all' });
+      dispatch({ type: 'goto', page, pageCount });
+    };
+    const note = item.kind === 'statblock' ? draft.saved.find((file) => file.of.kind === 'note' && file.of.id === id)?.path : undefined;
+    const left = item.kind === 'statblock' && !imported ? items.filter((check) => check.statblockId === id).length : 0;
+    const told = imported ? (item.at === null ? [] : [formatDay(item.at)]) : [
+      ...(draft.imported[itemKey(item.kind, id)] ? [t('list.update')] : []),
       ...(left > 0 ? [t('book.toCheck', { count: left })] : []),
     ];
-    const acts: RowAct[] = each.done ? [
+    const acts: RowAct[] = imported ? [
       ...(note === undefined ? [] : [{ icon: 'note', label: t('list.openNote'), run: () => void app.workspace.openLinkText(note, '', 'tab') } as const]),
-      { icon: 'again', label: t('list.again'), run: () => work.book.edit({ type: 'again', kind: each.kind, id }) },
+      { icon: 'again', label: t('list.again'), run: () => work.book.edit({ type: 'again', kind: item.kind, id }) },
     ] : [{
       icon: 'off',
-      label: t(each.kind === 'statblock' ? 'list.takeOff' : 'book.token.remove'),
-      run: () => work.book.edit(each.kind === 'statblock' ? { type: 'toggle', id } : { type: 'removeToken', id }),
+      label: t(item.kind === 'statblock' ? 'list.takeOff' : 'book.token.remove'),
+      run: () => work.book.edit(item.kind === 'statblock' ? { type: 'toggle', id } : { type: 'removeToken', id }),
     }];
     return (
       <ImportRow
-        key={itemKey(each.kind, id)}
+        key={itemKey(item.kind, id)}
         name={name}
         open={t('list.open', { name })}
-        onOpen={each.kind === 'statblock' ? () => dispatch({ type: 'pin', id }) : goThere}
+        onOpen={item.kind === 'statblock' ? () => dispatch({ type: 'pin', id }) : showToken}
         page={page}
         onPage={inView.includes(page) ? null : goThere}
         told={told}
-        art={each.kind === 'token'
-          ? <CropToken token={each.token} label={name} />
-          : <StatblockArt statblock={each.statblock} drawn={each.drawn} made={each.done ? draft.library.find(({ of }) => of.kind === 'art' && of.id === id)?.imagePath ?? null : null} name={name} onPick={each.done ? null : () => dispatch({ type: 'pickArt', statblockId: id })} />}
+        art={item.kind === 'token'
+          ? <CropToken token={item.token} label={name} />
+          : <StatblockArt statblock={item.statblock} drawn={item.worn} made={imported ? draft.library.find(({ of }) => of.kind === 'art' && of.id === id)?.imagePath ?? null : null} name={name} onPick={imported ? null : () => dispatch({ type: 'pickArt', statblockId: id })} />}
         acts={acts}
         top={top}
-        done={each.done !== null}
+        done={imported}
       />
     );
   };
