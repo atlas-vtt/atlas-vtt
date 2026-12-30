@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
+import type { SpreadMover } from '../read/useSpreadZoom';
 
 /**
  * Where a tool on the reader's pages draws: an element on each page in view, over its text, one over the spread, and
@@ -19,6 +20,8 @@ const NONE: HostsShown = { pages: new Map(), spread: null, spreadLayer: null, ba
 export class ToolHosts {
   private shown: HostsShown = NONE;
   private readonly listeners = new Set<() => void>();
+  /** Moves the spread shown, for a tool that zooms to its place or is used with two fingers; `null` while none is. */
+  mover: SpreadMover | null = null;
 
   /** The element over `page`, or `null` once it went; an element that was replaced since is left as it is. */
   page(page: number, element: HTMLElement | null, was: HTMLElement | null = null): void {
@@ -84,6 +87,24 @@ export function useSpreadLayerHost(): React.RefCallback<HTMLDivElement> | undefi
   const hosts = useContext(ToolHostsContext);
   const ref = useCallback((element: HTMLDivElement | null): void => hosts?.spreadLayer(element), [hosts]);
   return hosts ? ref : undefined;
+}
+
+/** Hands the spread's mover to the tools. */
+export function useSpreadMoverHost(mover: SpreadMover): void {
+  const hosts = useContext(ToolHostsContext);
+  useEffect(() => {
+    if (!hosts) return undefined;
+    hosts.mover = mover;
+    return () => {
+      if (hosts.mover === mover) hosts.mover = null;
+    };
+  }, [hosts, mover]);
+}
+
+/** The mover of the spread a tool draws over, asked for as it is needed. */
+export function useSpreadMover(): () => SpreadMover | null {
+  const hosts = useContext(ToolHostsContext);
+  return useCallback(() => hosts?.mover ?? null, [hosts]);
 }
 
 /** The ref of the bar's element for a tool: none where the reader has no tools. */

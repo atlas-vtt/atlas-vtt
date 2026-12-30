@@ -62,6 +62,7 @@ export function mountPanel(rig: Pick<TokenBookRig, 'job'> & { readonly vault: Pi
   Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined });
   vi.stubGlobal('ResizeObserver', class {
     observe(): void {}
+    unobserve(): void {}
     disconnect(): void {}
   });
   const settings = new ImporterSettings({ loadData: () => Promise.resolve(null), saveData: () => Promise.resolve() });

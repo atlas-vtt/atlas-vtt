@@ -9,6 +9,7 @@ import type { Crop } from '../../src/scanJob/book/bookDraft';
 import type { BookSession } from '../../src/book/BookSession';
 import { BookSessions } from '../../src/book/BookSessions';
 import type { PdfWorkers } from '../../src/book/pdfDocument';
+import type { CutClient } from '../../src/cutOut/work/CutClient';
 import type { BookStore } from '../../src/store/bookStore';
 import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
 import type { WorkerMethod, WorkerRequest } from '../../src/worker/protocol';
@@ -80,6 +81,8 @@ export interface BookPlace {
   readonly books?: AtlasBooks | null;
   /** The book is new, added to this collection as Atlas's Books tab adds it, and not opened since. */
   readonly addedTo?: string;
+  /** Cuts the figures out of the book's squares; nothing does by default. */
+  readonly cutter?: Pick<CutClient, 'ask'>;
 }
 
 export interface OpenedBook {
@@ -97,12 +100,12 @@ export function squarePicture({ page, rect }: Crop): string {
 }
 
 /** A book opened as the importer of a build that extracts no statblocks opens it (`BookSessions.probe`), over `place`. */
-export async function openBook({ library, app, disk = memoryAdapter(), sha = SHA, path = BOOK_PATH, picture = () => 'square', playerView = null, libraryMaps = null, assetManager = null, books: atlasBooks = null, addedTo }: BookPlace): Promise<OpenedBook> {
+export async function openBook({ library, app, disk = memoryAdapter(), sha = SHA, path = BOOK_PATH, picture = () => 'square', playerView = null, libraryMaps = null, assetManager = null, books: atlasBooks = null, addedTo, cutter }: BookPlace): Promise<OpenedBook> {
   const asked: WorkerMethod[] = [];
   const books = storeOn(disk);
   const sessions = new BookSessions({
     app, workers: recordingWorkers(asked), ...TEXTS, books, atlas: atlasSource(atlasWith({ tokens: library, playerView, libraryMaps, assetManager, books: atlasBooks }), { app }),
-    stampOf: () => null, unopened: () => undefined, extracts: false,
+    stampOf: () => null, unopened: () => undefined, extracts: false, ...(cutter ? { cutter } : {}),
   });
   // A mark or a draft's change waits for its save on Node's clock, which outlives the test's page.
   unloadAfterTest(sessions);

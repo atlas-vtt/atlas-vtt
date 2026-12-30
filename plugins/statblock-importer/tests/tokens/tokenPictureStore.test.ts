@@ -141,4 +141,21 @@ describe('a token\'s picture in the list', () => {
       errorSpy.mockRestore();
     }
   });
+
+  it('is drawn again where its figure is cut out otherwise, its square the same', async () => {
+    const { pictures, drawn } = rig();
+    const wight = token('wight', 2);
+    pictures.follow([wight]);
+    pictures.want(wight, 90);
+    drawn[0]?.finish();
+    await settled();
+    const cut: DraftToken = { ...wight, crop: { ...wight.crop, cut: {} } };
+    const touched: DraftToken = { ...wight, crop: { ...wight.crop, cut: { marks: [{ keep: false, radius: 3, points: [20, 20] }] } } };
+    pictures.follow([cut]);
+    drawn[1]?.finish();
+    await settled();
+    pictures.follow([touched]);
+    pictures.follow([{ ...touched, crop: { ...touched.crop } }]);
+    expect(drawn.map(({ crop }) => crop.cut)).toEqual([undefined, {}, touched.crop.cut]);
+  });
 });

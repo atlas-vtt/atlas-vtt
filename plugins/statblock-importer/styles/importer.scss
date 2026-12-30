@@ -32,6 +32,7 @@
 @use 'parts/page-display' as page-display;
 @use 'parts/reader-tools' as reader-tools;
 @use 'parts/tokens-saved' as tokens-saved;
+@use 'parts/cut-out' as cut-out;
 @use 'parts/side-search' as side-search;
 @use 'parts/contents-folds' as contents-folds;
 @use 'parts/side-pages' as side-pages;
@@ -81,6 +82,7 @@
 @include page-display.page-display;
 @include reader-tools.reader-tools;
 @include tokens-saved.tokens-saved;
+@include cut-out.cut-out;
 @include side-search.side-search;
 @include contents-folds.contents-folds;
 @include side-pages.side-pages;

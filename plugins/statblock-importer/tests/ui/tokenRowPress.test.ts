@@ -9,9 +9,8 @@ describe('a token\'s row, its picture pressed', () => {
 });
 
 describe('a token\'s row under the pointer', () => {
-  it('takes its ground and shows its button at once, and fades only as the pointer leaves', () => {
+  it('takes its ground at once, and fades only as the pointer leaves', () => {
     expect(declarations('.asi-importer .asi-token-row:hover')).toContain('transition-duration: 0s');
-    expect(declarations('.asi-importer .asi-token-row:hover .asi-token-row__remove')).toContain('transition-duration: 0s');
     expect(declarations('.asi-importer .asi-token-row').some((each) => each.startsWith('transition: background-color'))).toBe(true);
   });
 });

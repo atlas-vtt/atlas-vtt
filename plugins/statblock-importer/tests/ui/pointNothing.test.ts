@@ -14,6 +14,7 @@ import { BookViewProvider } from '../../src/ui/scan/book/BookContext';
 import { PageView } from '../../src/ui/scan/book/PageView';
 import { Question } from '../../src/ui/scan/book/Question';
 import { initialViewer, viewerReducer, type ViewerAction } from '../../src/ui/scan/book/viewerState';
+import { createCutStage } from '../../src/ui/cut/cutStage';
 import { WordCache } from '../../src/ui/scan/book/wordCache';
 import { bookTemplate } from '../scanJob/bookSaveSupport';
 import { bookPdf, fiveE } from '../scanJob/scanFixtures';
@@ -51,7 +52,7 @@ function armed(key = 'senses', layer = LAYER): { host: HTMLElement; fix: ReturnT
   const point: ViewerAction = { type: 'point', statblockId: draft.statblocks[0]?.id ?? '', key };
   function Book(): React.JSX.Element {
     const [viewer, dispatch] = useReducer(viewerReducer, viewerReducer(initialViewer(1, 'single'), point));
-    const view = useMemo(() => ({ viewer, dispatch, drawn: () => undefined, art, keys: new ScanKeys(), words }), [viewer]);
+    const view = useMemo(() => ({ viewer, dispatch, drawn: () => undefined, art, keys: new ScanKeys(), words, stage: createCutStage() }), [viewer]);
     const page = React.createElement(PageView, { page: 1, width: PAGE.width, height: PAGE.height, scale: 1, base: 1, onEmptyPress: () => undefined });
     return React.createElement(PagesProvider, { value: { viewer, dispatch }, children: React.createElement(BookViewProvider, { value: view, children: [React.cloneElement(page, { key: 'page' }), React.createElement(Question, { key: 'question' })] }) });
   }

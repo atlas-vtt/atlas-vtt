@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { extractsIn } from '../../plugin/extracts';
+import { CutOutShown } from '../cut/CutOutShown';
 import { useBookSession } from '../panel/PanelContext';
 import { UndoDialog } from '../scan/UndoDialog';
 import { useExtractionState, useExtractionStateOr, useOptionalBookWork } from '../scan/useExtraction';
@@ -14,6 +15,7 @@ import type { ToolProps } from '../tools/toolViews';
 import { TokenLayer } from './TokenLayer';
 import { TokenBarEnd } from './TokenBarEnd';
 import { useEndRoom } from './useEndRoom';
+import { useEditAfterImport } from './useShowTokens';
 import { TokenSide } from './TokenSide';
 
 /**
@@ -30,8 +32,12 @@ function TokensOn({ viewer, dispatch, end }: ToolProps): React.JSX.Element {
   const closeOptions = useCallback(() => setAsking(false), []);
   const openUndo = useCallback(() => setUndoing(true), []);
   const closeUndo = useCallback(() => setUndoing(false), []);
+  const { compact, setOpen } = end;
+  // The list is a sheet over the pages there.
+  const closeSheet = useCallback(() => { if (compact) setOpen(false); }, [compact, setOpen]);
   const pageHosts = useMemo(() => [...hosts.pages], [hosts.pages]);
   useEndRoom(!end.compact);
+  useEditAfterImport();
   // Said as an import ends, by a region that stands while the tool is on: one shown with its text is not read.
   const told = useExtractionState((state) => (state.step === 'saved' && state.summary ? savedTitle(state.summary) : ''));
   return (
@@ -41,6 +47,7 @@ function TokensOn({ viewer, dispatch, end }: ToolProps): React.JSX.Element {
       {end.compact && hosts.bar && createPortal(<TokenBarEnd tokensOnly={tokensOnly} open={end.open} onOpen={end.setOpen} onOptions={openOptions} onUndo={openUndo} />, hosts.bar)}
       {pageHosts.map(([page, host]) => createPortal(<TokenLayer page={page} />, host, `page-${page}`))}
       {hosts.spread && createPortal(<StatusLine viewer={viewer} />, hosts.spread)}
+      <CutOutShown onTouch={closeSheet} />
       <SaveDialog tokensOnly={tokensOnly} open={asking} onClose={closeOptions} />
       <UndoDialog tokensOnly={tokensOnly} open={undoing} onClose={closeUndo} />
     </BookViewProvider>

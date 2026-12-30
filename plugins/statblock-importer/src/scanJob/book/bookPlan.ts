@@ -94,6 +94,9 @@ export function cropKey(crop: Crop): string {
 
 const INITIALS_KEY = 'initials|';
 
+/** Whether a library token shows initials, for want of a picture. */
+export const madeOfInitials = ({ art }: Pick<TokenMade, 'art'>): boolean => art.startsWith(INITIALS_KEY);
+
 /** What a piece of art is: the same crop, the same vault file or the same initials. */
 export function artKey(art: TokenArt): string {
   switch (art.kind) {

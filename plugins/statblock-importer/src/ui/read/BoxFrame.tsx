@@ -18,6 +18,8 @@ export interface BoxFrameProps {
   /** Where it is held now; `null` while it lies still. */
   readonly held: HeldBox | null;
   readonly className: string;
+  /** What the box is of, for whoever looks for it on the page. */
+  readonly name?: string;
   readonly hovered?: boolean;
   readonly onHover?: (inside: boolean) => void;
   readonly onHold: (grip: BoxGrip, at: PagePoint) => void;
@@ -32,7 +34,7 @@ export interface BoxFrameProps {
  * A box on a page: a drag on it moves it, a drag on a corner resizes it, shown as it goes and handed on once let go.
  * A press on it starts no new box and no pan.
  */
-export function BoxFrame({ rect, size, shape, held, className, hovered, onHover, onHold, onMove, onLetGo, onCancel, children }: BoxFrameProps): React.JSX.Element {
+export function BoxFrame({ rect, size, shape, held, className, name, hovered, onHover, onHold, onMove, onLetGo, onCancel, children }: BoxFrameProps): React.JSX.Element {
   const frame = useRef<HTMLDivElement>(null);
   const shown = held ? editBox(rect, held.grip, held.from, held.to, size, shape) : rect;
   const pointAt = (event: React.PointerEvent): PagePoint => {
@@ -52,6 +54,7 @@ export function BoxFrame({ rect, size, shape, held, className, hovered, onHover,
       className={`asi-book-square ${className}`}
       style={placed(shown, size)}
       data-square
+      data-square-of={name}
       data-hovered={hovered || undefined}
       data-editing={held ? true : undefined}
       onPointerEnter={() => onHover?.(true)}

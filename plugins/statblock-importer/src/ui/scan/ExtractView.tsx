@@ -6,6 +6,7 @@ import { BookSaved } from './book/BookSaved';
 import { BookView } from './book/BookView';
 import { useBookSession } from '../panel/PanelContext';
 import { useExtractionState, useOptionalExtraction } from './useExtraction';
+import { useEditAfterImport } from '../tokens/useShowTokens';
 import { ScanReading } from './ScanReading';
 import { UndoDialog } from './UndoDialog';
 import type { ViewerAction, ViewerState } from './book/viewerState';
@@ -51,6 +52,7 @@ function Steps({ viewer, dispatch }: Viewer): React.JSX.Element {
   const hasDraft = useExtractionState((state) => state.draft !== null);
   const unread = useExtractionState((state) => state.phase.kind === 'idle' && state.statblocks.length === 0);
   const [undoing, setUndoing] = useState(false);
+  useEditAfterImport();
   return (
     <>
       {step === 'reading' && (unread ? <Start /> : <ScanReading onAddStatblock={() => dispatch({ type: 'addBox' })} />)}
