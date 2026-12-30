@@ -21,6 +21,8 @@ interface CreatorSaveOptions {
   libraryFailed: boolean;
   mode: CreatorMode;
   collection: string;
+  /** Edited assets stay each in the collection it is in: no other was chosen. */
+  staysInCollection: boolean;
   /** The assets edited; null while creating. */
   editTokens: readonly EditTokenInput[] | null;
   playerCharacters: boolean;
@@ -29,6 +31,8 @@ interface CreatorSaveOptions {
   signal: AbortSignal;
   /** Whether saving may start now (another pane open, a tag being made, no index yet). */
   allowed: boolean;
+  /** A save stored at least one asset, whether or not it stored all. */
+  onStored?: (() => void) | undefined;
   onSaved: () => void;
 }
 
@@ -51,7 +55,7 @@ export interface CreatorSave {
 }
 
 /** Saving the creator's previews: one at a time, with progress, and what is left after a failure staying in place. */
-export function useCreatorSave({ app, assetService, libraryFailed, mode, collection, editTokens, playerCharacters, previews, statblockRow, signal, allowed, onSaved }: CreatorSaveOptions): CreatorSave {
+export function useCreatorSave({ app, assetService, libraryFailed, mode, collection, staysInCollection, editTokens, playerCharacters, previews, statblockRow, signal, allowed, onStored, onSaved }: CreatorSaveOptions): CreatorSave {
   const [saveError, setSaveError] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -78,6 +82,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
         mode,
         previews: previews.previews,
         collection,
+        staysInCollection,
         tags: [],
         onSaved: (ids) => { registered += ids.length; previews.removeMany(ids); },
         onUnsettled: (unsettled) => keepUnsettledPreviews(mode, unsettled),
@@ -96,6 +101,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
       });
       // `saveTokenPreviews` / `saveEditedPreviews` already trigger REFRESH_ASSETS when anything changed; trigger here only for newly settled drafts.
       if (!editTokens && saved > registered) app.workspace.trigger(REFRESH_ASSETS);
+      if (saved > 0) onStored?.();
       // A save its creator's close stopped closes nothing: the creator open by now is another one.
       if (signal.aborted) return;
       if (saved === total) {
@@ -115,7 +121,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
       setIsSubmitting(false);
       clearProgress();
     }
-  }, [allowed, isSubmitting, draft.phase, settle, app, assetService, collection, editTokens, mode, playerCharacters, onSaved, previews, signal, report, clearProgress, statblockRow]);
+  }, [allowed, isSubmitting, draft.phase, settle, app, assetService, collection, staysInCollection, editTokens, mode, playerCharacters, onStored, onSaved, previews, signal, report, clearProgress, statblockRow]);
 
   const clear = useCallback((): void => {
     setIsSubmitting(false);

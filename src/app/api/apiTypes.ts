@@ -37,6 +37,12 @@ export interface AssetManagerShow {
   readonly search?: string;
 }
 
+/** How the token editor of `assetManager.editTokens` closed. */
+export interface EditedTokens {
+  /** Whether the GM saved: at least one of the tokens was stored. */
+  readonly saved: boolean;
+}
+
 /** The layer over one Atlas view where plugins put panels of their own. */
 export interface ViewOverlayHost {
   /**
@@ -188,7 +194,7 @@ export interface AtlasApi {
     /**
      * Makes a library token as Atlas's token creator does: the art converted and cropped into the
      * ring, written to Atlas's assets folder with a thumbnail, and the token recorded in the
-     * collection. Rejects input that is not a token, and a collection the library does not hold.
+     * collection. With `whole` the GM can move all of the art in Edit token and let it come over the ring. Rejects input that is not a token, and a collection the library does not hold.
      */
     readonly create: (token: NewToken) => Promise<CreatedToken>;
     /**
@@ -230,6 +236,14 @@ export interface AtlasApi {
      * `show` names assets to show selected, or text for its search field.
      */
     readonly open: (tab?: AssetManagerTabId, show?: AssetManagerShow) => void;
+    /**
+     * Since API 0.5. Opens Atlas's token editor on the library tokens `ids` names, in that order and all selected, so a
+     * ring, background or depth chosen there goes to all of them. It lies over everything in Atlas's window, plugins'
+     * panels included, without the asset manager, and closing it leaves the GM where they were. Resolves once it has
+     * closed. Ids that name no token are left out; with none left, or while such an editor is open already, nothing opens
+     * and it resolves with `saved` false. Rejects what is no list of ids.
+     */
+    readonly editTokens: (ids: readonly string[]) => Promise<EditedTokens>;
     /** Closes the asset manager where it is open. */
     readonly close: () => void;
   };

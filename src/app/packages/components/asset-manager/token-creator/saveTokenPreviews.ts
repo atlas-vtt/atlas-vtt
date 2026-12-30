@@ -37,6 +37,8 @@ export interface SaveTokenPreviewsOptions extends SaveImageContext {
   assetService: AssetService;
   previews: TokenPreview[];
   collection: string;
+  /** Edited assets stay each in the collection it is in, whatever `collection` says. */
+  staysInCollection?: boolean;
   tags: string[];
   /** The assets edited, each by the preview with its id; left out, every preview becomes a new asset. */
   editTokens?: readonly EditTokenInput[] | null;
@@ -101,7 +103,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const hasStatblocks = previews.some(p => p.statblockPath);
   if (hasStatblocks) await assetService.refreshMetadata();
 
-  if (editTokens) return saveEditedPreviews({ ...options, thumbnails, editTokens, collectionId: destination.id, framed });
+  if (editTokens) return saveEditedPreviews({ ...options, thumbnails, editTokens, collectionId: options.staysInCollection ? null : destination.id, framed });
 
   // Built once: every preview of this save links a different note, so the tokens it adds never change another's check.
   const lookup = hasStatblocks
