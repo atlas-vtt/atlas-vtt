@@ -57,11 +57,24 @@ export class CutOuts {
   /** Pages under way to the worker, by the name of their art: a figure asked for twice at once is read once. */
   private readonly handing = new Map<string, Promise<unknown>>();
 
-  constructor(private readonly document: Pick<PdfDocument, 'pageArt' | 'pageSize' | 'renderRevision'>, private readonly client: Pick<CutClient, 'ask'> & Partial<Pick<CutClient, 'warm'>>) {}
+  constructor(
+    private readonly document: Pick<PdfDocument, 'pageArt' | 'pageSize' | 'renderRevision'>,
+    private readonly client: Pick<CutClient, 'ask'> & Partial<Pick<CutClient, 'warm' | 'wake' | 'needsWake'>>,
+  ) {}
 
   /** Pre-warms the cut worker and its shaders when the token tool opens. */
   warm(): void {
     this.client.warm?.();
+  }
+
+  /** True when the cut worker went idle and should re-warm once on the next pointer return over a page. */
+  needsWake(): boolean {
+    return this.client.needsWake?.() ?? false;
+  }
+
+  /** Re-warms the cut worker once after an idle shutdown so the next cut does not feel cold. */
+  wake(): void {
+    this.client.wake?.();
   }
 
   /** The figure of `crop`; `null` where none was found, and the square stays as printed. */
