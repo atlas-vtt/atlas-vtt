@@ -14,19 +14,21 @@ import type { BookScene } from './bookScene.ts';
 import { BookShare } from './BookShare.ts';
 import type { AssetStoring } from '../assets/assetUses.ts';
 import type { StoredItem } from './bookStore.ts';
+import { ownBookOf } from './playerWritings.ts';
 import { PARTY_BOOK } from './partyMoves.ts';
 import { StoredQuests } from './storedQuests.ts';
 import { writeCharacterValue } from './characterValues.ts';
 import type { ResourceWrites } from './resourceWrites.ts';
 import { LogPosts } from './LogPosts.ts';
 import { gatedNoteLinks } from './noteLinkGate.ts';
-import { linksAsWritten, NoteLinks, type LinkSource, type OwnSources } from './NoteLinks.ts';
+import { NoteLinks, type LinkSource, type OwnSources } from './NoteLinks.ts';
 import { LinkedNoteReads } from './linkedNoteReads.ts';
 import { statblockMessage } from './bookOpening.ts';
 import { statblockLinks } from './statblockShare.ts';
 import { foundIn } from './worldMapSigns.ts';
 import { storedLast } from '../assets/assetUses.ts';
 import { obsidianHttp } from '../../../account/obsidianHttp.ts';
+import { characterTagOf, characterPartsOfSheet, itemSources } from '../savedBooks/characterSheet.ts';
 import { Sha256 } from '../../../utils/hashing';
 import { BookRoutes, type BookAccount } from '../savedBooks/bookRoutes.ts';
 import { WaitingRoutes } from '../savedBooks/waitingRoutes.ts';
@@ -127,7 +129,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     sheet,
     // An item's text stands in no note: its links are found as from the vault's root. What a player wrote opens nothing:
     // its words hold no link (`plainItemText`), and none would be followed here if they did.
-    items: shownTo(player).filter(({ by }) => by === undefined).map(itemForPlayers).map((item) => ({ source: '', targets: linksAsWritten([item.description ?? '', item.price ?? '', ...item.properties.map((property) => property.value)].join('\n')) })),
+    items: itemSources(shownTo(player)),
     found: ports.found.links(player),
   });
   const links: NoteLinks = new NoteLinks({
@@ -200,7 +202,12 @@ export function tableBook(ports: TableBookPorts): TableBook {
     const sheet = opened.statblock === null ? [] : statblockLinks(share.characters.of(player)?.statblockPath ?? null, opened.statblock);
     const sent = links.linksFor(sourcesOf(player, sheet));
     const statblock = opened.statblock === null ? [] : [statblockMessage(opened.statblock)];
-    return { messages: [opened.book, ...statblock, opened.party, opened.shared, { t: 'book-links', links: sent }], found: ports.found.foundOf?.(foundIn(opened.worldMap)) ?? [], links: sent };
+    const id = share.characters.of(player)?.placed.assetId;
+    const character = id === undefined || !saving ? {} : {
+      characterTag: characterTagOf(saving.code, id),
+      characterParts: characterPartsOfSheet(opened.book.book, ports.shelf.of(id), ports.shelf.of(ownBookOf(player)), sent, ports.shelf.of(PARTY_BOOK).items),
+    };
+    return { ...character, messages: [opened.book, ...statblock, opened.party, opened.shared, { t: 'book-links', links: sent }], found: ports.found.foundOf?.(foundIn(opened.worldMap)) ?? [], links: sent };
   };
   const { saving } = ports;
   // The files only the notes of saved books show go up after everything the running table needs.
@@ -216,7 +223,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     build: (player) => (waiting?.unwritten(player) ? undefined : builtBook(player)),
     notes: (sent, span) => links.reachable(sent, MAX_SAVED_NOTES, (place) => reads.read(place, span)),
     noteChanges: () => reads.changes,
-    save: (player, book) => routes.save(saving.code, player, { table, book }),
+    save: (player, book, characterTag) => routes.save(saving.code, player, { table, book, ...(characterTag && { characterTag }) }),
   });
   let stops: (() => void)[] = [];
   return {

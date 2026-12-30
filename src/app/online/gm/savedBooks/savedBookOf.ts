@@ -3,6 +3,8 @@ import type { LinkedNoteMessage } from '../book/NoteLinks.ts';
 
 /** What of a player's book is known at once: every message a page is sent as it joins, its links among them, and the notes found at its world map's signs. */
 export interface BuiltBook {
+  readonly characterTag?: string;
+  readonly characterParts?: SavedBook['characterParts'];
   readonly messages: readonly SavedMessage[];
   readonly found: readonly FoundEntry[];
   /** The links its `book-links` holds. */
@@ -24,7 +26,7 @@ const bytesOf = (text: string): number => encoder.encode(text).byteLength;
  * large by itself.
  */
 export function savedBookOf(built: BuiltBook, notes: readonly LinkedNoteMessage[]): SavedText | null {
-  const base: SavedBook = { v: 1, gmLevel: GM_LEVEL, messages: built.messages, found: built.found };
+  const base: SavedBook = { v: 1, gmLevel: GM_LEVEL, messages: built.messages, found: built.found, ...(built.characterParts && { characterParts: built.characterParts }) };
   let bytes = bytesOf(JSON.stringify(base));
   if (bytes > MAX_SAVED_BOOK_BYTES) return null;
   const kept: LinkedNoteMessage[] = [];
