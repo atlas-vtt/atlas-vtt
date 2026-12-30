@@ -13,7 +13,7 @@ import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import { LAYER_STEXT_OPTIONS, walkLayerLines } from './mupdfLayer';
 import { MupdfLayers } from './mupdfLayers';
 import { readPageLabels } from './mupdfPageLabels';
-import { pageImageDraws } from './mupdfPictures';
+import { pageImageDraws, type DrawDetails } from './mupdfPictures';
 import { renderPictureShown } from './mupdfPictureShown';
 import { samplePageCoverage, type PageCoverageSample } from './mupdfScanCheck';
 import { outlineWithTops, readerPage } from './mupdfReader';
@@ -237,7 +237,10 @@ class MupdfSource implements PdfSource {
   }
 
   imageDraws(index: number): ImageDraw[] {
-    return this.withPage(index, (page) => pageImageDraws(this.mupdf, page));
+    return this.withPage(index, (page) => {
+      const details: DrawDetails[] = [];
+      return pageImageDraws(this.mupdf, page, details).map((draw, at) => (details[at]?.masked ? { ...draw, masked: true as const } : draw));
+    });
   }
 
   indexPage(index: number): RawIndexPage {

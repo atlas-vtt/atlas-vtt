@@ -7,6 +7,7 @@ import { placed, type PageSize } from '../read/placed';
 import { useBookView, useDraft } from '../scan/book/BookContext';
 import { useSpreadMover } from '../tools/toolHosts';
 import { adds, cropOf, type CutOwner } from './cutStage';
+import { TakenRings } from './PageTaking';
 import { OutlineLines } from './FigureOutline';
 import { useCutStage, useFigureOutline } from './useCut';
 import { useFigureSheet } from './useFigureSheet';
@@ -170,6 +171,7 @@ export function CutLayer({ page, size }: { readonly page: number; readonly size:
   return (
     <>
       <div className="asi-cut-dim" data-active={touching !== null || lit || undefined} data-touching={touching !== null || undefined} aria-hidden="true" />
+      <TakenRings page={page} size={size} />
       {touching && <TouchUp owner={touching} page={page} size={size} />}
     </>
   );

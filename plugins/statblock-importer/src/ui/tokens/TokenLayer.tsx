@@ -4,7 +4,11 @@ import { editBox, LEAST_SIDE } from '../../read/boxEdit';
 import { pointIn, squareFrom, type PagePoint } from '../../read/spreads';
 import type { DraftToken } from '../../scanJob/book/bookDraft';
 import { CutLayer } from '../cut/TouchUpLayer';
+import { StandingShown } from '../cut/PageTaking';
 import { useCutStage } from '../cut/useCut';
+import { usePagePress } from '../cut/usePagePress';
+import { useStandingPointer } from '../cut/useStandingPointer';
+import { useTaking } from '../cut/useTaking';
 import { useBookSession } from '../panel/PanelContext';
 import type { PageSize } from '../read/placed';
 import { useExtractionState } from '../scan/useExtraction';
@@ -19,7 +23,7 @@ const PageTokens = React.memo(function PageTokens({ tokens, page }: { readonly t
 
 /**
  * The token tool over one page of the reader: the page's tokens, each square moved and resized where it stands, and a
- * drag anywhere else draws a new one, the rest of the spread dimmed while it is drawn. After an import, until the book
+ * drag anywhere else draws a new one, the rest of the spread dimmed while it is drawn, a click takes the creature there. After an import, until the book
  * is taken up again, the tokens show and nothing is drawn.
  */
 export const TokenLayer = React.memo(function TokenLayer({ page }: { page: number }): React.JSX.Element {
@@ -74,6 +78,15 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
     }
     return bounds ? pointIn({ x: event.clientX, y: event.clientY }, bounds, size) : { x: 0, y: 0 };
   };
+  const standing = useStandingPointer(page);
+  const take = useTaking(page);
+  const press = usePagePress((at) => {
+    standing.leave();
+    take(at);
+  }, (from) => {
+    standing.leave();
+    dispatch({ type: 'dragStart', page, at: from });
+  });
   const finish = (event: React.PointerEvent): void => {
     if (!drag) {
       if (dragging.current || dragBounds.current) {
@@ -89,8 +102,11 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
     dragBounds.current = null;
     setLocalTo(null);
     const rect = squareFrom(drag.origin, end, size);
-    if (rect[2] - rect[0] < LEAST_SIDE || rect[3] - rect[1] < LEAST_SIDE) dispatch({ type: 'cancel' });
-    else drawn({ page, rect });
+    if (rect[2] - rect[0] < LEAST_SIDE || rect[3] - rect[1] < LEAST_SIDE) {
+      // Too small for a square: a click with an unsteady hand.
+      dispatch({ type: 'cancel' });
+      take(drag.origin);
+    } else drawn({ page, rect });
   };
   const dragTo = drag ? (localTo ?? drag.to) : null;
   const cropping = drag && dragTo ? squareFrom(drag.origin, dragTo, size) : null;
@@ -103,6 +119,7 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
       ref={layer}
       className="asi-reader-tool__layer asi-token-layer"
       data-drawing={resting ? undefined : 'crop'}
+      data-standing={standing.over ? '' : undefined}
       onPointerDown={(event) => {
         if (resting || event.button !== 0) return;
         event.preventDefault();
@@ -110,21 +127,35 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
         dragging.current = true;
         dragBounds.current = null;
         setLocalTo(null);
-        dispatch({ type: 'dragStart', page, at: pointAt(event, true) });
+        press.down(event, pointAt(event, true));
       }}
       onPointerMove={(event) => {
-        if (!drag) return;
+        if (press.move(event)) return;
+        if (!dragging.current) {
+          if (!resting) standing.move(event, () => pointAt(event));
+          return;
+        }
         const next = pointAt(event, true);
         setLocalTo((prev) => (prev && prev.x === next.x && prev.y === next.y ? prev : next));
       }}
-      onPointerUp={finish}
+      onPointerUp={(event) => {
+        if (!press.up(event)) {
+          finish(event);
+          return;
+        }
+        dragging.current = false;
+        dragBounds.current = null;
+      }}
+      onPointerLeave={standing.leave}
       onPointerCancel={() => {
+        press.cancel();
         dragging.current = false;
         dragBounds.current = null;
         setLocalTo(null);
         dispatch({ type: 'cancel' });
       }}
     >
+      {standing.over && <StandingShown figure={standing.over} page={size} />}
       <PageTokens tokens={pageTokens} page={size} />
       <SquareDim rect={square} active={squareInSpread} page={size} />
       <CutLayer page={page} size={size} />

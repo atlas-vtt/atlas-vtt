@@ -14,6 +14,7 @@ export const cut = {
   'cut.startOver': 'Start over',
   'cut.done': 'Done',
   'cut.none': 'No figure found',
+  'cut.nothing': 'Nothing found here. Drag a square around it.',
   'cut.finding': 'Finding the figure…',
   'cut.backgroundFirst': 'Remove the background first',
   'cut.artFromPage': 'Pick art from the page first',

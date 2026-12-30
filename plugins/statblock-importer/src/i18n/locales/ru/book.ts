@@ -71,7 +71,7 @@ export const book: Translation = {
   'book.zoomOut': 'Уменьшить',
   'book.zoomFit': 'Вписать страницы',
   'book.cropHint': 'Выделите квадратную область на странице для изображения «{name}». Escape — отмена.',
-  'book.tokenHint': 'Выделите квадратную область на странице, чтобы создать токен.',
+  'book.tokenHint': 'Нажмите на существо или обведите его квадратом.',
   'book.boxHint': 'Обведите статблок на странице рамкой. Escape — отмена.',
   'book.strip.tokensLabel': 'Токены на этих страницах',
   'book.strip.emptyTokens': 'На этих страницах пока нет токенов.',

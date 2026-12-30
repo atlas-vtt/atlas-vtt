@@ -14,6 +14,7 @@ export const cut: Translation = {
   'cut.startOver': 'Ricomincia',
   'cut.done': 'Fatto',
   'cut.none': 'Nessuna figura trovata',
+  'cut.nothing': 'Qui non è stato trovato nulla. Trascina un quadrato attorno.',
   'cut.finding': 'Ricerca della figura…',
   'cut.backgroundFirst': 'Rimuovi prima lo sfondo',
   'cut.artFromPage': 'Scegli prima un’immagine dalla pagina',

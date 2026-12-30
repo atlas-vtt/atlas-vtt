@@ -110,6 +110,92 @@ $act: 28px;
       border-radius: inherit;
     }
 
+    // A figure a click takes, while the pointer rests on it: its edge and a breath of light over it, gone at once.
+    .asi-cut-standing {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      animation: asi-cut-shown 140ms $transition-ease;
+    }
+
+    .asi-cut-standing__figure {
+      fill: color-mix(in oklch, $light 16%, transparent);
+      stroke: $light;
+      stroke-width: 1.25px;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .asi-cut-standing__glow {
+      fill: none;
+      stroke: color-mix(in oklch, goldenrod 42%, transparent);
+      stroke-width: 9px;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+      filter: blur(4px);
+    }
+
+    .asi-token-layer[data-standing],
+    .asi-book-page[data-standing] {
+      cursor: pointer;
+    }
+
+    // A click under the pointer: a ring of light at once, a wave going out from it while the creature is looked for.
+    .asi-cut-taking {
+      position: absolute;
+      z-index: 7;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+
+      > span {
+        position: absolute;
+        top: -22px;
+        left: -22px;
+        box-sizing: border-box;
+        width: 44px;
+        height: 44px;
+        border: 2px solid $light;
+        border-radius: $radius-full;
+        box-shadow: 0 0 0 1px $shade, inset 0 0 0 1px $shade, 0 0 14px color-mix(in oklch, $light 60%, transparent);
+      }
+
+      &[data-nothing] {
+        opacity: 0;
+        transition: opacity 260ms $transition-ease;
+      }
+
+      &[data-found] .asi-cut-taking__wave {
+        display: none;
+      }
+    }
+
+    .asi-cut-taking__ring {
+      animation: asi-cut-ring 200ms $transition-ease-out;
+    }
+
+    .asi-cut-taking__wave {
+      opacity: 0;
+      animation: asi-cut-wave 1100ms $transition-ease-out 160ms infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .asi-cut-taking__ring {
+        animation: none;
+      }
+
+      .asi-cut-taking__wave {
+        display: none;
+      }
+
+      .asi-cut-taking[data-found] {
+        opacity: 0;
+      }
+    }
+
     .asi-cut-dim {
       position: absolute;
       inset: 0;
@@ -370,6 +456,25 @@ $act: 28px;
 
     to {
       opacity: 1;
+    }
+  }
+
+  @keyframes asi-cut-ring {
+    from {
+      opacity: 0.4;
+      transform: scale(0.3);
+    }
+  }
+
+  @keyframes asi-cut-wave {
+    from {
+      opacity: 0.8;
+      transform: scale(0.7);
+    }
+
+    to {
+      opacity: 0;
+      transform: scale(2.1);
     }
   }
 

@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { t } from '../../i18n';
 import { useBookSession } from '../panel/PanelContext';
-import { useDraft } from '../scan/book/BookContext';
+import { useBookView, useDraft } from '../scan/book/BookContext';
+import { useExtractionState } from '../scan/useExtraction';
 import { cropOf, type CutOwner } from './cutStage';
 import { FigureLifts } from './FigureLifts';
 import { useCutStage, useFigureOutcome } from './useCut';
+import { useStandingFigures } from './useStandingFigures';
 
 /** Finding a figure is said only once it takes this long, as the sheen over its square shows. */
 const SAID_AFTER_MS = 150;
@@ -32,12 +34,16 @@ function SaidOf({ crop }: { readonly crop: NonNullable<ReturnType<typeof cropOf>
  * one to the other, and in words for a screen reader. `onTouch`: a figure is touched up from now on.
  */
 export function CutOutShown({ onTouch }: { readonly onTouch?: () => void }): React.JSX.Element | null {
+  const { viewer } = useBookView();
   const { figures } = useBookSession();
   const touching = useCutStage((state) => state.touching !== null);
   const latest = useCutStage((state) => state.latest);
+  const resting = useExtractionState((state) => state.step === 'saved');
   useEffect(() => {
     if (touching) onTouch?.();
   }, [touching, onTouch]);
+  // Another square being drawn, or a figure touched up, has the pages and their worker to itself.
+  useStandingFigures(!touching && !resting && viewer.edit === null && viewer.tool.kind === 'crop' && viewer.tool.drag === null);
   if (!figures) return null;
   return (
     <>

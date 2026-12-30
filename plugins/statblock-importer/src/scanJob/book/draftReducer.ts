@@ -66,6 +66,8 @@ export type DraftAction =
   /** `statblock`: the one, by id, whose name it was given. */
   | { readonly type: 'addToken'; readonly name: string; readonly crop: Crop; readonly statblock?: string }
   | { readonly type: 'renameToken'; readonly id: string; readonly name: string }
+  /** The name a book prints for a token's figure in place of the one it was drawn with, `from`: read a moment after, it is no step of the user's. */
+  | { readonly type: 'nameToken'; readonly id: string; readonly from: string; readonly name: string }
   /** The token's square moved or resized on its page. */
   | { readonly type: 'moveToken'; readonly id: string; readonly rect: Rect }
   /** How the art of these tokens is freed from its page; `null`: taken as printed. */
@@ -98,7 +100,7 @@ export type DraftAction =
   | { readonly type: 'link'; readonly matches: Matches; readonly unnamed: string };
 
 /** Actions that are no edit made in the book (what saves record, what the vault says): what the last undo did is still said after them. */
-export const QUIET_ACTIONS: ReadonlySet<DraftAction['type']> = new Set(['recordSaved', 'tokenPending', 'clearPending', 'savedAll', 'recordUndone', 'artGone', 'seen', 'adopt', 'moved']);
+export const QUIET_ACTIONS: ReadonlySet<DraftAction['type']> = new Set(['recordSaved', 'tokenPending', 'clearPending', 'savedAll', 'recordUndone', 'artGone', 'seen', 'adopt', 'moved', 'nameToken']);
 
 function withStatblock(draft: BookDraft, id: string, change: (statblock: DraftStatblock) => DraftStatblock): BookDraft {
   let changed = false;
@@ -223,6 +225,10 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
     case 'renameToken':
       // Named otherwise it is a token of its own, or that of the statblock whose name it now bears.
       return { ...draft, tokens: draft.tokens.map((token) => (token.id === action.id && token.name !== action.name ? { id: token.id, name: action.name, crop: token.crop } : token)) };
+    case 'nameToken':
+      return draft.tokens.some((token) => token.id === action.id && token.name === action.from)
+        ? { ...draft, tokens: draft.tokens.map((token) => (token.id === action.id && token.name === action.from ? { ...token, name: action.name } : token)) }
+        : draft;
     case 'moveToken':
       return movedToken(draft, action.id, action.rect);
     case 'cutTokens':
