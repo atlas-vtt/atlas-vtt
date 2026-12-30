@@ -180,9 +180,7 @@ class WorkerPdfDocument implements PdfDocument {
   }
 
   async picture(page: number, rect: Rect, side?: number): Promise<ArrayBuffer> {
-    if (side === undefined || typeof OffscreenCanvas === 'undefined') {
-      return renderPicture(this.draw, { page, rect }, this.pageSize(page), side);
-    }
+    if (side === undefined || typeof OffscreenCanvas === 'undefined') return renderPicture(this.draw, { page, rect }, this.pageSize(page), side);
     const spec = pictureSpec({ page, rect }, this.pageSize(page), side);
     const [bytes] = await this.onPictureWorker(page, (client) => client.call({ method: 'render-pictures', page, pictures: [spec] }, { lane: 'render' }));
     if (!bytes) throw new Error('The PDF worker returned no picture.');
@@ -190,9 +188,8 @@ class WorkerPdfDocument implements PdfDocument {
   }
 
   private onPictureWorker<T>(page: number, call: (client: PdfWorkerClient) => Promise<T>): Promise<T> {
-    const pool = this.pictureWorkers;
-    const worker = pool && pool.length > 0 ? pool[page % pool.length]! : null;
-    return worker ? (worker === pool![0] ? this.held.answer(worker, call(worker)) : call(worker)) : this.ask(call);
+    const worker = this.pictureWorkers?.[page % this.pictureWorkers.length];
+    return worker ? (worker === this.pictureWorkers![0] ? this.held.answer(worker, call(worker)) : call(worker)) : this.ask(call);
   }
 
   async withPictureHelpers<T>(pagesNeeded: number, use: () => Promise<T>): Promise<T> {
@@ -202,9 +199,7 @@ class WorkerPdfDocument implements PdfDocument {
     const extra = await openRenderers(helpers, { file: this.source.file, known: () => this.known(), workers: this.source.workers, layers: () => this.layerOverrides });
     if (extra.length === 0) return use();
     this.pictureWorkers = [first, ...extra];
-    try {
-      return await use();
-    } finally {
+    try { return await use(); } finally {
       this.pictureWorkers = null;
       for (const client of extra) this.source.workers.release(client);
     }
