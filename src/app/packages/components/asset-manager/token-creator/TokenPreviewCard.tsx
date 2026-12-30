@@ -5,6 +5,9 @@ import { keepsStoredArt, useCardRingDefaults, useOptionalApp } from '../../../..
 import { cardFramed } from '../../../../ringPanel/cardFrame';
 import { previewLookPatch } from '../../../../ringPanel/creatorLook';
 import { CardArc } from '../../../../ringPanel/CardArc';
+import { cardShownLook } from '../../../../ringPanel/cardShown';
+import { artReach } from '../../../../ringPanel/overReach';
+import { fitZoom } from '../../../../ringPanel/useEraserView';
 import { arcOf } from '../../../../tokenLooks/overArc';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Check, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
@@ -155,13 +158,15 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
     const target = e.currentTarget;
     const startPosition = preview.imagePosition;
     const size = (target.getBoundingClientRect().width || 1) * (over ? OVER_VIEW : 1);
+    // With the handles out the token is seen as small as its art needs to be seen whole.
+    const seen = (): number => (arcOpen && aspect ? fitZoom(artReach(cardShownLook(previewRef.current, ringDefaults, aspect).art, aspect)) : 1);
     target.setPointerCapture(e.pointerId);
     target.classList.add('atlas-dragging');
 
     const handleMove = (move: PointerEvent): void => {
       const next = {
-        x: startPosition.x + (move.clientX - e.clientX) / size,
-        y: startPosition.y + (move.clientY - e.clientY) / size,
+        x: startPosition.x + (move.clientX - e.clientX) / (size * seen()),
+        y: startPosition.y + (move.clientY - e.clientY) / (size * seen()),
       };
       onChange({ imagePosition: clampPosition(next, previewRef.current.imageScale) });
     };

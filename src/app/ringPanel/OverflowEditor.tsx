@@ -10,22 +10,24 @@ import type { OverArc } from '../tokenLooks/overArc';
 import type { ShownArt } from '../tokenLooks/shownLook';
 import { EraserSurface } from './EraserSurface';
 import { OverArcHandles } from './OverArcHandles';
+import { artReach, overReach } from './overReach';
 import { useArcHistory } from './useArcHistory';
 import { useEraserView } from './useEraserView';
 
 interface EditorProps {
   arc: OverArc;
   art: ShownArt;
+  /** The art's proportions. */
+  size: { readonly width: number; readonly height: number };
   onChange: (arc: OverArc) => void;
   /** Hears whether the eraser is on: the pointer does other things then than on the card, which says so. */
   onErasing?: ((erasing: boolean) => void) | undefined;
 }
 
-export function OverflowEditor({ arc, art, onChange, onErasing }: EditorProps): React.JSX.Element {
+export function OverflowEditor({ arc, art, size, onChange, onErasing }: EditorProps): React.JSX.Element {
   const token = useRef<HTMLDivElement>(null);
   const [erasing, setErasing] = useState(false);
   const [diameter, setDiameter] = useState(10);
-  const viewer = useEraserView(token, erasing);
   useEffect(() => {
     if (!erasing) return undefined;
     onErasing?.(true);
@@ -33,6 +35,8 @@ export function OverflowEditor({ arc, art, onChange, onErasing }: EditorProps): 
   }, [erasing, onErasing]);
   const room = (arc.erasures ?? []).reduce((left, stroke) => left - stroke.length, MAX_ERASURE_VALUES);
   const bar = useRef<HTMLDivElement>(null);
+  // The handles show the art all round, faint where the ring cuts it; the eraser has only what comes over the ring.
+  const viewer = useEraserView(bar, erasing, erasing ? overReach(art, size, arc) : artReach(art, size));
   const keyOf = useHotkeyLabels();
   const history = useArcHistory(bar, arc, onChange);
   const restore = (): void => {
@@ -60,7 +64,7 @@ export function OverflowEditor({ arc, art, onChange, onErasing }: EditorProps): 
           <LabelTooltip label={t('ringPanel.restoreOverflow')}>
             <Button size="icon" variant="ghost" disabled={!arc.erasures?.length} onClick={restore}><RotateCcw /></Button>
           </LabelTooltip>
-          <LabelTooltip label={t('creator.resetZoom', { percent: 100 })}>
+          <LabelTooltip label={t('creator.resetZoom', { percent: Math.round(viewer.whole * 100) })}>
             <Button size="sm" variant="ghost" className="atlas-eraser-tools__zoom" onClick={viewer.reset}>{`${Math.round(viewer.view.zoom * 100)}%`}</Button>
           </LabelTooltip>
         </>}

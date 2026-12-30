@@ -115,11 +115,14 @@ export function EraserSurface({ token, arc, art, onBegin, onChange, diameter, ro
   };
 
   return (
-    <div ref={token} className="atlas-eraser" onDoubleClick={event => event.stopPropagation()}>
-      <div className="atlas-eraser__surface" tabIndex={-1} onPointerDown={start} onPointerMove={move} onPointerUp={end}
+ <>
+      {/* Over the whole well, however small or far off the token in it is seen. */}
+      <div className="atlas-eraser__surface" onDoubleClick={event => event.stopPropagation()} tabIndex={-1} onPointerDown={start} onPointerMove={move} onPointerUp={end}
         onLostPointerCapture={end} onPointerCancel={end} onPointerLeave={() => setCursor(null)}
         onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }} />
-      {cursor && <div className="atlas-eraser__brush" style={{ ...cursor, width: `${brush}%`, '--atlas-eraser-line': `${1 / viewer.view.zoom}px` } as React.CSSProperties} />}
-    </div>
+      <div ref={token} className="atlas-eraser">
+        {cursor && <div className="atlas-eraser__brush" style={{ ...cursor, width: `${brush}%` }} />}
+      </div>
+    </>
   );
 }

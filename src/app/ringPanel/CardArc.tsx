@@ -45,7 +45,7 @@ export function CardArc({ preview, size, arc, framed, open, onOpen, onChange, on
   };
   return (
     <>
-      {open && arc && <div className="atlas-token-card__over"><OverflowEditor art={cardShownLook(preview, defaults, size).art} arc={arc} onChange={(next) => onChange({ arc: next })} onErasing={onErasing} /></div>}
+      {open && arc && <div className="atlas-token-card__over"><OverflowEditor art={cardShownLook(preview, defaults, size).art} size={size} arc={arc} onChange={(next) => onChange({ arc: next })} onErasing={onErasing} /></div>}
       <LabelTooltip label={label}>
         <Button
           variant="ghost"

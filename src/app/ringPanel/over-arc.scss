@@ -36,6 +36,8 @@ $dot: 13px;
   background: white;
   box-shadow: 0 0 0 1.5px rgb(0 0 0 / 65%);
   translate: -50% -50%;
+  // As large on the screen however small the token is seen.
+  scale: var(--atlas-eraser-unit, 1);
   cursor: grab;
   outline: none;
   pointer-events: auto;
@@ -55,12 +57,12 @@ $dot: 13px;
 
   @media (hover: hover) {
     &:hover {
-      scale: 1.15;
+      scale: calc(1.15 * var(--atlas-eraser-unit, 1));
     }
   }
 
   &:focus-visible {
-    scale: 1.15;
+    scale: calc(1.15 * var(--atlas-eraser-unit, 1));
   }
 
   &:active {
@@ -108,10 +110,11 @@ $gutter: 36.2%;
   pointer-events: none;
 }
 
-// While the eraser is on, the wheel looks closer (`useEraserView`): token and eraser as one, the bar over them stays.
+// How the token is seen while its overflow area is set (`useEraserView`): token, handles and eraser as one, the bar over them stays.
 .atlas-token-card__art,
 .atlas-adjust-over__stage {
   .atlas-token-portrait,
+  .atlas-over-arc,
   .atlas-eraser {
     transform: var(--atlas-eraser-view, none);
   }
@@ -132,8 +135,8 @@ $gutter: 36.2%;
   translate: -50% -50%;
   border-radius: 50%;
   // As thin on the screen however far in the art is looked at.
-  border: var(--atlas-eraser-line, 1px) solid white;
-  box-shadow: 0 0 0 var(--atlas-eraser-line, 1px) black;
+  border: calc(1px * var(--atlas-eraser-unit, 1)) solid white;
+  box-shadow: 0 0 0 calc(1px * var(--atlas-eraser-unit, 1)) black;
 }
 
 .atlas-token-card__art:has(.atlas-eraser) .atlas-token-portrait__ghost,

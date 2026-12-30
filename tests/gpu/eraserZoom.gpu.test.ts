@@ -44,6 +44,8 @@ async function stage(): Promise<{ save: () => Promise<OverArc> }> {
   await press('.atlas-eraser-tools button');
   return { save: async () => { await press('.atlas-adjust-opening__actions button:last-child'); return saved[0]!; } };
 }
+/** The zoom `stage`'s art is all seen at. */
+const WHOLE = 0.5 / 0.58 / 1.04;
 const token = (): DOMRect => one('.atlas-eraser').getBoundingClientRect();
 /** Where on the token, in its sides from its corner, a spot of the screen lies. */
 const on = ({ x, y }: Spot): Spot => { const box = token(); return { x: (x - box.left) / box.width, y: (y - box.top) / box.height }; };
@@ -59,7 +61,8 @@ describe('the eraser of the overflow area', () => {
     for (let step = 0; step < 6; step++) await wheel(at, -100);
     const zoom = token().width / box.width;
     expect(zoom).toBeCloseTo(Math.exp(1.5), 1);
-    expect(zoomSaid()).toBe(`${Math.round(zoom * 100)}%`);
+    // Art twice the token's size starts at 83 %, where all of it is in view.
+    expect(zoomSaid()).toBe(`${Math.round(zoom * WHOLE * 100)}%`);
     expect(on(at).x).toBeCloseTo(spot.x, 2);
     expect(on(at).y).toBeCloseTo(spot.y, 2);
     const portrait = one('.atlas-token-portrait').getBoundingClientRect();
@@ -69,12 +72,12 @@ describe('the eraser of the overflow area', () => {
 
     await mouse('mouseMoved', at);
     const brush = one('.atlas-eraser__brush').getBoundingClientRect().width;
-    expect(brush / box.width).toBeCloseTo(0.1, 2);
+    expect((brush / box.width) * WHOLE).toBeCloseTo(0.1, 2);
     await drag(at, { x: at.x + 60, y: at.y }, 'left');
     const { erasures } = await save();
     const [radius, u, v, ...rest] = erasures![0]!;
     // 10 % of the token on the screen, in ten-thousandths of art twice its size, that many times finer.
-    expect(radius).toBeCloseTo(250 / zoom, -1);
+    expect(radius).toBeCloseTo(250 / (zoom * WHOLE), -1);
     expect(u! / 10_000).toBeCloseTo((spot.x - 0.5) / 2, 2);
     expect(v! / 10_000).toBeCloseTo((spot.y - 0.5) / 2, 2);
     // A straight stroke is kept as its two ends.
@@ -90,12 +93,12 @@ describe('the eraser of the overflow area', () => {
     await drag(centre, { x: centre.x + 80, y: centre.y - 50 }, 'right');
     expect([token().left - before.left, token().top - before.top].map(Math.round)).toEqual([80, -50]);
     await press('.atlas-eraser-tools__zoom');
-    expect([Math.round(token().width), zoomSaid()]).toEqual([Math.round(box.width), '100%']);
+    expect([Math.round(token().width), zoomSaid()]).toEqual([Math.round(box.width), '83%']);
     for (let step = 0; step < 5; step++) await wheel(centre, -100);
     await press('.atlas-eraser-tools button');
     expect(Math.round(one('.atlas-token-portrait').getBoundingClientRect().width)).toBe(Math.round(box.width));
     await press('.atlas-eraser-tools button');
-    expect(zoomSaid()).toBe('100%');
+    expect(zoomSaid()).toBe('83%');
     expect((await save()).erasures).toBeUndefined();
   });
 
@@ -214,5 +217,52 @@ describe('undo and redo while the overflow area is set', () => {
     await erase(0.6);
     await keys(undo);
     expect(strokes()).toBe(1);
+  });
+});
+
+describe('art that reaches far past its card', () => {
+  /** Art three times the token, blue only in the corner far below on the right, on the stage or at its eraser. */
+  async function far(): Promise<{ save: () => Promise<OverArc> }> {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [300, 300];
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#0000ff';
+    context.fillRect(270, 270, 24, 24);
+    const picture = canvas.toDataURL();
+    const look = { shown: { ...PLAIN_LOOK, art: { picture: { kind: 'vault' as const, path: 'art.png' }, scale: 3, x: 0, y: 0 } }, pictureUrl: () => picture };
+    const saved: (OverArc | null)[] = [];
+    render(createElement('div', { className: 'atlas-vtt-plugin', style: { width: 600 } }, createElement(AdjustOver, { art: null, arc: { at: 135, width: 180 }, look, onDone: (arc) => saved.push(arc) })));
+    await wait(200);
+    return { save: async () => { await press('.atlas-adjust-opening__actions button:last-child'); return saved[0]!; } };
+  }
+  /** Where the middle of the blue corner is on the screen: 1.32 token diameters from the token's middle, both ways. */
+  const corner = (): Spot => { const box = one('.atlas-token-portrait').getBoundingClientRect(); return { x: box.left + box.width * 1.82, y: box.top + box.height * 1.82 }; };
+  const inside = ({ x, y }: Spot): boolean => { const well = one('.atlas-adjust-over__stage').getBoundingClientRect(); return x > well.left && x < well.right && y > well.top && y < well.bottom; };
+
+  it('is all in view as the overflow area is set, its handles as large as ever, and as the eraser is taken', async () => {
+    await far();
+    expect(inside(corner())).toBe(true);
+    expect(one('.atlas-over-arc__handle--end').getBoundingClientRect().width).toBeCloseTo(13, 0);
+    await press('.atlas-eraser-tools button');
+    expect(inside(corner())).toBe(true);
+    expect(zoomSaid()).not.toBe('100%');
+  });
+
+  it('can be reached and erased from close by, and stays where it was drawn', async () => {
+    const { save } = await far();
+    await press('.atlas-eraser-tools button');
+    const well = one('.atlas-adjust-over__stage').getBoundingClientRect();
+    const middle = { x: well.left + well.width / 2, y: well.top + well.height / 2 };
+    for (let step = 0; step < 8; step++) await wheel(middle, -100);
+    expect(inside(corner())).toBe(false);
+    // As far as it goes, with several drags.
+    for (let step = 0; step < 12 && !inside(corner()); step++) await drag({ x: well.right - 20, y: well.bottom - 60 }, { x: well.left + 20, y: well.top + 20 }, 'right');
+    expect(inside(corner())).toBe(true);
+    const at = corner();
+    await drag(at, { x: at.x + 5, y: at.y }, 'left');
+    const [, u, v] = (await save()).erasures![0]!;
+    // 282 of 300 pixels across, in ten-thousandths from the art's middle.
+    expect(Math.abs(u! - 4400)).toBeLessThan(60);
+    expect(Math.abs(v! - 4400)).toBeLessThan(60);
   });
 });

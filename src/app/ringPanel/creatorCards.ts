@@ -29,7 +29,7 @@ export function useCardRingDefaults(app: App | null): RingDefaults {
 }
 
 /** The natural size of the picture at `url`, once it has loaded. */
-function useImageSize(url: string): { width: number; height: number } | null {
+export function useImageSize(url: string): { width: number; height: number } | null {
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   useEffect(() => {
     if (!url) return undefined;
