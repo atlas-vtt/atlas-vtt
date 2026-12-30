@@ -56,6 +56,7 @@ function GraphicsRows({ settings }: { settings: SettingsService }): React.ReactE
             ? <span className="atlas-setting-hint">{t('graphics.picked', { level: presetLabel(preset) })}</span>
             : <Button variant="ghost" size="sm" onClick={() => settings.resetGraphics()}>{t('graphics.reset')}</Button>}
         </div>
+        {group('tokens')}
         {group('animated')}
         {group('screen')}
       </div>

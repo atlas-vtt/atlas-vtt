@@ -1,6 +1,6 @@
 ## New
 
-- **3D tokens** — Art stands out of its ring as you pan, zoom or move the token, and torches light the token and any ring from their side with shadows that move. New tokens start in 3D; for the ones you have, set Depth to 3D in the ring options. Graphics Settings has their quality and an Off step.
+- **3D tokens** — Art stands out of its ring as you pan, zoom or move the token, and torches light the token and any ring from their side with shadows that move. New tokens start in 3D; for the ones you have, set Depth to 3D in the ring options. Graphics Settings turns 3D on or off for all tokens and sets the quality of their shadows.
 
 ## Improved
 
