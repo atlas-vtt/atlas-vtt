@@ -1,6 +1,7 @@
 import type { App, Editor, MarkdownView, TAbstractFile, TFile } from 'obsidian';
 import { holdsUnsavedText } from '../../utils/unsavedText';
 import type { WriteResult } from './applyWrites';
+import { applyFrontmatterPatches } from './frontmatterPatch';
 import { loadedMarkdownViews } from './openEditors';
 import type { NotePatch } from './patchTypes';
 
@@ -103,7 +104,7 @@ export class EditorSaves {
           await view.save();
           note.saved = Promise.resolve(text);
         // Obsidian saves as it closes, and tells nobody where that fails: the file does.
-        } else await this.recover(current, { saved: await note.saved, text: note.text, patches: note.failed ? patches.slice() : [] });
+        } else await this.recover(current, { saved: await note.saved, text: note.text, patches: note.failed ? heldIn(note.text, patches) : [] });
       }
     } catch (error) {
       if (this.notes.has(note) && this.app.vault.getFileByPath(file.path)) {
@@ -115,4 +116,9 @@ export class EditorSaves {
     patches.splice(0, count);
     if (!patches.length) this.notes.delete(note);
   }
+}
+
+/** The patches the editor's last text still holds: one that would change it again was undone there, and a later step of the same value conflicts with it. */
+function heldIn(text: string, patches: readonly NotePatch[]): NotePatch[] {
+  return patches.filter((patch) => applyFrontmatterPatches(text, [patch]).text === text);
 }

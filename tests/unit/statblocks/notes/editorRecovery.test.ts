@@ -109,3 +109,52 @@ describe('a closed editor’s text once its file has moved on', () => {
     expect(harness.files.get(NOTE)).toBe(`${NOTE_TEXT.replace('hp: 14', 'hp: 15')}A last word.\n`);
   });
 });
+
+describe('a failed save tried again after its editor closed', () => {
+  it('brings back no patch the editor undid, where another device changed the note', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    view.editor.undo();
+    expect(view.editor.getValue()).toBe(NOTE_TEXT);
+    harness.close(view);
+    const other = `${NOTE_TEXT}new paragraph from another device\n`;
+    deliver(other);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(other);
+  });
+
+  it('brings back every step of a value the editor still held, in order', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    await writer.write(NOTE, [hp(15, 16)]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    harness.close(view);
+    const other = `${NOTE_TEXT}new paragraph from another device\n`;
+    deliver(other);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(other.replace('hp: 14', 'hp: 16'));
+  });
+
+  it('brings back only the steps the editor kept after one was undone', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    await writer.write(NOTE, [hp(15, 16)]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    view.editor.undo();
+    harness.close(view);
+    const other = `${NOTE_TEXT}new paragraph from another device\n`;
+    deliver(other);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(other.replace('hp: 14', 'hp: 15'));
+  });
+});
