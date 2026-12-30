@@ -12,7 +12,6 @@ import type { PageDrawing } from './pageDrawing';
 import { pagePaths } from './pagePaths';
 import { paperDifference } from './paperDifference';
 import { printedLines } from './printedLines';
-import { softLayer } from './softLayer';
 import { storedArt } from './storedArt';
 
 function pixels(rect: Rect, area: Rect, scale: number, image: RenderedImage): Rect {
@@ -27,15 +26,11 @@ function pixels(rect: Rect, area: Rect, scale: number, image: RenderedImage): Re
 function extract(mupdf: Mupdf, list: DisplayList, bounds: Rect, area: Rect, framed: Rect, scale: number, onlyArt: boolean): PageDrawing {
   const details: DrawDetails[] = [];
   const images = pageImageDraws(mupdf, list, details);
-  const selected = framedImages(images, details, bounds, framed);
-  if (selected.effects.length) {
+  const selected = framedImages(images, details, bounds, framed, (draws) => {
+    const keep = new Set(draws);
     const previewScale = Math.min(scale, 80 / Math.max(rectWidth(area), rectHeight(area)));
-    const figure = renderFilteredPage(mupdf, list, area, previewScale, { image: (i) => selected.draws.has(i) });
-    for (const index of selected.effects) {
-      const layer = renderFilteredPage(mupdf, list, area, previewScale, { image: (i) => i === index });
-      if (softLayer(layer, figure)) selected.draws.add(index);
-    }
-  }
+    return renderFilteredPage(mupdf, list, area, previewScale, { image: (i) => keep.has(i) });
+  });
   const paths = pagePaths(mupdf, list, area, framed, selected.rect);
   let bareRendered: RenderedImage | null = null;
   const getBare = (): RenderedImage => (bareRendered ??= renderFilteredPage(mupdf, list, area, scale, {
