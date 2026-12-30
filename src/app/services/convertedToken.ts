@@ -4,7 +4,8 @@ import { sameBytes } from '../utils/sameBytes';
 import type { AssetService, AssetUpdates, TokenAsset } from './AssetService';
 import { AssetThumbnailService } from './AssetThumbnailService';
 import { GLOBAL_ASSETS_DIR } from './assetPaths';
-import { ArtBatch, replaceStoredArt, type StoredArt } from './storedArt';
+import { inFileTurn } from './fileTurns';
+import { ArtBatch, replaceStoredArt, StoredArtChanged, type StoredArt } from './storedArt';
 
 /** A library token whose art is converted already (`convertTokenArt`); the art's paths come from writing it. */
 export type ConvertedTokenRecord = Omit<TokenAsset, 'id' | 'createdAt' | 'modifiedAt' | 'type' | 'imagePath' | 'thumbnailPath'>;
@@ -53,16 +54,23 @@ async function putArtBack(app: App, thumbnails: AssetThumbnailService, token: To
   else await thumbnails.tryDiscard(thumbnailPath);
 }
 
+/** Converted art for a token, and the bytes of the picture it replaces (null: its file was gone). */
+export interface ReplacingToken {
+  readonly converted: ProcessedImage;
+  readonly replaces: ArrayBuffer | null;
+}
+
 /**
- * Changes a library token in place, keeping its id, with `converted` as its new art written over
+ * Changes a library token in place, keeping its id, with `art` as its new art written over
  * its art file as the token editor writes it (`replaceStoredArt`), so placed tokens and notes that
  * name the file show the new art. Art outside Atlas's assets folder is the user's own picture and
  * is never written over: the new art goes to a file of its own.
  *
  * One step: where the record cannot be stored, the token has its art and its record as before. Null, changing nothing,
- * where the token is not as the change was worked out for (`isCurrent`, asked right before the record is stored).
+ * where the token is not as the change was worked out for (`isCurrent`, asked right before the record is stored), or its
+ * file holds other art than `art` replaces.
  */
-export async function updateConvertedToken(app: App, assets: AssetService, token: TokenAsset, change: TokenRecordChange, converted: ProcessedImage | null, isCurrent: () => boolean): Promise<TokenAsset | null> {
+export async function updateConvertedToken(app: App, assets: AssetService, token: TokenAsset, change: TokenRecordChange, art: ReplacingToken | null, isCurrent: () => boolean): Promise<TokenAsset | null> {
   const record = async (update: AssetUpdates): Promise<void> => {
     if (!isCurrent()) throw new TokenChangedMeanwhile();
     try {
@@ -75,10 +83,10 @@ export async function updateConvertedToken(app: App, assets: AssetService, token
     }
   };
   try {
-    if (converted) await storeWithArt(app, assets, token, change, converted, record);
+    if (art) await storeWithArt(app, assets, token, change, art, record);
     else await record(change);
   } catch (error) {
-    if (error instanceof TokenChangedMeanwhile) return null;
+    if (error instanceof TokenChangedMeanwhile || error instanceof StoredArtChanged) return null;
     throw error;
   }
   const updated = await assets.getAssetById(token.id);
@@ -86,20 +94,21 @@ export async function updateConvertedToken(app: App, assets: AssetService, token
   return updated;
 }
 
-async function storeWithArt(app: App, assets: AssetService, token: TokenAsset, change: TokenRecordChange, converted: ProcessedImage, record: (update: AssetUpdates) => Promise<void>): Promise<void> {
+async function storeWithArt(app: App, assets: AssetService, token: TokenAsset, change: TokenRecordChange, { converted, replaces }: ReplacingToken, record: (update: AssetUpdates) => Promise<void>): Promise<void> {
   const thumbnails = AssetThumbnailService.getInstance(app, assets);
   const storedPath = token.imagePath.startsWith(`${GLOBAL_ASSETS_DIR}/`) ? token.imagePath : undefined;
   const bytes = await converted.image.arrayBuffer();
-  const before: ArtBefore = { path: storedPath, image: await bytesAt(app, storedPath), thumbnail: await bytesAt(app, token.thumbnailPath) };
-  let written: StoredArt | null = null;
+  const before: ArtBefore = { path: storedPath, image: storedPath === undefined ? null : replaces, thumbnail: await bytesAt(app, token.thumbnailPath) };
+  const written: { stored?: StoredArt } = {};
   try {
-    await replaceStoredArt(app, thumbnails, { storedPath, name: change.name ?? token.name, bytes, thumbnail: converted.thumbnail }, async (stored) => {
-      written = stored;
+    await replaceStoredArt(app, thumbnails, { storedPath, replaces, name: change.name ?? token.name, bytes, thumbnail: converted.thumbnail }, async (stored) => {
+      written.stored = stored;
       await record({ ...change, imagePath: stored.imagePath, thumbnailPath: stored.thumbnailPath });
       return token.thumbnailPath;
     });
   } catch (error) {
-    if (written) await putArtBack(app, thumbnails, token, before, { stored: written, bytes }).catch((undo: unknown) => console.error('[Atlas] Could not put a token\'s art back after a change that failed:', undo));
+    const { stored } = written;
+    if (stored) await inFileTurn(storedPath ?? stored.imagePath, () => putArtBack(app, thumbnails, token, before, { stored, bytes })).catch((undo: unknown) => console.error('[Atlas] Could not put a token\'s art back after a change that failed:', undo));
     throw error;
   }
 }

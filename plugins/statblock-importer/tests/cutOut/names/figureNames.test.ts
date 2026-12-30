@@ -25,6 +25,7 @@ async function book(locked = false): Promise<PdfDocument> {
   entry!.drawText('R', { x: 42, y: 710, size: 24, font: title });
   entry!.drawText('EED FOX', { x: 42 + title.widthOfTextAtSize('R', 24), y: 710, size: 17, font: title });
   entry!.drawText('The reed fox crosses the river on moonlit nights.', { x: 44, y: 670, size: 10 });
+  entry!.drawText('Guard 14 | Vigor 3d6 | Pace 8', { x: 44, y: 650, size: 10 });
   const bytes = await pdf.save();
   const file = new Blob([locked ? withoutCopying(bytes) : bytes]);
   const result = await openPdfDocument({

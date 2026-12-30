@@ -115,13 +115,13 @@ export function raisedByDistance(memory: WasmMemory, bias: Float32Array, { heads
 const DEPTH = 32;
 
 /** `from` holds the filled-up picture with queries, keys and values of each head; `to` the picture itself, heads side by side. */
-export function attendWindows(simd: SimdKernels, memory: WasmMemory, from: number, to: number, windows: Windows, raise: number): void {
+export function attendWindows(simd: SimdKernels, memory: WasmMemory, from: number, to: number, windows: Windows, raise: number, firstWinRow = 0): void {
   const { heads, size, width, height } = windows;
   const pixels = size * size;
   const room = new HeadRoom(memory, pixels, pixels, DEPTH);
   const filled = Math.ceil(width / size) * size;
   const channels = heads * DEPTH * 3;
-  for (let top = 0; top < height; top += size) for (let left = 0; left < filled; left += size) for (let head = 0; head < heads; head++) {
+  for (let top = firstWinRow * size; top < height; top += size) for (let left = 0; left < filled; left += size) for (let head = 0; head < heads; head++) {
     for (let i = 0; i < pixels; i++) {
       const pixel = from + ((top + Math.floor(i / size)) * filled + left + (i % size)) * channels + head * DEPTH * 3;
       room.setQuery(i, pixel);

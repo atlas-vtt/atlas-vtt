@@ -3,7 +3,7 @@ import type { Bend } from '../network/kernels';
 import { attendWindows, raisedByDistance } from './attention';
 import { PANEL, simdKernels, type SimdKernels } from './simdKernels';
 import { WasmMemory } from './wasmMemory';
-import type { WasmPoolOp, WasmPoolReply, WasmPoolRequest } from './wasmPoolProtocol';
+import { HELPER_MAX_PAGES, type WasmPoolOp, type WasmPoolReply, type WasmPoolRequest } from './wasmPoolProtocol';
 
 /**
  * Helper worker for multi-core WebAssembly inference when WebGL2 is unavailable.
@@ -194,8 +194,7 @@ self.addEventListener('message', ({ data: msg }: MessageEvent<WasmPoolRequest>) 
   if (msg.kind === 'init') {
     statePromise = (async () => {
       try {
-        // 64 MiB cap per helper (actual peak ~25 MiB): avoids reserving 2 GiB virtual space per worker on mobile WebViews.
-        const memory = new WasmMemory(1024);
+        const memory = new WasmMemory(HELPER_MAX_PAGES);
         const simd = await simdKernels(memory.memory, msg.wasmBytes);
         const state: State = {
           model: openFigureModel(new Uint8Array(msg.modelBytes)),

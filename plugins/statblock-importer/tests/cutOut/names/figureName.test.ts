@@ -19,10 +19,14 @@ const prose = line('The lakes are deep and still, the shore is overgrown, and re
 const heading = (name: string, x: number, y: number): PrintedLine => line(name, x, y, 18, 'Display');
 const caption = (name: string, x: number, y: number): PrintedLine => line(name, x, y, 8, 'Script');
 
+function values(x: number, y: number): PrintedLine[] {
+  return [line('Guard 14', x, y), line('Vitality 17 (3d8 + 4)', x, y + 12), line('Pace 6', x, y + 24)];
+}
+
 describe('the name a book prints for a figure', () => {
   it('chooses by the picture when the two captions refer to the opposite columns', () => {
     const spread = page([
-      heading('HILL GUARD', 40, 90), heading('Silver Weasel', 340, 90), prose,
+      heading('HILL GUARD', 40, 90), heading('Silver Weasel', 340, 90), prose, ...values(40, 145), ...values(340, 145),
       caption('SILVER', 112, 452), caption('HILL', 405, 452),
       caption('WEASEL', 112, 462), caption('GUARD', 404, 462),
     ]);
@@ -45,41 +49,100 @@ describe('the name a book prints for a figure', () => {
 
   it('finds the dominant title above an entry, ignoring a repeated running head', () => {
     const running = heading('Northern Shores', 160, 36);
-    const single = page([running, line('SILENT STAG', 210, 72, 32, 'Title'), prose, heading('Habits', 45, 490)], [left]);
+    const single = page([running, line('SILENT STAG', 210, 72, 32, 'Title'), prose, ...values(45, 145), heading('Habits', 45, 490)], [left]);
     expect(figureName(single, left, page([running, prose]))).toBe('Silent Stag');
   });
 
   it('uses the heading of the column, or the one alongside in the same row', () => {
-    const entries = page([heading('Golden Hart', 35, 75), heading('Winter Fox', 325, 75), prose]);
+    const entries = page([heading('Golden Hart', 35, 75), heading('Winter Fox', 325, 75), prose, ...values(35, 145), ...values(325, 145)]);
     expect(figureName(entries, left)).toBe('Golden Hart');
     expect(figureName(entries, right)).toBe('Winter Fox');
-    const beside = page([prose, heading('Red Hart', 340, 215), heading('Sun Crow', 340, 548)], [left]);
+    const beside = page([prose, heading('Red Hart', 340, 215), ...values(340, 245), heading('Sun Crow', 340, 548), ...values(340, 580)], [left]);
     expect(figureName(beside, left)).toBe('Red Hart');
   });
 
+  it('keeps neighbouring entries in consideration when only one heading is printed twice', () => {
+    const both = page([
+      heading('Golden Hart', 40, 90), heading('Winter Fox', 340, 90), prose,
+      line('The winter fox grows a long, pale coat.', 330, 480),
+      line('The golden hart is a forest spirit.', 40, 480),
+      line('Golden Hart', 36, 590, 15, 'Block'),
+    ]);
+    expect(figureName(both, left)).toBeNull();
+    expect(figureName(both, right)).toBeNull();
+    expect(figureName(page([...both.lines, ...values(40, 145)]), right)).toBeNull();
+    const withValues = page([...both.lines, ...values(40, 145), ...values(340, 145)]);
+    expect(figureName(withValues, left)).toBe('Golden Hart');
+    expect(figureName(withValues, right)).toBe('Winter Fox');
+  });
+
   it('leaves a figure between entries or far from the title of a shared picture unnamed', () => {
-    const between = page([heading('Golden Hart', 35, 75), prose, heading('Winter Fox', 35, 450)], [left]);
+    const between = page([heading('Golden Hart', 35, 75), prose, ...values(35, 145), heading('Winter Fox', 35, 450), ...values(35, 480)], [left]);
     expect(figureName(between, left)).toBeNull();
-    const scene = page([heading('Golden Hart', 35, 75), heading('Winter Fox', 325, 75), prose], [left]);
+    const scene = page([heading('Golden Hart', 35, 75), heading('Winter Fox', 325, 75), prose, ...values(35, 145), ...values(325, 145)], [left]);
     expect(figureName(scene, [75, 300, 225, 450])).toBeNull();
   });
 
-  it('uses the prose of a scan to confirm a broken word or a name set in body-sized capitals', () => {
+  it('rejects a section title repeated with the page number, even when the prose also mentions it', () => {
+    const lines = [line('WINTER TRAVEL', 210, 62, 24), line('Winter travel requires warm clothes.', 40, 100)];
+    for (const header of ['Winter Travel • 28', '29 — Winter Travel']) {
+      expect(figureName(page([line(header, 35, 10), ...lines], [left]), left)).toBeNull();
+    }
+  });
+
+  it('requires local evidence for a detail of a scene even when the page repeats one name', () => {
+    const lines = [heading('Winter Fox', 40, 70), line('Winter Fox', 320, 70, 15, 'Block'), prose, ...values(40, 145)];
+    const scene: Rect = [35, 205, 565, 545];
+    const detail: Rect = [390, 350, 510, 470];
+    expect(figureName(page(lines, [scene]), left)).toBe('Winter Fox');
+    expect(figureName(page(lines, [scene]), detail)).toBeNull();
+    expect(figureName(page([...lines, caption('Winter Fox', 420, 470)], [scene]), detail)).toBe('Winter Fox');
+  });
+
+  it('uses a tab at the feet of the figure even when a different entry is closer', () => {
+    const lines = [heading('Winter Fox', 40, 90), prose, ...values(40, 145), line('HILL GUARD', 112, 415, 11, 'Ribbon')];
+    expect(figureName(page(lines, [left]), left)).toBe('Hill Guard');
+  });
+
+  it('recognises values printed inline or as a bold label and a separate number', () => {
+    const title = heading('River Warden', 35, 75);
+    const inline = line('Guard: 12 | Vitality: 19 | Resolve: +3', 35, 155);
+    const split = [line('Ward', 35, 160), line('12', 60, 160), line('Spirit', 35, 172), line('5d6', 70, 172), line('Pace', 35, 184), line('7', 60, 184)];
+    expect(figureName(page([title, prose, inline], [left]), left)).toBe('River Warden');
+    expect(figureName(page([title, prose, ...split], [left]), left)).toBe('River Warden');
+  });
+
+  it('stops before the next heading and rejects tables and shopping lists', () => {
+    for (const rows of [
+      ['Rope 10 gp | Shovel 8 gp | Lantern 15 gp'],
+      ['Rope 10 gp | Shovel 8 sp | Lantern 15 cp'],
+      ['Rope: 10 coins', 'Shovel: 8 coins', 'Lantern: 15 coins'],
+      ['1 A sudden storm', '2 The path forks', '3 You find a key'],
+      ['Rank 1 +2 2d8', 'Rank 2 +3 3d8', 'Rank 3 +4 4d8'],
+      ['Cost 15', 'Weight 3'],
+    ]) {
+      const table = rows.map((text, i) => line(text, 40, 145 + i * 12));
+      expect(figureName(page([heading('Golden Hart', 40, 70), prose, ...table], [left]), left)).toBeNull();
+    }
+    const next = page([heading('Old Road', 40, 70), heading('New Road', 40, 105), prose, ...values(40, 145)], [left]);
+    expect(figureName(next, left)).toBe('New Road');
+  });
+
+  it('requires both the values and an independent spelling on a scan', () => {
     const body = line('The moonwalker often hides on bright nights.', 40, 510);
-    const broken = page([heading('MOON WALKER', 35, 75), prose, body], [left]);
-    const small = page([prose, line('MOONWALKER', 35, 460, 10, 'Display'), body], [left]);
-    expect(figureName({ ...broken, scanned: true }, left)).toBe('Moonwalker');
-    expect(figureName({ ...small, scanned: true }, left)).toBe('Moonwalker');
-    expect(figureName({ ...small, scanned: true, lines: small.lines.slice(0, 2) }, left)).toBeNull();
+    const lines = [heading('MOONWALKER', 35, 75), prose];
+    expect(figureName({ ...page([...lines, body]), scanned: true }, left)).toBeNull();
+    expect(figureName({ ...page([...lines, ...values(40, 145)]), scanned: true }, left)).toBeNull();
+    expect(figureName({ ...page([...lines, ...values(40, 145), body]), scanned: true }, left)).toBe('Moonwalker');
   });
 
   it('reads an entry across the gutter only with a text layer and a single supported title', () => {
     const portrait = page([line('“You will not see me coming.”', 40, 700)], [left]);
-    const facing = page([heading('Moon Fox', 40, 75), line('The moon fox is almost invisible on a winter night.', 40, 110)]);
+    const facing = page([heading('Moon Fox', 40, 75), line('The moon fox is almost invisible on a winter night.', 40, 110), ...values(40, 145)]);
     expect(figureName(portrait, left, facing)).toBe('Moon Fox');
     expect(figureName(page([]), left, facing)).toBeNull();
     expect(figureName(page([line('72', 32, 780)]), left, facing)).toBeNull();
-    expect(figureName(portrait, left, page([...facing.lines, heading('Sun Fox', 40, 520), line('The sun fox sleeps at night.', 40, 555)]))).toBeNull();
+    expect(figureName(portrait, left, page([...facing.lines, heading('Sun Fox', 40, 520), line('The sun fox sleeps at night.', 40, 555), ...values(40, 580)]))).toBeNull();
   });
 
   it('rejects sentences, bylines, page furniture and labels for parts of one drawing', () => {
