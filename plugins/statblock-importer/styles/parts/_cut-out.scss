@@ -158,8 +158,9 @@ $act: 28px;
         will-change: opacity;
       }
 
+      // Of a figure the view shows a part of, the outline of the rest lies over nothing.
       svg {
-        overflow: visible;
+        overflow: hidden;
       }
 
       .asi-cut-lift__line {
