@@ -19,12 +19,12 @@ function onlyCharacter(shown: readonly { id: string }[], character: readonly { i
   return shown.flatMap(({ id }, at) => ids.has(id) ? [at] : []);
 }
 
-export function characterPartsOfSheet(shown: PlayerBook, character: StoredBook, own: StoredBook, links: NoteLinks, party: readonly StoredItem[]): CharacterParts {
+export function characterPartsOfSheet(shown: PlayerBook, character: StoredBook, others: readonly StoredBook[], links: NoteLinks, party: readonly StoredItem[]): CharacterParts {
   const positions = new Map(links.items?.map(({ target }, at) => [target, at]));
   const targets = new Set(itemSources(party).flatMap(({ targets }) => [...targets].map(([target]) => target)));
   return {
-    notes: onlyCharacter(shown.notes, character.notes, own.notes),
-    pins: onlyCharacter(shown.pins, character.pins, own.pins),
+    notes: onlyCharacter(shown.notes, character.notes, others.flatMap((other) => other.notes)),
+    pins: onlyCharacter(shown.pins, character.pins, others.flatMap((other) => other.pins)),
     partyLinks: [...targets].flatMap((target) => positions.get(target) ?? []),
   };
 }

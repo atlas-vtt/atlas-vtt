@@ -96,7 +96,7 @@ export class BookShare {
   /** The notes and pins players share with everyone. */
   private readonly shared: SharedWritings;
   /** The books each player's notes and pins lie in. */
-  private readonly writingBooks: WritingBooks;
+  readonly writingBooks: WritingBooks;
   private stopEdits: () => void = () => undefined;
   /** The passes over the books asked for, made once per burst. */
   private readonly passes = new BookPasses((scope) => this.whileRunning(() => this.pass(scope)));
