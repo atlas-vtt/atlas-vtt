@@ -4,7 +4,7 @@
 
 ## Improved
 
-- **Character sheets** — Changes players make between sessions are now saved on the server, not in their browser.
+- **Character sheets** — Changes made between sessions are now saved on the server until the next session starts.
 - **Dynamic lighting** — Maps with torches run faster, most of all on weaker graphics and with many tokens.
 - **Edit token** — Select several tokens and edit them all at once.
 - **Token zoom** — Zooming a token's art in Create tokens and Edit token keeps what is in the middle of the ring there.
