@@ -19,6 +19,9 @@ import { canCopyItems } from '../platform/clipboardWrites';
 import { desktopOnly, isDesktopApp } from '../platform/desktopOnly';
 import { vaultBasePath } from '../platform/vaultBasePath';
 import { mimeTypeIn, takesExtension } from '../utils/assetFormats';
+import {AssetService} from "src/app/services/AssetService.ts";
+import {WORLD_MAP} from "../../../tests/gpu/dashboardHarness.ts";
+import { GlobalAssetManagerService } from 'src/app/services/GlobalAssetManagerService';
 
 /** An image overlay in the player window. */
 interface ImageDisplay {
@@ -45,6 +48,7 @@ function inAtlasUi(target: Element): boolean {
 
 export class ImageDisplayService {
   private app: App;
+  private globalAssetManager: GlobalAssetManagerService;
   private static instance: ImageDisplayService | null = null;
   private imageContainer: HTMLDivElement | null = null;
   private currentImage: HTMLImageElement | null = null;
@@ -61,8 +65,9 @@ export class ImageDisplayService {
   private stopFollowingDocuments: (() => void) | null = null;
   private readonly stopFollowingWindow: () => void;
 
-  constructor(app: App) {
+  constructor(app: App, globalAssetManager: GlobalAssetManagerService) {
     this.app = app;
+    this.globalAssetManager = globalAssetManager;
     ImageDisplayService.instance = this;
     this.boundHandleContextMenu = this.handleContextMenu.bind(this);
     this.boundStoreContextMenuTarget = (e: MouseEvent): void => { this.lastContextMenuTarget = e.target as HTMLElement; };
@@ -91,6 +96,7 @@ export class ImageDisplayService {
     const fileMenuRef = this.app.workspace.on('file-menu', (menu, file) => {
       if (file instanceof TFile && this.isImageFile(file)) {
         this.addImageDisplayMenuItem(menu, file);
+        this.addCreateMapMenuItem(menu, file);
       }
     });
     this.contextMenuEventRefs.push(fileMenuRef);
@@ -100,6 +106,7 @@ export class ImageDisplayService {
       const file = this.app.metadataCache.getFirstLinkpathDest(linktext, sourcePath);
       if (file instanceof TFile && this.isImageFile(file)) {
         this.addImageDisplayMenuItem(menu, file);
+        this.addCreateMapMenuItem(menu, file);
       }
     });
     this.contextMenuEventRefs.push(linkMenuRef);
@@ -190,6 +197,7 @@ export class ImageDisplayService {
   /** Atlas' entries in Obsidian's menu for an image in a note: show it to the players, copy it, open it outside Obsidian. */
   private addImageMenuItems(menu: Menu, file: TFile, imgElement: HTMLImageElement): void {
     this.addImageDisplayMenuItem(menu, file);
+    this.addCreateMapMenuItem(menu, file);
     if (canCopyItems()) {
       menu.addItem((item) => {
         item.setTitle(t('image.copy')).setIcon('copy').onClick(() => this.copyImageToClipboard(imgElement));
@@ -343,6 +351,29 @@ export class ImageDisplayService {
     });
   }
 
+  private addCreateMapMenuItem(menu: Menu, file: TFile): void {
+    if (!isDesktopApp()) return;
+    menu.addItem((item) => {
+      item
+          .setTitle("Create Atlas map from image")
+          .setIcon('map')
+          .onClick(async () => {
+            if (!this.app) return;
+            const service = AssetService.getInstance(this.app);
+
+            const result = await service.addAsset({ 
+              type: 'map', 
+              name: file.name,
+              mapFilePath: file.path, 
+              tags: [], 
+              collection: service.getDefaultCollectionId()
+            });
+
+            this.globalAssetManager.open("maps", {ids: [result?.id ?? '']});
+          });
+    });
+  }
+  
   /**
    * Display image on the player view window
    */
