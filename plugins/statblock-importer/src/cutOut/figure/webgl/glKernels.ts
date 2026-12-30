@@ -57,6 +57,7 @@ export function createGlKernels(model: FigureModel, { software = false, half = f
     ['sum', 'none', 4], ['sum', 'gelu', 4], ['unfold', 'none', 4], ['unfold', 'gelu', 4],
     ['windowAttend', 'none', 4], ['scores', 'none', 4], ['mix', 'none', 4], ['mixRows', 'none', 1], ['mixRows', 'none', 4], ['gather', 'none', 4], ['match', 'none', 1],
   ]);
+  gl.flush();
 
   const own = (tensor: Tensor): Sheet => {
     const sheet = sheets.get(tensor);

@@ -90,10 +90,11 @@ export function createMaskDecoder(kernels: Kernels, model: FigureModel, image: I
     return third;
   };
   /** The features the fine mask is read from. */
-  const refined = (features: Tensor): Tensor => {
-    const wide = kernels.convolve(features, 'embedding_maskfeature.0', 1);
+  const refined = async (features: Tensor): Promise<Tensor> => {
+    const conv = (x: Tensor, layer: string): Promise<Tensor> => (kernels.convolveAsync ? kernels.convolveAsync(x, layer, 1) : Promise.resolve(kernels.convolve(x, layer, 1)));
+    const wide = await conv(features, 'embedding_maskfeature.0');
     const even = kernels.normalise(wide, 'embedding_maskfeature.1', 'gelu');
-    const own = kernels.convolve(even, 'embedding_maskfeature.3', 1);
+    const own = await conv(even, 'embedding_maskfeature.3');
     const both = kernels.sum(own, detail);
     kernels.free(wide, even, own);
     return both;
@@ -104,8 +105,9 @@ export function createMaskDecoder(kernels: Kernels, model: FigureModel, image: I
       const numbers = vectorsOf(hints);
       const asked = kernels.input(numbers, numbers.length / VECTOR, 1, VECTOR);
       const { vectors, pixels } = converse(kernels, asked, pictureWith(hints.mask), positions);
-      const features = enlarged(kernels, kernels.project(pixels, 'output_upscaling.0'), 'output_upscaling', 'gelu');
-      const fineFeatures = refined(features);
+      const proj = (x: Tensor, layer: string): Promise<Tensor> => (kernels.projectAsync ? kernels.projectAsync(x, layer) : Promise.resolve(kernels.project(x, layer)));
+      const features = await enlargedAsync(kernels, await proj(pixels, 'output_upscaling.0'), 'output_upscaling', 'gelu');
+      const fineFeatures = await refined(features);
       const looks = Array.from({ length: READINGS + 1 }, (_, index) => threeLayers(vectors, `output_hypernetworks_mlps.${index}`));
       const fineLook = threeLayers(vectors, 'hf_mlp');
       const judged = threeLayers(vectors, 'iou_prediction_head');
@@ -121,6 +123,16 @@ export function createMaskDecoder(kernels: Kernels, model: FigureModel, image: I
     },
     free: (): void => kernels.free(detail, image.embedding),
   };
+}
+
+/** Async version of `enlarged` that uses `projectAsync` when a multi-worker WASM pool is present. */
+async function enlargedAsync(kernels: Kernels, x: Tensor, name: string, last: 'none' | 'gelu'): Promise<Tensor> {
+  const wider = kernels.unfold(x);
+  const even = kernels.normalise(wider, `${name}.1`, 'gelu');
+  const second = kernels.projectAsync ? await kernels.projectAsync(even, `${name}.3`) : kernels.project(even, `${name}.3`);
+  const widest = kernels.unfold(second, last);
+  kernels.free(x, wider, even, second);
+  return widest;
 }
 
 /** From the grid's size to the masks', four times as wide and high; `x` has gone through the first layer, and is freed. */

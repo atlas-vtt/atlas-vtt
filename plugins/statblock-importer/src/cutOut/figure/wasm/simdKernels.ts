@@ -5,29 +5,20 @@ import {
 
 /** The network's inner loops in WebAssembly SIMD, four numbers at a time. Addresses and strides are in bytes. */
 
-/** Outputs computed together: two vectors, so six rows of them and their weights fit the sixteen registers of x64. */
+/** Outputs computed together: two vectors, so four rows of them and their factors fit the sixteen registers of x64. */
 export const PANEL = 8;
 const LANES = 16;
 const PANEL_BYTES = PANEL * 4;
 
 export interface SimdKernels {
-  /**
-   * Rows times weights, plus bias. `panels` holds eight outputs at a time: their eight biases, then for each input the
-   * eight weights. The length of a row is a multiple of four numbers.
-   */
   multiply(rows: number, count: number, rowBytes: number, panels: number, panelsEnd: number, out: number, outStride: number): void;
-  /** A 3×3 filter for each channel along a row of `count` pixels; the weights lie by four channels: bias, then the nine. */
   filterRow(above: number, middle: number, below: number, count: number, step: number, pixelBytes: number, weights: number, out: number): void;
-  /** Gathers 3×3 neighbourhoods from three 1-pixel-padded rows into contiguous im2col rows for `multiply`. */
   gatherRow(above: number, middle: number, below: number, count: number, step: number, pixelBytes: number, out: number): void;
-  /** Layer-normalises `count` pixels of `pixelBytes` bytes each; `scratch` holds 16 bytes + `1 / channels` at +16. */
   normalise(src: number, count: number, pixelBytes: number, stretch: number, shift: number, out: number, scratch: number): void;
-  /** Dot product of `count` pixels of `pixelBytes` bytes against 4 transposed look vectors (`channels × 4`). */
   match4(rows: number, count: number, rowBytes: number, weights: number, out: number): void;
   gelu(from: number, end: number): void;
   relu(from: number, end: number): void;
   sum(a: number, b: number, out: number, end: number): void;
-  /** Turns each row of scores, raised by its row of `raise`, into shares of one. `scratch` is sixteen bytes. */
   softmax(row: number, end: number, stride: number, raise: number, raiseStep: number, scratch: number): void;
 }
 

@@ -51,6 +51,11 @@ export interface Kernels {
   unfold(x: Tensor, bend?: Bend): Tensor;
   /** For each pixel its product with each of up to four vectors; four channels in any case. */
   match(x: Tensor, looks: readonly Look[]): Tensor;
+  /** Optional multi-worker parallel variants for CPU-only execution. */
+  projectAsync?(x: Tensor, layer: string, bend?: Bend): Promise<Tensor>;
+  convolveAsync?(x: Tensor, layer: string, step: 1 | 2, bend?: Bend): Promise<Tensor>;
+  filterAsync?(x: Tensor, layer: string, step: 1 | 2, bend?: Bend): Promise<Tensor>;
+  attendInWindowsAsync?(x: Tensor, windows: Windows): Promise<Tensor>;
   read(x: Tensor): Promise<Float32Array>;
   free(...tensors: readonly Tensor[]): void;
   /** Lets other work of this thread have a turn, where the kernels run in it. */
