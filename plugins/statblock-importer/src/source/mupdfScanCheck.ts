@@ -1,3 +1,4 @@
+import { maskOfImage } from './mupdfBorrowed';
 import type { ColorSpace, Image, Matrix, PDFPage, Page, StrokeState, Text } from 'mupdf';
 import type { Mupdf } from './mupdfLoader';
 
@@ -91,7 +92,7 @@ export function samplePageCoverage(mupdf: Mupdf, page: Page | PDFPage, letterCap
     fillImage(image: Image, ctm: Matrix, alpha: number): void {
       try {
         if (alpha < 1 || coveredShare(ctm, width, height) < COVERS) return;
-        const mask = image.getMask();
+        const mask = maskOfImage(image);
         if (mask) {
           mask.destroy();
           return;

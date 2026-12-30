@@ -3,7 +3,9 @@ import type { NewToken, TokenChange, TokenLibrary } from '../../src/atlas/atlasL
 import type { TokenRing } from '../../src/atlas/tokenRing';
 import { CUT } from '../../src/cutOut/cutChoice';
 import type { Crop } from '../../src/scanJob/book/bookDraft';
-import type { DraftAction } from '../../src/scanJob/book/draftReducer';
+import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
+import { ImportJournal } from '../../src/scanJob/book/importJournal';
+import { endedImport } from '../../src/scanJob/book/importUndo';
 import type { CutTokenArt } from '../../src/scanJob/book/libraryTokens';
 import { BAT, book, bytesOf, pictures, save } from '../scanJob/bookSaveSupport';
 import { memoryVault } from '../scanJob/scanFixtures';
@@ -66,10 +68,19 @@ describe('a token whose figure is cut out of its page', () => {
     const again = async (draft: typeof first.draft): Promise<typeof first.draft> => (await save(vault, draft, pictures().draw, 'with', tokens, figure)).draft;
     const kept = await again(first.draft);
     expect(changed).toHaveLength(0);
-    const { draftReducer } = await import('../../src/scanJob/book/draftReducer');
     const marked = await again(draftReducer(kept, { type: 'cutTokens', ids: [token!.id], cut: { marks: [{ keep: false, radius: 2, points: [20, 20] }] } }));
     await again(draftReducer(marked, { type: 'cutTokens', ids: [token!.id], cut: null }));
     expect(changed.map(({ image, whole }) => [text(image), whole?.frame])).toEqual([['cut 4 1 ring 500', FRAME], ['png 4 2 2 82 82', undefined]]);
     expect(created).toHaveLength(1);
+  });
+
+  it('leaves no picture of a changed token in the import\'s history', async () => {
+    const { tokens } = library();
+    const vault = memoryVault();
+    const first = await save(vault, book(...added({ ...BAT, cut: CUT })), pictures().draw, 'with', tokens, figure);
+    const journal = new ImportJournal({ saved: first.draft.saved, library: first.draft.library, savedContent: null });
+    await save(vault, draftReducer(first.draft, { type: 'cutTokens', ids: [first.draft.tokens[0]!.id], cut: { marks: [{ keep: false, radius: 2, points: [20, 20] }] } }), pictures().draw, 'with', journal.tokens(tokens), figure);
+    const [change] = (await endedImport(vault, journal)).changed.values();
+    expect([change?.image?.byteLength, change?.whole]).toEqual([0, undefined]);
   });
 });

@@ -19,6 +19,13 @@ describe('how a square is cut, as a draft keeps it', () => {
     expect(cutChoiceOf({ marks: [...broken, MARKED.marks![1]] })).toEqual({ marks: [MARKED.marks![1]] });
   });
 
+  it('takes nothing a page cannot hold, nor more than a hand can brush', () => {
+    const far = { keep: true, radius: 1, points: [0, 0, 500_000, 0] };
+    expect(cutChoiceOf({ marks: [far, MARKED.marks![1]] })).toEqual({ marks: [MARKED.marks![1]] });
+    const long = { keep: true, radius: 1, points: Array.from({ length: 12_000 }, (_, at) => at % 500) };
+    expect(cutChoiceOf({ marks: [long, long, long] })).toEqual({ marks: [long] });
+  });
+
   it('makes another picture than the printed square, and another for each correction', () => {
     const crop = { page: 1, rect: [0, 0, 10, 10] as const };
     const keys = [undefined, {}, MARKED, { marks: [MARKED.marks![0]!] }, { marks: [...MARKED.marks!].reverse() }].map((cut) => cropKey({ ...crop, rect: [0, 0, 10, 10], ...(cut ? { cut } : {}) }));

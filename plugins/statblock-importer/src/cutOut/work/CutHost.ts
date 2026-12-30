@@ -4,7 +4,7 @@ import type { PageBitmap } from '../../worker/protocol';
 import type { Mask, PageArt, SettleEdges } from '../cutOut';
 import type { PreparedFigure } from '../figure/figureFinder';
 import type { CutAnswer, CutRequest, Stroke, TokenPictures } from './cutProtocol';
-import { boundsOf, corrected, maskOf } from './figurePixels';
+import { boundsOf, corrected, maskOf, shareFilled } from './figurePixels';
 
 /** The steps a cut takes, and how its pixels leave the worker. */
 export interface CutSteps {
@@ -20,7 +20,7 @@ export interface CutSteps {
 
 /** Art kept for corrections: some 15 MB each at the size tokens are cut at. */
 const KEPT = 4;
-/** A figure of less than this share of the square framed is a speck, not what the user framed. */
+/** A figure that fills less than this share of the square framed is a speck in it, or a neighbour beside it. */
 const LEAST_SHARE = 0.01;
 /** How far around a stroke that keeps, by its radius, the page's word is open again: the figure is wider than the stroke. */
 const OPEN_AROUND = 3;
@@ -69,9 +69,7 @@ export class CutHost {
     const of = JSON.stringify(strokes);
     if (held.last?.of === of) return held.last.figure;
     const cut = await this.cut(held, strokes);
-    const [x0, y0, x1, y1] = held.framed;
-    const bounds = boundsOf(cut);
-    const figure = bounds && bounds.filled >= LEAST_SHARE * Math.max(1, (x1 - x0) * (y1 - y0)) ? cut : null;
+    const figure = shareFilled(cut, held.framed) >= LEAST_SHARE ? cut : null;
     held.last = { of, figure };
     return figure;
   }
@@ -92,9 +90,9 @@ export class CutHost {
   private async pictures(figure: RenderedImage, square: Rect, side: number): Promise<TokenPictures | null> {
     const bounds = boundsOf(figure);
     if (!bounds) return null;
-    const [x0, y0, x1] = bounds.rect;
+    const [x0, y0, x1] = bounds;
     const width = x1 - x0;
-    const [image, whole] = await Promise.all([this.steps.encode(figure, square, side), this.steps.encode(figure, bounds.rect, width)]);
+    const [image, whole] = await Promise.all([this.steps.encode(figure, square, side), this.steps.encode(figure, bounds, width)]);
     const frame = { x: (square[0] - x0) / width, y: (square[1] - y0) / width, side: (square[2] - square[0]) / width };
     return { image, whole: { image: whole, frame } };
   }

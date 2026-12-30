@@ -1,3 +1,4 @@
+import { maskOfImage } from './mupdfBorrowed';
 import type { Device, DisplayList, Image, Matrix, Page, Path, PDFPage, Rect as MupdfRect } from 'mupdf';
 import type { Rect } from '../geometry/rect';
 import type { Mupdf } from './mupdfLoader';
@@ -69,7 +70,7 @@ export function pageImageDraws(mupdf: Mupdf, page: Page | PDFPage | DisplayList,
   const drawn = (image: Image, ctm: Matrix, kind: ImageDraw['kind'], alpha: number): void => {
     try {
       if (details) {
-        const mask = image.getMask();
+        const mask = maskOfImage(image);
         let binaryMask = false;
         try {
           binaryMask = mask?.getBitsPerComponent() === 1;

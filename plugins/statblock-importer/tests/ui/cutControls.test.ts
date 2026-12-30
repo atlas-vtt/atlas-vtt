@@ -65,6 +65,18 @@ describe('a square drawn', () => {
     expect([first, panel.host.querySelectorAll('.asi-token-row').length, [...panel.host.querySelectorAll('.asi-token-row')].map((each) => named(each, t('cut.removeBackground')) !== null)]).toEqual([[undefined, 'true', t('cut.backgroundFirst')], 2, [true, true]]);
   });
 
+  it('takes no strokes over from a token removed before it, whose name it was given', async () => {
+    const { panel, row, crop, edit } = await drawn(NONE);
+    edit({ type: 'cutTokens', ids: [row().dataset.token ?? ''], cut: { marks: [{ keep: false, radius: 20, points: [100, 100] }] } });
+    panel.click(named(row(), t('cut.keepBackground')));
+    panel.click(named(row(), t('book.token.remove')));
+    await panel.settle();
+    panel.drag(panel.host.querySelector('.asi-token-layer'), [40, 40], [120, 120]);
+    await panel.settle();
+    panel.click(named(row(), t('cut.removeBackground')));
+    expect(crop()).toEqual({});
+  });
+
   it('has its strokes back once its background is removed again', async () => {
     const { panel, row, crop, edit } = await drawn(NONE);
     const marks = [{ keep: true, radius: 5, points: [100, 100] }];

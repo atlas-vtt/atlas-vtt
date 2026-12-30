@@ -41,12 +41,16 @@ function placeOf({ rect }: Crop, page: { readonly width: number; readonly height
 
 const within = ([x0, y0, x1, y1]: Rect, { area, scale }: PagePlace): Rect => [(x0 - area[0]) * scale, (y0 - area[1]) * scale, (x1 - area[0]) * scale, (y1 - area[1]) * scale];
 
+let openings = 0;
+
 /** The figures of a book's squares (`Crop.cut`), cut from what its pages say of them. */
 export class CutOuts {
+  /** One worker cuts for every open book, and a book opened again counts its layers' changes anew: each opening has names of its own. */
+  private readonly opening = ++openings;
   /** Pages under way to the worker, by the name of their art: a figure asked for twice at once is read once. */
   private readonly handing = new Map<string, Promise<unknown>>();
 
-  constructor(private readonly document: Pick<PdfDocument, 'info' | 'pageArt' | 'pageSize' | 'renderRevision'>, private readonly client: Pick<CutClient, 'ask'>) {}
+  constructor(private readonly document: Pick<PdfDocument, 'pageArt' | 'pageSize' | 'renderRevision'>, private readonly client: Pick<CutClient, 'ask'>) {}
 
   /** The figure of `crop`; `null` where none was found, and the square stays as printed. */
   async figure(crop: Crop): Promise<PageFigure | null> {
@@ -72,8 +76,8 @@ export class CutOuts {
     const { area, scale } = place;
     const request = {
       // The page shows otherwise with other layers of its PDF on.
-      key: `${document.info.sha256}|${document.renderRevision?.() ?? 0}|${crop.page}|${crop.rect.map((each) => each.toFixed(2)).join(',')}`,
-      strokes: (crop.cut?.marks ?? []).map(({ keep, radius, points }) => ({ keep, radius: radius * scale, points: strokePath(points.map((each, at) => (each - area[at % 2]!) * scale), radius * scale) })),
+      key: `${this.opening}|${document.renderRevision?.() ?? 0}|${crop.page}|${crop.rect.map((each) => each.toFixed(2)).join(',')}`,
+      strokes: (crop.cut?.marks ?? []).map(({ keep, radius, points }) => ({ keep, radius: radius * scale, points: strokePath(points.map((each, at) => (each - area[at % 2]!) * scale), radius * scale, [(area[2] - area[0]) * scale, (area[3] - area[1]) * scale]) })),
       wish,
     };
     // A page that could not be read is told to whoever asked for it; another tries for itself.
