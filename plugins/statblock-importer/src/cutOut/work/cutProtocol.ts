@@ -25,7 +25,7 @@ export type CutWish =
   | { readonly kind: 'warm' };
 
 export interface CutRequest {
-  /** What names the art in the worker, which keeps the last few to answer corrections of them at once. */
+  /** What names the art and the figure meant on it in the worker, which keeps the last few to answer corrections of them at once. */
   readonly key: string;
   /** The art and the square framed on it, its pixels transferred; without, the art kept under `key`, or the answer is `gone`. */
   readonly from?: {
@@ -33,11 +33,11 @@ export interface CutRequest {
     readonly framed: Rect;
     /** The art is a finer picture of a place whose figure was found under this key with these strokes: that figure is cut, none looked for. */
     readonly finer?: { readonly key: string; readonly strokes: readonly Stroke[] };
-    /** The square was moved from the one of this key: its figure is meant, of whose art this one shows the part `area`. */
-    readonly like?: { readonly key: string; readonly area: Rect };
     /** `art.bare` may alias `art.art` for uncorrected stored figures; do not retain in `held` for interactive brush strokes. */
     readonly onlyArt?: boolean;
   };
+  /** The figure found at a place pointed at is meant, which the worker keeps under this name (`pointKey`), where the square still is about it. `rect` and `area`: the square, and what of the page its art shows, in page points. */
+  readonly pointed?: { readonly key: string; readonly rect: Rect; readonly area: Rect };
   readonly strokes: readonly Stroke[];
   readonly wish: CutWish;
 }
@@ -55,10 +55,11 @@ export type CutAnswer =
   | { readonly kind: 'figure'; readonly figure: PageBitmap | null; readonly outline?: string }
   /** `null` where no figure was found. */
   | { readonly kind: 'token'; readonly pictures: TokenPictures | null }
-  /** The longer side in pixels of the figure found; `null` for none. */
-  | { readonly kind: 'found'; readonly side: number | null }
+  /** The longer side in pixels of the figure found; `null` for none. `part`: only some of what the page gives there, or more. */
+  | { readonly kind: 'found'; readonly side: number | null; readonly part: boolean }
   | { readonly kind: 'warmed' }
-  | { readonly kind: 'gone' }
+  /** The worker has no art under the key, or does not know what was `pointed` at either: that is asked again first. */
+  | { readonly kind: 'gone'; readonly pointed?: true }
   | { readonly kind: 'failed'; readonly message: string };
 
 export interface CutRequestMessage {

@@ -84,11 +84,9 @@ describe('the figures of a book\'s squares', () => {
       return [host, new PointHost({ pointed, paper: () => null, know: host.know })];
     };
     let [host, points] = worker();
-    let life = 1;
-    const client: Pick<CutClient, 'ask' | 'point' | 'life'> = { ask: (request) => host.answer(request), point: (request) => points.answer(request), get life() { return life; } };
+    const client: Pick<CutClient, 'ask' | 'point'> = { ask: (request) => host.answer(request), point: (request) => points.answer(request) };
     const restart = (): void => {
       [host, points] = worker();
-      life++;
     };
     return { cuts: new CutOuts({ pageSize: () => ({ width: 600, height: 800 }), pageArt, imageDraws: () => Promise.resolve(images) }, client), restart, pageArt, prepare, pointed };
   }
@@ -116,7 +114,7 @@ describe('the figures of a book\'s squares', () => {
     const square = await cuts.frameAt(0, { x: 300, y: 380 });
     const [x0, y0, x1, y1] = square!;
     for (const by of [0, 15]) {
-      const figure = await cuts.figure({ ...CROP, rect: [x0 + by, y0, x1 + by, y1] });
+      const figure = await cuts.figure({ page: 0, rect: [x0 + by, y0, x1 + by, y1], cut: { at: { x: 300, y: 380 } } });
       const { width, rgba } = figure!.bitmap;
       const scale = width / (figure!.area[2] - figure!.area[0]);
       const alpha = (x: number, y: number): number => rgba![(Math.round((y - figure!.area[1]) * scale) * width + Math.round((x - figure!.area[0]) * scale)) * 4 + 3]!;
@@ -125,10 +123,10 @@ describe('the figures of a book\'s squares', () => {
     expect(pointed).toHaveBeenCalledTimes(1);
   });
 
-  it('forgets the creature where a square is drawn for something else', async () => {
+  it('takes nothing over from a creature pointed at before, where a square names no place', async () => {
     const { cuts, prepare } = book('painted', []);
-    await cuts.frameAt(0, { x: 300, y: 380 });
-    await cuts.figure({ ...CROP, rect: [10, 560, 210, 760] }).catch(() => null);
+    const square = await cuts.frameAt(0, { x: 300, y: 380 });
+    await cuts.figure({ ...CROP, rect: square! }).catch(() => null);
     expect(prepare.mock.calls[0]![3]).toBeNull();
   });
 
@@ -143,7 +141,7 @@ describe('the figures of a book\'s squares', () => {
     const asked = (turn: number): Promise<Rect | null> => cuts.frameAt(0, { x: 250, y: 380 }, undefined, { turn });
     const [whole, half, again] = [await asked(0), await asked(1), await asked(2)];
     expect([again, pointed.mock.calls.length]).toEqual([whole, 1]);
-    const alpha = await alphaOf(cuts, { ...CROP, rect: half! });
+    const alpha = await alphaOf(cuts, { page: 0, rect: half!, cut: { at: { x: 250, y: 380, turn: 1 } } });
     expect([alpha(250, 380), alpha(370, 380)].map((value) => value > 127)).toEqual([true, false]);
   });
 
@@ -153,7 +151,7 @@ describe('the figures of a book\'s squares', () => {
     expect(pointed).not.toHaveBeenCalled();
     const one = await cuts.frameAt(0, { x: 250, y: 380 }, undefined, { turn: 2 });
     expect(one![2] - one![0]).toBeLessThan((group![2] - group![0]) * 0.9);
-    const alpha = await alphaOf(cuts, { ...CROP, rect: one! });
+    const alpha = await alphaOf(cuts, { page: 0, rect: one!, cut: { at: { x: 250, y: 380, turn: 2 } } });
     expect([alpha(250, 380), alpha(370, 380)].map((value) => value > 127)).toEqual([true, false]);
   });
 
@@ -178,7 +176,7 @@ describe('the figures of a book\'s squares', () => {
   it('starts the user\'s strokes from the creature found', async () => {
     const { cuts, prepare } = book('painted', []);
     const square = await cuts.frameAt(0, { x: 300, y: 380 });
-    const alpha = await alphaOf(cuts, { ...CROP, rect: square!, cut: { marks: [{ keep: true, radius: 4, points: [300, 380] }] } });
+    const alpha = await alphaOf(cuts, { ...CROP, rect: square!, cut: { at: { x: 300, y: 380 }, marks: [{ keep: true, radius: 4, points: [300, 380] }] } });
     expect(alpha(215, 380)).toBeGreaterThan(127);
     expect(prepare.mock.calls[0]![3]).not.toBeNull();
   });

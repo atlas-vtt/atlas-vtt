@@ -55,24 +55,35 @@ function placeOf(value: unknown): CutPlace | null {
   return { x, y, ...(isNumber(turn) && Number.isInteger(turn) && turn > 0 && turn <= MOST_TURNS ? { turn } : {}), ...(told === true ? { told } : {}) };
 }
 
-/** A choice of these strokes, and of the place pointed at where there is one. */
-export const cutWith = (at: CutPlace | null | undefined, marks: readonly CutMark[]): CutChoice => ({ ...(at ? { at } : {}), ...(marks.length > 0 ? { marks } : {}) });
+/** A choice of these strokes, as many of them as a draft keeps, and of the place pointed at where there is one. */
+export function cutWith(at: CutPlace | null | undefined, marks: readonly CutMark[]): CutChoice {
+  let numbers = 0;
+  const kept = marks.filter(({ points }) => (numbers += points.length) <= MOST_NUMBERS);
+  return { ...(at ? { at } : {}), ...(kept.length > 0 ? { marks: kept } : {}) };
+}
 
 /** A choice read from a draft's file; marks that are none are left out, and what is no choice at all is the page as printed. */
 export function cutChoiceOf(value: unknown): CutChoice | null {
   if (!isPlainRecord(value)) return null;
   const marks = Array.isArray(value.marks) ? value.marks.flatMap((each) => markOf(each) ?? []) : [];
-  let numbers = 0;
-  const kept = marks.filter(({ points }) => (numbers += points.length) <= MOST_NUMBERS);
-  return cutWith(placeOf(value.at), kept);
+  return cutWith(placeOf(value.at), marks);
+}
+
+const tenths = (value: number): number => Math.round(value * 10) / 10;
+
+/** The place as every name of it says it, and as it is asked for: the same name finds the same figure. */
+export const placeAsked = ({ x, y, turn = 0, told = false }: CutPlace): Required<CutPlace> => ({ x: tenths(x), y: tenths(y), turn, told });
+
+export function placeKey(at: CutPlace): string {
+  const { x, y, turn, told } = placeAsked(at);
+  return `@${x.toFixed(1)},${y.toFixed(1)},${turn}${told ? ',told' : ''}`;
 }
 
 /** What a cut is made from: the same choice cuts the same figure. */
 export function cutKey(cut: CutChoice | undefined): string {
   if (!cut) return '';
   const marks = (cut.marks ?? []).map(({ keep, radius, points }) => `${keep ? '+' : '-'}${radius.toFixed(1)}:${points.map((each) => each.toFixed(1)).join(',')}`);
-  const at = cut.at ? `@${cut.at.x.toFixed(1)},${cut.at.y.toFixed(1)},${cut.at.turn ?? 0}${cut.at.told ? ',told' : ''}` : '';
-  return `|cut${at}${marks.length > 0 ? `|${marks.join(';')}` : ''}`;
+  return `|cut${cut.at ? placeKey(cut.at) : ''}${marks.length > 0 ? `|${marks.join(';')}` : ''}`;
 }
 
 /** The choice behind `key`, where it is that of the square `square` stands for, cut out (`square` and then `cutKey`); `null` for any other. */

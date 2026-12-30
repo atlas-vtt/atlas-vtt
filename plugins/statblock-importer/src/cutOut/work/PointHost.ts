@@ -7,18 +7,18 @@ import { onPrint, printBlocks } from '../figure/printBlocks';
 import { tokenSquare } from '../figure/tokenSquare';
 import { emptyAt, figureUnder } from '../figure/underPoint';
 import { compact, partOf, type CompactMask } from './compactMask';
-import type { FoundFigure } from './cutting';
 import { maskOf } from './figurePixels';
+import type { PointedFound } from './pointedFound';
 import type { PointAnswer, PointRequest } from './pointProtocol';
-import { onPage, placeOf, squareKey, within } from './squarePlace';
+import { onPage, placeOf, pointKey, within } from './squarePlace';
 
 export interface PointSteps {
   /** What a place of an image may mean, by its look (`FigureFinder.pointed`). */
   readonly pointed: (image: RenderedImage, at: Place, print: readonly Rect[]) => Promise<PointedFigures | null>;
   /** A figure placed on paper, by its page alone; `null` where it must be looked for. */
   readonly paper: (bare: RenderedImage, known: Mask) => PaperFigure | null;
-  /** Keeps what the figure of a square is, for the cuts that follow. */
-  readonly know: (key: string, found: FoundFigure) => void;
+  /** Keeps what was found at a place, for the cuts that follow. */
+  readonly know: (key: string, pointed: PointedFound) => void;
 }
 
 /** Even a creature printed as a solid block leaves more than this of the box around it free. */
@@ -62,14 +62,16 @@ export class PointHost {
   }
 
   /** The square of `mask`, whose figure is kept for the cut: found by its look, or what is meant of the `outline` the page gives. */
-  private square({ page, size, place }: PointRequest, mask: Mask, outline: Mask | null): PointAnswer {
+  private square({ page, size, place, at, turn, nearest }: PointRequest, mask: Mask, outline: Mask | null): PointAnswer {
     const inArt = tokenSquare(mask, within([0, 0, size.width, size.height], place));
     if (!inArt) return { kind: 'nothing' };
     const square = onPage(inArt, place);
-    const { area, scale } = placeOf(square, size);
+    const own = placeOf(square, size);
+    const { area, scale } = own;
     const part = (of: Mask): CompactMask => compact(partOf(of, within(area, place), Math.round((area[2] - area[0]) * scale), Math.round((area[3] - area[1]) * scale)));
-    if (!outline) this.steps.know(squareKey(page, square), { given: false, is: part(mask), was: null });
-    else if (leavesOut(mask, outline)) this.steps.know(squareKey(page, square), { given: true, is: part(shared(mask, outline)), was: part(outline) });
+    const some = outline && leavesOut(mask, outline) ? { given: true, is: part(shared(mask, outline)), was: part(outline) } : null;
+    const found = outline ? some : { given: false, is: part(mask), was: null };
+    this.steps.know(pointKey(page, { x: at.x, y: at.y, turn, told: nearest }), { square, place: own, found });
     return { kind: 'square', square };
   }
 }

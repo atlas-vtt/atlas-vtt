@@ -2,7 +2,7 @@ import type { Rect } from '../../geometry/rect';
 import type { RenderedImage } from '../../source/pdfTypes';
 import type { Mask, PageArt, SettleEdges } from '../cutOut';
 import type { PreparedFigure } from '../figure/figureFinder';
-import { compact, partOf, resized, spread, type CompactMask } from './compactMask';
+import { compact, resized, spread, type CompactMask } from './compactMask';
 import type { Stroke } from './cutProtocol';
 import { corrected, croppedMask, croppedPixels, maskOf, onSize } from './figurePixels';
 
@@ -75,7 +75,7 @@ function around({ width, height, data }: Mask): Rect | null {
   return x1 > x0 ? [Math.max(0, x0 - MARGIN), Math.max(0, y0 - MARGIN), Math.min(width, x1 + MARGIN), Math.min(height, y1 + MARGIN)] : null;
 }
 
-const seenOf = ({ seen }: GivenFigure): Pick<FoundFigure, 'seen'> => (seen ? { seen } : {});
+export const seenOf = ({ seen }: GivenFigure): Pick<FoundFigure, 'seen'> => (seen ? { seen } : {});
 
 export const givenOf = (image: RenderedImage): GivenFigure => ({ image, outline: maskOf(image) });
 
@@ -107,10 +107,4 @@ function overKnown(known: Mask, strokes: readonly Stroke[]): Mask {
     near(stroke, stroke.radius * CERTAIN, (at) => { data[at] = stroke.keep ? 255 : 0; });
   }
   return { width, height, data };
-}
-
-/** `found` as it is in art of `width` by `height` pixels that shows the part `area` of its own. */
-export function movedTo({ given, is, was, seen }: FoundFigure, area: Rect, width: number, height: number): FoundFigure {
-  const moved = (mask: CompactMask): CompactMask => compact(partOf(spread(mask), area, width, height));
-  return { given, is: is && moved(is), was: was && moved(was), ...(seen ? { seen: moved(seen) } : {}) };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutChoiceOf, cutKey, cutOfKey, type CutChoice } from '../../src/cutOut/cutChoice';
+import { cutChoiceOf, cutKey, cutOfKey, cutWith, placeAsked, placeKey, type CutChoice } from '../../src/cutOut/cutChoice';
 import { cropKey } from '../../src/scanJob/book/bookPlan';
 
 const MARKED: CutChoice = { marks: [{ keep: true, radius: 3, points: [10, 20, 11.5, 21] }, { keep: false, radius: 5, points: [1, 2] }] };
@@ -39,6 +39,19 @@ describe('how a square is cut, as a draft keeps it', () => {
   it('is a cut of the square alone where the place is none of a page', () => {
     for (const at of [null, [1, 2], { x: 1 }, { x: 1, y: 500_000 }]) expect(cutChoiceOf({ at })).toEqual({});
     expect(cutChoiceOf({ at: { x: 1, y: 2, turn: -1, told: 'yes' } })).toEqual({ at: { x: 1, y: 2 } });
+  });
+
+  it('holds as many strokes as a file gives back, however they were made', () => {
+    const long = { keep: true, radius: 1, points: Array.from({ length: 12_000 }, () => 5) };
+    const choice = cutWith(null, [MARKED.marks![0]!, long, long]);
+    expect(choice).toEqual({ marks: [MARKED.marks![0], long] });
+    expect(cutChoiceOf(JSON.parse(JSON.stringify(choice)))).toEqual(choice);
+  });
+
+  it('asks for the very place its name says', () => {
+    const at = { x: 12.3456, y: 78.91 };
+    expect(placeAsked(at)).toEqual({ x: 12.3, y: 78.9, turn: 0, told: false });
+    expect(placeKey(placeAsked(at))).toBe(placeKey(at));
   });
 
   it('makes another picture than the printed square, and another for each correction', () => {

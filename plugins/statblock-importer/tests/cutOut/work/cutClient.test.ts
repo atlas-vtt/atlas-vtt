@@ -53,10 +53,8 @@ describe('the figure cutter\'s client', () => {
     expect(workers[0]!.terminated).toBe(false);
     vi.advanceTimersByTime(1);
     expect(workers[0]!.terminated).toBe(true);
-    const life = client.life;
     void client.ask(REQUEST).catch(() => undefined);
     expect(workers).toHaveLength(2);
-    expect(client.life).toBe(life + 1);
   });
 
   it('tells of a cut that hangs or crashes, and goes on with a new worker', async () => {

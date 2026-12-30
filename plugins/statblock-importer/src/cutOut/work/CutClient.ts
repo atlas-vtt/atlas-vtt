@@ -28,7 +28,6 @@ export class CutClient {
   private worker: CutWorkerLike | null = null;
   private readonly waiting = new Map<number, Waiting>();
   private nextId = 1;
-  private workers = 0;
   private timer: number | null = null;
   private disposed = false;
   /** True once the worker has been stopped for being idle (`CUT_IDLE_MS`). */
@@ -37,11 +36,6 @@ export class CutClient {
   private rewarmed = false;
 
   constructor(private readonly makeWorker: () => CutWorkerLike) {}
-
-  /** Which worker answers, counted: a new one knows nothing of what the last one found. */
-  get life(): number {
-    return this.workers;
-  }
 
   ask(request: CutRequest, transfer: Transferable[] = []): Promise<CutAnswer> {
     return this.send(request, transfer) as Promise<CutAnswer>;
@@ -97,7 +91,6 @@ export class CutClient {
     if (this.worker) return this.worker;
     const worker = this.makeWorker();
     this.worker = worker;
-    this.workers++;
     worker.addEventListener('message', ({ data: { id, answer } }) => {
       if (this.worker !== worker) return;
       const asked = this.waiting.get(id);

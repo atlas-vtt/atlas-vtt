@@ -7,7 +7,7 @@ import type { PagePlace, PageSize } from './squarePlace';
 
 /** The question which creature lies at a place. */
 export interface PointRequest {
-  /** What names the page as it is shown now: the figure is kept under the key of its square on it (`squareKey`). */
+  /** What names the page as it is shown now: the figure is kept under the place's name on it (`pointKey`). */
   readonly page: string;
   readonly size: PageSize;
   /** Part of the page, its pixels transferred, and which part it is. */

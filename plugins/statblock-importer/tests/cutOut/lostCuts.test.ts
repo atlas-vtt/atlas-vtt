@@ -28,6 +28,13 @@ describe('cuts an older version dropped from a draft', () => {
     expect(reread(olderFile(draftFile(plain)), plain).tokens[0]!.crop.cut).toEqual({});
   });
 
+  it('come back with no more strokes than a draft may hold', () => {
+    const stroke = { keep: true, radius: 1, points: Array.from({ length: 12_000 }, () => 40) };
+    const crop = { ...BAT, cut: { at: { x: 40, y: 40 }, marks: [stroke, stroke] } };
+    const draft = imported(crop, crop);
+    expect(reread(olderFile(draftFile(draft)), draft).tokens[0]!.crop.cut).toEqual({ at: { x: 40, y: 40 }, marks: [stroke] });
+  });
+
   it('stay away where the user turned the background back on', () => {
     const draft = imported({ ...BAT, cut: MARKED }, BAT);
     expect(reread(draftFile(draft), draft).tokens[0]!.crop).toEqual(BAT);

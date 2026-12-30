@@ -8,8 +8,9 @@ import { constrainedDevice, isAllocationError } from '../figure/deviceBudget';
 import type { PreparedFigure } from '../figure/figureFinder';
 import type { CutAnswer, CutRequest, CutWish, Stroke, TokenPictures } from './cutProtocol';
 import { compact, resized, spread, type CompactMask } from './compactMask';
-import { cutAgain, cutFigure, givenOf, movedTo, type FoundFigure, type GivenFigure } from './cutting';
+import { cutAgain, cutFigure, givenOf, seenOf, type FoundFigure, type GivenFigure } from './cutting';
 import { boundsOf, shareFilled } from './figurePixels';
+import { foundIn, type PointedFound } from './pointedFound';
 
 /** The steps a cut takes, and how its pixels leave the worker. */
 export interface CutSteps {
@@ -53,6 +54,11 @@ function keep<V>(map: Map<string, V>, key: string, value: V, most: number): void
   if (map.size > most && oldest !== undefined) map.delete(oldest);
 }
 
+function sideOf(figure: RenderedImage | null): number | null {
+  const bounds = figure && boundsOf(figure);
+  return bounds && Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]);
+}
+
 const foundKey = (key: string, strokes: readonly Stroke[]): string => `${key}|${JSON.stringify(strokes)}`;
 
 interface KeptFound {
@@ -65,6 +71,7 @@ interface KeptFound {
 export class CutHost {
   private readonly held = new Map<string, Held>();
   private readonly found = new Map<string, KeptFound>();
+  private readonly pointed = new Map<string, PointedFound>();
 
   constructor(private readonly steps: CutSteps) {}
 
@@ -74,7 +81,7 @@ export class CutHost {
   }
 
   /** The cut itself, one after the other: each takes the graphics card or a whole core. */
-  async resolve({ key, from, strokes, wish }: CutRequest): Promise<Resolved> {
+  async resolve({ key, from, pointed, strokes, wish }: CutRequest): Promise<Resolved> {
     if (wish.kind === 'warm') {
       await this.steps.warm?.();
       return { kind: 'answered', answer: { kind: 'warmed' } };
@@ -84,16 +91,21 @@ export class CutHost {
       return figure ? { kind: 'cut', figure } : { kind: 'answered', answer: { kind: 'gone' } };
     }
     if (wish.kind === 'find' && !from) {
-      const side = this.found.get(foundKey(key, strokes))?.side;
-      if (side !== undefined) return { kind: 'answered', answer: { kind: 'found', side } };
+      const known = this.foundAnswer(foundKey(key, strokes));
+      if (known) return { kind: 'answered', answer: known };
     }
-    const held = from ? await this.taken(key, from) : this.held.get(key);
-    if (!held) return { kind: 'answered', answer: { kind: 'gone' } };
+    const unknown = pointed && !this.pointed.has(pointed.key);
+    const held = from ? !unknown && await this.taken(key, from, pointed) : this.held.get(key);
+    if (!held) return { kind: 'answered', answer: { kind: 'gone', ...(unknown ? { pointed: true } : {}) } };
     if (!from?.onlyArt) keep(this.held, key, held, keptLimit());
     const figure = await this.figure(key, held, strokes);
     if (wish.kind !== 'find') return { kind: 'cut', figure };
-    const bounds = figure && boundsOf(figure);
-    return { kind: 'answered', answer: { kind: 'found', side: bounds && Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]) } };
+    return { kind: 'answered', answer: this.foundAnswer(foundKey(key, strokes)) ?? { kind: 'found', side: sideOf(figure), part: true } };
+  }
+
+  private foundAnswer(of: string): CutAnswer | null {
+    const kept = this.found.get(of);
+    return kept?.side === undefined ? null : { kind: 'found', side: kept.side, part: kept.found.given && kept.found.is !== null };
   }
 
   /** Hands a cut's pixels over; several may be under way beside the next cut. */
@@ -104,17 +116,19 @@ export class CutHost {
     return { kind: 'figure', figure: await this.steps.toBitmap(figure), ...outline };
   }
 
-  /** The figure of the square of this key is known before it is cut. */
-  readonly know = (key: string, found: FoundFigure): void => keep(this.found, foundKey(key, []), { found }, keptFoundLimit());
+  /** What lies at the place of this name is known before it is cut. */
+  readonly know = (key: string, pointed: PointedFound): void => keep(this.pointed, key, pointed, keptFoundLimit());
 
-  private async taken(key: string, { art, framed, like }: NonNullable<CutRequest['from']>): Promise<Held> {
+  /** Only a figure pointed at is known here: one looked for in its square before is looked for anew, as strokes made on what was kept of it would come to another. */
+  private async taken(key: string, { art, framed }: NonNullable<CutRequest['from']>, pointed: CutRequest['pointed']): Promise<Held> {
     const { width, height } = art.bare;
-    const near = like && this.found.get(foundKey(like.key, []))?.found;
-    if (near && !this.found.has(foundKey(key, []))) this.know(key, movedTo(near, like.area, width, height));
-    const known = this.found.get(foundKey(key, []))?.found;
-    const mask = known?.is ? resized(spread(known.is), width, height) : null;
-    const figure = this.steps.prepare(art.bare, framed, art.print, known?.given ? null : mask);
-    return { art, framed, figure, given: await this.given(art, known?.seen ?? null, figure), start: known?.given ? mask : null, last: null };
+    const at = pointed && this.pointed.get(pointed.key);
+    const meant = at ? foundIn(at, pointed.rect, pointed.area, width, height) : null;
+    const of = foundKey(key, []);
+    if (meant && !this.found.has(of)) keep(this.found, of, { found: meant }, keptFoundLimit());
+    const mask = meant?.is ? resized(spread(meant.is), width, height) : null;
+    const figure = this.steps.prepare(art.bare, framed, art.print, meant?.given ? null : mask);
+    return { art, framed, figure, given: await this.given(art, this.found.get(of)?.found.seen ?? null, figure), start: meant?.given ? mask : null, last: null };
   }
 
   /** The figure as its page gives it; looked at where the page leaves plain paper in it doubtful. */
@@ -154,8 +168,9 @@ export class CutHost {
     try {
       const known = this.found.get(of);
       const again = known && cutAgain(held.art, held.given, known.found, strokes, this.steps.settle);
-      const image = again ?? await this.cut(of, held, strokes);
+      const { image, found } = again ? { image: again, found: { ...known.found, ...(held.given ? seenOf(held.given) : {}) } } : await cutFigure(held.art, held.given, held.start, held.figure, strokes, this.steps.settle);
       const figure = shareFilled(image, held.framed) >= LEAST_SHARE ? image : null;
+      keep(this.found, of, { found, side: sideOf(figure) }, keptFoundLimit());
       held.last = { of, figure };
       return figure;
     } catch (error: unknown) {
@@ -165,14 +180,6 @@ export class CutHost {
       console.warn('Atlas Books could not allocate memory to cut this figure.', error);
       return null;
     }
-  }
-
-  private async cut(of: string, { art, framed, given, start, figure }: Held, strokes: readonly Stroke[]): Promise<RenderedImage> {
-    const { image, found } = await cutFigure(art, given, start, figure, strokes, this.steps.settle);
-    const bounds = shareFilled(image, framed) >= LEAST_SHARE ? boundsOf(image) : null;
-    const side = bounds && Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]);
-    keep(this.found, of, { found, side }, keptFoundLimit());
-    return image;
   }
 
   private async pictures(figure: RenderedImage, square: Rect, side: number): Promise<TokenPictures | null> {
