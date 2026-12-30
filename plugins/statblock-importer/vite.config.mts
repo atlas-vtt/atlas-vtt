@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { bundleChecks } from './vite/bundleChecks.mts';
+import { figureModelBundle } from './vite/figureModel.mts';
 import { mupdfBundle } from './vite/mupdfBundle.mts';
 import { reactDomScripts } from './vite/reactDomScripts.mts';
 import { tesseractBundle } from './vite/tesseractBundle.mts';
@@ -36,7 +37,7 @@ const BANNER = extracts
 
 export default defineConfig({
   root,
-  plugins: [mupdfBundle(), tesseractBundle(), reactDomScripts(), react(), bundleChecks(path.join(root, 'manifest.json'), extracts ? EXTRACTS_DESCRIPTION : null, !extracts)],
+  plugins: [mupdfBundle(), figureModelBundle(), tesseractBundle(), reactDomScripts(), react(), bundleChecks(path.join(root, 'manifest.json'), extracts ? EXTRACTS_DESCRIPTION : null, !extracts)],
   // The workers are ES module workers: MuPDF's module awaits its wasm at the top level.
   worker: { format: 'es', plugins: () => [mupdfBundle(), tesseractBundle()], rollupOptions: { treeshake, output: { inlineDynamicImports: true } } },
   define: {
