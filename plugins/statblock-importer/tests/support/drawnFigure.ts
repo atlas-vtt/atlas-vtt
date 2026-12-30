@@ -1,20 +1,16 @@
 import type { CutClient } from '../../src/cutOut/work/CutClient';
 import type { CutRequest } from '../../src/cutOut/work/cutProtocol';
-import { figureArea } from '../../src/cutOut/work/squarePlace';
+import { placeOf } from '../../src/cutOut/work/squarePlace';
 import type { Rect } from '../../src/geometry/rect';
 import { PAGE } from '../ui/pageTurnScene';
 
 /** A figure cut out of a square: a disc in its middle this much of its side in radius, with a spear past the square. */
 export const DISC = 0.3;
 
-/** The art's longer side, as `CutOuts` asks for it. */
-const SIDE = 1024;
-
 /** Paints the figure of `rect`, and the user's strokes over it as the cutter takes them in. */
 function painted({ key, strokes }: CutRequest): ImageBitmap {
   const rect = (key.split('|')[3] ?? '').split(',').map(Number) as unknown as Rect;
-  const area = figureArea(rect, PAGE);
-  const scale = SIDE / Math.max(area[2] - area[0], area[3] - area[1]);
+  const { area, scale } = placeOf(rect, PAGE);
   const canvas = new OffscreenCanvas(Math.round((area[2] - area[0]) * scale), Math.round((area[3] - area[1]) * scale));
   const context = canvas.getContext('2d');
   if (!context) throw new Error('no canvas');
@@ -38,7 +34,7 @@ function painted({ key, strokes }: CutRequest): ImageBitmap {
   return canvas.transferToImageBitmap();
 }
 
-/** A figure cutter that finds a disc in every square, `ms` after it is asked. */
+/** A figure cutter that finds a disc in every square, `ms` after it is asked, and one in every picture that is pointed at. */
 export function drawnFigures(ms = 0): Pick<CutClient, 'ask' | 'point'> {
   return {
     ask: async (request) => {
@@ -46,6 +42,6 @@ export function drawnFigures(ms = 0): Pick<CutClient, 'ask' | 'point'> {
       const bitmap = painted(request);
       return { kind: 'figure', figure: { width: bitmap.width, height: bitmap.height, bitmap, rgba: null } };
     },
-    point: () => Promise.resolve({ kind: 'nothing' }),
+    point: ({ look, place }) => Promise.resolve(look ? { kind: 'nothing' } : { kind: 'square', square: place.area }),
   };
 }

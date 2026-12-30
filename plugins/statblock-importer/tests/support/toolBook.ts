@@ -154,6 +154,8 @@ export async function pageWorkers(renders: number[], regions: Region[], regionMs
       case 'reader-page': return { lines: [LINE], links: [], toPage: [1, 0, 0, -1, 0, PAGE.height] };
       case 'scan-layer': return [];
       case 'image-draws': return draws[request.page] ?? [];
+      // What lies on it is for the test's `cutter` to say.
+      case 'page-art': return { source: 'painted', bare: { width: 1, height: 1, rgba: new Uint8ClampedArray(4) }, art: null, known: { width: 1, height: 1, data: new Uint8Array(1) }, print: [] };
       default: throw new Error(`The workers here do not answer ${request.method}.`);
     }
   };
