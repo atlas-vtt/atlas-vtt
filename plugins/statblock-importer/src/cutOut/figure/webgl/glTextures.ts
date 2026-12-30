@@ -195,6 +195,17 @@ export class GlTextures {
     });
   }
 
+  /** Pre-packs and uploads all weight matrices during idle warm-up so the first painted cut pays no upload stall. */
+  warmWeights(): void {
+    const entries = this.model.entries;
+    if (!entries) return;
+    for (const { name, columns } of entries) {
+      if (!columns || name === 'mask.0') continue;
+      if (columns % 4 === 0) this.packedLayer(name);
+      else this.filterLayer(name);
+    }
+  }
+
   /** A vector of `rows` rows, one number to a texel. */
   table(name: string, rows: number): WebGLTexture {
     const { gl } = this;

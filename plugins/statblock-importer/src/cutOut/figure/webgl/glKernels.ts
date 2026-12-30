@@ -229,6 +229,10 @@ export function createGlKernels(model: FigureModel, { software = false, half = f
       gl.flush();
       return Promise.resolve();
     },
+    warmWeights(): void {
+      textures.warmWeights();
+      gl.flush();
+    },
     rest: (): void => textures.dropSpare(),
     dispose(): void {
       for (const buffer of allPbos) gl.deleteBuffer(buffer);

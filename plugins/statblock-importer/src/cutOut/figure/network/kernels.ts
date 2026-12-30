@@ -60,6 +60,8 @@ export interface Kernels {
   free(...tensors: readonly Tensor[]): void;
   /** Lets other work of this thread have a turn, where the kernels run in it. */
   pause(): Promise<void>;
+  /** Optional pre-upload of static weight textures during warm-up. */
+  warmWeights?(): void;
   /** Gives back the memory of numbers nobody holds, where it can. */
   rest(): void;
   dispose(): void;

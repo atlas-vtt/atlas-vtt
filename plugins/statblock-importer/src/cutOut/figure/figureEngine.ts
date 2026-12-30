@@ -48,7 +48,10 @@ export class FigureEngine {
     if (this.ended) return;
     if (!this.refused && this.losses < MOST_LOSSES) {
       this.card ??= (this.options.onCard ?? createGlKernels)(model, { half: this.losses > 0 });
-      if (this.card) return;
+      if (this.card) {
+        this.card.warmWeights?.();
+        return;
+      }
       this.refused = true;
     }
     await this.wasmPool(bytes);

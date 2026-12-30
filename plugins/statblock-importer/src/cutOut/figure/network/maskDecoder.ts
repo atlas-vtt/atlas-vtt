@@ -104,7 +104,7 @@ export function createMaskDecoder(kernels: Kernels, model: FigureModel, image: I
     async answer(hints): Promise<Answer> {
       const numbers = vectorsOf(hints);
       const asked = kernels.input(numbers, numbers.length / VECTOR, 1, VECTOR);
-      const { vectors, pixels } = converse(kernels, asked, pictureWith(hints.mask), positions);
+      const { vectors, pixels } = await converse(kernels, asked, pictureWith(hints.mask), positions);
       const proj = (x: Tensor, layer: string): Promise<Tensor> => (kernels.projectAsync ? kernels.projectAsync(x, layer) : Promise.resolve(kernels.project(x, layer)));
       const features = await enlargedAsync(kernels, await proj(pixels, 'output_upscaling.0'), 'output_upscaling', 'gelu');
       const fineFeatures = await refined(features);

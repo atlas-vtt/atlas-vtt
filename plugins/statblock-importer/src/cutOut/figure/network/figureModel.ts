@@ -17,9 +17,10 @@ export interface Matrix {
 export interface FigureModel {
   matrix(name: string): Matrix;
   vector(name: string): Float32Array;
+  readonly entries?: readonly Entry[];
 }
 
-interface Entry {
+export interface Entry {
   readonly name: string;
   /** A vector where there are no columns. */
   readonly rows: number;
@@ -53,6 +54,7 @@ export function openFigureModel(bytes: Uint8Array): FigureModel {
     return found;
   };
   return {
+    entries,
     matrix(name): Matrix {
       const { entry: { rows, columns }, at: from } = place(name);
       if (!columns) throw new Error(`${name} is no matrix.`);
