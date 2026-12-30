@@ -1,6 +1,7 @@
 import type { RenderedImage } from '../../source/pdfTypes';
 import type { Mask, SettleEdges } from '../cutOut';
 import { cleanCrumbs } from './cleanCrumbs';
+import { paperCut } from './paperCut';
 import { solveComplexMatte } from './complexMatte';
 import { computeEdgeFacts } from './edgeFacts';
 import type { PreparedEdgePicture, SettledCutOut } from './edgeTypes';
@@ -15,22 +16,23 @@ function assertSameDimensions(width: number, height: number, likely: Mask, known
   }
 }
 
-/**
- * Settles soft alpha and decontaminated foreground colours using a previously prepared picture.
- * Reuses the image's RGB pyramid and scratch buffers across interactive brush strokes.
- */
-export function settlePreparedEdges(
-  prepared: PreparedEdgePicture,
+export function settleEdgesWithFacts(
+  bare: RenderedImage,
   likely: Mask,
   known: Mask,
 ): SettledCutOut {
-  const { width, height, rgba, pyramid, scratch } = prepared;
+  const { width, height, rgba } = bare;
   assertSameDimensions(width, height, likely, known);
   if (width === 0 || height === 0) {
     const emptyFacts = computeEdgeFacts(new Float32Array(0), 0, 0, 'complex', 0, 0);
     return { image: { width, height, rgba: new Uint8ClampedArray(0) }, facts: emptyFacts };
   }
 
+  const image = paperCut(bare, likely, known);
+  if (image) return { image, facts: computeEdgeFacts(image.rgba, width, height, 'plain', 1, 2) };
+
+  const prepared = prepareEdgePicture(bare);
+  const { pyramid, scratch } = prepared;
   const gm = estimateGround(rgba, likely.data, known.data, width, height);
   const isSimple = gm.kind !== 'complex';
   const half = pyramid[0]!;
@@ -64,13 +66,8 @@ export function settlePreparedEdges(
   return { image: { width, height, rgba: outRgba }, facts };
 }
 
-/**
- * Settles soft alpha and foreground colours for a figure, returning both the cut-out image and
- * diagnostic facts (kept share, empty/nearly-empty flags, edge confidence, border contact).
- */
-export function settleEdgesWithFacts(bare: RenderedImage, likely: Mask, known: Mask): SettledCutOut {
-  return settlePreparedEdges(prepareEdgePicture(bare), likely, known);
+export function settlePreparedEdges(prepared: PreparedEdgePicture, likely: Mask, known: Mask): SettledCutOut {
+  return settleEdgesWithFacts(prepared, likely, known);
 }
 
-/** Step 3 (`SettleEdges` contract): clean soft alpha and halo-free foreground colours. */
 export const settleEdges: SettleEdges = (bare, likely, known) => settleEdgesWithFacts(bare, likely, known).image;

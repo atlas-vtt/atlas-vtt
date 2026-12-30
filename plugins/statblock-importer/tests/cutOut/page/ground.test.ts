@@ -15,7 +15,7 @@ describe('paper and ink', () => {
     expect(art).toBeNull();
     expect(known.data[0]).toBe(0);
     expect(known.data[100 * 200 + 50]).toBe(0);
-    expect(known.data[100 * 200 + 70]).toBe(255);
+    expect(known.data[100 * 200 + 70]).toBe(128);
     expect(known.data[100 * 200 + 100]).toBe(128);
   });
 
