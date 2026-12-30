@@ -121,6 +121,14 @@ describe('setting the overflow area of one of several tokens', () => {
     const name = shown().filter((each) => card(each).getBoundingClientRect().top >= pane().getBoundingClientRect().top).at(1)!;
     const staged = card(name);
     await press(handles(name));
+    // A stroke of the eraser, which undo takes back after the window changed size: the card was never mounted anew.
+    await press(staged.querySelector('.atlas-eraser-tools button')!);
+    const surface = staged.querySelector('.atlas-eraser__surface')!;
+    const side = surface.getBoundingClientRect().width;
+    await userEvent.click(surface, { position: { x: side * 0.6, y: side * 0.24 } });
+    const mask = (): string => staged.querySelector<HTMLElement>('.atlas-token-card__look')!.style.getPropertyValue('--atlas-look-over-mask');
+    const erased = mask();
+    expect(erased).toContain('data:image/svg+xml');
     for (const [w, h] of [[1080, 620], [1800, 620]] as const) {
       await page.viewport(w, h);
       await wait(500);
@@ -129,8 +137,12 @@ describe('setting the overflow area of one of several tokens', () => {
       expect([staged.isConnected, shown()]).toEqual([true, [name]]);
       expect(large.top).toBeGreaterThanOrEqual(room.top);
       expect(large.bottom).toBeLessThanOrEqual(room.bottom);
-      expect(staged.querySelectorAll('.atlas-over-arc__handle')).toHaveLength(3);
     }
+    const history = (way: string): Element => staged.querySelector(`.atlas-eraser-tools svg[class*="${way}"]`)!.closest('button')!;
+    await press(history('undo'));
+    expect(mask()).not.toBe(erased);
+    await press(history('redo'));
+    expect(mask()).toBe(erased);
     await page.viewport(1080, 620);
     await wait(500);
     act(() => { document.querySelector<HTMLElement>('.atlas-token-creator__window')!.focus(); });
