@@ -119,4 +119,18 @@ describe('the figure cutter\'s client', () => {
     client.wake();
     expect(workers).toHaveLength(4);
   });
+
+  it('times out a hung question per question even while other questions keep flowing', async () => {
+    const hung = client.ask(REQUEST);
+    const hungCheck = expect(hung).rejects.toThrow('gave no answer');
+    vi.advanceTimersByTime(CUT_HANG_MS - 15_000);
+    // Another question arrives and completes before the first question's deadline.
+    const other = client.ask({ ...REQUEST, key: 'b' });
+    workers[0]!.answer(2, { kind: 'gone' });
+    await expect(other).resolves.toEqual({ kind: 'gone' });
+    // Only 15 s remain on the first question's original 60 s budget; it must not be postponed.
+    vi.advanceTimersByTime(15_000);
+    await hungCheck;
+    expect(workers[0]!.terminated).toBe(true);
+  });
 });
