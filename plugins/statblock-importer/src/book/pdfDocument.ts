@@ -49,6 +49,8 @@ export interface PdfDocument {
   thumbnailConcurrency?(): number;
   /** A region of a page at `scale` pixels per point, not kept: the caller closes its bitmap. With `draws`, a picture alone (`PagePicture.draws`). */
   regionImage(page: number, rect: Rect, scale: number, draws?: readonly number[]): Promise<PageBitmap>;
+  /** The name printed for the framed figure, where the book makes it clear and permits copying. */
+  figureName?(page: number, rect: Rect, facing: number | null): Promise<string | null>;
   /** What the page itself says of the figure `framed` in `area` of it, at `scale` pixels per point (`PageArt`). */
   pageArt?(page: number, area: Rect, framed: Rect, scale: number): Promise<PageArt>;
   /** The square `rect` of a page as a PNG at the scan's resolution (or `side` pixels for Atlas tokens), transparent beyond the page; not kept. */
@@ -178,6 +180,8 @@ class WorkerPdfDocument implements PdfDocument {
   pageArt(page: number, area: Rect, framed: Rect, scale: number): Promise<PageArt> {
     return this.onPictureWorker(page, (client) => client.call({ method: 'page-art', page, area, framed, scale }, { lane: 'render' }));
   }
+
+  figureName(page: number, rect: Rect, facing: number | null): Promise<string | null> { return this.ask((client) => client.call({ method: 'figure-name', page, rect, facing }, { lane: 'text' })).then(({ name }) => name); }
 
   async picture(page: number, rect: Rect, side?: number): Promise<ArrayBuffer> {
     if (side === undefined || typeof OffscreenCanvas === 'undefined') return renderPicture(this.draw, { page, rect }, this.pageSize(page), side);
