@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { TFolder } from 'obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CampaignBooks } from '../../../../src/app/campaigns/players/CampaignBooks';
 import { bookIn } from '../../../../src/app/campaigns/players/booksFile';
@@ -118,7 +119,7 @@ describe('one file that cannot be saved at a running table', () => {
     const vault = noteHarness({ [MIRA_PATH]: NOTE });
     const view = vault.open(MIRA_PATH);
     const lookup = app.vault.getFileByPath;
-    vi.spyOn(app.vault, 'getFileByPath').mockImplementation((name) => name === view.file?.path ? view.file : lookup(name));
+    vi.spyOn(app.vault, 'getFileByPath').mockImplementation((name) => vault.app.vault.getFileByPath(name) ?? lookup(name));
     const writer = NoteFieldWriter.forApp(vault.app);
     vi.spyOn(gatedStatblocks, 'write').mockImplementation((path, patches) => writer.write(path, patches));
     vi.spyOn(gatedStatblocks, 'save').mockImplementation((file) => writer.flush(file, true));
@@ -131,15 +132,36 @@ describe('one file that cannot be saved at a running table', () => {
     return vault;
   }
 
-  it('lets a deleted note go without writing Ben’s changes into another note at its path', async () => {
+  it.each(['note', 'folder', 'no event', 'during read', 'failed read', 'during process'])('keeps Ben’s edits out of a replacement note (%s)', async (when) => {
     const vault = await closedAfterFailure();
     const file = app.vault.getFileByPath(MIRA_PATH)!;
-    vault.files.delete(MIRA_PATH);
-    vault.vaultEvents.trigger('delete', file);
     const replacement = NOTE.replace('name: Mira', 'name: Another hero');
-    vault.files.set(MIRA_PATH, replacement);
+    vi.mocked(vault.app.vault.read).mockClear();
+    const replace = async (): Promise<void> => {
+      vault.files.delete(MIRA_PATH);
+      if (when === 'note' || when === 'folder') {
+        vault.vaultEvents.trigger('delete', when === 'note' ? file : new TFolder('Characters'));
+        expect(NoteFieldWriter.forApp(vault.app).flushForQuit()).toBeNull();
+      }
+      await vault.app.vault.create(MIRA_PATH, replacement);
+    };
+    if (when === 'during read' || when === 'failed read') {
+      vi.mocked(vault.app.vault.read).mockImplementationOnce(async () => {
+        await replace();
+        if (when === 'failed read') throw new Error('original note gone');
+        return NOTE;
+      });
+    } else if (when === 'during process') {
+      const process = vi.mocked(vault.app.vault.process).getMockImplementation()!;
+      vi.mocked(vault.app.vault.process).mockImplementationOnce(async (target, change) => {
+        await replace();
+        return process(target, change);
+      });
+    } else await replace();
     await advance(2_000);
     expect(relay.settledOf(BEN)).toEqual({ [BEN_SEQ.coins!]: 'taken', [BEN_SEQ.word!]: 'taken' });
+    if (when === 'no event') expect(vault.app.vault.read).not.toHaveBeenCalled();
+    if (when === 'during read') expect(vault.app.vault.process).not.toHaveBeenCalled();
     expect(vault.files.get(MIRA_PATH)).toBe(replacement);
     NoteFieldWriter.release(vault.app);
   });

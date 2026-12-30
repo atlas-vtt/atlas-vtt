@@ -94,9 +94,9 @@ export class TestMarkdownView extends MarkdownView {
   data: string;
   save = vi.fn(async (): Promise<void> => { if (this.file && this.getMode() === 'source') this.saveTo(this.file.path, this.editor.getValue()); });
 
-  constructor(leaf: WorkspaceLeaf, path: string, text: string, private readonly saveTo: (path: string, text: string) => void, workspace: Bus) {
+  constructor(leaf: WorkspaceLeaf, file: TFile, text: string, private readonly saveTo: (path: string, text: string) => void, workspace: Bus) {
     super(leaf);
-    this.file = new TFile(path);
+    this.file = file;
     this.data = text;
     this.editor = new FakeEditor(text, () => workspace.trigger('editor-change', this.editor, this));
   }
@@ -125,9 +125,21 @@ export function noteHarness(files: Record<string, string>): NoteHarness {
   const cacheEvents = new Bus();
   const leaves: WorkspaceLeaf[] = [];
 
+  // The vault and all views share a handle through renames. Recreating a note gives it a new one.
+  const handles: TFile[] = [];
+  const lookup = app.vault.getFileByPath;
+  app.vault.getFileByPath = vi.fn((path: string) => {
+    const current = lookup(path);
+    if (!current) return null;
+    const known = handles.findLast((file) => file.path === path);
+    if (known) return Object.assign(known, { stat: current.stat });
+    handles.push(current);
+    return current;
+  });
+
   const diskChanged = (path: string): void => {
     const text = vault.files.get(path) ?? '';
-    const file = new TFile(path);
+    const file = app.vault.getFileByPath(path)!;
     vaultEvents.trigger('modify', file);
     cacheEvents.trigger('changed', file, text, { frontmatter: frontmatterOfText(text) ?? undefined });
     for (const leaf of leaves) {
@@ -148,7 +160,9 @@ export function noteHarness(files: Record<string, string>): NoteHarness {
   const create = app.vault.create as (path: string, text: string) => Promise<void>;
   app.vault.create = vi.fn(async (path: string, text: string) => {
     await create(path, text);
-    return new TFile(path);
+    const file = new TFile(path);
+    handles.push(file);
+    return file;
   });
   app.vault.on = vaultEvents.on;
   app.vault.offref = vaultEvents.offref;
@@ -193,7 +207,7 @@ export function noteHarness(files: Record<string, string>): NoteHarness {
     leaves,
     open(path, mode = 'source', withStatblock = false) {
       const leaf = newLeaf();
-      const view = new TestMarkdownView(leaf, path, vault.files.get(path) ?? '', saveTo, workspace);
+      const view = new TestMarkdownView(leaf, app.vault.getFileByPath(path)!, vault.files.get(path) ?? '', saveTo, workspace);
       view.setMode(mode);
       leaf.view = view;
       if (withStatblock) view.containerEl.classList.add('atlas-sb-note');
