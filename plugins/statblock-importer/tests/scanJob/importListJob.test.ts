@@ -11,14 +11,14 @@ beforeAll(() => {
 
 /** A book of two statblocks over Atlas's library, whose token creator makes what `user` says. */
 async function opened(library: LibraryStandIn, user?: Parameters<typeof withCreator>[1]) {
-  const { extraction } = makeExtraction([fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')], 8, { atlas: atlasWith({ tokens: user ? withCreator(library, user, []) : library }) });
+  const { extraction, vault } = makeExtraction([fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')], 8, { atlas: atlasWith({ tokens: user ? withCreator(library, user, []) : library }) });
   extraction.goOn();
   await settled(extraction, (state) => state.step === 'book');
   extraction.book.edit({ type: 'chooseInitials', on: false });
   extraction.book.edit({ type: 'chooseCollection', collectionId: 'c1' });
   const draft = () => extraction.store.getState().draft!;
   const waiting = (): string[] => importList(draft()).waiting.map((item) => (item.kind === 'token' ? item.token.name : String(item.statblock.fields.name)));
-  return { extraction, draft, waiting, edit: extraction.book.edit.bind(extraction.book) };
+  return { extraction, vault, draft, waiting, edit: extraction.book.edit.bind(extraction.book) };
 }
 
 describe('the import list of a book at work', () => {
@@ -57,6 +57,61 @@ describe('the import list of a book at work', () => {
     expect(waiting()).toEqual([]);
     edit({ type: 'renameToken', id: 't1', name: 'Rat' });
     expect(waiting()).toEqual(['Rat']);
+  });
+
+  it('has the note of a statblock wait for the token it wears, made anew by an import of tokens alone', async () => {
+    const library = tokenLibrary();
+    const { extraction, waiting, edit } = await opened(library);
+    edit({ type: 'toggle', id: 'statblock-1' });
+    edit({ type: 'addToken', name: 'Aboleth', statblock: 'statblock-1', crop: BAT });
+    await extraction.book.save();
+    library.gone.add('t1');
+    edit({ type: 'again', kind: 'token', id: 't1' });
+    edit({ type: 'chooseScope', scope: 'tokens' });
+    await extraction.book.save();
+    expect(waiting()).toEqual(['Aboleth']);
+  });
+
+  it('knows after an undo what is no longer in Atlas, or not as it was', async () => {
+    const library = tokenLibrary();
+    const { extraction, waiting, edit } = await opened(library);
+    edit({ type: 'addToken', name: 'Rat', crop: BAT });
+    await extraction.book.save();
+    library.gone.add('t1');
+    edit({ type: 'again', kind: 'token', id: 't1' });
+    await extraction.book.save();
+    await extraction.book.undo();
+    expect(waiting()).toEqual(['Rat']);
+  });
+
+  it('leaves a note the user wrote in between a failed import and its next try as it is on an undo', async () => {
+    const library = tokenLibrary();
+    const { extraction, vault, draft, edit } = await opened(library);
+    library.refuse.add('Rat');
+    edit({ type: 'toggle', id: 'statblock-1' });
+    edit({ type: 'addToken', name: 'Rat', crop: BAT });
+    await extraction.book.save();
+    const path = draft().saved.find((file) => file.of.kind === 'note')?.path ?? '';
+    vault.change(path, `${vault.files.get(path) ?? ''}My own notes`);
+    library.refuse.clear();
+    await extraction.book.save();
+    await extraction.book.undo();
+    expect(vault.files.get(path)).toContain('My own notes');
+  });
+
+  it('gives a token drawn later no id of one that is gone, which a step back may bring again', async () => {
+    const library = tokenLibrary();
+    const { extraction, edit } = await opened(library);
+    edit({ type: 'addToken', name: 'Rat', crop: BAT });
+    await extraction.book.save();
+    edit({ type: 'removeToken', id: 't1' });
+    edit({ type: 'toggle', id: 'statblock-3' });
+    await extraction.book.save();
+    edit({ type: 'addToken', name: 'Bat', crop: ART });
+    await extraction.book.save();
+    for (let step = 0; step < 3; step++) extraction.history.undo();
+    await extraction.book.save();
+    expect((await library.list('c1')).map((token) => token.name)).toContain('Bat');
   });
 
   it('takes an edit made while the import runs for the next one', async () => {

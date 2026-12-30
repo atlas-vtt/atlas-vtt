@@ -80,7 +80,7 @@ describe('a token whose figure is cut out of its page', () => {
     const first = await save(vault, book(...added({ ...BAT, cut: CUT })), pictures().draw, 'with', tokens, figure);
     const journal = new ImportJournal({ saved: first.draft.saved, library: first.draft.library, imported: {} });
     await save(vault, draftReducer(first.draft, { type: 'cutTokens', ids: [first.draft.tokens[0]!.id], cut: { marks: [{ keep: false, radius: 2, points: [20, 20] }] } }), pictures().draw, 'with', journal.tokens(tokens), figure);
-    const [change] = (await endedImport(vault, journal)).changed.values();
+    const [change] = (await endedImport(journal)).changed.values();
     expect([change?.image?.byteLength, change?.whole]).toEqual([0, undefined]);
   });
 });

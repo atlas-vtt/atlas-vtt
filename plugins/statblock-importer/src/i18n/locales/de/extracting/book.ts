@@ -32,6 +32,7 @@ export const book = {
   'list.tab.count': 'Importliste ({count})',
   'list.empty': 'Hake Statblöcke auf den Seiten an, um sie hier für den nächsten Import zu sammeln.',
   'list.update': 'Aktualisierung',
+  'list.held': 'Seitdem geändert',
   'list.takeOff': 'Von der Liste nehmen',
   'list.openNote': 'Notiz öffnen',
   'list.open': '{name} anzeigen',

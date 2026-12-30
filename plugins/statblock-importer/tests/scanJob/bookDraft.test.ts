@@ -224,7 +224,8 @@ describe('a draft of a book', () => {
     const renamed = apply(two, { type: 'renameToken', id: 't1', name: 'Wolf' }, { type: 'removeToken', id: 't2' });
     expect(renamed.tokens.map((token) => [token.id, token.name])).toEqual([['t1', 'Wolf']]);
     const third = apply(renamed, { type: 'addToken', name: 'Bat', crop });
-    expect(third.tokens.map((token) => token.id)).toEqual(['t1', 't2']);
+    // No id is given twice: going back a step may bring the removed token back.
+    expect(third.tokens.map((token) => token.id)).toEqual(['t1', 't3']);
     expect(apply(apply(two, { type: 'removeToken', id: 't1' }), { type: 'addToken', name: 'Bat', crop }).tokens.map((token) => token.id)).toEqual(['t2', 't3']);
   });
 

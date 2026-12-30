@@ -54,7 +54,9 @@ export function ImportList({ onUndo }: { readonly onUndo: () => void }): React.J
     const id = idOf(item);
     const imported = done.has(item);
     const page = item.kind === 'statblock' ? item.statblock.page : item.token.crop.page;
-    const name = (item.kind === 'statblock' ? statblockName(item.statblock) : item.token.name.trim()) || t(item.kind === 'statblock' ? 'scan.unnamed' : 'book.token.unnamed');
+    // The note still has what was imported: one renamed since and taken off the list goes by the name it has there.
+    const written = imported && item.kind === 'statblock' && item.held ? draft.saved.find((file) => file.of.kind === 'note' && file.of.id === id)?.base?.name : undefined;
+    const name = (typeof written === 'string' ? written : item.kind === 'statblock' ? statblockName(item.statblock) : item.token.name.trim()) || t(item.kind === 'statblock' ? 'scan.unnamed' : 'book.token.unnamed');
     const goThere = (): void => {
       dispatch({ type: 'goto', page, pageCount, ...(item.kind === 'statblock' ? { show: id } : {}) });
       // The list stays, for the next of it.
@@ -68,7 +70,7 @@ export function ImportList({ onUndo }: { readonly onUndo: () => void }): React.J
     };
     const note = item.kind === 'statblock' ? draft.saved.find((file) => file.of.kind === 'note' && file.of.id === id)?.path : undefined;
     const left = item.kind === 'statblock' && !imported ? items.filter((check) => check.statblockId === id).length : 0;
-    const told = imported ? (item.at === null ? [] : [formatDay(item.at)]) : [
+    const told = imported ? [...(item.at === null ? [] : [formatDay(item.at)]), ...(item.kind === 'statblock' && item.held ? [t('list.held')] : [])] : [
       ...(draft.imported[itemKey(item.kind, id)] ? [t('list.update')] : []),
       ...(left > 0 ? [t('book.toCheck', { count: left })] : []),
     ];

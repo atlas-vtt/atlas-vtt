@@ -145,8 +145,8 @@ function importedOf(value: unknown): Imported | null {
 
 /** The draft as its file keeps it. */
 export function draftFile(draft: BookDraft): unknown {
-  const said = sayingUncut(draft);
-  return { ...said, statblocks: storedStatblocks(said.statblocks) };
+  const { imported, ...said } = sayingUncut(draft);
+  return { ...said, statblocks: storedStatblocks(said.statblocks), imports: imported };
 }
 
 /** The square of the token or statblock `id` as its file has it. */
@@ -176,7 +176,7 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
   const collectionId = raw.collectionId ?? null;
   const removed = Array.isArray(raw.removed) ? listOf(raw.removed, removedOf) : null;
   const saveScope = SCOPES.find((scope) => scope === raw.saveScope) ?? 'ticked';
-  const imported = importedOf(raw.imported);
+  const imported = importedOf(raw.imports);
   const schema = raw.schema === undefined ? null : bookSchemaOf(raw.schema);
   const through = listOf(raw.through, (each) => bookCorrectionOf(each, frameOf));
   if (!createMode || !isString(raw.folder) || !(raw.templateId === null || isString(raw.templateId)) || !statblocks || !tokens || !saved || !library || !(collectionId === null || isString(collectionId))) return null;
@@ -190,6 +190,7 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
     statblocks,
     ...(removed && removed.length > 0 ? { removed } : {}),
     tokens,
+    ...(isNumber(raw.tokensMade) ? { tokensMade: raw.tokensMade } : {}),
     saved,
     library,
     saveScope,

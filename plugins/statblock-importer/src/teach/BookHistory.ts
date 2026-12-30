@@ -4,7 +4,8 @@ import type { ExtractionState } from '../extract/extractionState';
 import type { BookCorrection } from '../ownSchema/bookCorrection';
 import type { BookDraft } from '../scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../scanJob/book/draftReducer';
-import { changedWork, workOf, type DraftWork } from '../scanJob/book/ownWork';
+import { askedNoMore, type FinishedItems } from '../scanJob/book/importList';
+import { changedWork, workNoMore, workOf, type DraftWork } from '../scanJob/book/ownWork';
 import type { ScanBook } from '../scanJob/book/ScanBook';
 import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
 import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
@@ -68,8 +69,8 @@ interface Asked {
 /** Steps kept; the oldest go first. */
 const KEPT = 100;
 
-/** What is no step of its own but belongs in those there are: what the user changed in the vault, an import they took back with it, what an import finished, and the name read for a token they drew. */
-const FOLLOWED: ReadonlySet<DraftAction['type']> = new Set(['adopt', 'moved', 'artGone', 'nameToken', 'imported']);
+/** What is no step of its own but belongs in those there are: what the user changed in the vault, an import they took back with it, and the name read for a token they drew. */
+const FOLLOWED: ReadonlySet<DraftAction['type']> = new Set(['adopt', 'moved', 'artGone', 'nameToken']);
 /** What a reading makes of what the user did. */
 const READ: ReadonlySet<DraftAction['type']> = new Set(['teach', 'restore', 'putBack']);
 /** Changes after which the steps before hold what no longer fits the Book. */
@@ -138,6 +139,7 @@ export class BookHistory {
     if (this.open) this.open.actions.push(action);
     else if (!READ.has(action.type)) this.asked?.since.push({ actions: [action] });
     if (ANEW.has(action.type) || (action.type === 'teach' && action.adopt)) [this.past, this.future] = [[], []];
+    else if (action.type === 'imported') this.settle(action.finished);
     else if (FOLLOWED.has(action.type)) this.follow(before, action);
     else if (this.joined === 0 && !READ.has(action.type) && (before.statblocks !== after.statblocks || before.tokens !== after.tokens)) this.record(placeOf(before, action), before);
   }
@@ -213,6 +215,13 @@ export class BookHistory {
       return step;
     }
     return null;
+  }
+
+  /** What an import finished is asked for again by no step before it either: going back to one asks for nothing. */
+  private settle({ statblocks, tokens }: FinishedItems): void {
+    const into = (step: Step): Step => ({ ...step, work: { ...step.work, statblocks: workNoMore(step.work.statblocks, statblocks), tokens: askedNoMore(step.work.tokens, tokens) } });
+    this.past = this.past.map(into);
+    this.future = this.future.map(into);
   }
 
   private follow(draft: BookDraft, action: DraftAction): void {

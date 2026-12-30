@@ -19,12 +19,20 @@ export function statblockOf(token: Pick<DraftToken, 'name' | 'statblock'>, draft
   return name === '' ? null : draft.statblocks.find((statblock) => plain(statblockName(statblock)) === name) ?? null;
 }
 
-/** The first token drawn for each statblock, by the statblock's id. */
+/** The first token drawn for each statblock, by the statblock's id: as `statblockOf` tells each token's, in one pass over the statblocks. */
 export function drawnTokens(draft: Pick<BookDraft, 'statblocks' | 'tokens'>): Map<string, DraftToken> {
   const drawn = new Map<string, DraftToken>();
+  if (draft.tokens.length === 0) return drawn;
+  const ids = new Set(draft.statblocks.map(({ id }) => id));
+  const named = new Map<string, string>();
+  for (const statblock of draft.statblocks) {
+    const name = plain(statblockName(statblock));
+    if (!named.has(name)) named.set(name, statblock.id);
+  }
   for (const token of draft.tokens) {
-    const statblock = statblockOf(token, draft);
-    if (statblock && !drawn.has(statblock.id)) drawn.set(statblock.id, token);
+    const name = plain(token.name);
+    const id = token.statblock !== undefined && ids.has(token.statblock) ? token.statblock : name === '' ? undefined : named.get(name);
+    if (id !== undefined && !drawn.has(id)) drawn.set(id, token);
   }
   return drawn;
 }

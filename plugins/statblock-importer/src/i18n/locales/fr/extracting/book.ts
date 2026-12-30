@@ -32,6 +32,7 @@ export const book = {
   'list.tab.count': 'Liste ({count})',
   'list.empty': 'Cochez des fiches sur les pages pour les réunir ici avant le prochain import.',
   'list.update': 'Mise à jour',
+  'list.held': 'Modifiée depuis',
   'list.takeOff': 'Retirer de la liste',
   'list.openNote': 'Ouvrir la note',
   'list.open': 'Afficher {name}',

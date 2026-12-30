@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { TokenLibrary } from '../../src/atlas/atlasLibrary';
 import { draftFile, parseDraft } from '../../src/scanJob/book/draftParse';
 import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
@@ -14,8 +15,8 @@ const onlyTicked = (...ids: string[]): DraftAction[] => ids.map((id) => ({ type:
 const TOKEN: DraftAction = { type: 'addToken', name: 'Cave bat', crop: BAT };
 
 /** The book after an import at `at` of what waits in it, and its vault. */
-async function imported(draft: BookDraft, at: number, vault = memoryVault()): Promise<BookDraft> {
-  const { draft: written, finished } = await save(vault, draft, pictures().draw);
+async function imported(draft: BookDraft, at: number, vault = memoryVault(), tokens: TokenLibrary | null = null): Promise<BookDraft> {
+  const { draft: written, finished } = await save(vault, draft, pictures().draw, 'with', tokens);
   return draftReducer(written, { type: 'imported', from: draft, finished, at });
 }
 
@@ -76,11 +77,9 @@ describe('a book imported over several days', () => {
     const done = await imported(book(TOKEN), DAY);
     const file = draftFile(done) as Record<string, unknown>;
     expect(parseDraft(JSON.stringify(file), done.pdf.sha256)?.imported).toEqual(done.imported);
-    const { imported: _none, ...older } = file;
-    expect(listed(parseDraft(JSON.stringify(older), done.pdf.sha256)!)).toEqual([[], [['Aboleth', null], ['Goblin', null], ['Cave bat', null], ['Ogre', null]]]);
-    const moved = draftFile(apply(done, { type: 'moveToken', id: done.tokens[0]?.id ?? '', rect: [20, 20, 84, 84] })) as Record<string, unknown>;
-    const { imported: _nor, ...olderMoved } = moved;
-    expect(listed(parseDraft(JSON.stringify(olderMoved), done.pdf.sha256)!)[0]).toEqual(['Cave bat']);
+    const { imports: _none, ...older } = file;
+    // A picture file does not say what its token was called: that one is asked for once more.
+    expect(listed(parseDraft(JSON.stringify(older), done.pdf.sha256)!)).toEqual([['Cave bat'], [['Aboleth', null], ['Goblin', null], ['Ogre', null]]]);
   });
 });
 
@@ -95,7 +94,7 @@ describe('what an import did not finish', () => {
     const first = await imported(book(...ONE), DAY, vault);
     const [was, asked] = [first.statblocks[0]?.fields.hp, apply(first, HP(9876), TOKEN)];
     const partly = await save(vault, asked, pictures([BAT]).draw);
-    expect([partly.failed, partly.finished]).toEqual([1, { statblocks: ['statblock-1'], tokens: [] }]);
+    expect([partly.failed, partly.finished]).toEqual([1, { statblocks: ['statblock-1'], tokens: [], begun: [] }]);
     const after = draftReducer(partly.draft, { type: 'imported', from: asked, finished: partly.finished, at: 2 * DAY });
     expect(listed(after)[0]).toEqual(['Cave bat']);
     expect(listed(apply(after, { type: 'setField', id: 'statblock-1', key: 'hp', value: was }))[0]).toEqual(['Aboleth', 'Cave bat']);
@@ -150,13 +149,65 @@ describe('what an import did not finish', () => {
 
   it('keeps what an older version was given to change, but not what it left as it was', async () => {
     const reopened = (draft: BookDraft): BookDraft => {
-      const { imported: _none, ...older } = draftFile(draft) as Record<string, unknown>;
+      const { imports: _none, ...older } = draftFile(draft) as Record<string, unknown>;
       return parseDraft(JSON.stringify(older), draft.pdf.sha256)!;
     };
-    const done = await imported(book(...ONE, { type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: ART } }, { type: 'addToken', name: '', crop: BAT }), DAY);
+    const done = await imported(book(...ONE, { type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: ART } }, IN_C1, { type: 'addToken', name: 'Bat', crop: BAT }), DAY, memoryVault(), tokenLibrary());
     expect(listed(reopened(done))[0]).toEqual([]);
+    expect(listed(reopened(apply(done, { type: 'setArt', id: 'statblock-1', art: null })))[0]).toEqual(['Aboleth']);
+    expect(listed(reopened(apply(done, { type: 'chooseTemplate', id: 'statblock-1', templateId: 'builtin:cairn-creature' })))[0]).toEqual(['Aboleth']);
+    expect(listed(reopened(apply(done, { type: 'renameToken', id: 't1', name: 'Wolf' })))[0]).toEqual(['Wolf']);
     expect(listed(reopened(apply(done, HP(9876))))[0]).toEqual(['Aboleth']);
     expect(listed(reopened(apply(done, { type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: { ...ART, page: 3 } } })))[0]).toEqual(['Aboleth']);
+  });
+
+  it('is a note written without its new picture: put back as it was, it is still another than the one imported', async () => {
+    const vault = memoryVault();
+    const first = await imported(book(...ONE), DAY, vault);
+    const asked = apply(first, HP(9876), { type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: ART } });
+    const partly = await save(vault, asked, pictures([ART]).draw);
+    const after = draftReducer(partly.draft, { type: 'imported', from: asked, finished: partly.finished, at: 2 * DAY });
+    expect(listed(apply(after, { type: 'resetField', id: 'statblock-1', key: 'hp' }, { type: 'setArt', id: 'statblock-1', art: null }))[0]).toEqual(['Aboleth']);
+  });
+
+  it('is a note or a picture the user changed otherwise, which keeps theirs', async () => {
+    const vault = memoryVault();
+    const first = await imported(book(...ONE, TOKEN), DAY, vault);
+    await vault.replace('Bestiary/Aboleth.md', '---\nname: [\n---\nbody');
+    await vault.replaceBinary('Bestiary/tokens/Cave bat.png', new ArrayBuffer(4));
+    const next = await imported(apply(first, HP(9876), { type: 'moveToken', id: 't1', rect: [20, 20, 80, 80] }), 2 * DAY, vault);
+    expect(listed(next)[0]).toEqual(['Aboleth', 'Cave bat']);
+  });
+
+  it('is a note whose picture was moved in the vault', async () => {
+    const vault = memoryVault();
+    const pictured = await imported(book(...ONE, { type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: ART } }), DAY, vault);
+    expect(listed(apply(pictured, { type: 'moved', from: 'Bestiary/art/Aboleth.png', to: 'Bestiary/art/old/Aboleth.png' }))[0]).toEqual(['Aboleth']);
+  });
+
+  it('is one whose old picture could not be taken away, which the next import tries again', async () => {
+    const vault = memoryVault();
+    const pictured = await imported(book(...ONE, { type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: ART } }), DAY, vault);
+    const locked = { ...vault, trash: () => Promise.reject(new Error('locked')) };
+    const after = await imported(apply(pictured, { type: 'setArt', id: 'statblock-1', art: null }), 2 * DAY, locked);
+    expect(listed(after)[0]).toEqual(['Aboleth']);
+  });
+
+  it('keeps the picture another note names from the same import, and the day of a token nothing changed', async () => {
+    const vault = memoryVault();
+    const pictured = await imported(book(...ONE, { type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: ART } }), DAY, vault);
+    await imported(apply(pictured, { type: 'setArt', id: 'statblock-1', art: null }, ...onlyTicked('statblock-3'), { type: 'setArt', id: 'statblock-3', art: { kind: 'vault', path: 'Bestiary/art/Aboleth.png' } }), 2 * DAY, vault);
+    expect(vault.exists('Bestiary/art/Aboleth.png')).toBe(true);
+    const library = tokenLibrary();
+    const drawn = await imported(book(...ONE, IN_C1, DRAWN), DAY, memoryVault(), library);
+    expect((await imported(apply(drawn, HP(7)), 2 * DAY, memoryVault(), library)).imported['token:t1']?.at).toBe(DAY);
+  });
+
+  it('stays asked for while its name is typed, and is taken off with all the others', async () => {
+    const done = await imported(book(...ONE, IN_C1, TOKEN), DAY, memoryVault(), tokenLibrary());
+    const again = apply(done, { type: 'again', kind: 'token', id: 't1' }, { type: 'renameToken', id: 't1', name: 'x' }, { type: 'renameToken', id: 't1', name: 'Cave bat' });
+    expect(listed(again)[0]).toEqual(['Cave bat']);
+    expect(listed(apply(done, { type: 'again', kind: 'statblock', id: 'statblock-1' }, { type: 'tickAll', included: false }, { type: 'tickAll', included: true }))[0]).toEqual(['Goblin', 'Ogre']);
   });
 
   it('asks for nothing again once the user took that back: all ticked, only the others wait', async () => {

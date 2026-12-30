@@ -69,7 +69,7 @@ export function TokenList(): React.JSX.Element {
   });
 
   const onShow = useCallback((page: number): void => dispatch({ type: 'goto', page, pageCount }), [dispatch, pageCount]);
-  const onRename = useCallback((id: string, name: string): void => work.book.edit({ type: 'renameToken', id, name }), [work]);
+  const onRename = useCallback((id: string, name: string, statblock?: string): void => work.book.edit({ type: 'renameToken', id, name, ...(statblock === undefined ? {} : { statblock }) }), [work]);
   const onNaming = useCallback((id: string | null): void => {
     const now = work.store.getState().draft;
     const token = now?.tokens.find((each) => each.id === id);

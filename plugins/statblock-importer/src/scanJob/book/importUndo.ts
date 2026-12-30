@@ -15,7 +15,7 @@ import { fingerprintNow, type ImportJournal, type JournalFile, type RecordBefore
  */
 
 export interface ImportUndo {
-  readonly files: readonly (JournalFile & { readonly after: string | null })[];
+  readonly files: readonly JournalFile[];
   readonly made: readonly string[];
   /** Tokens made before the Import that it changed, each with the change it handed Atlas: they stay as they are. */
   readonly changed: ReadonlyMap<string, TokenChange>;
@@ -23,10 +23,9 @@ export interface ImportUndo {
   readonly before: RecordBefore;
 }
 
-/** The journal of an Import that has ended, with each file as the Import left it. */
-export async function endedImport(vault: NoteVault, journal: ImportJournal): Promise<ImportUndo> {
-  const files = await Promise.all(journal.files.map(async (file) => ({ ...file, after: await fingerprintNow(vault, file) })));
-  return { files, made: [...journal.made], changed: new Map(journal.changed), removed: [...journal.removed], before: journal.before };
+/** The journal of an Import that has ended. */
+export function endedImport(journal: ImportJournal): ImportUndo {
+  return { files: journal.files, made: [...journal.made], changed: new Map(journal.changed), removed: [...journal.removed], before: journal.before };
 }
 
 /** What Undo import will do, for the user to confirm: `tokens` leave Atlas's library, `changedTokens` stay as they are. */
@@ -97,16 +96,27 @@ export async function undoImport(vault: NoteVault, tokens: TokenLibrary | null, 
     }
   }
   const changed = new Set([...undo.changed.keys()].filter((id) => !undo.made.includes(id)));
-  // A token drawn on the pages that the Import changed keeps the record of what it handed over; a statblock's art token
-  // goes back to its record before, as the extracting build's undo always did.
-  const asLeft = now.library.filter((token) => changed.has(token.tokenId) && token.of.kind === 'token');
+  // A token the Import changed stays so in Atlas, and keeps the record of what it was handed.
+  const asLeft = now.library.filter((token) => changed.has(token.tokenId));
   const leftIds = new Set(asLeft.map((token) => token.tokenId));
   const gone = new Set([...undo.removed, ...takenOut]);
   const stillMade = now.library.filter((token) => undo.made.includes(token.tokenId) && !takenOut.has(token.tokenId));
-  const library: LibraryToken[] = [...undo.before.library.filter((token) => !gone.has(token.tokenId) && !leftIds.has(token.tokenId)), ...asLeft, ...stillMade];
-  // A token that stays as the Import changed it stays imported so.
-  const stays = new Set(asLeft.map(({ of }) => itemKey('token', of.id)));
-  const imported = { ...undo.before.imported, ...Object.fromEntries(Object.entries(now.imported).filter(([key]) => stays.has(key))) };
+  // One the Import made in the place of another found that one gone from Atlas.
+  const replaced = new Set(now.library.filter((token) => undo.made.includes(token.tokenId)).map(({ of }) => fileKey(of)));
+  const library: LibraryToken[] = [...undo.before.library.filter((token) => !gone.has(token.tokenId) && !leftIds.has(token.tokenId) && !replaced.has(fileKey(token.of))), ...asLeft, ...stillMade];
+  // A token that stays as the Import made or changed it stays imported so. One that is gone waits, and so does a
+  // statblock whose note is not again what it was then, or whose art token is not.
+  const stays = new Set([...asLeft, ...stillMade].flatMap(({ of }) => (of.kind === 'token' ? [itemKey('token', of.id)] : [])));
+  const keptNotes = new Set([...kept, ...failed]);
+  const unlike = new Set([
+    ...[...replaced].map((key) => key.replace(/^art:/, 'statblock:')),
+    ...asLeft.flatMap(({ of }) => (of.kind === 'art' ? [itemKey('statblock', of.id)] : [])),
+    ...now.saved.flatMap((file) => (file.of.kind === 'note' && keptNotes.has(file.path) ? [itemKey('statblock', file.of.id)] : [])),
+  ]);
+  const imported = Object.fromEntries([
+    ...Object.entries(undo.before.imported).filter(([key]) => !unlike.has(key)),
+    ...Object.entries(now.imported).filter(([key]) => stays.has(key)),
+  ]);
   const keys = new Set(undo.before.saved.map((file) => fileKey(file.of)));
   const saved = [...undo.before.saved, ...template.filter((file) => !keys.has(fileKey(file.of)))];
   const pictures = [...removed, ...now.library.flatMap((token) => (takenOut.has(token.tokenId) ? [token.imagePath] : []))];

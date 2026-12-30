@@ -59,7 +59,8 @@ export function Dialog({ open, title, icon: Icon, onClose, closeLabel, closeOnBa
     const wanted = element?.querySelector<HTMLElement>('[autofocus]');
     (wanted ?? element)?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || handledByAnotherControl(event) || !closeRef.current) return;
+      // A select with its list open closes that first.
+      if (event.key !== 'Escape' || handledByAnotherControl(event) || !closeRef.current || (event.target as Element | null)?.matches('[role="combobox"][aria-expanded="true"]')) return;
       event.preventDefault();
       event.stopPropagation();
       closeRef.current();

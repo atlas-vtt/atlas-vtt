@@ -24,7 +24,8 @@ interface TokenRowProps {
   readonly importedAt: number | null | undefined;
   readonly top: number;
   readonly onShow: (page: number) => void;
-  readonly onRename: (id: string, name: string) => void;
+  /** `statblock`: the one it was drawn for, as its own name is given back to it. */
+  readonly onRename: (id: string, name: string, statblock?: string) => void;
   /** The name of token `id` is being typed; `null` once it is not. */
   readonly onNaming: (id: string | null) => void;
   readonly onRemove: (id: string) => void;
@@ -65,8 +66,8 @@ export const TokenRow = React.memo(function TokenRow({ token, inView, importedAt
   const show = t('book.token.show', { page: usePageNumbers().label(token.crop.page) });
   const art = <CropToken token={token} label={token.name} />;
   // The name is kept with every key, so Escape puts back the one the field had when the typing began.
-  const before = useRef(token.name);
-  const rename = (name: string): void => onRename(token.id, name);
+  const before = useRef(token);
+  const rename = (name: string, statblock?: string): void => onRename(token.id, name, statblock);
   const { stage } = useBookView();
   const { figures } = useBookSession();
   const arriving = useCutStage((state) => state.arriving.includes(token.id));
@@ -98,7 +99,7 @@ export const TokenRow = React.memo(function TokenRow({ token, inView, importedAt
         className="asi-token-row__name"
         onChange={(name) => rename(typeof name === 'string' ? name : '')}
         onFocus={() => {
-          before.current = token.name;
+          before.current = token;
           onNaming(token.id);
         }}
         onBlur={() => onNaming(null)}
@@ -107,7 +108,7 @@ export const TokenRow = React.memo(function TokenRow({ token, inView, importedAt
           // Escape here gives the typing up; it closes no book.
           event.preventDefault();
           event.stopPropagation();
-          if (event.key === 'Escape') rename(before.current);
+          if (event.key === 'Escape') rename(before.current.name, before.current.statblock);
           focusPages(event.currentTarget);
         }}
       />

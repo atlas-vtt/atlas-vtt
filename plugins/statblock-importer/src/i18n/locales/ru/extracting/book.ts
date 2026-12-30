@@ -33,6 +33,7 @@ export const book: Translation = {
   'list.tab.count': 'Список ({count})',
   'list.empty': 'Отмечайте блоки на страницах, чтобы собрать их здесь для следующего импорта.',
   'list.update': 'Обновление',
+  'list.held': 'Изменён с тех пор',
   'list.takeOff': 'Убрать из списка',
   'list.openNote': 'Открыть заметку',
   'list.open': 'Показать: {name}',

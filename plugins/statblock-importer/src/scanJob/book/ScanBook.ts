@@ -236,11 +236,11 @@ export class ScanBook {
         onCreator,
         tag: tokens ? await bookTag(this.deps.atlas(), this.deps.pdf) : null,
         record: (record) => void this.kept({ type: 'recordSaved', ...record }),
+        // Whatever becomes of the rest, what was finished is not asked for again.
+        ended: (finished) => this.edit({ type: 'imported', from: draft, finished, at: Date.now() }),
         pending: (pending) => this.kept({ type: 'tokenPending', ...pending }),
         pendingBatch: (pending) => this.kept({ type: 'tokenPending', ...pending }),
       });
-      // Whatever became of the rest, what was finished is not asked for again.
-      if (!result.declined) this.edit({ type: 'imported', from: draft, finished: result.finished, at: Date.now() });
       if (signal.aborted) {
         this.deps.store.setState({ saving: { kind: 'idle' }, ...this.unfinished() });
         // The next import finds what the user makes in a creator still open by what is pending.
@@ -261,7 +261,7 @@ export class ScanBook {
       this.journal = null;
       const collectionId = result.madeIn ?? draft.collectionId;
       this.edit({ type: 'chooseCollection', collectionId });
-      const lastImport = wroteAnything(journal) ? await endedImport(vault, journal) : this.state.lastImport;
+      const lastImport = wroteAnything(journal) ? endedImport(journal) : this.state.lastImport;
       this.edit({ type: 'clearPending' });
       await this.deps.autosave.flush();
       this.deps.store.setState((state) => ({ saving: { kind: 'idle' }, undone: null, step: 'saved', lastImport, summary: state.draft ? saveSummary(journal.before, state.draft, tokens, result, journal.madeIn, answered?.leaveOut) : null }));

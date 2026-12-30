@@ -73,7 +73,7 @@ export function everythingIn(draft: BookDraft): FinishedItems {
   return { statblocks: statblocks.map(({ id }) => id), tokens: tokens.map(({ id }) => id) };
 }
 
-export async function save(vault: MemoryVault, draft: BookDraft, draw: (crop: Crop) => Promise<ArrayBuffer>, mode: CreateMode = 'with', tokens: TokenLibrary | null = null, cutOut?: BookSaveInput['cutOut']): Promise<{ draft: BookDraft; failed: number } & Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures' | 'finished'>> {
+export async function save(vault: MemoryVault, draft: BookDraft, draw: (crop: Crop) => Promise<ArrayBuffer>, mode: CreateMode = 'with', tokens: TokenLibrary | null = null, cutOut?: BookSaveInput['cutOut']): Promise<{ draft: BookDraft; failed: number } & Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures'> & { readonly finished: FinishedItems }> {
   const book = bookTemplate(draft, mode);
   const kinds = kindTemplatesOf(readStatblocks(draft), templatesFrom([]), mode, 'x', book.made ? [book.template] : []);
   let current = draft;
@@ -89,8 +89,9 @@ export async function save(vault: MemoryVault, draft: BookDraft, draw: (crop: Cr
       current = draftReducer(current, { type: 'recordSaved', ...record });
     },
   };
-  const result = await saveBook(input);
+  let finished: FinishedItems = { statblocks: [], tokens: [] };
+  const result = await saveBook({ ...input, ended: (items) => { finished = items; } });
   // What the save told as it went is what it hands back: a save cut off goes on from the same record.
   if (JSON.stringify([current.saved, current.library]) !== JSON.stringify([result.saved, result.library])) throw new Error('The save recorded otherwise than it returned.');
-  return { draft: current, failed: result.failed.length, patched: result.patched, conflicts: result.conflicts, keptPictures: result.keptPictures, finished: result.finished };
+  return { draft: current, failed: result.failed.length, patched: result.patched, conflicts: result.conflicts, keptPictures: result.keptPictures, finished };
 }

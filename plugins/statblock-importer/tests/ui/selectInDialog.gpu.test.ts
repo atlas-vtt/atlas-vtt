@@ -61,8 +61,9 @@ describe('a select in a dialog', () => {
 
   it('closes with Escape, and leaves the dialog open', () => {
     const { list, onClose } = opened();
-    const option = list()!.querySelector<HTMLElement>('[role="option"]')!;
-    act(() => option.focus());
+    // Nothing is chosen yet: the keys are the list's all the same.
+    const option = document.activeElement!;
+    expect(option.textContent).toBe('Gloom & Grot');
     act(() => { option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
     expect([list(), onClose.mock.calls.length]).toEqual([null, 0]);
   });

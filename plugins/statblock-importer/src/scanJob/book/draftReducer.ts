@@ -65,7 +65,7 @@ export type DraftAction =
   | { readonly type: 'teach'; readonly statblocks: readonly ReadStatblock[]; readonly template: string | null; readonly adopt?: boolean; readonly pins?: readonly Pin[]; readonly schema?: BookSchema; readonly corrections?: readonly BookCorrection[] }
   /** `statblock`: the one, by id, whose name it was given. */
   | { readonly type: 'addToken'; readonly name: string; readonly crop: Crop; readonly statblock?: string }
-  | { readonly type: 'renameToken'; readonly id: string; readonly name: string }
+  | { readonly type: 'renameToken'; readonly id: string; readonly name: string; readonly statblock?: string }
   /** The name a book prints for a token's figure in place of the one it was drawn with, `from`: read a moment after, it is no step of the user's. */
   | { readonly type: 'nameToken'; readonly id: string; readonly from: string; readonly name: string; readonly statblock?: string; readonly at?: CutPlace }
   /** The token's square moved or resized on its page. */
@@ -138,18 +138,19 @@ function toggled({ unticked: _away, ticked: _own, ...statblock }: DraftStatblock
 
 /** Every statblock ticked or none: a tick taken from all is one nobody chose, not one taken away. */
 function allTicked(draft: BookDraft, included: boolean): BookDraft {
-  if (draft.statblocks.every((statblock) => statblock.included === included)) return draft;
+  const stands = (statblock: DraftStatblock): boolean => statblock.included === included && (included || !statblock.again);
+  if (draft.statblocks.every(stands)) return draft;
   return { ...draft, statblocks: draft.statblocks.map((statblock) => {
-    if (statblock.included === included) return statblock;
-    const { unticked: _away, ticked: _own, ...rest } = statblock;
+    if (stands(statblock)) return statblock;
+    const { unticked: _away, ticked: _own, again: _again, ...rest } = statblock;
     return { ...rest, included };
   }) };
 }
 
-/** A new token's id: none a token has, nor one a save still keeps a picture or library token under, which would be taken for the new token's. */
+/** A new token's id: none a token ever had (`tokensMade`), nor one a save still keeps a picture or library token under, which would be taken for the new token's. */
 function newTokenId(draft: BookDraft): string {
   const recorded = [...draft.saved, ...draft.library].flatMap((each) => (each.of.kind === 'token' ? [each.of.id] : []));
-  return freeId('t', [...draft.tokens.map((token) => token.id), ...recorded]);
+  return freeId('t', [...draft.tokens.map((token) => token.id), ...recorded], (draft.tokensMade ?? draft.tokens.length) + 1);
 }
 
 /** The token a name was read for, still called as then, and of the same reading of its place: going back to another gives back its name. */
@@ -239,11 +240,13 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
       return action.draft;
     case 'teach':
       return action.schema ? mergeOwn(draft, action.statblocks, action.schema, action.corrections) : mergeTeaching(draft, action.statblocks, action.template, action.adopt, action.pins);
-    case 'addToken':
-      return { ...draft, tokens: [...draft.tokens, { id: newTokenId(draft), name: action.name, crop: action.crop, ...(action.statblock === undefined ? {} : { statblock: action.statblock }) }] };
+    case 'addToken': {
+      const id = newTokenId(draft);
+      return { ...draft, tokensMade: Number(id.slice(1)), tokens: [...draft.tokens, { id, name: action.name, crop: action.crop, ...(action.statblock === undefined ? {} : { statblock: action.statblock }) }] };
+    }
     case 'renameToken':
       // Named otherwise it is a token of its own, or that of the statblock whose name it now bears.
-      return { ...draft, tokens: draft.tokens.map((token) => (token.id === action.id && token.name !== action.name ? { id: token.id, name: action.name, crop: token.crop } : token)) };
+      return { ...draft, tokens: draft.tokens.map((token) => (token.id === action.id && token.name !== action.name ? { id: token.id, name: action.name, crop: token.crop, ...(action.statblock === undefined ? {} : { statblock: action.statblock }), ...(token.again ? { again: true } : {}) } : token)) };
     case 'nameToken':
       return draft.tokens.some((token) => isNamed(token, action)) ? { ...draft, tokens: draft.tokens.map((token) => (isNamed(token, action) ? { id: token.id, name: action.name, crop: token.crop, ...(action.statblock === undefined ? {} : { statblock: action.statblock }) } : token)) } : draft;
     case 'moveToken':
@@ -291,7 +294,8 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
     case 'adopt':
       return keepingImported(draft, adoptNotes(draft, action.notes));
     case 'moved':
-      return keepingImported(draft, movePaths(draft, action.from, action.to));
+      // A note names its picture by its path: one that moved is named anew by the next import.
+      return movePaths(draft, action.from, action.to);
     case 'link':
       return linkExisting(draft, action.matches, action.unnamed);
   }

@@ -42,6 +42,8 @@ export interface PlannedToken {
   readonly statblockPath: string | null;
   /** What it is made from (`tokenMade`): a part that differs from a token's record is sent to Atlas. */
   readonly made: TokenMade;
+  /** Imported before and asked for by nothing but the note it is to be linked to: gone from Atlas, it stays gone. */
+  readonly linkOnly?: true;
 }
 
 /** A picture of the vault a note names as its art, where it is. */
@@ -147,12 +149,15 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
   const drawn = drawnTokens(draft);
   // The note of a statblock without art names the token drawn for it, imported before or not.
   const planning = new Set([...waiting, ...written.flatMap((statblock) => wornToken(draft, statblock) ?? [])]);
-  const tokens = new Map(draft.tokens.filter((token) => planning.has(token)).map((token) => {
+  // One drawn beside a statblock's own art is only linked to its note, where Atlas still has it.
+  const linking = new Set(written.flatMap(({ id }) => { const token = drawn.get(id); return token && !planning.has(token) ? [token] : []; }));
+  const tokens = new Map(draft.tokens.filter((token) => planning.has(token) || (collectionId !== null && linking.has(token))).map((token) => {
     const statblock = statblockOf(token, draft);
     const notePath = statblock && (notePaths.get(statblock.id) ?? saved.get(fileKey({ kind: 'note', id: statblock.id }))?.path);
     // One drawn for a statblock goes by its name, corrected since or not.
     const name = (token.statblock !== undefined && statblock && statblockName(statblock)) || token.name.trim() || names.token;
-    return [token, art({ kind: 'token', id: token.id }, { kind: 'crop', crop: token.crop }, name, notePath ?? null, tokenFolder, tokensTaken)] as const;
+    const made = art({ kind: 'token', id: token.id }, { kind: 'crop', crop: token.crop }, name, notePath ?? null, tokenFolder, tokensTaken);
+    return [token, made.place === 'library' && linking.has(token) ? { ...made, linkOnly: true as const } : made] as const;
   }));
   const notes = written.map((statblock): PlannedNote => {
     planned.add(fileKey({ kind: 'note', id: statblock.id }));
@@ -175,8 +180,11 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
   const library = new Set([...notes.map((note) => note.art), ...tokens.values()].flatMap((each) => (each?.place === 'library' ? [fileKey(each.of)] : [])));
   // The art of a statblock this save writes is this save's to settle; any other's stays as it is.
   const settled = new Set(written.map((statblock) => fileKey({ kind: 'art', id: statblock.id })));
-  // A picture the note of a statblock this save does not write still names stays with it.
-  const named = new Set(draft.saved.flatMap((file) => (file.of.kind === 'note' && !planned.has(fileKey(file.of)) && file.image ? [file.image] : [])));
+  // A picture the note of a statblock this save does not write still names stays with it, and one another note names now.
+  const named = new Set([
+    ...draft.saved.flatMap((file) => (file.of.kind === 'note' && !planned.has(fileKey(file.of)) && file.image ? [file.image] : [])),
+    ...notes.flatMap(({ art }) => (art?.place === 'vault' ? [art.path] : [])),
+  ]);
   return {
     notes,
     tokens: [...tokens.values()],

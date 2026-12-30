@@ -20,6 +20,8 @@ export interface JournalFile {
   readonly before: FileContent | null;
   /** Whether the Import last wrote it as bytes (a picture). */
   readonly binary: boolean;
+  /** Its fingerprint as the Import last left it, so what the user changes in it since is told, also while the Import goes on; `null`: taken out. */
+  readonly after: string | null;
 }
 
 /** What the draft recorded of earlier saves before the Import, which Undo import gives back. */
@@ -55,7 +57,7 @@ export class ImportJournal {
       const known = this.touched.get(path);
       const before = known ? known.before : await read();
       await write();
-      this.touched.set(path, { path, before, binary });
+      this.touched.set(path, { path, before, binary, after: await fingerprintNow(vault, { path, binary }) });
     };
     const text = async (path: string): Promise<FileContent | null> => {
       const value = await vault.read(path);
@@ -82,7 +84,7 @@ export class ImportJournal {
         const known = this.touched.get(path);
         const before = known ? known.before : await either(path);
         await vault.trash(path);
-        if (!known) this.touched.set(path, { path, before, binary: before !== null && 'bytes' in before });
+        this.touched.set(path, { path, before, binary: known?.binary ?? (before !== null && 'bytes' in before), after: null });
       },
     };
   }

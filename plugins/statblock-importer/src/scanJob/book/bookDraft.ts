@@ -195,6 +195,8 @@ export interface BookDraft extends SavedRecord {
   /** Where the statblocks the user removed stood, which no reading brings back; absent where none is. */
   readonly removed?: readonly Place[];
   readonly tokens: readonly DraftToken[];
+  /** The number of the last token drawn: no later one has the id of one that is gone, which going back a step may bring back. Absent before the first. */
+  readonly tokensMade?: number;
   readonly saveScope: SaveScope;
   /** Off: an import makes no token of its initials for a statblock without art. On where absent. */
   readonly initials?: false;

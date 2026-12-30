@@ -32,6 +32,7 @@ export const book: Translation = {
   'list.tab.count': '导入列表（{count}）',
   'list.empty': '在页面上勾选属性块，将其收集到此处以便下次导入。',
   'list.update': '更新',
+  'list.held': '此后有更改',
   'list.takeOff': '从列表中移除',
   'list.openNote': '打开笔记',
   'list.open': '显示 {name}',

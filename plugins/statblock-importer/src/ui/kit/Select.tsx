@@ -53,7 +53,8 @@ export function Select<T extends string>({ value, options, onChange, labelledBy,
 
   useEffect(() => {
     if (!isOpen) return;
-    listRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+    // With nothing chosen the first option takes the focus, so the keys are the list's.
+    (listRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]') ?? listRef.current?.querySelector<HTMLButtonElement>('[role="option"]'))?.focus({ preventScroll: true });
     const handlePointerDown = (event: MouseEvent): void => {
       const target = event.target as Node;
       if (!rootRef.current?.contains(target) && !listRef.current?.contains(target)) setIsOpen(false);

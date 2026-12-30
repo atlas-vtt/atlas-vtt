@@ -134,12 +134,14 @@ export function classifyPlannedToken(
   now: LibraryNow | null,
   tag: string | null = null,
 ): PlannedTokenWork {
-  const targetMade = madeWithRing(planned, tokens.ring());
+  const madeNow = madeWithRing(planned, tokens.ring());
   const before = tied && (now === null || now.has(tied.tokenId)) ? tied : undefined;
-  if (!before) return { kind: 'create', planned, targetMade };
+  if (!before) return { kind: 'create', planned, targetMade: madeNow };
   const listed = now?.get(before.tokenId);
   const tagging = tag !== null && !before.tagged && Boolean(listed?.tags);
   const tags = tagging ? withBookTag(listed, tag) : undefined;
+  // Atlas takes no link away: a token whose statblock has no note keeps the one it has.
+  const targetMade = { ...madeNow, statblockPath: madeNow.statblockPath ?? before.made.statblockPath };
   const nameChanged = targetMade.name !== before.made.name;
   const statblockPath = planned.statblockPath !== null && planned.statblockPath !== before.made.statblockPath ? planned.statblockPath : null;
   // Legacy records written before `ring` was kept leave `before.made.ring` undefined and stay unchanged until edited.

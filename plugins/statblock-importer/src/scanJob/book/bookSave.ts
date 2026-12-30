@@ -9,7 +9,7 @@ import type { BookTemplate } from '../../extract/extractionState';
 import { fileKey, type BookDraft, type Crop, type FileOf, type PendingToken, type SavedRecord, type WrittenFile } from './bookDraft';
 import { cropKey } from './cropKey';
 import { foundPending, knownIds } from './pendingTokens';
-import { ART_FOLDER, PICTURE_EXTENSION, planBook, type PlannedArt, TOKEN_FOLDER, type PlanNames, type PlannedPicture, type PlannedToken, type PlannedVaultImage } from './bookPlan';
+import { ART_FOLDER, PICTURE_EXTENSION, planBook, type PlannedNote, TOKEN_FOLDER, type PlanNames, type PlannedPicture, type PlannedToken, type PlannedVaultImage } from './bookPlan';
 import { artDrawer, classifyPlannedToken, type CutTokenArt, type LibraryNow, type TokenPicture, type TokenRecord } from './libraryTokens';
 import { ringCrop } from './ringCrop';
 import type { FinishedItems } from './importList';
@@ -62,6 +62,8 @@ export interface BookSaveInput {
   readonly onCreator?: () => void;
   /** Hears what is made as it is, so a save cut off goes on from there. */
   readonly record?: (record: SavedRecord) => void;
+  /** Hears what the save came to as it ends, also where it throws. */
+  readonly ended?: (finished: FinishedItems) => void;
   /** Resolves once a token about to be asked of Atlas is written down as pending (`pendingTokens`). */
   readonly pending?: (pending: { readonly collectionId: string; readonly known: readonly string[]; readonly token: PendingToken }) => Promise<void>;
   /** Resolves once a batch of tokens about to be asked of Atlas is written down as pending in one Draft write. */
@@ -80,8 +82,6 @@ export interface BookSaveResult extends SavedRecord {
   readonly keptPictures: readonly string[];
   /** Tokens already imported and unchanged in this save, skipped without redrawing or calling Atlas. */
   readonly unchangedTokens: number;
-  /** What was made as asked: each note with its picture, and each token. */
-  readonly finished: FinishedItems;
   /** The tokens the user was shown in Atlas's token creator and did not make. */
   readonly left: number;
   /** The user closed Atlas's token creator on all of them: nothing at all was written. */
@@ -134,8 +134,11 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   const conflicts: string[] = [];
   const keptPictures: string[] = [];
   let unchangedTokens = 0;
-  /** The notes brought to what was asked, whatever became of their pictures. */
+  /** The notes written, and of them those left otherwise than asked: with values of the user's, or a picture that is still to go. */
   const written = new Set<string>();
+  const unlike = new Set<string>();
+  /** The pictures and tokens that are as asked, by `fileKey`. */
+  const made = new Set<string>();
   const tell = (): void => input.record?.({ saved: [...saved.values()], library: [...library.values()] });
   if (draft !== input.draft) tell();
   const keep = (file: WrittenFile): void => {
@@ -189,139 +192,159 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       const classified = classifyPlannedToken(tokens, token, before, now, input.tag ?? null);
       if (classified.kind === 'unchanged') {
         images.set(fileKey(token.of), classified.token.imagePath);
+        made.add(fileKey(token.of));
         unchangedTokens++;
       } else if (classified.kind === 'mark-tagged') {
         library.set(fileKey(token.of), classified.token);
         images.set(fileKey(token.of), classified.token.imagePath);
+        made.add(fileKey(token.of));
         marked = true;
         unchangedTokens++;
-      } else workTokens.push(classified);
+      } else if (classified.kind === 'update' || !token.linkOnly) workTokens.push(classified);
     }
     if (marked) tell();
   }
 
-  const total = pictures.length + workTokens.length + plan.notes.length;
-  let done = 0;
-  const turn = pacer(input.options);
-  const stopped = (): boolean => input.options.signal?.aborted ?? false;
-  if (total > 0 && !stopped()) input.options.onProgress?.(0, total);
-  const advance = async (): Promise<void> => {
-    input.options.onProgress?.(++done, total);
-    await turn();
-  };
-  const step = async (label: string, work: () => Promise<void>): Promise<void> => {
-    if (stopped()) return;
-    try {
-      await work();
-    } catch (error: unknown) {
-      failed.push({ path: label, reason: messageOf(error) });
-    }
-    await advance();
-  };
-
-  const artPicture = artDrawer((crop) => cropPicture(input, tokens?.ring() ?? null, crop), input.vaultPicture, (art) => (input.initials ?? drawInitials)(art, TOKEN_PICTURE_SIDE));
-  const onFailed = (name: string, error: unknown): void => { failed.push({ path: name, reason: messageOf(error) }); };
-  let left = 0;
-  let cutOff = false;
-  let madeIn: string | null = null;
-  // A picture is in `images` once it is there as asked.
-  const there = (art: PlannedArt | null): boolean => art === null || images.has(fileKey(art.of));
-  const finished = (): FinishedItems => ({
-    statblocks: plan.notes.filter((note) => written.has(note.id) && there(note.art) && plan.initials.every((token) => token.of.id !== note.id || there(token))).map(({ id }) => id),
-    tokens: plan.tokens.filter((token) => token.of.kind === 'token' && there(token)).map(({ of }) => (of.kind === 'template' ? '' : of.id)),
-  });
-  const result = (declined = false): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures, unchangedTokens, left, declined, cutOff, madeIn, finished: finished() });
-  // Before anything is written: closed without making a token, Atlas's token creator cancels the import.
-  const withUser = tokens?.makeWithUser ? workTokens.filter(isMadeWithUser) : [];
-  const [first] = withUser;
-  const ask = tokens?.makeWithUser;
-  if (tokens && ask && first && !stopped()) {
-    const { collectionId } = first.planned;
-    const answer = await makeWithUser({
-      tokens, ask, work: withUser, collectionId, artPicture, withPictureHelpers: input.withPictureHelpers, tag: input.tag ?? null, signal: input.options.signal, onFailed, onStep: advance, onOpen: input.onCreator,
-      pending: async (work) => input.pendingBatch?.({ collectionId, known: await knownFor(collectionId), tokens: work.map(({ planned, targetMade }) => ({ of: planned.of, made: targetMade })) }),
-    });
-    for (const token of answer.made) {
-      library.set(fileKey(token.of), token);
-      images.set(fileKey(token.of), token.imagePath);
-    }
-    [left, cutOff, madeIn] = [answer.left, answer.cutOff, answer.collectionId];
-    if (answer.made.length > 0) tell();
-    if (stopped() || (answer.made.length === 0 && left > 0)) return result(!stopped());
-  }
-
-  const { book } = input;
-  const named = new Map<string | null, string>();
-  // A build that extracts no statblocks writes tokens alone: no template and no note.
-  if (BUILD_EXTRACTS) {
-    // A book read by its own print has a template a kind, the first of them for a statblock nothing was read in.
-    const first = book?.own ? book.template.id : null;
-    for (const [kind, template] of [...(book && !book.own ? [[null, book] as const] : []), ...Object.entries(input.kinds)]) {
-      const of: FileOf = kind === null ? { kind: 'template' } : { kind: 'template', for: kind };
-      const file = await templateFile(vault, template, of, saved.get(fileKey(of)), plan.notes.some((note) => (note.templateId ?? first) === kind));
-      if (file) keep(file);
-      named.set(kind, file?.templateId ?? template.template.id);
-    }
-  }
-
-  // The folder of the notes, and of the pictures beside them, only where they are written: tokens put into Atlas's library need none.
-  if (plan.notes.length > 0) await ensureFolder(vault, draft.folder);
-  if (plan.notes.some((note) => note.art?.place === 'file')) await ensureFolder(vault, pathIn(draft.folder, ART_FOLDER));
-  if (plan.tokens.some((token) => token.place === 'file')) await ensureFolder(vault, pathIn(draft.folder, TOKEN_FOLDER));
-
-  for (const picture of pictures) {
-    await step(picture.path, async () => {
-      const before = saved.get(fileKey(picture.of));
-      const file = await ensurePicture(input, picture, before);
-      if (file === before && picture.of.kind === 'token') unchangedTokens++;
-      if (file !== EDITED) keep(file);
-      images.set(fileKey(picture.of), picture.path);
+  try {
+    return await writePlan();
+  } finally {
+    const asAsked = (note: PlannedNote): boolean => (note.art === null || note.art.place === 'vault' || made.has(fileKey(note.art.of))) && plan.initials.every(({ of }) => of.id !== note.id || made.has(fileKey(of)));
+    const notes = plan.notes.filter(({ id }) => written.has(id));
+    const finished = notes.filter((note) => !unlike.has(note.id) && asAsked(note)).map(({ id }) => id);
+    input.ended?.({
+      statblocks: finished,
+      tokens: plan.tokens.flatMap(({ of }) => (of.kind === 'token' && made.has(fileKey(of)) ? [of.id] : [])),
+      begun: notes.flatMap(({ id }) => (finished.includes(id) ? [] : [id])),
     });
   }
-  if (tokens) {
-    // The other new tokens go where the user put these.
-    const others = withUser.length > 0 ? workTokens.filter((item) => !isMadeWithUser(item)) : workTokens;
-    const into = madeIn;
-    await runTokenWork({
-      tokens, work: into === null ? others : others.map((item) => (item.kind === 'create' ? { ...item, planned: { ...item.planned, collectionId: into } } : item)), artPicture, library, tell,
-      pending: (token, collectionId) => tokenRecord.pending(token, collectionId),
-      pendingBatch: input.pendingBatch ? async (batch, collectionId) => input.pendingBatch!({ collectionId, known: await knownFor(collectionId), tokens: batch }) : undefined,
-      withPictureHelpers: input.withPictureHelpers, tag: input.tag ?? null, stopped, signal: input.options.signal,
-      onDone: (made) => images.set(fileKey(made.of), made.imagePath),
-      onFailed,
-      onStep: advance,
-    });
-  }
-  const noteTemplate = (templateId: string | null): string => {
-    const id = named.get(templateId) ?? templateId ?? book?.template.id;
-    if (id === undefined) throw new Error('A note is written only with a template.');
-    return id;
-  };
-  if (BUILD_EXTRACTS) {
-    for (const note of plan.notes) {
-      // A note names its art once the picture or token is there; until then it keeps the picture it names.
-      const wanted: WantedImage = note.art ? images.get(fileKey(note.art.of)) ?? UNMADE : null;
-      await step(note.path, async () => {
-        const outcome = await ensureNote(vault, note, noteTemplate(note.templateId), wanted, saved.get(fileKey({ kind: 'note', id: note.id })));
-        if (outcome.file) keep(outcome.file);
-        written.add(note.id);
-        if (outcome.patched) patched.push(note.path);
-        if (outcome.conflicts) conflicts.push(note.path);
-        if (outcome.keptPicture) keptPictures.push(note.path);
+
+  async function writePlan(): Promise<BookSaveResult> {
+    const total = pictures.length + workTokens.length + plan.notes.length;
+    let done = 0;
+    const turn = pacer(input.options);
+    const stopped = (): boolean => input.options.signal?.aborted ?? false;
+    if (total > 0 && !stopped()) input.options.onProgress?.(0, total);
+    const advance = async (): Promise<void> => {
+      input.options.onProgress?.(++done, total);
+      await turn();
+    };
+    const step = async (label: string, work: () => Promise<void>): Promise<void> => {
+      if (stopped()) return;
+      try {
+        await work();
+      } catch (error: unknown) {
+        failed.push({ path: label, reason: messageOf(error) });
+      }
+      await advance();
+    };
+
+    const artPicture = artDrawer((crop) => cropPicture(input, tokens?.ring() ?? null, crop), input.vaultPicture, (art) => (input.initials ?? drawInitials)(art, TOKEN_PICTURE_SIDE));
+    const onFailed = (name: string, error: unknown): void => { failed.push({ path: name, reason: messageOf(error) }); };
+    let left = 0;
+    let cutOff = false;
+    let madeIn: string | null = null;
+    const result = (declined = false): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures, unchangedTokens, left, declined, cutOff, madeIn });
+    // Before anything is written: closed without making a token, Atlas's token creator cancels the import.
+    const withUser = tokens?.makeWithUser ? workTokens.filter(isMadeWithUser) : [];
+    const [first] = withUser;
+    const ask = tokens?.makeWithUser;
+    if (tokens && ask && first && !stopped()) {
+      const { collectionId } = first.planned;
+      const answer = await makeWithUser({
+        tokens, ask, work: withUser, collectionId, artPicture, withPictureHelpers: input.withPictureHelpers, tag: input.tag ?? null, signal: input.options.signal, onFailed, onStep: advance, onOpen: input.onCreator,
+        pending: async (work) => input.pendingBatch?.({ collectionId, known: await knownFor(collectionId), tokens: work.map(({ planned, targetMade }) => ({ of: planned.of, made: targetMade })) }),
+      });
+      for (const token of answer.made) {
+        library.set(fileKey(token.of), token);
+        images.set(fileKey(token.of), token.imagePath);
+        made.add(fileKey(token.of));
+      }
+      [left, cutOff, madeIn] = [answer.left, answer.cutOff, answer.collectionId];
+      if (answer.made.length > 0) tell();
+      if (stopped() || (answer.made.length === 0 && left > 0)) return result(!stopped());
+    }
+
+    const { book } = input;
+    const named = new Map<string | null, string>();
+    // A build that extracts no statblocks writes tokens alone: no template and no note.
+    if (BUILD_EXTRACTS) {
+      // A book read by its own print has a template a kind, the first of them for a statblock nothing was read in.
+      const first = book?.own ? book.template.id : null;
+      for (const [kind, template] of [...(book && !book.own ? [[null, book] as const] : []), ...Object.entries(input.kinds)]) {
+        const of: FileOf = kind === null ? { kind: 'template' } : { kind: 'template', for: kind };
+        const file = await templateFile(vault, template, of, saved.get(fileKey(of)), plan.notes.some((note) => (note.templateId ?? first) === kind));
+        if (file) keep(file);
+        named.set(kind, file?.templateId ?? template.template.id);
+      }
+    }
+
+    // The folder of the notes, and of the pictures beside them, only where they are written: tokens put into Atlas's library need none.
+    if (plan.notes.length > 0) await ensureFolder(vault, draft.folder);
+    if (plan.notes.some((note) => note.art?.place === 'file')) await ensureFolder(vault, pathIn(draft.folder, ART_FOLDER));
+    if (plan.tokens.some((token) => token.place === 'file')) await ensureFolder(vault, pathIn(draft.folder, TOKEN_FOLDER));
+
+    for (const picture of pictures) {
+      await step(picture.path, async () => {
+        const before = saved.get(fileKey(picture.of));
+        const file = await ensurePicture(input, picture, before);
+        if (file === before && picture.of.kind === 'token') unchangedTokens++;
+        if (file !== EDITED) {
+          keep(file);
+          made.add(fileKey(picture.of));
+        }
+        images.set(fileKey(picture.of), picture.path);
       });
     }
-  }
-  // A picture no longer asked for goes only once everything asked for is there: a note that failed may still name it.
-  // Nor while the user left tokens out: a note keeps the picture it names until its token is there.
-  if (stopped() || failed.length > 0 || left > 0) return result();
-  for (const file of plan.stale) {
-    try {
-      if ((await currentFingerprint(vault, file)) === file.written) await vault.trash(file.path);
-      saved.delete(fileKey(file.of));
-      tell();
-    } catch (error: unknown) {
-      failed.push({ path: file.path, reason: messageOf(error) });
+    if (tokens) {
+      // The other new tokens go where the user put these.
+      const others = withUser.length > 0 ? workTokens.filter((item) => !isMadeWithUser(item)) : workTokens;
+      const into = madeIn;
+      await runTokenWork({
+        tokens, work: into === null ? others : others.map((item) => (item.kind === 'create' ? { ...item, planned: { ...item.planned, collectionId: into } } : item)), artPicture, library, tell,
+        pending: (token, collectionId) => tokenRecord.pending(token, collectionId),
+        pendingBatch: input.pendingBatch ? async (batch, collectionId) => input.pendingBatch!({ collectionId, known: await knownFor(collectionId), tokens: batch }) : undefined,
+        withPictureHelpers: input.withPictureHelpers, tag: input.tag ?? null, stopped, signal: input.options.signal,
+        onDone: (token) => {
+          images.set(fileKey(token.of), token.imagePath);
+          made.add(fileKey(token.of));
+        },
+        onFailed,
+        onStep: advance,
+      });
     }
+    const noteTemplate = (templateId: string | null): string => {
+      const id = named.get(templateId) ?? templateId ?? book?.template.id;
+      if (id === undefined) throw new Error('A note is written only with a template.');
+      return id;
+    };
+    if (BUILD_EXTRACTS) {
+      for (const note of plan.notes) {
+        // A note names its art once the picture or token is there; until then it keeps the picture it names.
+        const wanted: WantedImage = note.art ? images.get(fileKey(note.art.of)) ?? UNMADE : null;
+        await step(note.path, async () => {
+          const outcome = await ensureNote(vault, note, noteTemplate(note.templateId), wanted, saved.get(fileKey({ kind: 'note', id: note.id })));
+          if (outcome.file) keep(outcome.file);
+          written.add(note.id);
+          if (outcome.patched) patched.push(note.path);
+          if (outcome.conflicts) conflicts.push(note.path);
+          if (outcome.keptPicture) keptPictures.push(note.path);
+          if (outcome.conflicts || outcome.keptPicture) unlike.add(note.id);
+        });
+      }
+    }
+    // A picture no longer asked for goes only once everything asked for is there: a note that failed may still name it.
+    // Nor while the user left tokens out: a note keeps the picture it names until its token is there.
+    if (stopped() || failed.length > 0 || left > 0) return result();
+    for (const file of plan.stale) {
+      try {
+        if ((await currentFingerprint(vault, file)) === file.written) await vault.trash(file.path);
+        saved.delete(fileKey(file.of));
+        tell();
+      } catch (error: unknown) {
+        failed.push({ path: file.path, reason: messageOf(error) });
+        if (file.of.kind === 'art') unlike.add(file.of.id);
+      }
+    }
+    return result();
   }
-  return result();
 }

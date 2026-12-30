@@ -98,6 +98,22 @@ function statblockWork(statblock: DraftStatblock, draft: BookDraft): StatblockWo
   return { ...work, read: only(statblock.read), fields: only(statblock.fields) };
 }
 
+/** `work` with the statblocks of `finished` asked for again no more; the same where none was. */
+export function workNoMore(work: DraftWork['statblocks'], finished: readonly string[]): DraftWork['statblocks'] {
+  const ids = new Set(finished);
+  const asked = (own: StatblockWork): boolean => ids.has(own.id) && ('whole' in own ? own.whole : own).again === true;
+  if (!work.some(asked)) return work;
+  return work.map((own): StatblockWork => {
+    if (!asked(own)) return own;
+    if (!('whole' in own)) {
+      const { again: _again, ...rest } = own;
+      return rest;
+    }
+    const { again: _again, ...whole } = own.whole;
+    return { ...own, whole };
+  });
+}
+
 /** What the user did to `draft`; also of statblock `about`, where they did nothing to it yet. */
 export function workOf(draft: BookDraft, about: string | null = null): DraftWork {
   const statblocks = draft.statblocks.filter((statblock) => statblock.id === about || statblock.included || statblock.unticked || worked(statblock, draft)).map((statblock) => statblockWork(statblock, draft));
