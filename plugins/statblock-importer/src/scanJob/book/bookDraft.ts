@@ -9,7 +9,7 @@ import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
 import type { BookCorrection } from '../../ownSchema/bookCorrection';
 import type { OfferedPart } from '../../textReader/teach/boxes/boxTypes';
 import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
-import type { CutChoice } from '../../cutOut/cutChoice';
+import { cutKey, type CutChoice } from '../../cutOut/cutChoice';
 import { placeOf, type Place } from './ground';
 import { newId } from './ownWork';
 
@@ -172,8 +172,11 @@ export interface SavedRecord {
   readonly library: readonly LibraryToken[];
 }
 
-/** Which statblocks a save writes: every ticked one, only the ticked ones with art, or none (`tokens`: only the tokens drawn on the pages). */
-export type SaveScope = 'ticked' | 'art' | 'tokens';
+/** What a save writes: the ticked statblocks and the tokens drawn on the pages, or those tokens alone. */
+export type SaveScope = 'ticked' | 'tokens';
+
+/** What imports took, by item (`itemKey`): when, `null` where that was not written down, and a fingerprint of what they were asked for (`importList`). */
+export type Imported = Readonly<Record<string, { readonly at: number | null; readonly asked: string }>>;
 
 export interface BookDraft extends SavedRecord {
   readonly version: 1;
@@ -191,8 +194,7 @@ export interface BookDraft extends SavedRecord {
   readonly saveScope: SaveScope;
   /** Off: an import makes no token of its initials for a statblock without art. On where absent. */
   readonly initials?: false;
-  /** What the last save that wrote everything was made from (`savedContent`); `null` before one. */
-  readonly savedContent: string | null;
+  readonly imported: Imported;
   /** Tokens an Import cut off may have made unheard; absent where none waits. */
   readonly pending?: PendingTokens;
   /** The templates made of the Book itself and the keys its notes use, where it is read by its own print: each statblock names its own of them. */
@@ -246,7 +248,7 @@ export function draftOf(pdf: DraftPdf, statblocks: readonly ReadStatblock[], cho
     saved: [],
     library: [],
     saveScope: 'ticked',
-    savedContent: null,
+    imported: {},
     ...(schema ? { schema } : {}),
   };
 }
@@ -288,12 +290,12 @@ export function fileKey(of: FileOf): string {
 /** A statblock that holds nothing, as a box over a picture without text does: there is nothing of it to write. */
 export const isBlank = ({ fields }: Pick<DraftStatblock, 'fields'>): boolean => Object.keys(fields).length === 0;
 
-/** The ticked statblocks, but for those the reading found no text in: no import writes them. */
-export function includedCount(draft: Pick<BookDraft, 'statblocks'>): number {
-  return draft.statblocks.filter((statblock) => statblock.included && !(isBlank(statblock) && statblock.doubts.some(({ kind }) => kind === 'box-not-read' || kind === 'box-unread'))).length;
+/** Whether a save under `scope` writes the statblock: one that holds nothing yet, as a box without text does, is no note. */
+export function inSaveScope(statblock: Pick<DraftStatblock, 'included' | 'fields'>, scope: SaveScope): boolean {
+  return scope !== 'tokens' && statblock.included && !isBlank(statblock);
 }
 
-/** Whether a save under `scope` writes the statblock: one that holds nothing yet, as a box without text does, is no note. */
-export function inSaveScope(statblock: Pick<DraftStatblock, 'included' | 'art' | 'fields'>, scope: SaveScope): boolean {
-  return scope !== 'tokens' && statblock.included && !isBlank(statblock) && (scope === 'ticked' || statblock.art !== null);
+/** What a picture is made from: the same crop makes the same picture. */
+export function cropKey(crop: Crop): string {
+  return `${crop.page}|${crop.rect.map((value) => value.toFixed(2)).join(',')}${cutKey(crop.cut)}`;
 }

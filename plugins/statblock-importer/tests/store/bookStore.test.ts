@@ -67,8 +67,8 @@ describe('a book\'s file', () => {
     const store = new BookStore(memoryAdapter(), DIR);
     const draft = draftFor(bookPdf(A, 'Deep Dwellers.pdf', 8));
     const edited = draftReducer(draft, { type: 'setField', id: 'statblock-1', key: 'ac', value: 30 });
-    const [, updated] = await Promise.all([store.drafts.write(edited), store.drafts.update(A, (current) => draftReducer(current, { type: 'setFolder', folder: 'Monsters' })), store.drafts.write(draftReducer(edited, { type: 'chooseScope', scope: 'art' }))]);
-    expect([updated?.statblocks[0]?.fields.ac, updated?.folder, (await store.drafts.read(A))?.saveScope]).toEqual([30, 'Monsters', 'art']);
+    const [, updated] = await Promise.all([store.drafts.write(edited), store.drafts.update(A, (current) => draftReducer(current, { type: 'setFolder', folder: 'Monsters' })), store.drafts.write(draftReducer(edited, { type: 'chooseScope', scope: 'tokens' }))]);
+    expect([updated?.statblocks[0]?.fields.ac, updated?.folder, (await store.drafts.read(A))?.saveScope]).toEqual([30, 'Monsters', 'tokens']);
     await Promise.all([store.readings.write(readingFor(draft.pdf)), store.drafts.write(draft), store.forget(A)]);
     expect([await store.drafts.read(A), await store.readings.read(A), store.entry(A)]).toEqual([null, null, null]);
     await expect(store.drafts.update(B, (current) => current)).resolves.toBeNull();

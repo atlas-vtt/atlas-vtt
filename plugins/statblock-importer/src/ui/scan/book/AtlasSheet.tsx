@@ -59,13 +59,14 @@ export function AtlasSheet({ mount, template, values, onChange, art = null, mark
   /** The value under the pointer, as the sheet last told it: a press is on that one. */
   const hovered = useRef<string | null>(null);
   // The sheet is told again only when what it shows changes, not for every new callback.
-  const callbacks = useRef({ onChange, onChoose: art?.onChoose, onAccept, onHover, onFix });
-  callbacks.current = { onChange, onChoose: art?.onChoose, onAccept, onHover, onFix };
+  const callbacks = useRef({ onChange, onChoose: art?.onChoose, onPick: art?.pick?.run, onAccept, onHover, onFix });
+  callbacks.current = { onChange, onChoose: art?.onChoose, onPick: art?.pick?.run, onAccept, onHover, onFix };
   const fixes = onFix !== undefined;
   const shown = art !== null;
   const src = art?.src ?? null;
   const imagePath = art?.imagePath;
   const collectionId = art?.collectionId;
+  const pick = art?.pick?.label;
   const props = useMemo((): StatblockSheetProps => ({
     ...template,
     values,
@@ -82,13 +83,14 @@ export function AtlasSheet({ mount, template, values, onChange, art = null, mark
         src,
         ...(imagePath !== undefined ? { imagePath } : {}),
         ...(collectionId !== undefined ? { collectionId } : {}),
+        ...(pick !== undefined ? { pick: { label: pick, run: () => callbacks.current.onPick?.() } } : {}),
         onChoose: (choice: unknown) => {
           const read = artChoiceOf(choice);
           if (read) callbacks.current.onChoose?.(read);
         },
       },
     } : {}),
-  }), [template, values, marks, fixes, shown, src, imagePath, collectionId]);
+  }), [template, values, marks, fixes, shown, src, imagePath, collectionId, pick]);
   const latest = useRef(props);
   latest.current = props;
 

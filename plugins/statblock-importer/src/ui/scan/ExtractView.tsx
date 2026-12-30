@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { ScanSearch, TextSelect } from 'lucide-react';
 import { t } from '../../i18n';
 import { Button } from '../common/primitives';
-import { BookSaved } from './book/BookSaved';
 import { BookView } from './book/BookView';
 import { useBookSession } from '../panel/PanelContext';
 import { useExtractionState, useOptionalExtraction } from './useExtraction';
@@ -45,7 +44,7 @@ function Start(): React.JSX.Element {
   return useBookSession().extractable ? <FindStart /> : <NoExtraction />;
 }
 
-/** The screen the extraction is on: the reading, the book, saved. */
+/** The screen the extraction is on: the reading, or the book. */
 function Steps({ viewer, dispatch }: Viewer): React.JSX.Element {
   const step = useExtractionState((state) => state.step);
   const hasDraft = useExtractionState((state) => state.draft !== null);
@@ -54,8 +53,7 @@ function Steps({ viewer, dispatch }: Viewer): React.JSX.Element {
   return (
     <>
       {step === 'reading' && (unread ? <Start /> : <ScanReading onAddStatblock={() => dispatch({ type: 'addBox' })} />)}
-      {step === 'book' && hasDraft && <BookView viewer={viewer} dispatch={dispatch} onUndo={() => setUndoing(true)} />}
-      {step === 'saved' && <BookSaved onUndo={() => setUndoing(true)} />}
+      {step !== 'reading' && hasDraft && <BookView viewer={viewer} dispatch={dispatch} onUndo={() => setUndoing(true)} />}
       <UndoDialog open={undoing} onClose={() => setUndoing(false)} />
     </>
   );

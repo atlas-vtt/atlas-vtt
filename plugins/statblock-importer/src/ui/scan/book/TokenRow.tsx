@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
-import { t } from '../../../i18n';
+import { RotateCcw, X } from 'lucide-react';
+import { formatDay, t } from '../../../i18n';
 import type { DraftToken } from '../../../scanJob/book/bookDraft';
 import type { FieldValue } from '../../../atlasModel/statblocks/model/templateTypes';
 import { Button, LabelTooltip } from '../../common/primitives';
@@ -20,14 +20,17 @@ const oneLine = (text: string): FieldValue => text.replace(/\s*[\r\n]+\s*/g, ' '
 interface TokenRowProps {
   readonly token: DraftToken;
   readonly inView: boolean;
+  /** When it was imported, `null` where that was not written down; none while the next import takes it. */
+  readonly importedAt: number | null | undefined;
   readonly top: number;
   readonly onShow: (page: number) => void;
   readonly onRename: (id: string, name: string) => void;
   readonly onRemove: (id: string) => void;
+  readonly onAgain: (id: string) => void;
 }
 
 /** Under a token's name: that no figure was found in its square, else the page it is from, where the name does not say it, or is too long to be read to its end, where it would. */
-function TokenTold({ token }: { readonly token: DraftToken }): React.JSX.Element {
+function TokenTold({ token, importedAt }: { readonly token: DraftToken; readonly importedAt: number | null | undefined }): React.JSX.Element {
   const none = useFigureOutcome(token.crop) === 'none';
   const page = usePageNumbers().label(token.crop.page);
   const named = t('book.token.fromPage', { book: useBookName(), page });
@@ -37,7 +40,8 @@ function TokenTold({ token }: { readonly token: DraftToken }): React.JSX.Element
     const name = own.current?.parentElement?.querySelector('.asi-token-row__name');
     if (name) setCut(name.scrollHeight > name.clientHeight + 1);
   }, [token.name]);
-  return <span ref={own} className="asi-token-row__told">{none ? t('cut.none') : token.name.startsWith(named) && !cut ? '' : t('book.pageLabel', { page })}</span>;
+  const where = none ? t('cut.none') : token.name.startsWith(named) && !cut ? null : t('book.pageLabel', { page });
+  return <span ref={own} className="asi-token-row__told">{[where, typeof importedAt === 'number' ? formatDay(importedAt) : null].filter((said) => said !== null).join(' · ')}</span>;
 }
 
 /** What can be done with a token's figure, each in a place of its own, whether it applies or not. */
@@ -54,8 +58,8 @@ function TokenFigure({ token, owner }: { readonly token: DraftToken; readonly ow
  * A token's picture and its name, which is typed where it stands, over what can be done with its figure, whose outline
  * shows on its page while the row is pointed at; and its removal. Off the pages in view, its picture leads to its page.
  */
-export const TokenRow = React.memo(function TokenRow({ token, inView, top, onShow, onRename, onRemove }: TokenRowProps): React.JSX.Element {
-  const remove = t('book.token.remove');
+export const TokenRow = React.memo(function TokenRow({ token, inView, importedAt, top, onShow, onRename, onRemove, onAgain }: TokenRowProps): React.JSX.Element {
+  const [remove, again] = [t('book.token.remove'), t('list.again')];
   const show = t('book.token.show', { page: usePageNumbers().label(token.crop.page) });
   const art = <CropToken token={token} label={token.name} />;
   // The name is kept with every key, so Escape puts back the one the field had when the typing began.
@@ -71,6 +75,7 @@ export const TokenRow = React.memo(function TokenRow({ token, inView, top, onSho
     <div
       className="asi-token-row"
       data-token={token.id}
+      data-done={importedAt !== undefined || undefined}
       data-arriving={arriving || undefined}
       data-named={named || undefined}
       style={{ transform: `translateY(${top}px)` }}
@@ -102,8 +107,13 @@ export const TokenRow = React.memo(function TokenRow({ token, inView, top, onSho
           focusPages(event.currentTarget);
         }}
       />
-      <TokenTold token={token} />
+      <TokenTold token={token} importedAt={importedAt} />
       {figures && <TokenFigure token={token} owner={owner} />}
+      {importedAt !== undefined && (
+        <LabelTooltip label={again}>
+          <Button type="button" variant="ghost" size="icon" className="asi-token-row__again" aria-label={again} onClick={() => onAgain(token.id)}><RotateCcw aria-hidden /></Button>
+        </LabelTooltip>
+      )}
       <LabelTooltip label={remove}>
         <Button type="button" variant="ghost" size="icon" className="asi-book-field__icon asi-token-row__remove" aria-label={remove} onClick={() => onRemove(token.id)}><X aria-hidden /></Button>
       </LabelTooltip>

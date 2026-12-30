@@ -2,10 +2,10 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Import } from 'lucide-react';
 import { collectionsOf, type CollectionSummary, type TokenLibrary } from '../../../atlas/atlasLibrary';
 import { t, type MessageKey } from '../../../i18n';
-import { inSaveScope, type SaveScope } from '../../../scanJob/book/bookDraft';
+import { waitingFor } from '../../../scanJob/book/importList';
 import { Dialog } from '../../common/Dialog';
 import { makesInitials } from '../../../scanJob/book/statblockTokens';
-import { Button, SegmentedControl, Select, ToggleSwitch } from '../../common/primitives';
+import { Button, Select, ToggleSwitch } from '../../common/primitives';
 import { FolderSuggest } from '../../template/FolderSuggest';
 import { useHoldKeys } from '../../read/useHoldKeys';
 import { useAtlas, useBookSession, usePanel } from '../../panel/PanelContext';
@@ -55,29 +55,6 @@ function InitialsField(): React.JSX.Element {
   );
 }
 
-/** Every ticked statblock, or only those with art: the others stay as an earlier save left them. */
-const SCOPE_HINT: Readonly<Record<SaveScope, MessageKey>> = { ticked: 'book.saveDialog.scopeTickedHint', art: 'book.saveDialog.scopeArtHint', tokens: 'book.saveDialog.scopeTokensHint' };
-
-function ScopeField(): React.JSX.Element {
-  const work = useBookWork();
-  const draft = useDraft();
-  const labelId = useId();
-  const count = (scope: SaveScope): number => draft.statblocks.filter((statblock) => inSaveScope(statblock, scope)).length;
-  return (
-    <div className="asi-field">
-      <span className="asi-field-label" id={labelId}>{t('book.saveDialog.scope')}</span>
-      <SegmentedControl<SaveScope>
-        className="asi-book-save__scope"
-        ariaLabel={t('book.saveDialog.scope')}
-        value={draft.saveScope}
-        onChange={(scope) => work.book.edit({ type: 'chooseScope', scope })}
-        options={[{ value: 'ticked', label: t('book.saveDialog.scopeTicked', { count: count('ticked') }) }, { value: 'art', label: t('book.saveDialog.scopeArt', { count: count('art') }) }, { value: 'tokens', label: t('book.saveDialog.scopeTokens', { count: draft.tokens.length }) }]}
-      />
-      <span className="asi-help">{t(SCOPE_HINT[draft.saveScope])}</span>
-    </div>
-  );
-}
-
 function FolderField({ label }: { label: MessageKey }): React.JSX.Element {
   const work = useBookWork();
   const { app } = usePanel();
@@ -99,7 +76,7 @@ function FolderField({ label }: { label: MessageKey }): React.JSX.Element {
 }
 
 /**
- * Asked before a book is saved: whether the chosen template takes the fields it lacks, which statblocks it writes,
+ * Asked before a book is saved: whether the chosen template takes the fields it lacks,
  * where their notes go and, with Atlas's library, the collection its tokens go into (the last chosen, else one of the
  * book's game system, else Atlas's default), or a new one made with Atlas's own dialog, and whether statblocks without
  * art get a token too. A book that makes tokens alone
@@ -118,8 +95,9 @@ export function SaveDialog({ open, onClose, tokensOnly = false }: { open: boolea
     if (open && tokens) setCollections(collectionsOf(tokens));
   }, [open, tokens]);
   const chosen = tokens ? chosenOf(draft, collections, tokens, system?.kind === 'system' ? system.systemId : null) : null;
-  const needsCollection = tokens !== null && (draft.tokens.length > 0 || (!tokensOnly && draft.statblocks.some((statblock) => inSaveScope(statblock, draft.saveScope) && (statblock.art !== null || makesInitials(draft)))));
-  const nothing = draft.tokens.length === 0 && (tokensOnly || !draft.statblocks.some((statblock) => inSaveScope(statblock, draft.saveScope)));
+  const waiting = waitingFor(draft, tokensOnly ? 'tokens' : draft.saveScope);
+  const needsCollection = tokens !== null && (waiting.tokens.length > 0 || waiting.statblocks.some((statblock) => statblock.art !== null || makesInitials(draft)));
+  const nothing = waiting.statblocks.length + waiting.tokens.length === 0;
   const save = (): void => {
     if (chosen !== null) work.book.edit({ type: 'chooseCollection', collectionId: chosen });
     onClose();
@@ -139,7 +117,6 @@ export function SaveDialog({ open, onClose, tokensOnly = false }: { open: boolea
     >
       <div className="asi-book-save">
         {!tokensOnly && <TemplateField />}
-        {!tokensOnly && <ScopeField />}
         {tokens && <CollectionField tokens={tokens} collections={collections} chosen={chosen} hint={tokensOnly ? 'tokens.collectionHint' : 'book.saveDialog.collectionHint'} onMade={(made) => setCollections((before) => [...before.filter((collection) => collection.id !== made.id), made])} />}
         {!tokensOnly && tokens && <InitialsField />}
         {tokensOnly ? !tokens && <FolderField label="tokens.folder" /> : <FolderField label="book.saveDialog.folder" />}

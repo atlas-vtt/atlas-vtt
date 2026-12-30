@@ -14,7 +14,7 @@ $pair-value: 80px;
   .asi-importer {
     .asi-book-strip {
       display: grid;
-      grid-template-rows: minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(0, 1fr) auto;
       min-width: 0;
       min-height: 0;
       border-inline-start: $border-width-s solid var(--divider-color);
@@ -66,7 +66,7 @@ $pair-value: 80px;
       top: 0;
       z-index: 6;
       display: flex;
-      justify-content: flex-end;
+      justify-content: space-between;
       background: var(--background-primary);
     }
 

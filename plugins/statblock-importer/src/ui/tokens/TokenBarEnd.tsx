@@ -8,7 +8,7 @@ import { useBookWork, useExtractionState } from '../scan/useExtraction';
 import { useShowTokens } from './useShowTokens';
 
 interface TokenBarEndProps {
-  /** The book makes tokens alone: its Import takes its tokens, and offers no scopes. */
+  /** The book makes tokens alone: its Import takes its tokens, and nothing else. */
   readonly tokensOnly: boolean;
   /** The token panel, a sheet over the pages here, is open. */
   readonly open: boolean;
@@ -54,7 +54,7 @@ export const TokenBarEnd = React.memo(function TokenBarEnd({ tokensOnly, open, o
       )}
       {/* Its menu, the options and Undo import, is at the sheet's foot: the bar has room for the press alone. After an
           import the way on stands in its place, at the sheet's foot while the sheet is open. */}
-      {summary === null && <ImportButton scope="tokens" tokensOnly={tokensOnly} bare onOptions={onOptions} onUndo={onUndo} />}
+      {summary === null && <ImportButton of="tokens" tokensOnly={tokensOnly} bare onOptions={onOptions} onUndo={onUndo} />}
       {told && <Button type="button" variant="default" size="sm" onClick={reopen}>{t('tokens.saved.done')}</Button>}
     </>
   );

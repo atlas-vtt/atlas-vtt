@@ -92,21 +92,20 @@ describe('what a draft knows of its PDF and its save', () => {
 
   it('reads a draft written before the library as one from outside the vault, saving every ticked statblock', () => {
     const older = JSON.parse(JSON.stringify(draftFile(draft()))) as Record<string, unknown> & { pdf: Record<string, unknown> };
-    for (const key of ['saveScope', 'savedContent']) delete older[key];
+    for (const key of ['saveScope', 'imported']) delete older[key];
     older.pdf = { sha256: 'f00d', fileName: 'Deep Dwellers.pdf', pageCount: 8 };
     expect(parseDraft(JSON.stringify(older), 'f00d')).toMatchObject({
       pdf: { sha256: 'f00d', fileName: 'Deep Dwellers.pdf', pageCount: 8, vaultPath: null, byteLength: null, firstPage: null },
       saveScope: 'ticked',
-      savedContent: null,
+      imported: {},
     });
   });
 
   it('reads back where its PDF lies and what to save', () => {
-    const seen = draftReducer({ ...draft(), pdf: PDF }, { type: 'chooseScope', scope: 'art' });
-    const written = draftReducer(seen, { type: 'savedAll', from: seen });
+    const seen = draftReducer({ ...draft(), pdf: PDF }, { type: 'chooseScope', scope: 'tokens' });
+    const written = draftReducer(seen, { type: 'savedAll', from: seen, at: 1_700_000_000_000 });
     expect(parseDraft(JSON.stringify(draftFile(written)), SHA)).toEqual(written);
-    expect(written).toMatchObject({ saveScope: 'art' });
-    expect(written.savedContent).toEqual(expect.any(String));
+    expect(written).toMatchObject({ saveScope: 'tokens' });
     const odd = { ...written, saveScope: 'some', pdf: { ...PDF, vaultPath: '', firstPage: { width: 0, height: 9 } } };
     expect(parseDraft(JSON.stringify(draftFile(odd as typeof written)), SHA)).toMatchObject({ saveScope: 'ticked', pdf: { vaultPath: null, firstPage: null } });
   });

@@ -100,7 +100,7 @@ describe('notes and tokens an earlier import made, found before a save', () => {
   });
 
   it('looks only at the statblocks this save writes', () => {
-    const draft = book({ type: 'toggle', id: 'statblock-1' }, { type: 'chooseScope', scope: 'art' }, { type: 'setArt', id: 'statblock-5', art: { kind: 'crop', crop: ART } });
+    const draft = book({ type: 'toggle', id: 'statblock-1' }, { type: 'toggle', id: 'statblock-3' });
     expect(found(draft, places([note('Aboleth'), note('Goblin'), note('Ogre')]))).toEqual([{ id: 'statblock-5', note: 'Bestiary/Ogre.md', token: null }]);
   });
 });

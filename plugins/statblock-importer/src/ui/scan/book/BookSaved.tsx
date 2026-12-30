@@ -7,8 +7,8 @@ import { useAtlas, usePanel } from '../../panel/PanelContext';
 import { useBookWork, useExtractionState } from '../useExtraction';
 import { useShowTokens } from '../../tokens/useShowTokens';
 
-/** The done screen's title: the statblocks this import wrote or added to, else the notes it only added to, else the tokens it made, else those it only changed, else that it wrote nothing, and where there was nothing to write either (`waiting`: ticked statblocks still not imported), that nothing changed. */
-export function savedTitle(summary: SaveSummary, waiting = 0): string {
+/** The done screen's title: the statblocks this import wrote or added to, else the notes it only added to, else the tokens it made, else those it only changed, else that it wrote nothing, and where there was nothing to write either, that nothing changed. */
+export function savedTitle(summary: SaveSummary): string {
   const merged = summary.notes.filter(({ how }) => how === 'merged').length;
   if (summary.statblocks > 0) return t('book.saved.title', { count: summary.statblocks + merged });
   if (merged > 0) return t('book.saved.mergedTitle', { count: merged });
@@ -16,7 +16,7 @@ export function savedTitle(summary: SaveSummary, waiting = 0): string {
   const made = (summary.library?.tokens ?? 0) - updated + summary.tokens;
   if (made > 0) return t('book.saved.tokensTitle', { count: made });
   if (updated > 0) return t('book.saved.updatedTitle', { count: updated });
-  return t(summary.notes.length + summary.leftOut.length + summary.withoutArt + waiting > 0 ? 'book.saved.noneTitle' : 'book.saved.nothing');
+  return t(summary.notes.length + summary.leftOut.length > 0 ? 'book.saved.noneTitle' : 'book.saved.nothing');
 }
 
 /** Tokens made in a collection, named where Atlas says it. */
@@ -55,24 +55,17 @@ export function savedLines(summary: SaveSummary, tokensOnly: boolean): SavedLine
     ...(summary.library ? libraryLines(summary.library).map((text) => ({ text })) : []),
     ...(pictures ? [{ text: pictures, muted: true }] : []),
     ...(changed && summary.unchanged && summary.unchanged > 0 ? [{ text: t('book.saved.unchanged', { count: summary.unchanged }), muted: true }] : []),
-    ...(summary.withoutArt > 0 ? [{ text: t('book.saved.withoutArt', { count: summary.withoutArt }) }] : []),
     ...(summary.patched > 0 ? [{ text: t('book.saved.patched') }] : []),
     ...(summary.conflicts > 0 ? [{ text: t('book.saved.conflicts', { count: summary.conflicts }) }] : []),
     ...(summary.keptPictures > 0 ? [{ text: t('book.saved.keptPictures', { count: summary.keptPictures }) }] : []),
   ];
 }
 
-/** What becomes of the statblocks on a map: how a token is placed, and how a statblock without one gets it. */
-function mapLines(notes: SaveSummary['notes'], hasLibrary: boolean): string[] {
-  const without = notes.some(({ token }) => !token);
-  return [
-    ...(notes.some(({ token }) => token) ? [t('book.saved.toMap')] : []),
-    ...(without ? [t(hasLibrary ? 'book.saved.noToken' : 'book.saved.noAtlas')] : []),
-  ];
-}
+/** How a statblock that got no token gets one; `null` where each has one. */
+const tokenLine = (notes: SaveSummary['notes'], hasLibrary: boolean): string | null => (notes.some(({ token }) => !token) ? t(hasLibrary ? 'book.saved.noToken' : 'book.saved.noAtlas') : null);
 
-/** What became of a note, beside its name. */
-const noteText = ({ how, token }: SavedNote): string => t(how === 'merged' ? 'book.saved.noteMerged' : how === 'kept' ? 'book.saved.noteKept' : token ? 'book.saved.noteAndToken' : 'book.saved.noteOnly');
+/** What became of a note that held more than an import wrote, beside its name. */
+const noteText = ({ how }: SavedNote): string => t(how === 'merged' ? 'book.saved.noteMerged' : 'book.saved.noteKept');
 
 /** The ticked statblocks nothing was written of, by name or for one without by its page, each with the reason. */
 function LeftOutList({ leftOut }: { leftOut: SaveSummary['leftOut'] }): React.JSX.Element {
@@ -88,7 +81,7 @@ function LeftOutList({ leftOut }: { leftOut: SaveSummary['leftOut'] }): React.JS
   );
 }
 
-/** The notes this import wrote or was asked for, each a way to it, opened in a tab of its own as any link of a note is, and what became of it. */
+/** The notes this import found changed in the vault, each a way to it, opened in a tab of its own as any link of a note is, and what became of it. */
 function SavedNotes({ notes }: { notes: SaveSummary['notes'] }): React.JSX.Element {
   const { app } = usePanel();
   return (
@@ -113,37 +106,34 @@ function SavedNotes({ notes }: { notes: SaveSummary['notes'] }): React.JSX.Eleme
 }
 
 /**
- * After the save: what this import wrote, by name, what it left out and why, and where, the tokens that went into Atlas's collection, notes
- * the user changed in the vault and what was done to them, the way back to the book to pick more,
- * and the way to take the last import back where there is one. A book that makes tokens alone (`tokensOnly`) wrote
- * tokens only.
+ * What an import just did, over the import list, whose rows show what it took: its title, the notes it did not write
+ * whole and the statblocks it left out, each with the reason, where the rest went, and the ways to take it back, to its
+ * tokens in Atlas and on.
  */
-export function BookSaved({ onUndo, tokensOnly = false }: { onUndo: () => void; tokensOnly?: boolean }): React.JSX.Element {
+export function BookSaved({ onUndo }: { onUndo: () => void }): React.JSX.Element | null {
   const work = useBookWork();
   const summary = useExtractionState((state) => state.summary);
   const undoable = useExtractionState((state) => state.lastImport !== null);
   const showTokens = useShowTokens();
   const hasLibrary = (useAtlas()?.tokens ?? null) !== null;
   const titleId = useId();
-  if (!summary) return <section className="asi-step" />;
-  const { notYet = 0 } = summary;
+  if (!summary) return null;
+  const missing = tokenLine(summary.notes, hasLibrary);
+  const notes = summary.notes.filter(({ how }) => how !== undefined);
   return (
-    <section className="asi-step asi-scan-fit" aria-labelledby={titleId}>
-      <section className="asi-scan-card">
-        <div className="asi-scan-card__says">
-          <h2 className="asi-step__title" id={titleId}>{savedTitle(summary, notYet)}</h2>
-          {summary.notes.length > 0 && <SavedNotes notes={summary.notes} />}
-          {summary.leftOut.length > 0 && <LeftOutList leftOut={summary.leftOut} />}
-          {savedLines(summary, tokensOnly).map((line) => <p key={line.text} className={line.muted ? 'asi-muted' : undefined}>{line.text}</p>)}
-          {notYet > 0 && <p>{t('book.saved.notYet', { count: notYet })}</p>}
-          {mapLines(summary.notes, hasLibrary).map((line) => <p key={line} className="asi-muted">{line}</p>)}
-        </div>
-        <div className="asi-scan-card__actions">
-          {showTokens && <Button type="button" variant="secondary" onClick={showTokens.open}>{t(showTokens.edits ? 'cut.editTokens' : 'book.saved.showTokens')}</Button>}
-          {undoable && <Button type="button" variant="secondary" onClick={onUndo}>{t('undo.confirm')}</Button>}
-          <Button type="button" variant="default" onClick={() => work.book.reopen()}>{t('book.saved.back')}</Button>
-        </div>
-      </section>
+    <section className="asi-import-result" aria-labelledby={titleId}>
+      <div className="asi-import-result__says" role="status">
+        <h2 className="asi-import-result__title" id={titleId}>{savedTitle(summary)}</h2>
+        {notes.length > 0 && <SavedNotes notes={notes} />}
+        {summary.leftOut.length > 0 && <LeftOutList leftOut={summary.leftOut} />}
+        {savedLines(summary, false).map((line) => <p key={line.text} className="asi-muted">{line.text}</p>)}
+        {missing !== null && <p className="asi-muted">{missing}</p>}
+      </div>
+      <div className="asi-import-result__acts">
+        {undoable && <Button type="button" variant="ghost" size="sm" onClick={onUndo}>{t('undo.confirm')}</Button>}
+        {showTokens && <Button type="button" variant="secondary" size="sm" onClick={showTokens.open}>{t(showTokens.edits ? 'cut.editTokens' : 'book.saved.showTokens')}</Button>}
+        <Button type="button" variant="default" size="sm" onClick={() => work.book.reopen()}>{t('tokens.saved.done')}</Button>
+      </div>
     </section>
   );
 }

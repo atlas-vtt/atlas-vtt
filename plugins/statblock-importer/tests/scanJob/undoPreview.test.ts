@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { undoPreview, type ImportUndo } from '../../src/scanJob/book/importUndo';
 
-const before = { saved: [], library: [], savedContent: null };
+const before = { saved: [], library: [], imported: {} };
 
 describe('what Undo import says it will do', () => {
   it('counts the tokens an import made, which leave the library, apart from those it only changed, which are changed back', () => {

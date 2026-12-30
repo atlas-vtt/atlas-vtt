@@ -94,6 +94,11 @@ async function openStandInWork(options: { readonly collections?: readonly string
   return { stand, work, store, disk, drawn, listCalls, setRing: (ring) => { currentRing = ring; } };
 }
 
+/** Asks for every token again, as the user does from the list of what was imported. */
+function again(work: TokenWork): void {
+  for (const { id } of work.store.getState().draft?.tokens ?? []) work.book.edit({ type: 'again', kind: 'token', id });
+}
+
 function addTokens(work: TokenWork, names: readonly string[]): void {
   names.forEach((name, index) => {
     work.book.edit({ type: 'addToken', name, crop: { page: 1 + (index % 15), rect: [20 + (index % 5) * 40, 30, 120 + (index % 5) * 40, 130] } });
@@ -101,7 +106,7 @@ function addTokens(work: TokenWork, names: readonly string[]): void {
 }
 
 describe('fast and incremental token importing', () => {
-  it('skips unchanged tokens with zero pictures drawn, zero Atlas writes, one list call, and no progress flash', async () => {
+  it('skips unchanged tokens asked for again with zero pictures drawn, zero Atlas writes, one list call, and no progress flash', async () => {
     const { stand, work, drawn, listCalls } = await openStandInWork();
     addTokens(work, ['Alpha', 'Beta', 'Gamma', 'Delta']);
     await work.book.save();
@@ -109,6 +114,7 @@ describe('fast and incremental token importing', () => {
     expect([drawn.length, stand.made.length, work.store.getState().step]).toEqual([4, 4, 'saved']);
 
     work.book.reopen();
+    again(work);
     listCalls.length = 0;
     const savingKinds: string[] = [];
     const unsub = work.store.subscribe((state) => savingKinds.push(state.saving.kind));
@@ -155,7 +161,7 @@ describe('fast and incremental token importing', () => {
     await work.dispose();
   });
 
-  it('recreates a token Atlas lost while leaving surviving unchanged tokens untouched', async () => {
+  it('makes a token Atlas lost again once it is asked for, and leaves the others as they are', async () => {
     const { stand, work, drawn } = await openStandInWork();
     addTokens(work, ['One', 'Two', 'Three']);
     await work.book.save();
@@ -163,6 +169,11 @@ describe('fast and incremental token importing', () => {
     await stand.api.libraryTokens.remove([before[1]!.tokenId]);
 
     work.book.reopen();
+    // One the user took out of Atlas stays out while others are imported.
+    await work.book.save();
+    expect(stand.made).toHaveLength(3);
+    work.book.reopen();
+    again(work);
     const totals = new Set<number>();
     const unsub = work.store.subscribe((state) => {
       if (state.saving.kind === 'saving') totals.add(state.saving.total);
@@ -188,11 +199,13 @@ describe('fast and incremental token importing', () => {
     expect([drawn.length, stand.made.length]).toEqual([2, 2]);
 
     work.book.reopen();
+    again(work);
     await work.book.save();
     expect([drawn.length, stand.made.length]).toEqual([2, 2]);
 
     setRing(ringB);
     work.book.reopen();
+    again(work);
     await work.book.save();
     expect([drawn.length, stand.made.length]).toEqual([4, 4]);
 
@@ -203,6 +216,7 @@ describe('fast and incremental token importing', () => {
     }));
     work.book.edit({ type: 'recordSaved', saved: [], library: legacy });
     work.book.reopen();
+    again(work);
     await work.book.save();
     expect([drawn.length, stand.made.length]).toEqual([4, 4]);
     await work.dispose();

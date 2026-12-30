@@ -6,6 +6,7 @@ import type { AtlasAssetManager } from '../../src/atlas/atlasViews';
 import { memoryApp, tokenLibrary, type LibraryStandIn } from '../scanJob/scanFixtures';
 import { CLOSES, KEEPS, withCreator, type Asked, type User } from './creatorStandIn';
 import { openBook } from './tokenBookRig';
+import { importList } from '../../src/scanJob/book/importList';
 import { mountPanel } from './tokensPanel';
 
 /**
@@ -51,7 +52,7 @@ describe('an import of new tokens', () => {
     expect(document.body.querySelector('.asi-book-save-dialog')).toBeNull();
     expect(opened.map(({ asked, collectionId }) => [collectionId, asked.map(({ name, tags }) => [name, tags])])).toEqual([['c1', [['Wight', ['Deep Dwellers']], ['Ghoul', ['Deep Dwellers']], ['Ghast', ['Deep Dwellers']]]]]);
     const { draft } = work.store.getState();
-    expect([library.made.length, draft?.library.length, draft?.savedContent === null]).toEqual([3, 3, false]);
+    expect([library.made.length, draft?.library.length, draft && importList(draft).tokens.length]).toEqual([3, 3, 0]);
   });
 
   it('makes nothing where the user closes the creator: the book is as it was, and can be imported again', async () => {
@@ -68,7 +69,7 @@ describe('an import of new tokens', () => {
     const { opened, importNow, library, work, user } = await book(() => ({ collectionId: 'c2', names: { Wight: 'Barrow King', Ghast: 'Ghast' } }));
     await importNow();
     const { draft } = work.store.getState();
-    expect([library.made.map(({ name, collectionId }) => [name, collectionId]), draft?.collectionId, draft?.savedContent]).toEqual([[['Barrow King', 'c2'], ['Ghast', 'c2']], 'c2', null]);
+    expect([library.made.map(({ name, collectionId }) => [name, collectionId]), draft?.collectionId, draft && importList(draft).tokens.map(({ name }) => name)]).toEqual([[['Barrow King', 'c2'], ['Ghast', 'c2']], 'c2', ['Ghoul']]);
     user.does = KEEPS;
     await importNow();
     // Neither those made, nor the one renamed there, are asked about again.

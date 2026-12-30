@@ -61,7 +61,7 @@ function mountSpread(draft: BookDraft, width: number): HTMLElement {
     return div('asi-book-spread__layer', [sheet(1), sheet(2)], { gap: 12 });
   }
   const spread = div('asi-book__spread', div('asi-book-spread', div('asi-book-spread__pages', React.createElement(Pages))), undefined, 'spread');
-  const main = div('asi-book__main', [spread, React.createElement(Strip, { key: 'strip' })], undefined, 'main');
+  const main = div('asi-book__main', [spread, React.createElement(Strip, { key: 'strip', onUndo: () => undefined })], undefined, 'main');
   const bar = React.createElement(BookBar, { key: 'bar', onOptions: () => undefined, onSystem: () => undefined, onUndo: () => undefined });
   const shell = div('asi-importer asi-view', div('asi-scan asi-book-shell', div('asi-scan__body', div('asi-book', [bar, main]))), { position: 'fixed', left: 0, top: 0, width, height: 760, containerType: 'inline-size', containerName: 'asi-view' });
   harness = renderInBook(shell, draft, null, { template: bookTemplate(draft) }, 1, {}, { teacher: { frame: async () => undefined, unframe: async () => undefined, fix: async () => undefined, seen: () => undefined }, teaches: true });
@@ -114,7 +114,7 @@ describe('the bar while a book is taught', () => {
 
 describe('a note\'s link on the saved screen', () => {
   it('draws no ring as the keyboard comes to it', async () => {
-    const summary = { statblocks: 1, notes: [{ name: 'Owlbear', path: 'B/Owlbear.md', token: true }], pictures: 0, tokens: 0, folder: 'B', library: null, leftOut: [], withoutArt: 0, patched: 0, conflicts: 0, keptPictures: 0 };
+    const summary = { statblocks: 1, notes: [{ name: 'Owlbear', path: 'B/Owlbear.md', token: true }], pictures: 0, tokens: 0, folder: 'B', library: null, leftOut: [], patched: 0, conflicts: 0, keptPictures: 0 };
     const shell = React.createElement('div', { className: 'asi-importer asi-view' }, React.createElement('button', { type: 'button', id: 'before' }), React.createElement(BookSaved, { onUndo: () => undefined }));
     harness = renderInBook(shell, bookOf(fiveE(1, 'Owlbear')), null, { summary });
     harness.host.querySelector<HTMLElement>('#before')?.focus();

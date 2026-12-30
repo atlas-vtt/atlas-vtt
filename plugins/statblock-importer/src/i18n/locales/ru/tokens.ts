@@ -10,7 +10,6 @@ export const tokens: Translation = {
   'tokens.fileMenu': 'Открыть как книгу',
   'tokens.untitled': 'Книга без названия',
   'tokens.findPlaceholder': 'Страница или текст',
-  'tokens.count': { one: '{count} токен', few: '{count} токена', many: '{count} токенов', other: '{count} токена' },
   'tokens.sheet': 'Токены ({count})',
   'tokens.saved.pictures': 'Токены из книги',
   'tokens.saved.more': { one: 'ещё {count} токен', few: 'ещё {count} токена', many: 'ещё {count} токенов', other: 'ещё {count} токена' },

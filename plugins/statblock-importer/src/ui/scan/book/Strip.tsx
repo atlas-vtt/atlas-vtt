@@ -1,24 +1,45 @@
 import React, { useEffect } from 'react';
 import { t } from '../../../i18n';
 import { doubtText } from '../../../scanJob/doubt';
-import { Skeleton, SkeletonGroup } from '../../common/primitives';
+import { SegmentedControl, Skeleton, SkeletonGroup } from '../../common/primitives';
+import { waitingFor } from '../../../scanJob/book/importList';
 import { usePageCount } from '../../panel/PanelContext';
 import { useExtractionState } from '../useExtraction';
-import { useBookView } from './BookContext';
+import { useBookView, useDraft } from './BookContext';
+import { ImportList } from './ImportList';
 import { shownPages } from '../../read/pageView';
 import { useStatblocksInView } from './shownStatblock';
 import { Question } from './Question';
 import { StatblockCard } from './StatblockCard';
 import { TokenList } from './TokenList';
 import { templateOf } from './useTemplateFields';
+import type { StripSide } from './viewerState';
+
+/** The strip's two sides: the statblock in view, and the import list with how many wait in it. */
+function StripTabs(): React.JSX.Element {
+  const { viewer, dispatch } = useBookView();
+  const { statblocks, tokens } = waitingFor(useDraft(), 'ticked');
+  const count = statblocks.length + tokens.length;
+  return (
+    <div className="asi-token-tabs">
+      <SegmentedControl<StripSide>
+        compact
+        ariaLabel={t('list.tabs')}
+        value={viewer.side}
+        onChange={(side) => dispatch({ type: 'side', side })}
+        options={[{ value: 'statblock', label: t('list.tab.statblock') }, { value: 'list', label: count > 0 ? t('list.tab.count', { count }) : t('list.tab.list') }]}
+      />
+    </div>
+  );
+}
 
 /**
  * The strip beside the pages, of one width whatever it holds: one statblock of the pages in view (the
- * one picked, else the first) as Atlas's sheet draws it, with the question about it under it, or the book's tokens
- * (`TokenList`). A statblock starts at its top on every spread or page. The one shown where none was picked stays, though
+ * one picked, else the first), or the one kept there, as Atlas's sheet draws it, with the question about it under it, the
+ * import list (`ImportList`), or the book's tokens (`TokenList`). A statblock starts at its top on every spread or page. The one shown where none was picked stays, though
  * a reading finds another before it.
  */
-export function Strip(): React.JSX.Element {
+export function Strip({ onUndo }: { readonly onUndo: () => void }): React.JSX.Element {
   const { viewer, dispatch } = useBookView();
   const pageCount = usePageCount();
   const template = useExtractionState((state) => state.template);
@@ -41,9 +62,18 @@ export function Strip(): React.JSX.Element {
       </aside>
     );
   }
+  if (viewer.side === 'list') {
+    return (
+      <aside className="asi-book-strip" data-list aria-label={t('list.label')}>
+        <StripTabs />
+        <ImportList onUndo={onUndo} />
+      </aside>
+    );
+  }
   return (
     <aside className="asi-book-strip" aria-label={t('book.strip.label')}>
-      <div key={`${inView.join(',')}|${statblock?.id ?? ''}`} className="asi-book-strip__scroller">
+      <StripTabs />
+      <div key={`${viewer.pinned ? 'kept' : inView.join(',')}|${statblock?.id ?? ''}`} className="asi-book-strip__scroller">
         {statblock === null && <p className="asi-muted asi-book-strip__empty">{t(nothingYet ? 'print.boxFirst' : 'book.strip.empty')}</p>}
         {(!template || reading) && statblock !== null && (
           <SkeletonGroup label={t(template ? 'book.boxReading' : 'scan.fit.loading')} className="asi-book-card" data-included>

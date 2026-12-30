@@ -86,7 +86,7 @@ $token-act: 28px;
       // The name at the picture's head, across what is left of the row; what can be done at its foot. Neither moves for
       // what is told between.
       display: grid;
-      grid-template: 'art name name' auto 'art told told' minmax(0, 1fr) 'art acts remove' auto / auto minmax(0, 1fr) auto;
+      grid-template: 'art name name name' auto 'art told told told' minmax(0, 1fr) 'art acts again remove' auto / auto minmax(0, 1fr) auto auto;
       align-items: center;
       column-gap: $spacing-m;
       padding: $spacing-s;

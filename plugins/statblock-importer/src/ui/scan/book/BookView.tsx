@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CutOutShown } from '../../cut/CutOutShown';
 import { usePageCount } from '../../panel/PanelContext';
+import { useExtractionState } from '../useExtraction';
 import { BookViewProvider } from './BookContext';
 import { BookBar } from './BookBar';
 import { ExistingDialog } from './ExistingDialog';
@@ -16,7 +17,7 @@ import { useBookViewValue } from './useBookViewValue';
 
 /**
  * The book under review: its bar, the open spread (or page) with every statblock's box on its page,
- * and the strip of the statblocks (or tokens) in view beside it, on the pages it shares with the reader,
+ * and beside it the strip of the statblock in view, the import list or the tokens, on the pages it shares with the reader,
  * with the keys `useBookViewValue` gives it. The arrow keys, Space and Shift+Space turn its spreads or pages unless a
  * dialog over the book holds them.
  */
@@ -34,12 +35,19 @@ export function BookView({ viewer, dispatch, onUndo }: { viewer: ViewerState; di
   useTeaching();
   useUndoKeys(viewer, dispatch, keys);
   useTurnDrawn(viewer.turn, dispatch);
+  // The token tool leaves the viewer the two share on tokens.
+  useEffect(() => dispatch({ type: 'mode', mode: 'statblocks' }), [dispatch]);
+  // What an import did is said over the list of what it took.
+  const ended = useExtractionState((state) => state.step === 'saved' && state.summary !== null);
+  useEffect(() => {
+    if (ended) dispatch({ type: 'side', side: 'list' });
+  }, [ended, dispatch]);
 
   return (
     <BookViewProvider value={value}>
       <div className="asi-book" data-mode={viewer.mode}>
         <BookBar onOptions={() => setAsking(true)} onSystem={() => setChoosing(true)} onFixes={() => setListing(true)} onUndo={onUndo} />
-        <BookPages viewer={viewer} focusKey={armed} />
+        <BookPages viewer={viewer} focusKey={armed} onUndo={onUndo} />
       </div>
       <CutOutShown />
       <SaveDialog open={asking} onClose={() => setAsking(false)} />

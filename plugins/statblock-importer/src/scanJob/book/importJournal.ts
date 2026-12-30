@@ -1,7 +1,7 @@
 import type { TokenChange, TokenLibrary } from '../../atlas/atlasLibrary';
 import { bytesFingerprint, textFingerprint } from '../fingerprint';
 import type { NoteVault } from '../noteWriter';
-import type { SavedRecord } from './bookDraft';
+import type { Imported, SavedRecord } from './bookDraft';
 
 /**
  * What one Import does to the vault and to Atlas's library, written down as it happens, so Undo
@@ -24,7 +24,7 @@ export interface JournalFile {
 
 /** What the draft recorded of earlier saves before the Import, which Undo import gives back. */
 export interface RecordBefore extends SavedRecord {
-  readonly savedContent: string | null;
+  readonly imported: Imported;
 }
 
 /** `change` as the journal remembers it: that it brought a picture, not the picture, which would stay in memory until the next import. */

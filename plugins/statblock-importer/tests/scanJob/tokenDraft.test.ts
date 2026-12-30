@@ -19,7 +19,7 @@ const TOKENS: BookDraft = {
     { id: 't2', name: 'Crab', crop: { page: 4, rect: [20, 20, 90, 90] } },
   ],
   library: [{ of: { kind: 'token', id: 't1' }, tokenId: 'token-eel', imagePath: 'atlas-vtt/assets/eel.webp', made: { art: '2|10,10,60,60', name: 'Eel', statblockPath: null, ring: '0.5000,0.5000,0.3703' }, tagged: true }],
-  savedContent: 'as-imported',
+  imported: { 'token:t1': { at: 5, asked: 'as-imported' } },
 };
 
 beforeAll(() => {

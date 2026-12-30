@@ -1,13 +1,14 @@
 import { isEmptyValue } from '../../../atlasModel/statblocks/values/emptyValue';
 import type { BookDraft, DraftStatblock } from '../../../scanJob/book/bookDraft';
 import { markOf, shownDoubts } from '../../../scanJob/book/doubts';
+import { statblockStatus } from '../../../scanJob/book/importList';
 import { nextStatblock, type ReadingPlace, type StatblockPlace } from '../../../scanJob/book/nextStatblock';
 import { framedBy } from '../../../scanJob/book/ground';
 import { askedCandidate, askedValue, type TeachState } from '../../../teach/teachMachine';
 
 /**
- * What is left to check in a book, one item per question the screen puts: each value of a ticked statblock shown in
- * doubt, each ticked statblock in doubt as a whole, and what teaching asks now where no mark stands for it (a value
+ * What is left to check in a book, one item per question the screen puts: each value of a ticked statblock not imported yet (`importList`) shown in
+ * doubt, each such statblock in doubt as a whole, and what teaching asks now where no mark stands for it (a value
  * nothing was read for, whether a statblock, ticked or not, is one). A line no field took is said in the statblock's menu and asks
  * nothing. One item is one value: doubts about parts of it ("stats.5", a score of the table) are one question about it.
  * A value the statblock's template has no field for (a doubt or a question from before the template changed) is no
@@ -39,8 +40,8 @@ function itemsOf(statblock: DraftStatblock): CheckItem[] {
 }
 
 /** A question teaching puts about a value: of a ticked statblock, and one about a value nothing was read for only where it holds none. */
-const stands = (statblock: DraftStatblock | null, value: { readonly key: string; readonly why: 'empty' | 'doubt' }): statblock is DraftStatblock =>
-  statblock !== null && statblock.included && (value.why !== 'empty' || isEmptyValue(statblock.fields[value.key]));
+const stands = (draft: BookDraft, statblock: DraftStatblock | null, value: { readonly key: string; readonly why: 'empty' | 'doubt' }): statblock is DraftStatblock =>
+  statblock !== null && statblockStatus(draft, statblock) === 'waiting' && (value.why !== 'empty' || isEmptyValue(statblock.fields[value.key]));
 
 /** What teaching asks now, as the draft names it; `null` while it asks nothing or about a statblock the draft does not hold. */
 export function askedItem(draft: BookDraft, state: TeachState): CheckItem | null {
@@ -49,19 +50,19 @@ export function askedItem(draft: BookDraft, state: TeachState): CheckItem | null
   const frame = candidate ?? value?.statblock;
   const statblock = frame ? framedBy(draft.statblocks, frame) : null;
   if (!value) return statblock && candidate ? { statblockId: statblock.id, key: null } : null;
-  return stands(statblock, value) ? { statblockId: statblock.id, key: value.key } : null;
+  return stands(draft, statblock, value) ? { statblockId: statblock.id, key: value.key } : null;
 }
 
 /** The values teaching will ask about that nothing was read for, as the draft names them: no mark stands for these, so only teaching knows of them. */
 export function emptyItems(draft: BookDraft, state: TeachState): CheckItem[] {
   return (state.unsure ?? []).flatMap((each) => {
     const statblock = each.why === 'empty' ? framedBy(draft.statblocks, each.statblock) : null;
-    return stands(statblock, each) ? [{ statblockId: statblock.id, key: each.key }] : [];
+    return stands(draft, statblock, each) ? [{ statblockId: statblock.id, key: each.key }] : [];
   });
 }
 
 export function checkItems(draft: BookDraft, asked: CheckItem | null, empty: readonly CheckItem[] = []): CheckItem[] {
-  const items = draft.statblocks.flatMap((statblock) => (statblock.included ? itemsOf(statblock) : []));
+  const items = draft.statblocks.flatMap((statblock) => (statblockStatus(draft, statblock) === 'waiting' ? itemsOf(statblock) : []));
   return (asked ? [...empty, asked] : empty).reduce(withItem, items);
 }
 

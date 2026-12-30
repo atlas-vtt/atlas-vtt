@@ -18,6 +18,6 @@ export function holdsReading(draft: BookDraft | null): boolean {
 /** `read`, a new Draft of what was read, with the tokens the Book had before, what imports made of them, and where they go. */
 export function withTokensOf(read: BookDraft, before: BookDraft | null): BookDraft {
   if (!before) return read;
-  const { templateId, createMode, statblocks, saveScope, schema } = read;
-  return { ...before, templateId, createMode, statblocks, saveScope, ...(schema ? { schema } : {}) };
+  const { templateId, createMode, statblocks, schema } = read;
+  return { ...before, templateId, createMode, statblocks, ...(schema ? { schema } : {}) };
 }

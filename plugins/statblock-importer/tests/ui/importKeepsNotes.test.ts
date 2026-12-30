@@ -27,7 +27,7 @@ async function imported(screen: TaughtScreen, answer?: 'Replace' | 'Keep both' |
     await screen.press(screen.button(answer));
   }
   if (screen.extraction.store.getState().step !== 'saved') throw new Error(`Not imported: ${JSON.stringify(screen.extraction.store.getState().saving)}`);
-  await screen.press(screen.button('Back to book'));
+  await screen.press(screen.button('Done'));
 }
 
 const notes = (screen: TaughtScreen): string[] => [...screen.vault.files.keys()].filter((path) => path.startsWith('Bestiary/')).sort();

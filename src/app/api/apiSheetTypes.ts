@@ -66,6 +66,8 @@ export interface SheetArt {
   readonly imagePath?: string;
   /** The collection whose tokens the panel lists; Atlas's default collection without it. */
   readonly collectionId?: string;
+  /** Since API 0.5: a way to art that only the plugin has, as a button over the panel's choices. `label` is shown as it is; the panel closes, then `run` is called. */
+  readonly pick?: { readonly label: string; readonly run: () => void };
   readonly onChoose: (choice: ArtChoice) => void;
 }
 

@@ -13,8 +13,8 @@ import { unloadAfterTest } from '../support/unloadAfterTest';
 import { renderInBook, type BookHarness } from './bookViewHarness';
 
 const DRAFT = draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [fiveE(1, 'Owlbear')], { templateId: null, createMode: 'with', folder: 'Deep Dwellers' });
-const NOTHING: SaveSummary = { statblocks: 0, notes: [], pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: null, leftOut: [], withoutArt: 0, patched: 0, conflicts: 0, keptPictures: 0 };
-const IMPORTED: ImportUndo = { files: [], made: [], changed: new Map(), removed: [], before: { saved: [], library: [], savedContent: null } };
+const NOTHING: SaveSummary = { statblocks: 0, notes: [], pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: null, leftOut: [], patched: 0, conflicts: 0, keptPictures: 0 };
+const IMPORTED: ImportUndo = { files: [], made: [], changed: new Map(), removed: [], before: { saved: [], library: [], imported: {} } };
 
 let harness: BookHarness | null = null;
 afterEach(() => harness?.unmount());
@@ -33,8 +33,6 @@ describe('the saved screen', () => {
   it('names the statblocks an import wrote and where, and says when an import changed nothing', () => {
     expect(lines({ ...NOTHING, statblocks: 2, library: { tokens: 1, collection: 'Monsters' } })).toEqual(['2 statblocks imported', 'In Deep Dwellers', '1 token in Monsters']);
     expect(lines(NOTHING)).toEqual(['Nothing changed since the last import']);
-    // Ticked statblocks still wait: tokens alone were imported.
-    expect(lines({ ...NOTHING, notYet: 12 })).toEqual(['Nothing was written', '12 ticked statblocks are not imported yet.']);
   });
 
   it('says of each note whether it was written, added to or left, and of every statblock left out why', () => {
@@ -55,29 +53,26 @@ describe('the saved screen', () => {
     expect(buttons()).toContain('Undo import');
   });
 
-  it('names each note it wrote and opens it in a tab of its own', () => {
+  it('names each note it did not write whole, and opens it in a tab of its own; the others show in the list under it', () => {
     const openLinkText = vi.fn(async () => undefined);
-    const summary = { ...NOTHING, statblocks: 2, notes: [{ name: 'Owlbear', path: 'Deep Dwellers/Owlbear.md', token: true }, { name: 'Ogre 2', path: 'Deep Dwellers/Ogre 2.md', token: false }] };
+    const summary = { ...NOTHING, statblocks: 2, notes: [{ name: 'Owlbear', path: 'Deep Dwellers/Owlbear.md', token: true }, { name: 'Ogre 2', path: 'Deep Dwellers/Ogre 2.md', token: true, how: 'merged' as const }] };
     const shown = renderInBook(React.createElement(BookSaved, { onUndo: () => undefined }), DRAFT, null, { summary }, 0, { app: { workspace: { openLinkText } } as unknown as App });
     unloadAfterTest(() => shown.unmount());
     const links = [...shown.host.querySelectorAll<HTMLAnchorElement>('.asi-saved-notes a')];
-    expect(links.map((link) => link.textContent)).toEqual(['Owlbear', 'Ogre 2']);
-    shown.click(links[1]);
+    expect(links.map((link) => link.textContent)).toEqual(['Ogre 2']);
+    shown.click(links[0]);
     expect(openLinkText.mock.calls).toEqual([['Deep Dwellers/Ogre 2.md', '', 'tab']]);
   });
 
-  it('says of each statblock whether it has a token, how one gets on a map, and how a statblock without one gets it', () => {
-    const said = (tokens: readonly boolean[], atlas: Atlas | null): { rows: string[]; hints: string[] } => {
+  it('says how a statblock without a token gets one, and nothing where each has one', () => {
+    const said = (tokens: readonly boolean[], atlas: Atlas | null): string[] => {
       const notes = tokens.map((token, at) => ({ name: `Owl ${at}`, path: `Owls/Owl ${at}.md`, token }));
       const shown = renderInBook(React.createElement(BookSaved, { onUndo: () => undefined }), DRAFT, atlas, { summary: { ...NOTHING, statblocks: notes.length, notes } });
-      const rows = [...shown.host.querySelectorAll('.asi-saved-notes li')].map((row) => row.querySelector('.asi-muted')?.textContent ?? '');
-      const hints = [t('book.saved.toMap'), t('book.saved.noToken'), t('book.saved.noAtlas')].filter((text) => shown.host.textContent?.includes(text));
+      const hints = [t('book.saved.noToken'), t('book.saved.noAtlas')].filter((text) => shown.host.textContent?.includes(text));
       shown.unmount();
-      return { rows, hints };
+      return hints;
     };
     const atlas = atlasWith({ tokens: tokenLibrary() });
-    expect(said([true, true], atlas)).toEqual({ rows: [t('book.saved.noteAndToken'), t('book.saved.noteAndToken')], hints: [t('book.saved.toMap')] });
-    expect(said([true, false], atlas)).toEqual({ rows: [t('book.saved.noteAndToken'), t('book.saved.noteOnly')], hints: [t('book.saved.toMap'), t('book.saved.noToken')] });
-    expect(said([false], null)).toEqual({ rows: [t('book.saved.noteOnly')], hints: [t('book.saved.noAtlas')] });
+    expect([said([true, true], atlas), said([true, false], atlas), said([false], null)]).toEqual([[], [t('book.saved.noToken')], [t('book.saved.noAtlas')]]);
   });
 });

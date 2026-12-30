@@ -11,8 +11,9 @@ import type { CreateMode } from '../../extract/extractionState';
 import type { OfferedPart } from '../../textReader/teach/boxes/boxTypes';
 import { cutChoiceOf } from '../../cutOut/cutChoice';
 import { sayingUncut, withLostCuts } from './lostCuts';
+import { importedBefore } from './importList';
 import type { Place } from './ground';
-import type { BookDraft, Crop, DraftArt, DraftStatblock, DraftToken, FileOf, LibraryToken, PendingToken, PendingTokens, SaveScope, TokenMade, WrittenFile } from './bookDraft';
+import type { BookDraft, Crop, DraftArt, DraftStatblock, DraftToken, FileOf, Imported, LibraryToken, PendingToken, PendingTokens, SaveScope, TokenMade, WrittenFile } from './bookDraft';
 
 /**
  * A draft file read back as untrusted data: every part is checked, and a file of another version,
@@ -20,7 +21,7 @@ import type { BookDraft, Crop, DraftArt, DraftStatblock, DraftToken, FileOf, Lib
  */
 
 const MODES: readonly CreateMode[] = ['with', 'extended', 'new'];
-const SCOPES: readonly SaveScope[] = ['ticked', 'art', 'tokens'];
+const SCOPES: readonly SaveScope[] = ['ticked', 'tokens'];
 
 function cropOf(value: unknown): Crop | null {
   if (!isPlainRecord(value) || !isNumber(value.page)) return null;
@@ -136,6 +137,12 @@ function pendingOf(value: unknown): Pick<BookDraft, 'pending'> {
   return pending ? { pending } : {};
 }
 
+/** What imports took; `null` in a draft written before that was kept. */
+function importedOf(value: unknown): Imported | null {
+  if (!isPlainRecord(value)) return null;
+  return Object.fromEntries(Object.entries(value).flatMap(([key, item]) => (isPlainRecord(item) && isString(item.asked) ? [[key, { at: isNumber(item.at) ? item.at : null, asked: item.asked }] as const] : [])));
+}
+
 /** The draft as its file keeps it. */
 export function draftFile(draft: BookDraft): unknown {
   const said = sayingUncut(draft);
@@ -167,14 +174,13 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
   // Drafts written before saves put tokens into Atlas's library have neither of these.
   const library = listOf(Array.isArray(raw.library) ? raw.library.filter((token: unknown) => !isTheirs(token)) : raw.library ?? [], libraryTokenOf);
   const collectionId = raw.collectionId ?? null;
-  // Drafts written before a save could leave out statblocks without art, or knew whether it still held, have neither.
   const removed = Array.isArray(raw.removed) ? listOf(raw.removed, removedOf) : null;
   const saveScope = SCOPES.find((scope) => scope === raw.saveScope) ?? 'ticked';
-  const savedContent = isString(raw.savedContent) ? raw.savedContent : null;
+  const imported = importedOf(raw.imported);
   const schema = raw.schema === undefined ? null : bookSchemaOf(raw.schema);
   const through = listOf(raw.through, (each) => bookCorrectionOf(each, frameOf));
   if (!createMode || !isString(raw.folder) || !(raw.templateId === null || isString(raw.templateId)) || !statblocks || !tokens || !saved || !library || !(collectionId === null || isString(collectionId))) return null;
-  const draft: BookDraft = {
+  const draft: Omit<BookDraft, 'imported'> = {
     version: 1,
     pdf,
     templateId: raw.templateId,
@@ -188,10 +194,11 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
     library,
     saveScope,
     ...(raw.initials === false ? { initials: false as const } : {}),
-    savedContent,
     ...pendingOf(raw.pending),
     ...(schema ? { schema } : {}),
     ...(through && through.length > 0 ? { through } : {}),
   };
-  return withLostCuts(draft, (kind, id) => rawCropOf(kind === 'token' ? raw.tokens : raw.statblocks, id)?.cut === undefined);
+  const uncut = (kind: 'token' | 'art', id: string): boolean => rawCropOf(kind === 'token' ? raw.tokens : raw.statblocks, id)?.cut === undefined;
+  const whole = withLostCuts({ ...draft, imported: imported ?? {} }, uncut);
+  return imported ? whole : { ...whole, imported: importedBefore(whole) };
 }

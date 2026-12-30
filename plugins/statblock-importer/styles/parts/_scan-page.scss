@@ -131,6 +131,24 @@ $box-art-ring: 2px;
       }
     }
 
+    // Imported as it stands: a check that stands back, in a frame that does.
+    .asi-book-box[data-imported] {
+      &:not([data-shown], [data-hovered]) {
+        border-style: solid;
+        border-color: color-mix(in oklch, dimgray 45%, transparent);
+      }
+
+      .asi-book-box__tick {
+        border: 0;
+        background: color-mix(in oklch, dimgray 82%, white);
+        color: white;
+
+        &:hover {
+          background: var(--interactive-accent-hover);
+        }
+      }
+    }
+
     .asi-book-box__doubt {
       right: calc(#{$box-mark} / -2);
       background: color-mix(in oklch, var(--color-yellow) 85%, var(--background-primary));

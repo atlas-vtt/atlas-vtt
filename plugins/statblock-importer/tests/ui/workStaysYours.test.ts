@@ -36,7 +36,7 @@ async function boxed(screen: TaughtScreen, creature: keyof typeof PRINTED, rect:
 async function imported(screen: TaughtScreen): Promise<void> {
   await screen.change(() => screen.extraction.book.save());
   if (screen.extraction.store.getState().step !== 'saved') throw new Error(`Not imported: ${JSON.stringify(screen.extraction.store.getState().saving)}`);
-  await screen.press(screen.button('Back to book'));
+  await screen.press(screen.button('Done'));
 }
 
 const setArt = (screen: TaughtScreen, name: string): Promise<void> => screen.change(() => screen.extraction.book.edit({ type: 'setArt', id: screen.named(name).id, art: DRAGON_ART }));

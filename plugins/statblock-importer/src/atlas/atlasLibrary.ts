@@ -64,6 +64,8 @@ export interface SheetArt {
   readonly imagePath?: string;
   /** The collection whose tokens Atlas's panel lists; Atlas's default collection without it. */
   readonly collectionId?: string;
+  /** A way to art that only the importer has, as a button in Atlas's panel, which closes as it is pressed. An older Atlas shows none. */
+  readonly pick?: { readonly label: string; readonly run: () => void };
   /** What the user chose in Atlas's token panel; Atlas writes nothing itself. */
   readonly onChoose: (choice: ArtChoice) => void;
 }

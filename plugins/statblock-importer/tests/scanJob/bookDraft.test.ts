@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseDoubt, plainDoubt } from '../../src/scanJob/doubtKind';
-import { draftOf, includedCount, readStatblocks, type BookDraft } from '../../src/scanJob/book/bookDraft';
+import { draftOf, readStatblocks, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import { boxStatblock, draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { changedKeys, fieldsOf } from '../../src/scanJob/book/fieldChanges';
 import { rectFrom, squareFrom, viewCount, viewOf, viewPages, viewSlots, type Paging } from '../../src/read/spreads';
@@ -118,7 +118,6 @@ describe('a box drawn around a statblock', () => {
 describe('a draft of a book', () => {
   it('starts with no statblock ticked, its values as read, and nothing saved', () => {
     const draft = book(false);
-    expect(includedCount(draft)).toBe(0);
     expect(draft.statblocks.map((statblock) => [statblock.included, statblock.art, statblock.fields === statblock.read])).toEqual([[false, null, true], [false, null, true], [false, null, true]]);
     expect([draft.tokens, draft.saved]).toEqual([[], []]);
     expect(readStatblocks(draft).map((statblock) => statblock.fields.name)).toEqual(['Aboleth', 'Goblin', 'Ogre']);
@@ -126,8 +125,8 @@ describe('a draft of a book', () => {
 
   it('ticks and unticks a statblock', () => {
     const draft = apply(book(), { type: 'toggle', id: 'statblock-4' });
-    expect(includedCount(draft)).toBe(2);
-    expect(includedCount(apply(draft, { type: 'toggle', id: 'statblock-4' }))).toBe(3);
+    const ticked = (of: BookDraft): boolean[] => of.statblocks.map(({ included }) => included);
+    expect([ticked(draft), ticked(apply(draft, { type: 'toggle', id: 'statblock-4' }))]).toEqual([[true, false, true], [true, true, true]]);
   });
 
   it('changes a value, keeps the value as read, and resets it', () => {

@@ -32,7 +32,7 @@ export function useBookViewValue(viewer: ViewerState, dispatch: React.Dispatch<V
     return lines ? Promise.resolve(lines) : session.document.pageText(page, work.letters);
   }), [session, work, recognised, pictured]);
 
-  const escapes = viewer.picked || viewer.boxed || viewer.edit !== null || tool.kind === 'box' || tool.kind === 'point' || viewer.card !== null || viewer.mark !== null || tool.kind === 'mark' || (tool.kind === 'crop' && (tool.drag !== null || tool.for.kind === 'art'));
+  const escapes = viewer.picked || viewer.pinned || viewer.boxed || viewer.edit !== null || tool.kind === 'box' || tool.kind === 'point' || viewer.card !== null || viewer.mark !== null || tool.kind === 'mark' || (tool.kind === 'crop' && (tool.drag !== null || tool.for.kind === 'art'));
   useEffect(() => (escapes ? keys.useEscape(() => {
     dispatch({ type: 'cancel' });
     return true;

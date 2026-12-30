@@ -1,26 +1,37 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
 import { t } from '../../../i18n';
-import { observeScrollerRect } from '../../common/observeScrollerRect';
+import { importList, tokenStatus } from '../../../scanJob/book/importList';
+import type { DraftToken } from '../../../scanJob/book/bookDraft';
 import { SegmentedControl, TooltipProvider } from '../../common/primitives';
 import { usePageCount } from '../../panel/PanelContext';
 import { shownPages } from '../../read/pageView';
 import { useBookWork } from '../useExtraction';
 import { useBookView, useDraft } from './BookContext';
 import { TokenRingPicture } from './CropToken';
+import { ListHead } from './ListHead';
 import { EmptyTokens, TokenRow } from './TokenRow';
+import { HEAD_HEIGHT, useListRows, type ListRow } from './useListRows';
 import type { TokenList as Listed } from './viewerState';
 import { SCROLL_AREA } from '../../kit/scrollArea';
 
-/** A token row's height (80 px token + 8 px padding top and bottom) and the gap between rows (`_scan-art.scss`). */
+/** A token row's height: 80 px of token and 8 px of padding above and below (`_scan-art.scss`). */
 const ROW_HEIGHT = 96;
-const ROW_GAP = 4;
-const INITIAL_RECT = { width: 260, height: 600 };
-const observeTokenScroller = observeScrollerRect(INITIAL_RECT);
+
+/** The tokens still to import over those imported, each under a head once there are any of these. */
+function sections(tokens: readonly DraftToken[], isDone: (token: DraftToken) => boolean): ListRow<DraftToken>[] {
+  const row = (token: DraftToken): ListRow<DraftToken> => ({ kind: 'item', key: token.id, size: ROW_HEIGHT, item: token });
+  const [waiting, done] = [tokens.filter((token) => !isDone(token)), tokens.filter(isDone)];
+  if (done.length === 0) return waiting.map(row);
+  return [
+    ...(waiting.length > 0 ? [{ kind: 'head', key: 'waiting', size: HEAD_HEIGHT, says: t('list.toImport') } as const, ...waiting.map(row)] : []),
+    { kind: 'head', key: 'done', size: HEAD_HEIGHT, says: t('list.imported') },
+    ...done.map(row),
+  ];
+}
 
 /**
  * The strip's tokens: those of the pages in view or all of the book's, as the tabs over them say, in the order of
- * their pages. Only rows near the viewport mount, so books with hundreds of tokens render and scroll in constant time.
+ * their pages, those imported under those still to import. Only rows near the viewport mount, so books with hundreds of tokens render and scroll in constant time.
  * The list of one spread starts at its top; the list of all keeps its place as the pages turn.
  */
 export function TokenList(): React.JSX.Element {
@@ -42,28 +53,23 @@ export function TokenList(): React.JSX.Element {
     if (scroller.current) scroller.current.scrollTop = 0;
   }, [scrollResetKey]);
 
-  const rows = useVirtualizer({
-    count: tokens.length,
-    getScrollElement: () => scroller.current,
-    estimateSize: () => ROW_HEIGHT,
-    gap: ROW_GAP,
-    overscan: 2,
-    initialRect: INITIAL_RECT,
-    observeElementRect: observeTokenScroller,
-    getItemKey: (index) => tokens[index]?.id ?? index,
-  });
+  const isDone = useCallback((token: DraftToken): boolean => tokenStatus(draft, token) === 'imported', [draft]);
+  const importedAt = useMemo(() => new Map(importList(draft).done.flatMap((each) => (each.kind === 'token' ? [[each.token.id, each.at] as const] : []))), [draft]);
+  const list = useMemo(() => sections(tokens, isDone), [tokens, isDone]);
+  const rows = useListRows(list, scroller);
   // A token drawn is scrolled into view, where its figure lands: in the whole book's list it takes its page's place.
   const drawn = useRef(draft.tokens.length);
   const newest = draft.tokens.at(-1)?.id;
   useEffect(() => {
     const added = draft.tokens.length > drawn.current;
     drawn.current = draft.tokens.length;
-    const at = tokens.findIndex((token) => token.id === newest);
+    const at = list.findIndex((row) => row.key === newest);
     if (added && at >= 0) rows.scrollToIndex(at);
   });
 
   const onShow = useCallback((page: number): void => dispatch({ type: 'goto', page, pageCount }), [dispatch, pageCount]);
   const onRename = useCallback((id: string, name: string): void => work.book.edit({ type: 'renameToken', id, name }), [work]);
+  const onAgain = useCallback((id: string): void => work.book.edit({ type: 'again', kind: 'token', id }), [work]);
   const onRemove = useCallback((id: string): void => work.book.edit({ type: 'removeToken', id }), [work]);
 
   return (
@@ -84,17 +90,21 @@ export function TokenList(): React.JSX.Element {
           ) : (
             <div className="asi-token-list__track" style={{ height: rows.getTotalSize() }}>
               {rows.getVirtualItems().map((row) => {
-                const token = tokens[row.index];
-                if (!token) return null;
+                const listed = list[row.index];
+                if (!listed) return null;
+                if (listed.kind === 'head') return <ListHead key={row.key} says={listed.says} top={row.start} />;
+                const token = listed.item;
                 return (
                   <TokenRow
                     key={row.key}
                     token={token}
                     inView={pages.has(token.crop.page)}
+                    importedAt={isDone(token) ? importedAt.get(token.id) ?? null : undefined}
                     top={row.start}
                     onShow={onShow}
                     onRename={onRename}
                     onRemove={onRemove}
+                    onAgain={onAgain}
                   />
                 );
               })}

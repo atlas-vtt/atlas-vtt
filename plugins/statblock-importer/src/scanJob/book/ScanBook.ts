@@ -220,7 +220,7 @@ export class ScanBook {
         return { kind: 'stopped' };
       }
       const draft = leaveOut(adopted, answered?.leaveOut ?? []);
-      const journal = this.journal ?? new ImportJournal({ saved: draft.saved, library: draft.library, savedContent: draft.savedContent });
+      const journal = this.journal ?? new ImportJournal({ saved: draft.saved, library: draft.library, imported: draft.imported });
       this.journal = journal;
       const vault = this.deps.vault();
       const listed = tokens && draft.library.length > 0 && draft.collectionId !== null
@@ -260,8 +260,7 @@ export class ScanBook {
       const collectionId = result.madeIn ?? draft.collectionId;
       this.edit({ type: 'chooseCollection', collectionId });
       const lastImport = wroteAnything(journal) ? await endedImport(vault, journal) : this.state.lastImport;
-      // What the user left out in Atlas's token creator is still to be imported.
-      this.edit(result.left > 0 ? { type: 'clearPending' } : { type: 'savedAll', from: { ...draft, collectionId } });
+      this.edit({ type: 'savedAll', from: draft, at: Date.now() });
       await this.deps.autosave.flush();
       this.deps.store.setState((state) => ({ saving: { kind: 'idle' }, undone: null, step: 'saved', lastImport, summary: state.draft ? saveSummary(journal.before, state.draft, tokens, result, journal.madeIn, answered?.leaveOut) : null }));
       const now = [...journal.made, ...journal.changed.keys()];
@@ -298,7 +297,7 @@ export class ScanBook {
     const { record, gone, ...undone } = done;
     // One that began before tells of a book as it was before this undo.
     this.journal = null;
-    this.edit({ type: 'recordUndone', ...record, savedContent: lastImport.before.savedContent });
+    this.edit({ type: 'recordUndone', ...record, imported: lastImport.before.imported });
     this.edit({ type: 'artGone', pictures: gone });
     this.deps.store.setState({ undone, lastImport: null, step: this.workedOn, summary: null, saving: { kind: 'idle' } });
     // Once the draft that recorded them is written no more: a written draft says where its notes came from.

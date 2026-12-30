@@ -45,7 +45,7 @@ function mount(draft: BookDraft, [width, height]: readonly [number, number], zoo
     return div('asi-book-page', [...parts, ...art, React.createElement(TeachOverlay, { key: 'teach', page: 1, size: PAGE }), React.createElement('button', { key: 'turn', type: 'button', hidden: true, 'data-turn': true, onClick: () => dispatch({ type: 'goto', page: 1, pageCount: 9, show: 'statblock-1' }) })], sized);
   }
   const spread = div('asi-book__spread', div('asi-book-spread', div('asi-book-spread__pages', div('asi-book-spread__layer', div('asi-book-slot', React.createElement(Sheet), sized)), sized)));
-  const main = div('asi-book__main', [React.cloneElement(spread, { key: 'spread' }), React.createElement(Strip, { key: 'strip' })]);
+  const main = div('asi-book__main', [React.cloneElement(spread, { key: 'spread' }), React.createElement(Strip, { key: 'strip', onUndo: () => undefined })]);
   const shell = div('asi-importer asi-view', div('asi-scan asi-book-shell', div('asi-scan__body', div('asi-book', [React.createElement('div', { key: 'bar', className: 'asi-book-bar', style: { height: 40 } }), React.cloneElement(main, { key: 'main' })]))), { position: 'fixed', left: 0, top: 0, width, height });
   harness = renderInBook(shell, draft, null, { template: bookTemplate(draft) }, 1, {}, { teacher: { frame: async () => undefined, unframe: async () => undefined, fix: async () => undefined, seen: () => undefined }, teaches: true });
   const root = harness.host.querySelector<HTMLElement>('.asi-importer');

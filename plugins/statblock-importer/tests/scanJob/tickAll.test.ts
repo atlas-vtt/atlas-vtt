@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { includedCount, type BookDraft } from '../../src/scanJob/book/bookDraft';
+import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer } from '../../src/scanJob/book/draftReducer';
 import { bookPdf, fiveE, tickedDraftOf } from './scanFixtures';
 
@@ -12,7 +12,6 @@ function book(): BookDraft {
 describe('ticking every statblock of a book', () => {
   it('unticks every one, ticks every one again, and leaves a book as it is where all are already so', () => {
     const partly = draftReducer(book(), { type: 'toggle', id: 'statblock-4' });
-    expect(includedCount(partly)).toBe(2);
     const none = draftReducer(partly, { type: 'tickAll', included: false });
     expect(none.statblocks.map((statblock) => statblock.included)).toEqual([false, false, false]);
     const all = draftReducer(none, { type: 'tickAll', included: true });

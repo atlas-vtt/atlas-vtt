@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { includedCount } from '../../src/scanJob/book/bookDraft';
+import { importList } from '../../src/scanJob/book/importList';
 import type { SaveSummary } from '../../src/extract/extractionState';
 import type { BookOver } from '../scanJob/scanBookSupport';
 import { at, foundBook, importing } from './flowSupport';
@@ -48,12 +48,12 @@ describe('the receipt of an import', () => {
     const { book, store } = importing(own.draft(), [0]);
     book.edit({ type: 'box', id: 'picture', frame: { parts: [{ page: 1, rect: [300, 600, 500, 700] }] }, alone: true });
     const { draft } = store.getState();
-    expect([draft?.statblocks.filter(({ included }) => included).length, draft && includedCount(draft)]).toEqual([2, 1]);
+    expect([draft?.statblocks.filter(({ included }) => included).length, draft && importList(draft).statblocks.length]).toEqual([2, 1]);
     await book.save();
     expect(store.getState().summary).toMatchObject({ statblocks: 1, notes: [{ name: 'Mire Lantern' }], leftOut: [{ name: null, page: 1, why: 'empty' }] });
   });
 
-  it('names what the user skipped, and how many had no art where only those with art were asked for', async () => {
+  it('names what the user skipped', async () => {
     const { own } = await foundBook(4);
     const first = importing(own.draft(), [0]);
     await first.book.save();
@@ -61,9 +61,6 @@ describe('the receipt of an import', () => {
     await second.book.save();
     expect(second.store.getState().saving.kind).toBe('asking');
     await second.book.answer('skip');
-    expect(second.store.getState().summary).toMatchObject({ statblocks: 1, leftOut: [{ name: 'Mire Lantern', why: 'skipped' }], withoutArt: 0 });
-    second.book.edit({ type: 'setArt', id: at(own.draft().statblocks, 1).id, art: { kind: 'crop', crop: { page: 0, rect: [0, 0, 9, 9] } } });
-    second.book.edit({ type: 'chooseScope', scope: 'art' });
-    expect(await again(second)).toMatchObject({ notes: [{ name: 'Mire Heron' }], leftOut: [], withoutArt: 1 });
+    expect(second.store.getState().summary).toMatchObject({ statblocks: 1, leftOut: [{ name: 'Mire Lantern', why: 'skipped' }] });
   });
 });

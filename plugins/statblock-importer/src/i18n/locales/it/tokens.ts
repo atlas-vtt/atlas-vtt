@@ -6,7 +6,6 @@ export const tokens = {
   'tokens.fileMenu': 'Apri come libro',
   'tokens.untitled': 'Libro senza titolo',
   'tokens.findPlaceholder': 'Pagina o testo',
-  'tokens.count': { one: '{count} token', other: '{count} token' },
   'tokens.sheet': 'Token {count}',
   'tokens.saved.pictures': 'I token del libro',
   'tokens.saved.more': { one: '{count} altro token', other: 'altri {count} token' },

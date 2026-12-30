@@ -54,3 +54,10 @@ export function t(key: MessageKey, values?: MessageValues): string {
 export function formatList(items: readonly string[]): string {
   return new Intl.ListFormat(locale, { type: 'conjunction' }).format(items);
 }
+
+/** The day `at` as a list says it: "Today", else its day and month, with the year where that is another. */
+export function formatDay(at: number, now = Date.now()): string {
+  const [day, today] = [new Date(at), new Date(now)];
+  if (day.toDateString() === today.toDateString()) return t('list.today');
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(day.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) }).format(day);
+}

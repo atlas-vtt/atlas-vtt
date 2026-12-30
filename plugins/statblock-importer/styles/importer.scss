@@ -22,6 +22,7 @@
 @use 'parts/scan-strip' as scan-strip;
 @use 'parts/scan-card' as scan-card;
 @use 'parts/scan-art' as scan-art;
+@use 'parts/scan-list' as scan-list;
 @use 'parts/scan-squares' as scan-squares;
 @use 'parts/scan-find' as scan-find;
 @use 'parts/book-find' as book-find;
@@ -72,6 +73,7 @@
 @include scan-strip.scan-strip;
 @include scan-card.scan-card;
 @include scan-art.scan-art;
+@include scan-list.scan-list;
 @include scan-squares.scan-squares;
 @include scan-find.scan-find;
 @include book-find.book-find;

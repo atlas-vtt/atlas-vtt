@@ -42,24 +42,25 @@ function atlasSheet(): { library: Atlas; last: () => StatblockSheetProps | null 
 
 function render(draft: BookDraft, atlas: ReturnType<typeof atlasSheet>, boxes = false): BookHarness {
   const parts = boxes ? [1, 2, 3].flatMap((page) => partsOn(draft.statblocks, page)).map((part) => React.createElement(StatblockBox, { key: part.statblock.id, part, page: PAGE })) : [];
-  return renderInBook(React.createElement(React.Fragment, null, React.createElement(Strip), ...parts), draft, atlas.library, { template: bookTemplate(draft) }, 1);
+  return renderInBook(React.createElement(React.Fragment, null, React.createElement(Strip, NO_UNDO), ...parts), draft, atlas.library, { template: bookTemplate(draft) }, 1);
 }
 
+const NO_UNDO = { onUndo: (): void => undefined };
 let view: BookHarness | null = null;
 afterEach(() => view?.unmount());
 
 describe('the strip beside a book', () => {
-  it('holds Atlas\'s sheet of the statblock shown and, All right above it, greyed out in its place once nothing is left to check: no names to switch, no tick, no template, no art buttons', () => {
+  it('holds Atlas\'s sheet of the statblock shown and, All right above it, greyed out in its place once nothing is left to check: over it the tabs and the way to its page, no tick, no template, no art buttons', () => {
     const atlas = atlasSheet();
     view = render(book(), atlas);
     const strip = view.host.querySelector('.asi-book-strip');
-    expect([...(strip?.querySelectorAll('button, select, input, h3, ul, [role="tab"]') ?? [])].map((control) => control.textContent)).toEqual(['All right']);
+    expect([...(strip?.querySelectorAll('button, select, input, h3, ul, [role="tab"]') ?? [])].map((control) => control.textContent)).toEqual(['Statblock', 'Import list', 'Page 2', 'All right']);
     const shown = [...(strip?.querySelector('.asi-book-strip__scroller')?.children ?? [])];
     expect(shown.map((child) => child.className)).toEqual(['asi-book-statblock']);
     expect([...(shown[0]?.children ?? [])].map((child) => child.className)).toEqual(['asi-book-statblock__head', 'asi-book-sheet']);
-    view.click(strip?.querySelector('.asi-book-statblock__head button'));
+    view.click(strip?.querySelector('.asi-book-statblock__head button:last-of-type'));
     expect(view.edits.at(-1)).toEqual({ type: 'acceptDoubts', id: 'statblock-1', flags: ['CHA:doubtful'] });
-    const right = strip?.querySelector('.asi-book-statblock__head button');
+    const right = strip?.querySelector('.asi-book-statblock__head button:last-of-type');
     expect(right?.getAttribute('aria-disabled')).toBe('true');
     const edits = view.edits.length;
     view.click(right);
@@ -73,7 +74,7 @@ describe('the strip beside a book', () => {
     const [aboleth, goblin] = view.host.querySelectorAll('.asi-book-box');
     const shown = (): string | null | undefined => view?.host.querySelector('.asi-book-statblock')?.textContent;
     act(() => goblin?.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })));
-    expect([shown(), goblin?.getAttribute('data-hovered')]).toEqual(['All rightAboleth', 'true']);
+    expect([shown(), goblin?.getAttribute('data-hovered')]).toEqual(['Page 2All rightAboleth', 'true']);
     view.click(goblin?.querySelector('.asi-book-box__pick'));
     act(() => aboleth?.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })));
     expect(shown()).toMatch(/Goblin$/);
@@ -105,7 +106,7 @@ describe('the strip beside a book', () => {
     const seen = vi.fn();
     const fix = { statblock: { parts: [{ page: 2, rect: [36, 72, 300, 400] as const }] }, key: 'speed', value: { kind: 'region', words: [] } } as const;
     const result = { fix, reach: 'kind', changed: ['statblock-2', 'statblock-1'], kept: [], differ: [], unseen: ['statblock-1'] } as const;
-    view = renderInBook(React.createElement(Strip), draft, atlas.library, { template: bookTemplate(draft), teach: { state: { phase: { kind: 'settled' }, step: 2, found: 3, toCheck: 0, fixes: [] }, fixes: [], corrections: [], result } }, 1, {}, { teacher: { seen }, teaches: true });
+    view = renderInBook(React.createElement(Strip, NO_UNDO), draft, atlas.library, { template: bookTemplate(draft), teach: { state: { phase: { kind: 'settled' }, step: 2, found: 3, toCheck: 0, fixes: [] }, fixes: [], corrections: [], result } }, 1, {}, { teacher: { seen }, teaches: true });
     expect(atlas.last()?.marks?.speed).toEqual({ text: 'Changed by your fix', tone: 'changed' });
     expect(atlas.last()?.marks?.cha).toBeUndefined();
     expect(valueMarks({ speed: { text: 'Speed is doubtful.' } }, 'speed', 'Changed by your fix')).toEqual({ speed: { text: 'Speed is doubtful. Changed by your fix' } });
@@ -118,7 +119,7 @@ describe('the strip beside a book', () => {
   it('arms a value pointed at from Atlas\'s sheet, a part of it by the value, and turns the view to its statblock\'s page', () => {
     const atlas = atlasSheet();
     const draft = book();
-    view = renderInBook(React.createElement(Strip), draft, atlas.library, { template: bookTemplate(draft) }, 1);
+    view = renderInBook(React.createElement(Strip, NO_UNDO), draft, atlas.library, { template: bookTemplate(draft) }, 1);
     act(() => atlas.last()?.onFix?.('stats.5'));
     expect([view.viewer().tool, view.viewer().turn]).toEqual([{ kind: 'point', statblockId: 'statblock-1', key: 'stats', drag: null }, 1]);
   });

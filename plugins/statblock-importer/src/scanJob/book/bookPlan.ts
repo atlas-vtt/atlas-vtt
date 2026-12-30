@@ -1,13 +1,13 @@
 import { freeName, MAX_NAME_LENGTH, nameKey, pathIn, safeNoteName } from '../noteNames';
 import { statblockName, type StatblockFields } from '../scanJobTypes';
-import { fileKey, inSaveScope, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type FileOf, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
-import { cutKey } from '../../cutOut/cutChoice';
+import { cropKey, fileKey, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type FileOf, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
+import { waitingFor } from './importList';
 import type { InitialsArt } from './initialsArt';
 import { drawnTokens, initialsOf, makesInitials, statblockOf } from './statblockTokens';
 
 /**
- * Where a book's save puts everything: a note per statblock the save writes (every ticked one, or
- * only the ticked ones with art) in the folder; its art and each plain token as a token of Atlas's
+ * Where a book's save puts everything: a note per statblock waiting for it (`importList`) in the folder; its art and
+ * each waiting token, or one drawn for such a statblock, as a token of Atlas's
  * library in the chosen collection, or without one as pictures beside the notes (`art/<note
  * name>.png`, `tokens/<name>.png`), art from the vault staying where it is. In the library a statblock without art
  * gets a token too: the one drawn on the pages for it, else one of its initials. A file an earlier save wrote keeps its path, so saving again writes no
@@ -87,11 +87,6 @@ export interface PlanNames {
   readonly token: string;
 }
 
-/** What a picture is made from: the same crop makes the same picture. */
-export function cropKey(crop: Crop): string {
-  return `${crop.page}|${crop.rect.map((value) => value.toFixed(2)).join(',')}${cutKey(crop.cut)}`;
-}
-
 const INITIALS_KEY = 'initials|';
 
 /** Whether a library token shows initials, for want of a picture. */
@@ -145,17 +140,19 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
     const before = saved.get(fileKey(of));
     return { place: 'file', of, crop: source.crop, path: before?.path ?? pathIn(folder, `${freeName(safeNoteName(name, names.token), used)}.${PICTURE_EXTENSION}`) };
   };
-  const written = draft.statblocks.filter((statblock) => inSaveScope(statblock, draft.saveScope));
+  const { statblocks: written, tokens: waiting } = waitingFor(draft, draft.saveScope);
   const nameOf = (statblock: DraftStatblock): string => statblockName(statblock) ?? names.unnamed;
   const notePaths = new Map(written.map((statblock) => [statblock.id, saved.get(fileKey({ kind: 'note', id: statblock.id }))?.path ?? pathIn(draft.folder, `${freeName(safeNoteName(nameOf(statblock), names.unnamed), notesTaken)}.md`)]));
-  const tokens = new Map(draft.tokens.map((token) => {
+  const drawn = drawnTokens(draft);
+  // A statblock's note names the token drawn for it, imported before or not.
+  const planning = new Set([...waiting, ...written.flatMap(({ id }) => drawn.get(id) ?? [])]);
+  const tokens = new Map(draft.tokens.filter((token) => planning.has(token)).map((token) => {
     const statblock = statblockOf(token, draft);
     const notePath = statblock && (notePaths.get(statblock.id) ?? saved.get(fileKey({ kind: 'note', id: statblock.id }))?.path);
     // One drawn for a statblock goes by its name, corrected since or not.
     const name = (token.statblock !== undefined && statblock && statblockName(statblock)) || token.name.trim() || names.token;
     return [token, art({ kind: 'token', id: token.id }, { kind: 'crop', crop: token.crop }, name, notePath ?? null, tokenFolder, tokensTaken)] as const;
   }));
-  const drawn = drawnTokens(draft);
   const notes = written.map((statblock): PlannedNote => {
     planned.add(fileKey({ kind: 'note', id: statblock.id }));
     const name = nameOf(statblock);

@@ -85,7 +85,7 @@ describe('a book the library already holds, imported again', () => {
     await importer.openFiles([pdf()]);
     await vi.waitFor(() => expect(collectionForAtlas()).toBe('Old bestiaries'));
     edit({ type: 'chooseCollection', collectionId: 'Witchwood' });
-    edit({ type: 'chooseScope', scope: 'art' });
+    edit({ type: 'chooseScope', scope: 'tokens' });
     await vi.waitFor(() => expect([collectionForAtlas(), draftCollection()]).toEqual(['Witchwood', 'Witchwood']));
   });
 

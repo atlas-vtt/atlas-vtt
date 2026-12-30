@@ -43,6 +43,8 @@ export interface NoteArtSink extends ArtSinkBase {
 
 export interface HostArtSink extends ArtSinkBase {
   readonly kind: 'host';
+  /** The plugin's own way to art, over the panel's choices; null for none. */
+  readonly pick: HostArt['pick'];
   /** Takes the art away: the socket's trash. */
   readonly remove: () => void;
 }
@@ -86,6 +88,7 @@ export function hostArtSink(app: App, host: HostArt): HostArtSink {
   const { imagePath } = host;
   return {
     kind: 'host',
+    pick: host.pick,
     src: host.src ?? '',
     collectionId: host.collectionId ?? AssetService.getInstance(app).getDefaultCollectionId(),
     chosenImage: imagePath,

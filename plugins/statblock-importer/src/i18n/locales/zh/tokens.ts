@@ -6,7 +6,6 @@ export const tokens: Translation = {
   'tokens.fileMenu': '以书籍打开',
   'tokens.untitled': '未命名书籍',
   'tokens.findPlaceholder': '页码或正文',
-  'tokens.count': { other: '{count} 个指示物' },
   'tokens.sheet': '指示物 {count}',
   'tokens.saved.pictures': '本书的指示物',
   'tokens.saved.more': { other: '另有 {count} 个指示物' },

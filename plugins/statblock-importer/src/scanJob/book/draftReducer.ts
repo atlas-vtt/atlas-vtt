@@ -7,12 +7,12 @@ import { folderPath } from '../noteNames';
 import { plainDoubt } from '../doubtKind';
 import { seenPdf, type DraftPdf } from '../../book/pdfRecord';
 import { cutKey, type CutChoice, type CutPlace } from '../../cutOut/cutChoice';
-import { withArt, withoutGoneArt, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type DraftToken, type PendingToken, type SavedRecord, type SaveScope } from './bookDraft';
+import { withArt, withoutGoneArt, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type DraftToken, type Imported, type PendingToken, type SavedRecord, type SaveScope } from './bookDraft';
 import { withoutPending, withPending, withPendingBatch } from './pendingTokens';
 import type { Matches } from './existingMatches';
 import { sameValue, withoutKeys } from './fieldChanges';
 import { linkExisting } from './linkExisting';
-import { savedContent } from './saveState';
+import { keepingImported, statblockStatus, withAgain, withImported, type ItemKind } from './importList';
 import { adoptNotes, movePaths, type VaultNote } from './vaultChanges';
 import { freeId } from './draftOrder';
 import type { Place } from './ground';
@@ -87,9 +87,11 @@ export type DraftAction =
   /** A save stopped or ended cleanly without crashing: clear leftover upfront pending entries. */
   | { readonly type: 'clearPending' }
   /** A save wrote everything it was asked for: the book is saved as `from`, the draft the save was made from. */
-  | { readonly type: 'savedAll'; readonly from: BookDraft }
+  | { readonly type: 'savedAll'; readonly from: BookDraft; readonly at: number }
+  /** The next import takes an item again that an earlier one took as it stands. */
+  | { readonly type: 'again'; readonly kind: ItemKind; readonly id: string }
   /** An Import was taken back: the draft records again what it recorded before it, and counts as saved as it did then. */
-  | ({ readonly type: 'recordUndone'; readonly savedContent: string | null } & SavedRecord)
+  | ({ readonly type: 'recordUndone'; readonly imported: Imported } & SavedRecord)
   /** An Undo took back pictures an Import had made, its tokens' too: no statblock has them for its art any more. */
   | { readonly type: 'artGone'; readonly pictures: readonly string[] }
   /** The PDF as it was just opened: its name and where in the vault it lies may have changed. */
@@ -172,8 +174,11 @@ export const draftReducer = (draft: BookDraft, action: DraftAction): BookDraft =
 
 function reduced(draft: BookDraft, action: DraftAction): BookDraft {
   switch (action.type) {
-    case 'toggle':
-      return withStatblock(draft, action.id, toggled);
+    case 'toggle': {
+      const statblock = draft.statblocks.find(({ id }) => id === action.id);
+      // What is imported and left alone is ticked to import it once more.
+      return statblock?.included && statblockStatus(draft, statblock) === 'imported' ? withAgain(draft, 'statblock', action.id) : withStatblock(draft, action.id, toggled);
+    }
     case 'tickAll':
       return allTicked(draft, action.included);
     case 'setField':
@@ -264,22 +269,21 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
     case 'clearPending':
       return withoutPending(draft, true);
     case 'recordUndone':
-      return { ...draft, saved: action.saved, library: action.library, savedContent: action.savedContent };
+      return { ...draft, saved: action.saved, library: action.library, imported: action.imported };
     case 'artGone':
       return withoutGoneArt(draft, action.pictures);
-    case 'savedAll': {
-      const content = savedContent(action.from);
-      const settled = withoutPending(draft, true);
-      return content === settled.savedContent ? settled : { ...settled, savedContent: content };
-    }
+    case 'savedAll':
+      return withImported(withoutPending(draft, true), action.from, action.at);
+    case 'again':
+      return withAgain(action.kind === 'statblock' ? withStatblock(draft, action.id, (statblock) => (statblock.included ? statblock : toggled(statblock))) : draft, action.kind, action.id);
     case 'seen': {
       const pdf = seenPdf(draft.pdf, action.pdf);
       return pdf === draft.pdf ? draft : { ...draft, pdf };
     }
     case 'adopt':
-      return adoptNotes(draft, action.notes);
+      return keepingImported(draft, adoptNotes(draft, action.notes));
     case 'moved':
-      return movePaths(draft, action.from, action.to);
+      return keepingImported(draft, movePaths(draft, action.from, action.to));
     case 'link':
       return linkExisting(draft, action.matches, action.unnamed);
   }
