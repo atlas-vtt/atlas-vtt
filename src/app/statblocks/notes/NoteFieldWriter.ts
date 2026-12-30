@@ -223,8 +223,9 @@ export class NoteFieldWriter {
   private async writeLost(file: TFile, { saved, text, patches }: LostText): Promise<void> {
     const recovered = (data: string): string => (data === saved ? text : applyWrites(data, [{ patches }]).text);
     const disk = await this.app.vault.read(file);
-    if (recovered(disk) === disk) return;
+    if (this.app.vault.getFileByPath(file.path) !== file || recovered(disk) === disk) return;
     await this.app.vault.process(file, (data) => {
+      if (this.app.vault.getFileByPath(file.path) !== file) return data;
       const next = recovered(data);
       if (next !== data) this.echoes.remember(file.path, next);
       return next;

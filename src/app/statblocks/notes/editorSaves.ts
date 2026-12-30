@@ -66,7 +66,7 @@ export class EditorSaves {
 
   /** A replacement at the same path must never receive the deleted note's edits. */
   deleted(file: TAbstractFile): void {
-    for (const note of this.notes) if (note.file === file) this.notes.delete(note);
+    for (const note of this.notes) if (note.file === file || note.file.path.startsWith(`${file.path}/`)) this.notes.delete(note);
   }
 
   hasUnsaved(): boolean {
@@ -96,7 +96,7 @@ export class EditorSaves {
     const count = patches.length;
     try {
       const current = this.app.vault.getFileByPath(file.path);
-      if (current) {
+      if (current === file) {
         const isOpen = view.file === file && loadedMarkdownViews(this.app).includes(view);
         // A view just switched to Reading may hold a save of its own still; after a failure its buffer is no help there.
         if (isOpen && (!note.failed || view.getMode() === 'source')) {
@@ -107,7 +107,7 @@ export class EditorSaves {
         } else await this.recover(current, { saved: await note.saved, text: note.text, patches: note.failed ? heldIn(note.text, patches) : [] });
       }
     } catch (error) {
-      if (this.notes.has(note) && this.app.vault.getFileByPath(file.path)) {
+      if (this.notes.has(note) && this.app.vault.getFileByPath(file.path) === file) {
         note.failed = true;
         throw error;
       }
