@@ -68,6 +68,7 @@ export const div = binary(0xe7);
 export const min = binary(0xe8);
 export const max = binary(0xe9);
 export const abs = unary(0xe0);
+export const sqrt = unary(0xe3);
 export const nearest = unary(0x6a);
 export const toInts = unary(0xf8);
 export const addInts = binary(0xae);

@@ -4,7 +4,7 @@ import type { Framed, Mask } from '../cutOut';
 import { cellsOf } from './gridMask';
 import { MASK_SIZE } from './network/hints';
 import { INPUT_SIZE } from './network/imageEncoder';
-import { resample } from './resample';
+import { resample, tentTable } from './resample';
 
 /**
  * How much around the square the network sees, of the square's side. Without a margin it takes the square's edges for the
@@ -13,8 +13,12 @@ import { resample } from './resample';
 const MARGIN = 0.25;
 
 /** The mean and spread of each colour in the pictures the network was trained on, 0 to 255. */
-const MEAN = [123.675, 116.28, 103.53] as const;
-const SPREAD = [58.395, 57.12, 57.375] as const;
+const MEAN_R = 123.675;
+const MEAN_G = 116.28;
+const MEAN_B = 103.53;
+const INV_R = 1 / 58.395;
+const INV_G = 1 / 57.12;
+const INV_B = 1 / 57.375;
 
 /** A part of an image as the network sees it: its longer side is `INPUT_SIZE`. */
 export interface FigureView {
@@ -55,15 +59,51 @@ export function toView({ area, scale, width, height }: Omit<FigureView, 'framed'
 export function pixelsOfView(image: RenderedImage, { area, width, height }: FigureView): Float32Array {
   const [left, top] = area;
   const [across, down] = [area[2] - left, area[3] - top];
-  const cut = new Float32Array(across * down * 3);
-  for (let y = 0; y < down; y++) for (let x = 0; x < across; x++) for (let channel = 0; channel < 3; channel++) {
-    const value = image.rgba[((top + y) * image.width + left + x) * 4 + channel] ?? 0;
-    cut[(y * across + x) * 3 + channel] = (value - (MEAN[channel] ?? 0)) / (SPREAD[channel] ?? 1);
+  const hTab = tentTable(across, width);
+  const vTab = tentTable(down, height);
+  const rgba = image.rgba;
+  const imgW = image.width;
+  // Fuse colour normalisation into the horizontal tent pass and write the vertical pass straight into the padded RGBA output.
+  const narrowed = new Float32Array(width * down * 3);
+  for (let y = 0; y < down; y++) {
+    const srcRow = (top + y) * imgW + left;
+    const dstRow = y * width * 3;
+    for (let x = 0; x < width; x++) {
+      const f = hTab.first[x]!;
+      const off = hTab.offset[x]!;
+      const n = hTab.count[x]!;
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      for (let i = 0; i < n; i++) {
+        const p = (srcRow + f + i) * 4;
+        const share = hTab.shares[off + i]!;
+        sr += (rgba[p]! - MEAN_R) * INV_R * share;
+        sg += (rgba[p + 1]! - MEAN_G) * INV_G * share;
+        sb += (rgba[p + 2]! - MEAN_B) * INV_B * share;
+      }
+      const to = dstRow + x * 3;
+      narrowed[to] = sr;
+      narrowed[to + 1] = sg;
+      narrowed[to + 2] = sb;
+    }
   }
-  const { numbers } = resample({ width: across, height: down, numbers: cut }, 3, width, height);
   const pixels = new Float32Array(INPUT_SIZE * INPUT_SIZE * 4);
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) for (let channel = 0; channel < 3; channel++) {
-    pixels[(y * INPUT_SIZE + x) * 4 + channel] = numbers[(y * width + x) * 3 + channel] ?? 0;
+  const row3 = width * 3;
+  for (let y = 0; y < height; y++) {
+    const f = vTab.first[y]!;
+    const off = vTab.offset[y]!;
+    const n = vTab.count[y]!;
+    const dstRow = y * INPUT_SIZE * 4;
+    for (let i = 0; i < n; i++) {
+      const srcRow = (f + i) * row3;
+      const share = vTab.shares[off + i]!;
+      for (let x = 0, s = srcRow, d = dstRow; x < width; x++, s += 3, d += 4) {
+        pixels[d] = pixels[d]! + narrowed[s]! * share;
+        pixels[d + 1] = pixels[d + 1]! + narrowed[s + 1]! * share;
+        pixels[d + 2] = pixels[d + 2]! + narrowed[s + 2]! * share;
+      }
+    }
   }
   return pixels;
 }
@@ -78,7 +118,11 @@ export function maskOfLogits(image: { readonly width: number; readonly height: n
   const [left, top, right, bottom] = view.area;
   const { width, height, numbers } = resample({ width: across, height: down, numbers: seen }, 1, right - left, bottom - top);
   const data = new Uint8Array(image.width * image.height);
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data[(top + y) * image.width + left + x] = Math.round(share(numbers[y * width + x] ?? 0));
+  for (let y = 0; y < height; y++) {
+    const srcRow = y * width;
+    const dstRow = (top + y) * image.width + left;
+    for (let x = 0; x < width; x++) data[dstRow + x] = Math.round(share(numbers[srcRow + x]!));
+  }
   return { width: image.width, height: image.height, data };
 }
 
@@ -90,13 +134,21 @@ export function logitsOfMask(view: FigureView, mask: Mask): Float32Array {
   const [left, top, right, bottom] = view.area;
   const [width, height] = [right - left, bottom - top];
   const cut = new Float32Array(width * height);
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) cut[y * width + x] = mask.data[(top + y) * mask.width + left + x] ?? 0;
+  for (let y = 0; y < height; y++) {
+    const srcRow = (top + y) * mask.width + left;
+    const dstRow = y * width;
+    for (let x = 0; x < width; x++) cut[dstRow + x] = mask.data[srcRow + x]!;
+  }
   const { across, down } = cellsOf(view);
   const cells = resample({ width, height, numbers: cut }, 1, across, down).numbers;
   const logits = new Float32Array(MASK_SIZE * MASK_SIZE).fill(NONE);
-  for (let y = 0; y < down; y++) for (let x = 0; x < across; x++) {
-    const part = Math.min(254.9, Math.max(0.1, cells[y * across + x] ?? 0)) / 255;
-    logits[y * MASK_SIZE + x] = Math.log(part / (1 - part));
+  for (let y = 0; y < down; y++) {
+    const srcRow = y * across;
+    const dstRow = y * MASK_SIZE;
+    for (let x = 0; x < across; x++) {
+      const part = Math.min(254.9, Math.max(0.1, cells[srcRow + x]!)) / 255;
+      logits[dstRow + x] = Math.log(part / (1 - part));
+    }
   }
   return logits;
 }
