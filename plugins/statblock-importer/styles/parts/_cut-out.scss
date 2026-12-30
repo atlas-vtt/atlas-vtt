@@ -28,15 +28,6 @@ $act: 28px;
         stroke-width: 3px;
       }
 
-      &--run {
-        stroke-width: 2.5px;
-      }
-
-      &--glow {
-        stroke: color-mix(in oklch, $light 70%, transparent);
-        stroke-width: 11px;
-        filter: blur(4px);
-      }
     }
 
     // A figure lit where it stands, or touched up, takes the look alone: its square is there again after.
@@ -236,54 +227,36 @@ $act: 28px;
         height: 100%;
       }
 
-      :is(canvas, .asi-cut-lift__line, .asi-cut-lift__light) {
+      :is(canvas, .asi-cut-lift__run, .asi-cut-lift__run-in) {
         position: absolute;
         inset: 0;
         width: 100%;
         height: 100%;
-        will-change: opacity;
+        will-change: opacity, transform;
       }
 
-      // Of a figure the view shows a part of, the outline of the rest lies over nothing.
-      svg {
-        overflow: hidden;
+      // What reaches past the figure's own box: `ROOM` in `liftPictures.ts`.
+      :is(.asi-cut-lift__edge, .asi-cut-lift__contact, .asi-cut-lift__shadow, .asi-cut-lift__run) {
+        inset: calc(-1 * var(--asi-cut-room));
+        width: calc(100% + 2 * var(--asi-cut-room));
+        height: calc(100% + 2 * var(--asi-cut-room));
       }
 
-      .asi-cut-lift__line {
+      :is(.asi-cut-lift__edge, .asi-cut-lift__contact, .asi-cut-lift__shadow, .asi-cut-lift__hidden-rest, .asi-cut-lift__hidden-token) {
         opacity: 0;
-      }
-
-      .asi-cut-lift__shadow {
-        opacity: 0;
-        translate: 0 14px;
-        scale: 1.02;
       }
     }
 
-    // Without motion the outline alone shows for a moment, over the page as it is.
+    // Without motion the edge alone shows for a moment, over the page as it is.
     @media (prefers-reduced-motion: reduce) {
-      .asi-cut-lift :is(canvas, .asi-cut-lift__light) {
+      .asi-cut-lift :is(canvas, .asi-cut-lift__run):not(.asi-cut-lift__edge) {
         display: none;
       }
     }
 
-    // A wedge of light turned once about the token's middle, the outline under it held still: the light runs along it.
-    .asi-cut-lift__sweep,
-    .asi-cut-lift__sweep-in {
-      position: absolute;
-      will-change: transform;
-    }
-
-    .asi-cut-lift__sweep {
-      mask-image: conic-gradient(transparent 35%, black 97%, transparent 100%);
-    }
-
-    .asi-cut-lift__sweep-in {
-      inset: 0;
-
-      svg {
-        position: absolute;
-      }
+    // A band of light, soft at both ends, that moves up over the edge while the edge under it stands still.
+    .asi-cut-lift__run {
+      mask-image: linear-gradient(to top, transparent 18%, rgb(0 0 0 / 0.35) 38%, black 53%, rgb(0 0 0 / 0.5) 62%, transparent 74%);
     }
 
     // Its row waits for it: the ring and its paper stand there already.
@@ -310,6 +283,30 @@ $act: 28px;
     .asi-cut-touch__square,
     .asi-cut-touch__figure {
       position: absolute;
+    }
+
+    .asi-cut-touch__ghost {
+      opacity: var(--asi-cut-ghost, 0);
+    }
+
+    // What to paint, until the first stroke: light on the dimmed page under the bar, which it neither moves nor widens.
+    .asi-cut-bar__hint {
+      position: absolute;
+      top: calc(100% + #{$spacing-s});
+      left: 50%;
+      width: max-content;
+      max-width: 100%;
+      transform: translateX(-50%);
+      color: $light;
+      font-size: $font-ui-small;
+      text-align: center;
+      text-shadow: 0 1px 3px black, 0 0 12px black;
+      pointer-events: none;
+      transition: opacity $transition-normal $transition-ease;
+
+      &[data-gone] {
+        opacity: 0;
+      }
     }
 
     .asi-cut-lines {

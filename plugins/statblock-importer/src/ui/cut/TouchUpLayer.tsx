@@ -149,6 +149,7 @@ function TouchUpSheet({ crop, page }: { readonly crop: Crop; readonly page: Page
     >
       <div ref={square} className="asi-cut-touch__square" style={placed(whole, page)} aria-hidden="true" />
       <canvas ref={sheet.canvas} className="asi-cut-touch__figure" style={placed(sheet.area, page)} aria-hidden="true" />
+      <canvas ref={sheet.ghost} className="asi-cut-touch__figure asi-cut-touch__ghost" style={placed(sheet.area, page)} aria-hidden="true" />
       {traced.current && <OutlineLines outline={traced.current} page={page} settled={outline !== null} />}
       <div ref={ring} className="asi-cut-brush" data-adds={keep || undefined} style={{ '--asi-brush': `${brush}px` } as React.CSSProperties} aria-hidden="true" />
     </div>

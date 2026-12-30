@@ -62,3 +62,24 @@ export function paintFigure({ context }: Sheet, figure: CanvasImageSource | null
 export function strokesSince(shown: readonly CutMark[], now: readonly CutMark[]): readonly CutMark[] {
   return shown.every((mark, at) => mark === now[at]) ? now.slice(shown.length) : [];
 }
+
+/** What `sheet` shows now, to paint elsewhere by strokes. */
+export function shownOn({ context }: Sheet): CanvasPattern | null {
+  return context.createPattern(context.canvas, 'no-repeat');
+}
+
+/**
+ * Lays on `ghost` what `sheet` shows, under what of an earlier ghost still shows (`left`, its opacity): over a sheet
+ * painted anew it then looks as before, and fades.
+ */
+export function keepGhost(ghost: Sheet, sheet: Sheet, left: number): void {
+  const { context } = ghost;
+  const { width, height } = context.canvas;
+  context.save();
+  context.globalCompositeOperation = 'destination-in';
+  context.fillStyle = `rgb(0 0 0 / ${left})`;
+  context.fillRect(0, 0, width, height);
+  context.globalCompositeOperation = 'destination-over';
+  context.drawImage(sheet.context.canvas, 0, 0);
+  context.restore();
+}
