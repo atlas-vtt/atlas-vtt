@@ -18,6 +18,8 @@ export const cut = {
   'cut.done': 'Done',
   'cut.none': 'No figure found',
   'cut.nothing': 'Nothing found here. Drag a square around it.',
+  'cut.again': 'Not quite it? Click it again.',
+  'cut.noOther': 'No other figure found here.',
   'cut.finding': 'Finding the figure…',
   'cut.backgroundFirst': 'Remove the background first',
   'cut.artFromPage': 'Pick art from the page first',

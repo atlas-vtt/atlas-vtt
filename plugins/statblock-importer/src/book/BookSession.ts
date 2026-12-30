@@ -103,6 +103,8 @@ export class BookSession {
   readonly texts: PageTexts;
   /** The token list's pictures, one held per token while the book is open. */
   readonly tokenPictures: TokenPictures;
+  /** No longer follows which layers of the PDF show. */
+  private readonly layers: (() => void) | null;
   /** Background whole-book search index, built in the PDF worker and cached on disk. */
   readonly searchIndex: BookSearchIndex;
   /** The library's books as this book's search reaches them all; `null` where there is no library to search. */
@@ -133,7 +135,8 @@ export class BookSession {
     this.figures = cutOuts && new Figures((crop) => cutOuts.figure(crop), () => document.renderRevision?.() ?? 0);
     this.frames = cutOuts;
     this.figureNames = { nameFor: (page, rect) => figureNames(document, this.reader.store.getState().firstPagePaired === true).nameFor(page, rect) };
-    this.tokenPictures = new TokenPictures(drawTokenPicture(document, this.figures));
+    this.tokenPictures = new TokenPictures(drawTokenPicture(document, this.figures), () => document.renderRevision?.() ?? 0);
+    this.layers = document.subscribeRenders?.(() => this.tokenPictures.drawAnew()) ?? null;
     this.searchIndex = new BookSearchIndex({
       sha256: document.info.sha256,
       pageCount: document.info.pageCount,
@@ -242,6 +245,7 @@ export class BookSession {
   dispose(): Promise<void> {
     this.offWork();
     this.listeners.clear();
+    this.layers?.();
     this.tokenPictures.dispose();
     this.figures?.dispose();
     this.searchIndex.dispose();

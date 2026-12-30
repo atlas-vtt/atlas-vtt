@@ -29,7 +29,7 @@ export function OutlineLines({ outline, page, settled }: { readonly outline: str
  * for, a slow sheen passes over it once that takes a moment.
  */
 export function SquareFigure({ owner, crop, held }: { readonly owner: CutOwner; readonly crop: Crop; readonly held: boolean }): React.JSX.Element | null {
-  const pointed = useCutStage((state) => isOwner(state.pointed, owner) && state.touching === null && state.lit.length === 0) && crop.cut !== undefined && !held;
+  const pointed = useCutStage((state) => isOwner(state.pointed, owner) && state.touching === null && state.lit.length === 0 && !(owner.kind === 'token' && state.morph?.id === owner.id && !state.morph.there)) && crop.cut !== undefined && !held;
   const sought = useCutStage((state) => state.sought.has(ownerName(owner)));
   const outcome = useFigureOutcome(crop);
   const outline = useFigureOutline(crop, pointed);

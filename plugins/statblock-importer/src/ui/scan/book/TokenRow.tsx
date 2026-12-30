@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { t } from '../../../i18n';
 import type { DraftToken } from '../../../scanJob/book/bookDraft';
@@ -26,12 +26,18 @@ interface TokenRowProps {
   readonly onRemove: (id: string) => void;
 }
 
-/** Under a token's name: that no figure was found in its square, else the page it is from, where the name does not say it. */
+/** Under a token's name: that no figure was found in its square, else the page it is from, where the name does not say it, or is too long to be read to its end, where it would. */
 function TokenTold({ token }: { readonly token: DraftToken }): React.JSX.Element {
   const none = useFigureOutcome(token.crop) === 'none';
   const page = usePageNumbers().label(token.crop.page);
   const named = t('book.token.fromPage', { book: useBookName(), page });
-  return <span className="asi-token-row__told">{none ? t('cut.none') : token.name.startsWith(named) ? '' : t('book.pageLabel', { page })}</span>;
+  const own = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const name = own.current?.parentElement?.querySelector('.asi-token-row__name');
+    if (name) setCut(name.scrollHeight > name.clientHeight + 1);
+  }, [token.name]);
+  return <span ref={own} className="asi-token-row__told">{none ? t('cut.none') : token.name.startsWith(named) && !cut ? '' : t('book.pageLabel', { page })}</span>;
 }
 
 /** What can be done with a token's figure, each in a place of its own, whether it applies or not. */

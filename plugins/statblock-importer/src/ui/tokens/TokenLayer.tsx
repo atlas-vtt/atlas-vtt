@@ -97,6 +97,8 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
   });
   const finish = (event: React.PointerEvent): void => {
     const from = drag?.origin ?? press.dragged();
+    // A pointer let go that was never pressed here, as while an Import runs, draws nothing from where the last one began.
+    press.cancel();
     if (!from) {
       if (dragging.current || dragBounds.current) {
         dragging.current = false;
@@ -130,7 +132,8 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
       data-drawing="crop"
       data-standing={standing.over ? '' : undefined}
       onPointerDown={(event) => {
-        if (event.button !== 0) return;
+        // An Import writes the book as it was when it was pressed: nothing is drawn until it has ended.
+        if (event.button !== 0 || work.book.busy) return;
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
         dragging.current = true;

@@ -131,7 +131,7 @@ export class CutOuts implements FrameFinder {
   private request(crop: Crop, { area, scale }: PagePlace): Pick<CutRequest, 'key' | 'strokes'> {
     const size = [(area[2] - area[0]) * scale, (area[3] - area[1]) * scale] as const;
     return {
-      key: squareKey(this.pageKey(crop.page), crop.rect),
+      key: squareKey(this.pageKey(crop.page), crop.rect, crop.cut?.at),
       strokes: (crop.cut?.marks ?? []).map(({ keep, radius, points }) => ({ keep, radius: radius * scale, points: strokePath(points.map((each, at) => (each - area[at % 2]!) * scale), radius * scale, size) })),
     };
   }
@@ -146,7 +146,7 @@ export class CutOuts implements FrameFinder {
   private like(crop: Crop, { area }: PagePlace): Pick<NonNullable<CutRequest['from']>, 'like'> {
     const key = this.pageKey(crop.page);
     const near = this.pointed.meant(this.life(crop.page), crop.rect, crop.cut?.at);
-    return near ? { like: { key: squareKey(key, near), area: within(area, placeOf(near, this.document.pageSize(crop.page))) } } : {};
+    return near ? { like: { key: squareKey(key, near.square, near.at), area: within(area, placeOf(near.square, this.document.pageSize(crop.page))) } } : {};
   }
 
   /** The answer for `crop`, whose page is read only where the worker does not have its art any more. */
