@@ -128,6 +128,54 @@ describe.each(ART)('an update with $way while the GM saves the token', ({ art })
   });
 });
 
+describe.each(ART)('an update with $way as the GM\'s save writes the very same file', ({ art }) => {
+  /** Has `act` run as the picture's file is read for the `nth` time from now on, after its bytes were read or before. */
+  function atRead({ app, token }: Atlas, nth: number, when: 'before' | 'after', act: () => Promise<unknown>): { readonly reads: () => number } {
+    const { imagePath } = token();
+    const read = vi.mocked(app.vault.readBinary).getMockImplementation()!;
+    let reads = 0;
+    vi.spyOn(app.vault, 'readBinary').mockImplementation(async (file) => {
+      if (file.path !== imagePath || ++reads !== nth) return read(file);
+      if (when === 'before') await act();
+      const bytes = await read(file);
+      if (when === 'after') await act();
+      return bytes;
+    });
+    return { reads: () => reads };
+  }
+  /** How often one update reads the token's picture: for what it replaces, twice to see that it is still that, and right before the write. */
+  const READS = 4;
+
+  it.each([1, 2, 3, READS])('keeps a picture that arrives as the call reads the old one for the %i. time, by whoever wrote it', async (nth) => {
+    const vault = await atlas(art(1));
+    const { api, app, id, token, markAt } = vault;
+    const { imagePath } = token();
+    // At the first read the call only learns what is there: art that arrives with it is what it replaces.
+    const { reads } = atRead(vault, nth, nth === 1 ? 'after' : 'before', () => app.vault.modifyBinary(app.vault.getFileByPath(imagePath)!, png(200)));
+    await api.libraryTokens.update(id, { ...art(2), name: 'Imp lord' });
+    expect(reads()).toBeGreaterThanOrEqual(nth);
+    expect(await markAt(token().imagePath)).toBe(200);
+    expect(token().name).toBe('Imp lord');
+    // The whole art of the call would be drawn in place of the GM's picture.
+    const { art: drawn } = token().look ?? {};
+    if (drawn) expect(await markAt(drawn.picture)).not.toBe(102);
+  });
+
+  it.each([true, false])('keeps the GM\'s save that starts once the bytes were read for the last time (with its whole art: %s)', async (whole) => {
+    const vault = await atlas(art(1));
+    const { api, id, token, markAt } = vault;
+    let saved: Promise<string | undefined> | null = null;
+    // Not waited for: Edit token writes on its own.
+    const { reads } = atRead(vault, READS, 'after', async () => { saved = gmSavesPicture(vault, whole); });
+    await api.libraryTokens.update(id, art(2));
+    const picture = await saved!;
+    expect(reads()).toBeGreaterThanOrEqual(READS);
+    expect(await markAt(token().imagePath)).toBe(200);
+    expect(token().look?.art?.picture).toBe(picture);
+    if (picture !== undefined) expect(await markAt(picture)).toBe(201);
+  });
+});
+
 describe('an update whose record cannot be stored', () => {
   const failing = (app: App, when: (changes: object) => boolean): void => {
     const assets = AssetService.getInstance(app);
