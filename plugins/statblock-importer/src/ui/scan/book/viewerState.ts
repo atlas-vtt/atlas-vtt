@@ -179,14 +179,21 @@ function undrawn(tool: Tool): Tool {
 /** The strip shows statblock `id`, `picked` by the user: a value of the one before is no longer under the pointer, nor pointed at. */
 function showing(state: ViewerState, id: string, picked: boolean): ViewerState {
   if (state.shown === id) return state.picked === picked ? state : { ...state, picked };
-  return { ...state, shown: id, picked, field: null, tool: state.tool.kind === 'point' ? BROWSE : state.tool, card: null, mark: null };
+  return { ...state, shown: id, picked, field: null, tool: (toolOf(state.tool) ?? id) === id && state.tool.kind !== 'point' ? state.tool : BROWSE, card: null, mark: null };
+}
+
+/** The statblock a tool is taken up for; `null` for one that is about none, or about any. */
+function toolOf(tool: Tool): string | null {
+  if (tool.kind === 'point' || tool.kind === 'mark') return tool.statblockId;
+  if (tool.kind === 'box') return tool.partOf;
+  return tool.kind === 'crop' && tool.for.kind === 'art' ? tool.for.statblockId : null;
 }
 
 /** The strip on its list again: what was pointed at, asked or picked of the statblock it showed goes with it. */
 function listing(state: ViewerState): ViewerState {
   if (state.mode === 'tokens') return state.token === null ? state : { ...state, token: null };
-  if (state.shown === null) return state;
-  const ofOne = state.tool.kind === 'point' || state.tool.kind === 'mark' || (state.tool.kind === 'box' && state.tool.partOf !== null);
+  const ofOne = toolOf(state.tool) !== null;
+  if (state.shown === null && !ofOne) return state;
   return { ...state, shown: null, picked: false, field: null, card: null, mark: null, ...(ofOne ? { tool: BROWSE } : {}) };
 }
 
@@ -204,7 +211,7 @@ function viewed(state: ViewerState, action: PageViewAction): ViewerState {
   const turned = left ? { ...next, tool: undrawn(state.tool), edit: null, hovered: null, picked: false, boxed: false, field: null, card: null, mark: null, fixedHere: null } : next;
   if (action.type !== 'goto') return turned;
   const away = turned.tool.kind === 'point' || turned.card !== null ? { ...turned, tool: turned.tool.kind === 'point' ? BROWSE : turned.tool, card: null } : turned;
-  const shown = action.show === undefined ? away : showing(away, action.show, true);
+  const shown = action.show === undefined ? away : showing(viewerReducer(away, { type: 'mode', mode: 'statblocks' }), action.show, true);
   return shown.turn === next.page ? shown : { ...shown, turn: next.page };
 }
 
@@ -272,8 +279,8 @@ export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerS
     case 'dragEnd': {
       const { tool } = state;
       if (tool.kind === 'browse') return state;
-      // Tokens are drawn one after another; art, a statblock's box and a pointing once.
-      return tool.kind === 'crop' && tool.for.kind === 'token' ? { ...state, tool: { ...tool, drag: null } } : { ...state, tool: restingTool(state.mode) };
+      // Tokens are drawn one after another, each into the grid, whatever was open over it; art, a statblock's box and a pointing once.
+      return tool.kind === 'crop' && tool.for.kind === 'token' ? { ...state, tool: { ...tool, drag: null }, token: null } : { ...state, tool: restingTool(state.mode) };
     }
     case 'hover':
       return state.hovered === action.id ? state : { ...state, hovered: action.id };

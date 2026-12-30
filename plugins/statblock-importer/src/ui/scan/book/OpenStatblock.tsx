@@ -2,7 +2,6 @@ import React from 'react';
 import { t } from '../../../i18n';
 import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
 import { doubtText } from '../../../scanJob/doubt';
-import { shownDoubts } from '../../../scanJob/book/doubts';
 import { Button, Skeleton, SkeletonGroup } from '../../common/primitives';
 import { usePageCount } from '../../panel/PanelContext';
 import { usePageNumbers } from '../../read/PageNumbersContext';
@@ -11,11 +10,12 @@ import { focusPages } from '../../read/pagesFocus';
 import { useExtractionState } from '../useExtraction';
 import { BackBar } from './BackBar';
 import { useBookView } from './BookContext';
+import { itemsOf, valueOf } from './checkQueue';
 import { Question } from './Question';
 import { StatblockCard } from './StatblockCard';
 import { useChecks } from './useChecks';
 import { useFixActions } from './useFixActions';
-import { templateOf } from './useTemplateFields';
+import { templateOf, useTemplateFields } from './useTemplateFields';
 
 /**
  * A statblock open in the strip: at its head the way back to the list, the way to its page, and, before that so nothing
@@ -30,12 +30,14 @@ export function OpenStatblock({ statblock }: { readonly statblock: DraftStatbloc
   const actions = useFixActions();
   const { items } = useChecks();
   const { id, page } = statblock;
-  // A question whether it is a statblock at all is answered at the foot.
-  const toCheck = shownDoubts(statblock).length > 0 || items.some(({ statblockId, key }) => statblockId === id && key !== null);
+  const keys = useTemplateFields(statblock).map((field) => field.key);
   // Boxed a moment ago: nothing of it is read yet.
   const reading = useExtractionState((state) => state.teach.state.phase.kind === 'reading') && statblock.boxed === true && Object.keys(statblock.read).length === 0 && Object.keys(statblock.fields).length === 0;
   // Of a box without text nothing is there to show: no sheet of the others' empty lines stands for it.
   const unread = !reading && Object.keys(statblock.fields).length === 0 ? statblock.doubts.find((doubt) => doubt.kind === 'box-not-read') : undefined;
+  // As the sheet marks them, also of one not ticked; whether it is a statblock at all is asked at the foot.
+  const doubted = itemsOf(statblock).some(({ key }) => key === null || keys.includes(valueOf(key) ?? ''));
+  const toCheck = template !== null && !reading && !unread && (doubted || items.some(({ statblockId, key }) => statblockId === id && key !== null));
   return (
     <>
       <BackBar to={t('book.mode.statblocks')}>

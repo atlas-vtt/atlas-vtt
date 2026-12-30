@@ -33,7 +33,8 @@ export interface Crop {
 /** A statblock's art: a square of one of the book's pages, or a picture already in the vault by its path. */
 export type DraftArt =
   | { readonly kind: 'crop'; readonly crop: Crop }
-  | { readonly kind: 'vault'; readonly path: string };
+  /** `token`: the token of Atlas's library it was chosen as, by its id; others may show the same picture. */
+  | { readonly kind: 'vault'; readonly path: string; readonly token?: string };
 
 export interface DraftStatblock {
   readonly id: string;
@@ -162,6 +163,8 @@ export interface LibraryToken {
 export interface PendingToken {
   readonly of: LibraryToken['of'];
   readonly made: TokenMade;
+  /** What Atlas keeps with it (`NewToken.key`), so it is known again whatever the user made of it; absent in drafts written before. */
+  readonly key?: string;
 }
 
 /** The tokens Imports into `collectionId` asked Atlas for unheard (`pendingTokens`); `known`: the collection's token ids before the first of them. */

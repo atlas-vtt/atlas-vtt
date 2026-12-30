@@ -71,6 +71,12 @@ export interface NewToken {
   readonly tags?: readonly string[];
   /** Its ring and colour, which its placed tokens follow; left out, Atlas's default ring. See-through art in a ring gets vellum behind it, as in Create tokens. */
   readonly look?: LookInput;
+  /**
+   * Since API 0.5: what your plugin knows the token by, a text of at most 200 characters, best begun with your plugin's
+   * id. It is kept with the token and listed with it, whatever the GM renames it to and wherever they move it, so a call
+   * cut off before it answered can be told from one that made nothing. The GM never sees it. An older Atlas ignores it.
+   */
+  readonly key?: string;
 }
 
 /** A token for the token creator (`assetManager.createTokens`): what `libraryTokens.create` takes, but for the collection, which the GM chooses there. */
@@ -125,6 +131,10 @@ export interface LibraryTokenSummary {
   readonly tags: readonly string[];
   /** Its own ring and colour, where it has one: its placed tokens follow them. */
   readonly look?: LookSummary;
+  /** Since API 0.5: when it was last changed, in milliseconds since 1970; any change of it sets it, the GM's too. */
+  readonly modifiedAt?: number;
+  /** Since API 0.5: the key it was made with (`NewToken.key`), where it was made with one. */
+  readonly key?: string;
 }
 
 /** A circle over a picture, in fractions of the picture's side from its top-left corner. */

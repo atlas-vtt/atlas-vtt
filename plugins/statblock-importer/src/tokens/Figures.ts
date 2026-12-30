@@ -193,7 +193,7 @@ export class Figures {
     if (this.held.size <= MAX_HELD) return;
     for (const [key, held] of this.held) {
       if (this.held.size <= MAX_HELD) return;
-      if (held.picture === null && held.users === 0 && held.figure === null) this.held.delete(key);
+      if (held.picture === null && held.users === 0 && (held.figure === null || held.outcome === 'none')) this.held.delete(key);
     }
   }
 

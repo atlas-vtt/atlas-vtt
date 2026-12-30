@@ -6,11 +6,11 @@ import { pointIn } from '../../read/spreads';
 import { placed, type PageSize } from '../read/placed';
 import { useBookView, useDraft } from '../scan/book/BookContext';
 import { useSpreadMover } from '../tools/toolHosts';
-import { adds, cropOf, type CutOwner } from './cutStage';
+import { adds, cropOf, ownerName, type CutOwner } from './cutStage';
 import { FigureMorph } from './FigureMorph';
 import { TakenRings } from './PageTaking';
 import { OutlineLines } from './FigureOutline';
-import { useCutStage, useFigureOutline } from './useCut';
+import { useCutStage, useFigureOutcome, useFigureOutline } from './useCut';
 import { useFigureSheet } from './useFigureSheet';
 import { useTouchUp } from './useTouchUp';
 import { useTwoFingers } from './useTwoFingers';
@@ -46,7 +46,11 @@ function useCloseUp(square: React.RefObject<HTMLElement | null>, crop: Crop, out
     const view = square.current?.closest('.asi-book-spread')?.getBoundingClientRect();
     if (!whole || !box || !view || box.width === 0) return;
     const share = Math.max(box.height / Math.max(1, view.height - BAR_ROOM), box.width / view.width);
-    if (share < SMALL) stage.zoomBack ??= mover()?.showBox(box, FILLS / share, BAR_ROOM) ?? null;
+    // Taken up from another square of the page, zoomed in on: it may be out of view, and the way back stays the first.
+    const hidden = box.top < view.top || box.bottom > view.bottom || box.left < view.left || box.right > view.right;
+    if (share >= SMALL && !hidden) return;
+    const back = mover()?.showBox(box, FILLS / share, BAR_ROOM) ?? null;
+    stage.zoomBack ??= back;
   }, [whole, square, mover, stage]);
   return whole ?? crop.rect;
 }
@@ -65,7 +69,8 @@ function TouchUpSheet({ crop, page }: { readonly crop: Crop; readonly page: Page
   const outline = useFigureOutline(crop, true);
   // The outline as it was stays until the new one is traced.
   const traced = useRef<string | null>(null);
-  traced.current = outline ?? traced.current;
+  const none = useFigureOutcome(crop) === 'none';
+  traced.current = none ? null : outline ?? traced.current;
   const whole = useCloseUp(square, crop, outline);
 
   useEffect(() => {
@@ -165,7 +170,7 @@ function TouchUpSheet({ crop, page }: { readonly crop: Crop; readonly page: Page
  */
 function TouchUp({ owner, page, size }: { readonly owner: CutOwner; readonly page: number; readonly size: PageSize }): React.JSX.Element | null {
   const crop = cropOf(useDraft(), owner);
-  return crop?.page === page ? <TouchUpSheet crop={crop} page={size} /> : null;
+  return crop?.page === page ? <TouchUpSheet key={ownerName(owner)} crop={crop} page={size} /> : null;
 }
 
 /** What cutting figures out lays over a page: the dim, and the brush while a square of it is touched up. */

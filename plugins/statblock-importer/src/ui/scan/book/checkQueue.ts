@@ -34,7 +34,8 @@ function withItem(items: CheckItem[], item: CheckItem): CheckItem[] {
   return items;
 }
 
-function itemsOf(statblock: DraftStatblock): CheckItem[] {
+/** The questions a statblock's doubts put, whether it waits for an import or not. */
+export function itemsOf(statblock: DraftStatblock): CheckItem[] {
   const asking = shownDoubts(statblock).filter((doubt) => doubt.kind !== 'stray');
   return asking.reduce((items, doubt) => withItem(items, { statblockId: statblock.id, key: markOf(doubt) }), [] as CheckItem[]);
 }

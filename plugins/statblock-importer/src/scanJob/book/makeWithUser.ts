@@ -79,8 +79,8 @@ export async function makeWithUser(input: MakeWithUserInput): Promise<MadeWithUs
   if (signal?.aborted || drawn.length === 0) return NOTHING;
   await input.pending(drawn.map(({ item }) => item));
   input.onOpen?.();
-  const answers = await unlessStopped(input.ask(drawn.map(({ item: { planned }, picture }) => ({
-    name: planned.name, ...picture,
+  const answers = await unlessStopped(input.ask(drawn.map(({ item: { planned, key }, picture }) => ({
+    name: planned.name, key, ...picture,
     ...(planned.statblockPath !== null ? { statblockPath: planned.statblockPath } : {}),
     ...(tag !== null ? { tags: [tag] } : {}),
   })), collectionId), signal);

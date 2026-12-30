@@ -171,11 +171,30 @@ describe('libraryTokens.list', () => {
     const listed = await api.libraryTokens.list(collection);
 
     expect([...listed].sort((a, b) => a.name.localeCompare(b.name))).toEqual([
-      { id: hag.id, name: 'Bog hag', imagePath: hag.imagePath, tags: [] },
-      { id: warden.id, name: 'Marsh Warden', imagePath: warden.imagePath, tags: [], statblockPath: 'Bestiary/Marsh Warden.md' },
+      { id: hag.id, name: 'Bog hag', imagePath: hag.imagePath, tags: [], modifiedAt: expect.any(Number) },
+      { id: warden.id, name: 'Marsh Warden', imagePath: warden.imagePath, tags: [], statblockPath: 'Bestiary/Marsh Warden.md', modifiedAt: expect.any(Number) },
     ]);
     expect(Object.isFrozen(listed) && listed.every((entry) => Object.isFrozen(entry))).toBe(true);
     expect(await api.libraryTokens.list(other)).toHaveLength(1);
+  });
+
+  it('names a token by the key it was made with, and when it was last changed', async () => {
+    const { api, assets, collection } = await setup();
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png(), key: 'books|1' });
+    const [before] = await api.libraryTokens.list(collection);
+    vi.spyOn(Date, 'now').mockReturnValue((before?.modifiedAt ?? 0) + 5);
+    await assets.updateAsset(made.id, { name: 'Bog hag' });
+    const [after] = await api.libraryTokens.list(collection);
+    expect([before?.key, after?.key, after?.name, (after?.modifiedAt ?? 0) - (before?.modifiedAt ?? 0)]).toEqual(['books|1', 'books|1', 'Bog hag', 5]);
+    for (const key of ['', 'x'.repeat(201), 7]) await expect(api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png(), key: key as never })).rejects.toThrow('libraryTokens.create');
+  });
+
+  it('gives a token whose picture is gone from the vault new art, and names where it lies', async () => {
+    const { api, files, collection } = await setup();
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() });
+    files.delete(made.imagePath);
+    const updated = await api.libraryTokens.update(made.id, { image: png() });
+    expect(updated && files.has(updated.imagePath)).toBe(true);
   });
 
   it('rejects a collection the library lacks and input that names none', async () => {

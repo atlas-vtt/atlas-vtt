@@ -12,7 +12,7 @@ export const tokens = {
   'tokens.saved.done': 'Hecho',
   'tokens.collectionHint': 'Cada token va a esta colección de la biblioteca de Atlas.',
   'tokens.folder': 'Carpeta para las imágenes de tokens',
-  'tokens.undo.hint': 'Las imágenes eliminadas van a la papelera; las que cambiaste desde entonces se conservan.',
+  'tokens.undo.hint': 'Las imágenes eliminadas van a la papelera. Lo que cambiaste desde entonces se conserva.',
   'tokens.undone': 'Importación deshecha.',
   'tokens.importing.title': 'Importando tokens',
   'tokens.undonePictures': { one: 'Se eliminó {count} imagen.', other: 'Se eliminaron {count} imágenes.' },

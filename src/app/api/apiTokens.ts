@@ -30,6 +30,7 @@ export interface TokenParts {
   statblockPath?: string;
   tags?: readonly string[];
   look?: LookInput;
+  key?: string;
 }
 
 /** A note's vault path: inside the vault, ending in `.md` after a name. */
@@ -38,6 +39,15 @@ function readStatblockPath(call: string, value: unknown): string {
   const fileName = statblockPath?.slice(statblockPath.lastIndexOf('/') + 1).toLowerCase() ?? '';
   if (statblockPath === null || !fileName.endsWith('.md') || fileName === '.md') throw apiError(call, 'statblockPath names no note.');
   return statblockPath;
+}
+
+/** The longest key a plugin may give a token. */
+const KEY_LENGTH = 200;
+
+function readKey(call: string, value: unknown): { key?: string } {
+  if (value === undefined) return {};
+  if (typeof value !== 'string' || value === '' || value.length > KEY_LENGTH) throw apiError(call, `key is no text of at most ${KEY_LENGTH} characters.`);
+  return { key: value };
 }
 
 /** A token handed to `call`; throws, with what is wrong, for one that is none. */
@@ -53,7 +63,7 @@ export function readTokenParts(app: App, call: string, value: unknown): TokenPar
   const look: unknown = Reflect.get(value, 'look');
   return {
     name, art, ...(whole && { whole }), ...(tags && { tags }), ...(statblock !== undefined && { statblockPath: readStatblockPath(call, statblock) }),
-    ...(look !== undefined && { look: readLookInput(app, call, look) }),
+    ...(look !== undefined && { look: readLookInput(app, call, look) }), ...readKey(call, Reflect.get(value, 'key')),
   };
 }
 
@@ -101,6 +111,7 @@ export async function listTokens(app: App, running: Running, collectionId: unkno
     return Object.freeze({
       id: token.id, name: token.name, imagePath: token.imagePath, tags: Object.freeze(token.tags.map((tag) => names.get(tag) ?? tag)),
       ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }), ...(look && { look }),
+      modifiedAt: token.modifiedAt, ...(token.key !== undefined && { key: token.key }),
     });
   }));
 }
@@ -130,7 +141,7 @@ export async function createToken(app: App, running: Running, value: unknown): P
       await stillRunning(running, requireCollection('libraryTokens.create', assets, token.collectionId));
       return saveConvertedToken(app, assets, {
         name: token.name, showRing: ringSwitch(look, true), tags: token.tags ? await stillRunning(running, registeredTags(assets, token.collectionId, 'tokens', token.tags)) : [], collection: token.collectionId,
-        ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }), look: { ...NEW_TOKEN_LOOK, ...look },
+        ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }), ...(token.key !== undefined && { key: token.key }), look: { ...NEW_TOKEN_LOOK, ...look },
       }, converted);
     }));
     assetsChanged(app);

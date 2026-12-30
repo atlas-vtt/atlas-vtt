@@ -3,7 +3,7 @@ import type { TokenLibrary } from '../../src/atlas/atlasLibrary';
 import { readStatblocks, type BookDraft, type Crop } from '../../src/scanJob/book/bookDraft';
 import { saveBook, type BookSaveInput, type BookSaveResult } from '../../src/scanJob/book/bookSave';
 import { mayShowTokens } from '../../src/scanJob/book/chosenTokens';
-import { libraryNow } from '../../src/scanJob/book/libraryTokens';
+import { libraryNow, type LibraryNow } from '../../src/scanJob/book/libraryTokens';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { importList, type FinishedItems } from '../../src/scanJob/book/importList';
 import { kindTemplatesOf } from '../../src/scanJob/kindTemplates';
@@ -75,12 +75,12 @@ export function everythingIn(draft: BookDraft): FinishedItems {
   return { statblocks: statblocks.map(({ id }) => id), tokens: tokens.map(({ id }) => id) };
 }
 
-export async function save(vault: MemoryVault, draft: BookDraft, draw: (crop: Crop) => Promise<ArrayBuffer>, mode: CreateMode = 'with', tokens: TokenLibrary | null = null, cutOut?: BookSaveInput['cutOut']): Promise<{ draft: BookDraft; failed: number } & Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures'> & { readonly finished: FinishedItems }> {
+export async function save(vault: MemoryVault, draft: BookDraft, draw: (crop: Crop) => Promise<ArrayBuffer>, mode: CreateMode = 'with', tokens: TokenLibrary | null = null, cutOut?: BookSaveInput['cutOut'], now: LibraryNow | null = null): Promise<{ draft: BookDraft; failed: number } & Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures' | 'keptFiles'> & { readonly finished: FinishedItems }> {
   const book = bookTemplate(draft, mode);
   const kinds = kindTemplatesOf(readStatblocks(draft), templatesFrom([]), mode, 'x', book.made ? [book.template] : []);
   let current = draft;
   const input: BookSaveInput = {
-    libraryNow: tokens && mayShowTokens(draft) ? await libraryNow(tokens) : null,
+    libraryNow: now ?? (tokens && mayShowTokens(draft) ? await libraryNow(tokens) : null),
     vault, draft, book, kinds, picture: draw, names: NAMES, options: { pause: () => Promise.resolve() }, tokens, cutOut,
     vaultPicture: async (path) => {
       const bytes = await vault.readBinary(path);
@@ -96,5 +96,5 @@ export async function save(vault: MemoryVault, draft: BookDraft, draw: (crop: Cr
   const result = await saveBook({ ...input, ended: (items) => { finished = items; } });
   // What the save told as it went is what it hands back: a save cut off goes on from the same record.
   if (JSON.stringify([current.saved, current.library]) !== JSON.stringify([result.saved, result.library])) throw new Error('The save recorded otherwise than it returned.');
-  return { draft: current, failed: result.failed.length, patched: result.patched, conflicts: result.conflicts, keptPictures: result.keptPictures, finished };
+  return { draft: current, failed: result.failed.length, patched: result.patched, conflicts: result.conflicts, keptPictures: result.keptPictures, keptFiles: result.keptFiles, finished };
 }

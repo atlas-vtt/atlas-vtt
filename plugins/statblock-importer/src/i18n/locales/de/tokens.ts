@@ -12,7 +12,7 @@ export const tokens = {
   'tokens.saved.done': 'Fertig',
   'tokens.collectionHint': 'Jedes Token landet in dieser Sammlung der Atlas-Bibliothek.',
   'tokens.folder': 'Ordner für die Token-Bilder',
-  'tokens.undo.hint': 'Entfernte Bilder wandern in den Papierkorb; alle, die du seitdem geändert hast, bleiben erhalten.',
+  'tokens.undo.hint': 'Entfernte Bilder wandern in den Papierkorb. Was du seitdem geändert hast, bleibt erhalten.',
   'tokens.undone': 'Import rückgängig gemacht.',
   'tokens.importing.title': 'Tokens werden importiert',
   'tokens.undonePictures': { one: '{count} Bild entfernt.', other: '{count} Bilder entfernt.' },

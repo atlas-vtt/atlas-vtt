@@ -16,7 +16,7 @@ export const tokens: Translation = {
   'tokens.saved.done': 'Готово',
   'tokens.collectionHint': 'Все токены попадут в эту коллекцию библиотеки Atlas.',
   'tokens.folder': 'Папка для изображений токенов',
-  'tokens.undo.hint': 'Удалённые изображения попадут в корзину; изменённые вами позже останутся.',
+  'tokens.undo.hint': 'Удалённые изображения попадут в корзину. Всё, что вы изменили позже, останется.',
   'tokens.undone': 'Импорт отменён.',
   'tokens.importing.title': 'Импорт токенов',
   'tokens.undonePictures': { one: 'Удалено {count} изображение.', few: 'Удалено {count} изображения.', many: 'Удалено {count} изображений.', other: 'Удалено {count} изображения.' },

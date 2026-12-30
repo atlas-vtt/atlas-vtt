@@ -51,10 +51,16 @@ export class ImportJournal {
     return [...this.touched.values()];
   }
 
+  /** What is written down of a file that still is as the Import left it. One the user changed since, before the Import was pressed again, is from then on as they left it: an undo goes back to that. */
+  private async untouchedSince(vault: NoteVault, path: string): Promise<JournalFile | undefined> {
+    const known = this.touched.get(path);
+    return known && (await fingerprintNow(vault, known)) === known.after ? known : undefined;
+  }
+
   /** `vault`, writing down each file as it was before the Import first changed it, once a write to it succeeded. */
   vault(vault: NoteVault): NoteVault {
     const written = async (path: string, binary: boolean, read: () => Promise<FileContent | null>, write: () => Promise<void>): Promise<void> => {
-      const known = this.touched.get(path);
+      const known = await this.untouchedSince(vault, path);
       const before = known ? known.before : await read();
       await write();
       this.touched.set(path, { path, before, binary, after: await fingerprintNow(vault, { path, binary }) });
@@ -81,7 +87,7 @@ export class ImportJournal {
       replaceBinary: (path, data) => written(path, true, () => bytes(path), () => vault.replaceBinary(path, data)),
       patchProperties: (path, set, remove) => written(path, false, () => text(path), () => vault.patchProperties(path, set, remove)),
       trash: async (path) => {
-        const known = this.touched.get(path);
+        const known = await this.untouchedSince(vault, path);
         const before = known ? known.before : await either(path);
         await vault.trash(path);
         this.touched.set(path, { path, before, binary: known?.binary ?? (before !== null && 'bytes' in before), after: null });

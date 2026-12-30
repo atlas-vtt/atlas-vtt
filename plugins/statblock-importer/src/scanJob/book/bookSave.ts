@@ -81,6 +81,8 @@ export interface BookSaveResult extends SavedRecord {
   readonly conflicts: readonly string[];
   /** Notes whose picture the user changed since, which the draft asks another of: they kept theirs. */
   readonly keptPictures: readonly string[];
+  /** Picture files the user changed since, which the draft asks otherwise: they stayed. */
+  readonly keptFiles: readonly string[];
   /** Tokens already imported and unchanged in this save, skipped without redrawing or calling Atlas. */
   readonly unchangedTokens: number;
   /** The statblocks whose notes show a token of the library the user chose as their art. */
@@ -136,6 +138,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   const patched: string[] = [];
   const conflicts: string[] = [];
   const keptPictures: string[] = [];
+  const keptFiles: string[] = [];
   let unchangedTokens = 0;
   /** The notes written, and of them those left otherwise than asked: with values of the user's, or a picture that is still to go. */
   const written = new Set<string>();
@@ -192,8 +195,12 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     for (const token of planned) {
       const before = library.get(fileKey(token.of));
       const now = before && recovered.has(before.tokenId) ? null : input.libraryNow ?? null;
-      const classified = classifyPlannedToken(tokens, token, before, now, input.tag ?? null);
+      const classified = classifyPlannedToken(tokens, token, before, now, input.tag ?? null, (path) => vault.exists(path));
       if (classified.kind === 'unchanged') {
+        if (classified.token !== before) {
+          library.set(fileKey(token.of), classified.token);
+          marked = true;
+        }
         images.set(fileKey(token.of), classified.token.imagePath);
         made.add(fileKey(token.of));
         unchangedTokens++;
@@ -257,7 +264,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     let left = 0;
     let cutOff = false;
     let madeIn: string | null = null;
-    const result = (declined = false): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures, unchangedTokens, choseToken: plan.notes.flatMap(({ id, art }) => (art?.place === 'vault' && art.token ? [id] : [])), left, declined, cutOff, madeIn });
+    const result = (declined = false): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures, keptFiles, unchangedTokens, choseToken: plan.notes.flatMap(({ id, art }) => (art?.place === 'vault' && art.token ? [id] : [])), left, declined, cutOff, madeIn });
     // Before anything is written: closed without making a token, Atlas's token creator cancels the import.
     const withUser = tokens?.makeWithUser ? workTokens.filter(isMadeWithUser) : [];
     const [first] = withUser;
@@ -266,7 +273,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       const { collectionId } = first.planned;
       const answer = await makeWithUser({
         tokens, ask, work: withUser, collectionId, artPicture, withPictureHelpers: input.withPictureHelpers, tag: input.tag ?? null, signal: input.options.signal, onFailed, onStep: advance, onOpen: input.onCreator,
-        pending: async (work) => input.pendingBatch?.({ collectionId, known: await knownFor(collectionId), tokens: work.map(({ planned, targetMade }) => ({ of: planned.of, made: targetMade })) }),
+        pending: async (work) => input.pendingBatch?.({ collectionId, known: await knownFor(collectionId), tokens: work.map(({ planned, targetMade, key }) => ({ of: planned.of, made: targetMade, key })) }),
       });
       for (const token of answer.made) {
         library.set(fileKey(token.of), token);
@@ -302,7 +309,8 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
         const before = saved.get(fileKey(picture.of));
         const file = await ensurePicture(input, picture, before);
         if (file === before && picture.of.kind === 'token') unchangedTokens++;
-        if (file !== EDITED) {
+        if (file === EDITED) keptFiles.push(picture.path);
+        else {
           keep(file);
           made.add(fileKey(picture.of));
         }

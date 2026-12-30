@@ -5,5 +5,5 @@ export const scan = {
   'scan.opening': 'Apertura di {file}…',
   'scan.page': 'Pagina {page} di {total}',
   'scan.fit.lackMore': { one: '{count} in più', other: '{count} in più' },
-  'scan.undo.hint': 'I file rimossi vanno nel cestino. I file modificati nel frattempo restano, così come il modello.',
+  'scan.undo.hint': 'I file rimossi vanno nel cestino. Ciò che hai modificato nel frattempo resta, così come il modello.',
 } satisfies Translation;

@@ -2,12 +2,14 @@ import type { TokenChange, TokenLibrary } from '../../atlas/atlasLibrary';
 import type { NoteVault, UndoResult } from '../noteWriter';
 import { fileKey, type LibraryToken, type SavedRecord } from './bookDraft';
 import { itemKey } from './importList';
+import { libraryNow, type LibraryNow } from './libraryTokens';
+import { stampsIn, stampsOfMade, type TokenStamps } from './tokenStamps';
 import { fingerprintNow, type ImportJournal, type JournalFile, type RecordBefore } from './importJournal';
 
 /**
  * Undo import: takes back what one Import made. A file it made goes to the trash, a file it wrote over
  * or took away is put back as it was, and the tokens it made leave Atlas's library; a file changed
- * since the Import stays as it is, and so does a token the Import only changed, which the user may
+ * since the Import stays as it is, and so do a token it made that the user changed in Atlas since (`tokenStamps`) and one it only changed, which the user may
  * have changed in Atlas since: the book keeps its tie to it and its record of what it last handed
  * over. One of the user's own that a statblock showed (`chosenTokens`) is freed of the note that goes. The book's template stays, since notes made since may name it. What the draft recorded goes
  * back to what it recorded before the Import, but for the template, the tokens it changed, and tokens
@@ -17,15 +19,21 @@ import { fingerprintNow, type ImportJournal, type JournalFile, type RecordBefore
 export interface ImportUndo {
   readonly files: readonly JournalFile[];
   readonly made: readonly string[];
+  /** The tokens it made as they stood when it ended; one that is not told of cannot be shown to be as it was, and stays. */
+  readonly stamps: TokenStamps;
   /** Tokens made before the Import that it changed, each with the change it handed Atlas: they stay as they are. */
   readonly changed: ReadonlyMap<string, TokenChange>;
   readonly removed: readonly string[];
   readonly before: RecordBefore;
 }
 
-/** The journal of an Import that has ended. */
-export function endedImport(journal: ImportJournal): ImportUndo {
-  return { files: journal.files, made: [...journal.made], changed: new Map(journal.changed), removed: [...journal.removed], before: journal.before };
+/** The journal of an Import that has ended, with its tokens as they stand now. */
+export async function endedImport(journal: ImportJournal, vault: NoteVault, tokens: TokenLibrary | null): Promise<ImportUndo> {
+  const stamps = tokens ? await stampsOfMade(vault, tokens, journal.madeIn).catch((error: unknown): TokenStamps => {
+    console.error('[Atlas Books] The tokens of the import could not be looked at', error);
+    return new Map();
+  }) : new Map<string, string>();
+  return { stamps, files: journal.files, made: [...journal.made], changed: new Map(journal.changed), removed: [...journal.removed], before: journal.before };
 }
 
 /** What Undo import will do, for the user to confirm: `tokens` leave Atlas's library, `changedTokens` stay as they are. */
@@ -65,10 +73,11 @@ async function putBack(vault: NoteVault, file: JournalFile, there: boolean): Pro
 }
 
 /** Takes the links to notes that are `gone` away again; one an older Atlas cannot take away stays, and counts as changed. */
-async function freeLent(tokens: TokenLibrary | null, links: ReadonlyMap<string, string>, gone: ReadonlySet<string>): Promise<ReadonlySet<string>> {
+async function freeLent(tokens: TokenLibrary | null, atlas: LibraryNow | null, links: ReadonlyMap<string, string>, gone: ReadonlySet<string>): Promise<ReadonlySet<string>> {
   const freed = new Set<string>();
   for (const [id, note] of links) {
-    if (!tokens || !gone.has(note)) continue;
+    // Given another note since, or none, it is as the user wants it.
+    if (!tokens || !gone.has(note) || atlas?.get(id)?.statblockPath !== note) continue;
     try {
       await tokens.update(id, { statblockPath: null });
       freed.add(id);
@@ -91,13 +100,18 @@ export interface UndoneImport extends UndoResult {
 }
 
 /**
- * Takes back `undo`; `now` is what the draft records now. The tokens it made leave Atlas first, in one call: where
+ * Takes back `undo`; `now` is what the draft records now. The tokens it made, but those the user changed since, leave Atlas first, in one call: where
  * Atlas refuses, it rejects before anything was taken back, and the Import stays to be undone. A file that cannot be
  * put back after that is told, and the rest are put back.
  */
 export async function undoImport(vault: NoteVault, tokens: TokenLibrary | null, undo: ImportUndo, now: RecordBefore): Promise<UndoneImport> {
-  if (tokens && undo.made.length > 0) await tokens.remove(undo.made);
-  const takenOut = new Set(tokens ? undo.made : []);
+  const atlas = tokens && undo.made.length + undo.changed.size > 0 ? await libraryNow(tokens) : null;
+  const stamps = atlas ? await stampsIn(vault, atlas, undo.made) : new Map<string, string>();
+  // One the user changed in Atlas since is theirs.
+  const theirs = new Set([...stamps].flatMap(([id, stamp]) => (undo.stamps.get(id) === stamp ? [] : [id])));
+  const goes = undo.made.filter((id) => !theirs.has(id));
+  if (tokens && goes.length > 0) await tokens.remove(goes);
+  const takenOut = new Set(tokens ? goes : []);
   const template = now.saved.filter((file) => file.of.kind === 'template');
   const templatePaths = new Set(template.map((file) => file.path));
   const removed: string[] = [];
@@ -118,7 +132,7 @@ export async function undoImport(vault: NoteVault, tokens: TokenLibrary | null, 
       }
     }
   }
-  const freed = await freeLent(tokens, lent(undo, now.library), new Set(removed));
+  const freed = await freeLent(tokens, atlas, lent(undo, now.library), new Set(removed));
   const changed = new Set([...undo.changed.keys()].filter((id) => !undo.made.includes(id) && !freed.has(id)));
   // A token the Import changed stays so in Atlas, and keeps the record of what it was handed.
   const asLeft = now.library.filter((token) => changed.has(token.tokenId));
@@ -144,5 +158,5 @@ export async function undoImport(vault: NoteVault, tokens: TokenLibrary | null, 
   const keys = new Set(undo.before.saved.map((file) => fileKey(file.of)));
   const saved = [...undo.before.saved, ...template.filter((file) => !keys.has(fileKey(file.of)))];
   const pictures = [...removed, ...now.library.flatMap((token) => (takenOut.has(token.tokenId) ? [token.imagePath] : []))];
-  return { gone: pictures, removed, restored, kept, tokens: takenOut.size, changed: changed.size, failed, record: { saved, library, imported } };
+  return { gone: pictures, removed, restored, kept, tokens: takenOut.size, changed: changed.size + theirs.size, failed, record: { saved, library, imported } };
 }

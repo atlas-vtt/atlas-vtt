@@ -263,7 +263,7 @@ export class ScanBook {
       this.journal = null;
       const collectionId = result.madeIn ?? draft.collectionId;
       this.edit({ type: 'chooseCollection', collectionId });
-      const lastImport = wroteAnything(journal) ? endedImport(journal) : this.state.lastImport;
+      const lastImport = wroteAnything(journal) ? await endedImport(journal, vault, tokens) : this.state.lastImport;
       this.edit({ type: 'clearPending' });
       await this.deps.autosave.flush();
       this.deps.store.setState((state) => ({ saving: { kind: 'idle' }, undone: null, step: 'saved', lastImport, summary: state.draft ? saveSummary(journal.before, state.draft, tokens, result, journal.madeIn, answered?.leaveOut) : null }));

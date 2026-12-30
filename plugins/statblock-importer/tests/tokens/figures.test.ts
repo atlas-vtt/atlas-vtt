@@ -106,4 +106,15 @@ describe('the figures a book\'s screens show', () => {
     asked[2]?.none();
     expect([first, await second, await third]).toEqual(['failed', 'figure', 'none']);
   });
+
+  it('are not remembered without end where none was found', async () => {
+    const { figures, asked } = rig();
+    for (let at = 0; at < 300; at++) {
+      const used = figures.use(square(at), seen);
+      await settled();
+      asked[at]?.none();
+      await used;
+    }
+    expect([figures.outcome(square(0)), figures.outcome(square(299))]).toEqual([null, 'none']);
+  });
 });

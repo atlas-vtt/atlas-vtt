@@ -22,7 +22,7 @@ function book(...actions: DraftAction[]): BookDraft {
 
 const ART: DraftAction = { type: 'setArt', id: 'statblock-2', art: { kind: 'vault', path: 'Art/goblin.png' } };
 const UNTICK_HAG: DraftAction = { type: 'toggle', id: 'statblock-6' };
-const IMPORTED: ImportUndo = { files: [], made: [], changed: new Map(), removed: [], before: { saved: [], library: [], imported: {} } };
+const IMPORTED: ImportUndo = { files: [], made: [], changed: new Map(), removed: [], stamps: new Map(), before: { saved: [], library: [], imported: {} } };
 const NO_UNDO = (): void => undefined;
 
 /** A menu item as the shared stand-in for `obsidian` records it. */
