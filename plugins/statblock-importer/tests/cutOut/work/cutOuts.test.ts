@@ -134,7 +134,7 @@ describe('the figures of a book\'s squares', () => {
 
   it('takes another meaning of the place when it is asked again, from the same look, and the first after the last', async () => {
     const { cuts, pointed } = book('painted', []);
-    const asked = (turn: number): Promise<Rect | null> => cuts.frameAt(0, { x: 250, y: 380 }, undefined, turn);
+    const asked = (turn: number): Promise<Rect | null> => cuts.frameAt(0, { x: 250, y: 380 }, undefined, { turn });
     const [whole, half, again] = [await asked(0), await asked(1), await asked(2)];
     expect([again, pointed.mock.calls.length]).toEqual([whole, 1]);
     const alpha = await alphaOf(cuts, { ...CROP, rect: half! });
@@ -145,7 +145,7 @@ describe('the figures of a book\'s squares', () => {
     const { cuts, pointed } = book('stored', [picture([180, 280, 420, 480])]);
     const group = await cuts.frameAt(0, { x: 250, y: 380 });
     expect(pointed).not.toHaveBeenCalled();
-    const one = await cuts.frameAt(0, { x: 250, y: 380 }, undefined, 2);
+    const one = await cuts.frameAt(0, { x: 250, y: 380 }, undefined, { turn: 2 });
     expect(one![2] - one![0]).toBeLessThan((group![2] - group![0]) * 0.9);
     const alpha = await alphaOf(cuts, { ...CROP, rect: one! });
     expect([alpha(250, 380), alpha(370, 380)].map((value) => value > 127)).toEqual([true, false]);

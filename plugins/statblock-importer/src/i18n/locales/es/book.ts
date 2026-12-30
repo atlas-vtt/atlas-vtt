@@ -70,7 +70,7 @@ export const book = {
   'book.zoomOut': 'Alejar',
   'book.zoomFit': 'Ajustar las páginas',
   'book.cropHint': 'Traza un recuadro en la página para el arte de {name}. Escape cancela.',
-  'book.tokenHint': 'Traza un recuadro en una página para crear un token.',
+  'book.tokenHint': 'Haz clic en una criatura o traza un recuadro a su alrededor.',
   'book.boxHint': 'Traza un recuadro alrededor de un bloque de estadísticas en la página. Escape cancela.',
   'book.strip.tokensLabel': 'Tokens en estas páginas',
   'book.strip.emptyTokens': 'Aún no hay ningún token en estas páginas.',

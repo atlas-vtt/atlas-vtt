@@ -3,6 +3,7 @@ import { RotateCcw, Undo2 } from 'lucide-react';
 import { t } from '../../i18n';
 import { Button, SegmentedControl, Slider, TooltipProvider } from '../common/primitives';
 import { isTextField } from '../common/viewKeys';
+import type { Crop } from '../../scanJob/book/bookDraft';
 import { usePageCount } from '../panel/PanelContext';
 import { focusPages } from '../read/pagesFocus';
 import { shownPages } from '../read/pageView';
@@ -10,7 +11,7 @@ import { useBookView, useDraft } from '../scan/book/BookContext';
 import { WhyButton } from '../scan/book/WhyButton';
 import { adds, cropOf, doneTouching, type CutOwner, type CutStage } from './cutStage';
 import { BRUSH_KEY_STEP, brushSize, brushStep } from './touchUpState';
-import { useCutStage } from './useCut';
+import { useCutStage, useFigureOutcome } from './useCut';
 import { useTouchUp } from './useTouchUp';
 
 type Way = 'add' | 'erase';
@@ -78,23 +79,33 @@ function useBrushKeys(bar: React.RefObject<HTMLElement | null>, done: () => void
   }, [bar, stage, edit, done]);
 }
 
-function Bar({ owner }: { readonly owner: CutOwner }): React.JSX.Element {
-  const { stage, viewer } = useBookView();
+function Bar({ owner }: { readonly owner: CutOwner }): React.JSX.Element | null {
   const crop = cropOf(useDraft(), owner);
+  const { stage } = useBookView();
+  // A square gone, or art that is no square of a page any more, has nothing to touch up.
+  useEffect(() => {
+    if (!crop) doneTouching(stage, true);
+  }, [crop, stage]);
+  return crop && <Tools crop={crop} />;
+}
+
+function Tools({ crop }: { readonly crop: Crop }): React.JSX.Element {
+  const { stage, viewer } = useBookView();
+  const outcome = useFigureOutcome(crop);
   const edit = useTouchUp();
   const bar = useRef<HTMLDivElement>(null);
   const keep = useCutStage(adds);
   const size = useCutStage((state) => state.brush.size);
-  const undoable = useCutStage((state) => state.steps.past.length > 0) || (crop?.cut?.marks?.length ?? 0) > 0;
-  const marked = (crop?.cut?.marks?.length ?? 0) > 0;
+  const undoable = useCutStage((state) => state.steps.past.length > 0) || (crop.cut?.marks?.length ?? 0) > 0;
+  const marked = (crop.cut?.marks?.length ?? 0) > 0;
   const sizeId = useId();
   const done = React.useCallback((): void => {
     if (bar.current) focusPages(bar.current);
     doneTouching(stage);
   }, [stage]);
   useBrushKeys(bar, done);
-  // Its page turned away, or its square gone or taken as printed again: there is nothing left to touch up.
-  const inView = crop?.cut !== undefined && shownPages(viewer, usePageCount()).includes(crop.page);
+  // Its page turned away, or its square taken as printed again: there is nothing left to touch up.
+  const inView = crop.cut !== undefined && shownPages(viewer, usePageCount()).includes(crop.page);
   useEffect(() => {
     if (!inView) doneTouching(stage, true);
   }, [inView, stage]);
@@ -127,6 +138,7 @@ function Bar({ owner }: { readonly owner: CutOwner }): React.JSX.Element {
           <WhyButton variant="ghost" size="icon" label={t('cut.startOver')} why={marked ? null : t('cut.undoNothing')} onClick={() => edit({ type: 'startOver' })}><RotateCcw aria-hidden /></WhyButton>
         </span>
         <Button type="button" variant="default" size="sm" onClick={done}>{t('cut.done')}</Button>
+        <span className="asi-cut-bar__hint" data-gone={undoable || undefined}>{t(!keep ? 'cut.hintErase' : outcome === 'none' ? 'cut.hintFind' : 'cut.hintAdd')}</span>
       </div>
     </TooltipProvider>
   );

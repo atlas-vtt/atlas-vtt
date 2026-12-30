@@ -29,6 +29,24 @@ function useTokenPicture(token: DraftToken, side: number): PageBitmap | null {
   return useMemo(() => (picture ? { width: picture.width, height: picture.height, bitmap: picture, rgba: null } : null), [picture]);
 }
 
+/** Atlas's ring where it hands its picture. */
+function useFramedRing(): TokenRing | null {
+  const ring = useContext(RingOfTokens);
+  return ring?.picture ? ring : null;
+}
+
+/** A token's ring and the paper in its opening, with what is drawn on it: nothing for a token still to come. */
+export function TokenArt({ box, children }: { readonly box?: React.Ref<HTMLDivElement>; readonly children?: React.ReactNode }): React.JSX.Element {
+  const framed = useFramedRing();
+  const art = artInToken(framed);
+  return (
+    <div ref={box} className="asi-book-token-art">
+      <div className="asi-book-token-art__picture" style={{ left: percent(art.left), top: percent(art.top), width: percent(art.side), height: percent(art.side) }}>{children}</div>
+      {framed && <div className="asi-book-token-art__ring" aria-hidden="true" />}
+    </div>
+  );
+}
+
 /**
  * A token's square of a page as the token Atlas makes of it: its art, or its figure on a calm paper, round in the opening of Atlas's own ring, where
  * Atlas hands its ring's picture (`--asi-token-ring`, which `TokenRingPicture` sets once for all tokens under it), else
@@ -36,19 +54,10 @@ function useTokenPicture(token: DraftToken, side: number): PageBitmap | null {
  */
 export const CropToken = React.memo(function CropToken({ token, label }: { token: DraftToken; label: string }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null);
-  const ring = useContext(RingOfTokens);
-  const framed = ring?.picture ? ring : null;
-  const art = artInToken(framed);
+  const art = artInToken(useFramedRing());
   const ratio = Math.min(MOST_RATIO, box.current?.win.devicePixelRatio ?? window.devicePixelRatio ?? 1);
   const bitmap = useTokenPicture(token, Math.ceil(SIDE * art.side * ratio));
-  return (
-    <div ref={box} className="asi-book-token-art">
-      <div className="asi-book-token-art__picture" style={{ left: percent(art.left), top: percent(art.top), width: percent(art.side), height: percent(art.side) }}>
-        <BitmapCanvas bitmap={bitmap} className="asi-book-token-art__canvas asi-region__canvas" label={label} clear />
-      </div>
-      {framed && <div className="asi-book-token-art__ring" aria-hidden="true" />}
-    </div>
-  );
+  return <TokenArt box={box}><BitmapCanvas bitmap={bitmap} className="asi-book-token-art__canvas asi-region__canvas" label={label} clear /></TokenArt>;
 });
 
 /** The height of the picture at `url` over its width, once it has loaded; 1 until then and without a picture. */

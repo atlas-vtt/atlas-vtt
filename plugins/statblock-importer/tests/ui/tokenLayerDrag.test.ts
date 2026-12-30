@@ -84,6 +84,13 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
     act(() => {
       layer.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 20, clientY: 20 }));
     });
+    // The press becomes a drag as it moves.
+    act(() => {
+      layer.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, button: 0, clientX: 24, clientY: 28 }));
+    });
+    act(() => {
+      layer.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, button: 0, clientX: 26, clientY: 28 }));
+    });
     const rectsAfterDown = getRect.mock.calls.length;
     const sideAfterDown = sideRenders;
     const siblingAfterDown = siblingLayerRenders;
@@ -98,7 +105,7 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
     const cropEl = host.querySelector<HTMLElement>('.asi-book-crop');
     expect(cropEl).not.toBeNull();
     expect(cropEl?.style.width).toBe('40%');
-    expect(rectsAfterDown).toBe(1);
+    expect(rectsAfterDown).toBe(2);
     expect(getRect.mock.calls.length).toBe(rectsAfterDown);
     expect(actions.filter((action) => action.type === 'dragMove')).toHaveLength(0);
     expect(sideRenders).toBe(sideAfterDown);
@@ -176,7 +183,7 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
     expect(host.textContent).toContain('Ogre 9');
   });
 
-  it('cancels drag on early pointerup before dragStart commits and refreshes dragBounds after scroll', () => {
+  it('takes a press let go where it began as a click, which draws no square, and reads the pages\' place again after a scroll', () => {
     let currentBox = { ...PAGE_BOX };
     const getRect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => currentBox);
     Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined });
@@ -216,12 +223,12 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
     act(() => root?.render(React.createElement(Harness)));
 
     const layer = host.querySelector('.asi-token-layer')!;
-    // Early pointerup in the same synchronous turn as pointerdown (before dragStart commits) still cancels cleanly.
+    // A hand that shakes by two pixels is no drag.
     act(() => {
       layer.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 20, clientY: 20 }));
       layer.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 22, clientY: 22 }));
     });
-    expect(actions.map((action) => action.type)).toEqual(['dragStart', 'cancel']);
+    expect(actions).toEqual([]);
     expect(host.querySelector('.asi-book-crop')).toBeNull();
 
     // Mid-drag scroll invalidates cached dragBounds so coordinates stay accurate.

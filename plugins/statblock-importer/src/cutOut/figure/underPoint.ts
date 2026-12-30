@@ -6,18 +6,21 @@ import type { Place } from './pointedFigure';
 
 /** Parts of the picture's longer side: what lies nearer than one to another belongs together, as a blade to its hand. */
 const PARTS = 96;
-/** Parts a click may miss a thin limb by. */
+/** Parts a click may miss a thin limb by, and a place that asks for the nearest figure. */
 const SLACK = 1;
+const FAR = 40;
 
 /** The figure at a place of a mask, with all that hangs or hovers about it; `null` where the place is beside every one. */
-export function figureUnder(mask: Mask, at: Place): Mask | null {
+export function figureUnder(mask: Mask, at: Place, nearest = false): Mask | null {
   const { width, height, data } = mask;
   const part = Math.max(width, height) / PARTS;
   const [across, down] = [Math.ceil(width / part), Math.ceil(height / part)];
   const partAt = (x: number, y: number): number => Math.floor(y / part) * across + Math.floor(x / part);
   const filled = new Uint8Array(across * down);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if ((data[y * width + x] ?? 0) > 127) filled[partAt(x, y)] = 1;
-  const near = around(partAt(Math.min(width - 1, Math.max(0, at.x)), Math.min(height - 1, Math.max(0, at.y))), across, down, SLACK).filter((each) => filled[each]);
+  const under = partAt(Math.min(width - 1, Math.max(0, at.x)), Math.min(height - 1, Math.max(0, at.y)));
+  let near: number[] = [];
+  for (let reach = SLACK; near.length === 0 && reach <= (nearest ? FAR : SLACK); reach++) near = around(under, across, down, reach).filter((each) => filled[each]);
   if (near.length === 0) return null;
   const own = new Uint8Array(filled.length);
   const next = [...near];

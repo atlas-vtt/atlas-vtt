@@ -123,6 +123,8 @@ export interface ImageDraw {
   readonly visible: Rect | null;
   /** An image; a one-bit stencil drawn in a colour (rules, ornaments); one drawn into a mask or a pattern's tile, never seen as itself. */
   readonly kind: 'image' | 'stencil' | 'mask' | 'pattern';
+  /** The book stores it see-through, or draws it through a shape: a figure of its own, no scene in a frame. */
+  readonly masked?: true;
 }
 
 export interface VectorShape {

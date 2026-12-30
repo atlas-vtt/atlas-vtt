@@ -3,35 +3,36 @@ import { createPortal } from 'react-dom';
 import type { Crop } from '../../scanJob/book/bookDraft';
 import type { Figure } from '../../tokens/Figures';
 import { useBookSession } from '../panel/PanelContext';
+import type { PageSize } from '../read/placed';
 import { useBookView, useDraft } from '../scan/book/BookContext';
 import { arrived, cropOf, unframe } from './cutStage';
-import { Lift, type LiftPlan } from './Lift';
-import type { Box } from './liftFrames';
-import { letGo, prepareLiftPictures } from './liftPictures';
+import { Lift, type LiftPlan, type LiftTarget } from './Lift';
+import { letGo, liftPictures } from './liftPictures';
 import { useCutStage } from './useCut';
 
 /** Where a figure lands: its picture in the token list, else the button of a closed list. */
-function targetIn(shell: HTMLElement, id: string): { readonly box: Box; readonly ring: boolean } | null {
-  const row = shell.querySelector(`[data-token="${CSS.escape(id)}"] .asi-book-token-art__picture`)?.getBoundingClientRect();
+function targetIn(shell: HTMLElement, id: string): LiftTarget | null {
+  const ring = shell.querySelector<HTMLElement>(`[data-token="${CSS.escape(id)}"] .asi-book-token-art`);
+  const row = ring?.querySelector('.asi-book-token-art__picture')?.getBoundingClientRect();
   const list = shell.querySelector('.asi-token-list')?.getBoundingClientRect();
-  if (row && list && row.top < list.bottom && row.bottom > list.top) return { box: row, ring: true };
+  if (row && list && row.top < list.bottom && row.bottom > list.top) return { box: row, ring };
   const button = shell.querySelector('.asi-token-sheet-button')?.getBoundingClientRect();
   if (!button) return null;
   const side = button.height * 0.8;
-  return { box: { left: button.left + (button.width - side) / 2, top: button.top + (button.height - side) / 2, width: side, height: side }, ring: false };
+  return { box: { left: button.left + (button.width - side) / 2, top: button.top + (button.height - side) / 2, width: side, height: side }, ring: null };
 }
 
 /** The lift of `crop`'s figure from where its square stands on the screen; `null` where the pages do not show it. */
-async function planOf(shell: HTMLElement, id: string, crop: Crop, figure: Figure, signal: AbortSignal): Promise<LiftPlan | null> {
+async function planOf(shell: HTMLElement, id: string, crop: Crop, page: PageSize, figure: Figure, signal: AbortSignal): Promise<LiftPlan | null> {
   const element = shell.querySelector(`[data-square-of="${CSS.escape(`token:${id}`)}"]`);
   const square = element?.getBoundingClientRect();
   const view = element?.closest('.asi-book-spread')?.getBoundingClientRect();
   if (!square || !view || square.width < 1) return null;
-  const win = shell.ownerDocument.defaultView;
-  const pictures = await prepareLiftPictures(figure, crop.rect, square, view, win?.devicePixelRatio ?? 1, signal, win);
-  if (!pictures) return null;
   const origin = shell.getBoundingClientRect();
-  return { id, pictures, outline: figure.outline(), square, origin };
+  const { win } = shell;
+  const pause = (): Promise<void> => new Promise((resolve) => void win.requestAnimationFrame(() => resolve()));
+  const pictures = await liftPictures({ figure, rect: crop.rect, page, square, view, ratio: win.devicePixelRatio }, pause, signal);
+  return pictures && { id, pictures, square, origin };
 }
 
 interface Shown {
@@ -47,7 +48,7 @@ interface Shown {
  */
 export function FigureLifts(): React.JSX.Element {
   const { stage, viewer } = useBookView();
-  const { figures } = useBookSession();
+  const { figures, document } = useBookSession();
   const draft = useDraft();
   const arriving = useCutStage((state) => state.arriving);
   const touching = useCutStage((state) => state.touching !== null);
@@ -75,14 +76,11 @@ export function FigureLifts(): React.JSX.Element {
       const controller = new AbortController();
       looking.current.set(id, { crop, controller });
       figures.use(crop, async (figure) => {
-        const plan = figure && !busy.current ? await planOf(shell, id, crop, figure, controller.signal) : null;
+        const plan = figure && !busy.current ? await planOf(shell, id, crop, document.pageSize(crop.page), figure, controller.signal) : null;
         unframe(stage, crop);
-        if (controller.signal.aborted || busy.current) {
-          if (plan) letGo(plan.pictures);
-          if (!controller.signal.aborted) arrived(stage, id);
-          return;
-        }
-        if (plan) setShown((before) => [...before, { plan, lit: true, aside: false }]);
+        if (plan && (busy.current || controller.signal.aborted)) letGo(plan.pictures);
+        if (controller.signal.aborted) return;
+        if (plan && !busy.current) setShown((before) => [...before, { plan, lit: true, aside: false }]);
         else arrived(stage, id);
       }, controller.signal).catch((error: unknown) => {
         unframe(stage, crop);
@@ -91,7 +89,7 @@ export function FigureLifts(): React.JSX.Element {
         console.error('[Atlas Books] A figure could not be cut out', error);
       });
     }
-  }, [arriving, figures, shell, stage]);
+  }, [arriving, figures, document, shell, stage]);
   // What is looked for or shown when the tool goes shows nowhere any more.
   useEffect(() => {
     const all = looking.current;

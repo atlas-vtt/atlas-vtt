@@ -4,151 +4,202 @@ import type { Box } from './liftFrames';
 
 /** A figure as it stands on its page on the screen, in the pictures it leaves the page as. */
 export interface LiftPictures {
-  /** Where they stand, in the window's CSS pixels: the part of the figure the view shows. */
+  /** Where they stand, in the window's CSS pixels: the whole figure, past the view too. */
   readonly box: Box;
-  /** That part in page points. */
-  readonly part: Rect;
-  /** The figure within the token's circle, what of it reaches past the circle, and its soft shadow. */
+  /** The figure within the token's circle, and what of it reaches past the circle. */
   readonly token: ImageBitmap;
   readonly rest: ImageBitmap;
+  /** What of both the view cuts off, which comes up as the figure lifts; `null` for a figure seen whole. */
+  readonly hidden: { readonly token: ImageBitmap; readonly rest: ImageBitmap } | null;
+  /** Its shadow close under it, and the soft one it throws from higher up. */
+  readonly contact: ImageBitmap;
   readonly shadow: ImageBitmap;
+  /** The light on its edge, all around it, and a little on the figure. It and the shadows stand `ROOM` past the box on each side. */
+  readonly light: ImageBitmap;
 }
 
 /** Device pixels to a CSS pixel the pictures are drawn at, at most, and their longest side: more is lost in the flight. */
 const MOST_RATIO = 2;
 const MOST_SIDE = 1024;
-/** The shadow is downscaled twice to soften its silhouette without an expensive software Gaussian `ctx.filter` stall. */
-const SHADOW_TINY = 0.08;
+/** The shadows are drawn this much smaller, as they are soft. */
 const SHADOW_SHARE = 0.25;
-/** The two parts overlap by this many CSS pixels: edges that only meet would let the page through between them. */
+/** What is soft is drawn very small and then larger again, in a millisecond: a canvas's own blur holds the page up for dozens. The sizes, in pixels to a CSS pixel. */
+const CONTACT_TINY = 0.16;
+const SHADOW_TINY = 0.06;
+const GLOW_TINY = 0.14;
+/** Two parts that meet overlap by this many CSS pixels: edges that only meet would let the page through between them. */
 const OVERLAP = 0.75;
+/** The edge's light: a line this wide, in CSS pixels, in a glow. Both are the figure drawn larger, less the figure, so they are as wide everywhere and one where two edges meet. */
+const LINE = 1.6;
+const LIGHT = 'oklch(0.985 0.045 92)';
+/** How much of that light lies on the figure itself. */
+const SHINE = 0.2;
+/** A figure is followed so far around its square and no farther: where that cuts it, it fades out over this share of the way, and the light on its edge sooner. */
+const FADES = 0.12;
+const LIGHT_FADES = 0.24;
+/** Room around the shadows and the light, in CSS pixels, for what of them reaches past the figure's own box. */
+export const ROOM = 48;
 
-function drawn(width: number, height: number, draw: (context: OffscreenCanvasRenderingContext2D) => void): ImageBitmap {
+type Pen = OffscreenCanvasRenderingContext2D;
+
+function drawn(width: number, height: number, draw: (pen: Pen) => void): ImageBitmap {
   const canvas = new OffscreenCanvas(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)));
-  const context = canvas.getContext('2d');
-  if (context) draw(context);
+  const pen = canvas.getContext('2d');
+  if (pen) draw(pen);
   return canvas.transferToImageBitmap();
 }
 
-interface Layout {
-  readonly box: Box;
-  readonly part: Rect;
-  readonly x0: number;
-  readonly y0: number;
-  readonly x1: number;
-  readonly y1: number;
-  readonly sharp: number;
-}
-
-function layoutOf({ bitmap, area }: Pick<Figure, 'bitmap' | 'area'>, rect: Rect, square: Box, view: Box, ratio: number): Layout | null {
-  const scale = square.width / (rect[2] - rect[0]);
-  const at = (x: number, y: number): readonly [number, number] => [square.left + (x - rect[0]) * scale, square.top + (y - rect[1]) * scale];
-  const [[x0, y0], [x1, y1]] = [at(area[0], area[1]), at(area[2], area[3])];
-  const [left, top] = [Math.max(x0, view.left), Math.max(y0, view.top)];
-  const [width, height] = [Math.min(x1, view.left + view.width) - left, Math.min(y1, view.top + view.height) - top];
-  if (width < 1 || height < 1) return null;
-  // Never upscale past the figure bitmap's native pixels: saves 2x main-thread draw work with no loss in sharpness.
-  const native = bitmap.width / Math.max(1, x1 - x0);
-  const sharp = Math.min(ratio, MOST_RATIO, native, MOST_SIDE / Math.max(width, height));
-  return {
-    box: { left, top, width, height },
-    part: [rect[0] + (left - square.left) / scale, rect[1] + (top - square.top) / scale, rect[0] + (left + width - square.left) / scale, rect[1] + (top + height - square.top) / scale],
-    x0, y0, x1, y1, sharp,
-  };
-}
-
-function makePart(
-  bitmap: ImageBitmap,
-  { box: { left, top, width, height }, x0, y0, x1, y1, sharp }: Layout,
-  square: Box,
-  kind: 'token' | 'rest' | 'shadow',
-): ImageBitmap {
-  const figure = (context: OffscreenCanvasRenderingContext2D, share: number): void => {
-    context.imageSmoothingQuality = 'high';
-    context.drawImage(bitmap, (x0 - left) * share, (y0 - top) * share, (x1 - x0) * share, (y1 - y0) * share);
-  };
-  const circle = (context: OffscreenCanvasRenderingContext2D, less: number): void => {
-    context.beginPath();
-    context.arc((square.left + square.width / 2 - left) * sharp, (square.top + square.height / 2 - top) * sharp, Math.max(0, square.width / 2 - less) * sharp, 0, 2 * Math.PI);
-  };
-  if (kind === 'token') {
-    return drawn(width * sharp, height * sharp, (context) => {
-      circle(context, 0);
-      context.clip();
-      figure(context, sharp);
-    });
-  }
-  if (kind === 'rest') {
-    return drawn(width * sharp, height * sharp, (context) => {
-      figure(context, sharp);
-      context.globalCompositeOperation = 'destination-out';
-      circle(context, OVERLAP);
-      context.fill();
-    });
-  }
-  // Two-step downscale+upscale softens the black silhouette in <1 ms instead of stalling main thread on `ctx.filter = blur(...)`.
-  const tiny = new OffscreenCanvas(Math.max(1, Math.round(width * SHADOW_TINY)), Math.max(1, Math.round(height * SHADOW_TINY)));
-  const tc = tiny.getContext('2d');
-  if (tc) {
-    figure(tc, SHADOW_TINY);
-    tc.globalCompositeOperation = 'source-in';
-    tc.fillStyle = '#000';
-    tc.fillRect(0, 0, tiny.width, tiny.height);
-  }
-  return drawn(width * SHADOW_SHARE, height * SHADOW_SHARE, (context) => {
-    context.imageSmoothingQuality = 'high';
-    context.drawImage(tiny, 0, 0, context.canvas.width, context.canvas.height);
+/** The figure in one colour. */
+function silhouette(figure: ImageBitmap, share: number, colour: string): ImageBitmap {
+  return drawn(figure.width * share, figure.height * share, (pen) => {
+    const { width, height } = pen.canvas;
+    pen.drawImage(figure, 0, 0, width, height);
+    pen.globalCompositeOperation = 'source-in';
+    pen.fillStyle = colour;
+    pen.fillRect(0, 0, width, height);
   });
 }
 
-const nextFrame = (win: Window | null = typeof window !== 'undefined' ? window : null): Promise<void> => new Promise((resolve) => {
-  if (win && typeof win.requestAnimationFrame === 'function') win.requestAnimationFrame(() => resolve());
-  else if (win) win.setTimeout(resolve, 0);
-  else resolve();
-});
+/** Takes away what of the figure the end of the followed area cuts straight, but where that is the page's own end. */
+interface Cut {
+  readonly left: boolean;
+  readonly top: boolean;
+  readonly right: boolean;
+  readonly bottom: boolean;
+}
 
-/** Synchronous variant for tests and callers that do not yield between parts. */
-export function liftPictures(source: Pick<Figure, 'bitmap' | 'area'>, rect: Rect, square: Box, view: Box, ratio: number): LiftPictures | null {
-  const layout = layoutOf(source, rect, square, view, ratio);
-  if (!layout) return null;
-  return {
-    box: layout.box,
-    part: layout.part,
-    token: makePart(source.bitmap, layout, square, 'token'),
-    rest: makePart(source.bitmap, layout, square, 'rest'),
-    shadow: makePart(source.bitmap, layout, square, 'shadow'),
+function fadeCuts(pen: Pen, cut: Cut, share: number, room = 0): void {
+  const { width, height } = pen.canvas;
+  const [across, down] = [room + (width - 2 * room) * share, room + (height - 2 * room) * share];
+  pen.globalCompositeOperation = 'destination-out';
+  const fade = (x0: number, y0: number, x1: number, y1: number): void => {
+    const gradient = pen.createLinearGradient(x0, y0, x1, y1);
+    gradient.addColorStop(0, 'rgb(0 0 0 / 1)');
+    gradient.addColorStop(1, 'rgb(0 0 0 / 0)');
+    pen.fillStyle = gradient;
+    pen.fillRect(0, 0, width, height);
   };
+  if (cut.left) fade(room, 0, across, 0);
+  if (cut.right) fade(width - room, 0, width - across, 0);
+  if (cut.top) fade(0, room, 0, down);
+  if (cut.bottom) fade(0, height - room, 0, height - down);
+  pen.globalCompositeOperation = 'source-over';
 }
 
-/** Splits the three lift bitmaps across animation frames so no single main-thread task exceeds a 16 ms frame budget. */
-export async function prepareLiftPictures(
-  source: Pick<Figure, 'bitmap' | 'area'>,
-  rect: Rect,
-  square: Box,
-  view: Box,
-  ratio: number,
-  signal?: AbortSignal,
-  win?: Window | null,
-): Promise<LiftPictures | null> {
-  const layout = layoutOf(source, rect, square, view, ratio);
-  if (!layout) return null;
-  const token = makePart(source.bitmap, layout, square, 'token');
-  await nextFrame(win);
-  if (signal?.aborted || source.bitmap.width === 0) {
-    token.close();
-    return null;
-  }
-  const rest = makePart(source.bitmap, layout, square, 'rest');
-  await nextFrame(win);
-  if (signal?.aborted || source.bitmap.width === 0) {
-    token.close();
-    rest.close();
-    return null;
-  }
-  const shadow = makePart(source.bitmap, layout, square, 'shadow');
-  return { box: layout.box, part: layout.part, token, rest, shadow };
+/** `picture` with `room` CSS pixels around it, softened: drawn at `tiny` pixels to one of the CSS's, then at `sharp`. */
+function soft(pen: Pen, picture: ImageBitmap, box: Box, tiny: number, room: number, times: number): void {
+  const small = drawn((box.width + 2 * room) * tiny, (box.height + 2 * room) * tiny, (little) => {
+    little.imageSmoothingQuality = 'high';
+    little.drawImage(picture, room * tiny, room * tiny, box.width * tiny, box.height * tiny);
+  });
+  pen.imageSmoothingQuality = 'high';
+  for (let time = 0; time < times; time++) pen.drawImage(small, 0, 0, pen.canvas.width, pen.canvas.height);
+  small.close();
 }
 
-export function letGo({ token, rest, shadow }: LiftPictures): void {
-  for (const picture of [token, rest, shadow]) picture.close();
+/** `seen`: the part of the figure's box the view shows, past which the light would lie over the bars and the list. */
+function edgeLight(figure: ImageBitmap, box: Box, sharp: number, cut: Cut, seen: DOMRectInit | null): ImageBitmap {
+  const lit = silhouette(figure, 1, LIGHT);
+  const room = ROOM * sharp;
+  const light = drawn(figure.width + 2 * room, figure.height + 2 * room, (pen) => {
+    soft(pen, lit, box, GLOW_TINY, ROOM, 2);
+    for (let step = 0; step < 12; step++) {
+      const angle = (step / 12) * 2 * Math.PI;
+      pen.drawImage(lit, room + Math.cos(angle) * LINE * sharp, room + Math.sin(angle) * LINE * sharp);
+    }
+    pen.globalCompositeOperation = 'destination-out';
+    pen.drawImage(figure, room, room);
+    pen.globalCompositeOperation = 'source-over';
+    pen.globalAlpha = SHINE;
+    pen.drawImage(lit, room, room);
+    pen.globalAlpha = 1;
+    fadeCuts(pen, cut, LIGHT_FADES, room);
+    if (!seen) return;
+    pen.globalCompositeOperation = 'destination-in';
+    pen.fillRect(room + (seen.x ?? 0) * sharp, room + (seen.y ?? 0) * sharp, (seen.width ?? 0) * sharp, (seen.height ?? 0) * sharp);
+  });
+  lit.close();
+  return light;
+}
+
+export interface LiftSource {
+  readonly figure: Pick<Figure, 'bitmap' | 'area'>;
+  readonly rect: Rect;
+  readonly page: { readonly width: number; readonly height: number };
+  /** Where the token's square stands in the window, and the pages' room there. */
+  readonly square: Box;
+  readonly view: Box;
+  readonly ratio: number;
+}
+
+/**
+ * The pictures, made between frames (`pause`), so nothing the page does meanwhile waits for them; `null` where the view
+ * shows nothing of the figure, or nobody waits for them any more.
+ */
+export async function liftPictures({ figure: { bitmap, area }, rect, page, square, view, ratio }: LiftSource, pause: () => Promise<void>, signal: AbortSignal): Promise<LiftPictures | null> {
+  const scale = square.width / (rect[2] - rect[0]);
+  const box: Box = { left: square.left + (area[0] - rect[0]) * scale, top: square.top + (area[1] - rect[1]) * scale, width: (area[2] - area[0]) * scale, height: (area[3] - area[1]) * scale };
+  const seen = { left: Math.max(0, view.left - box.left), top: Math.max(0, view.top - box.top), right: Math.min(box.width, view.left + view.width - box.left), bottom: Math.min(box.height, view.top + view.height - box.top) };
+  if (seen.right - seen.left < 1 || seen.bottom - seen.top < 1) return null;
+  // Never finer than the figure is: that would only be work.
+  const sharp = Math.min(ratio, MOST_RATIO, bitmap.width / box.width, MOST_SIDE / Math.max(box.width, box.height));
+  const [width, height] = [box.width * sharp, box.height * sharp];
+  const cut: Cut = { left: area[0] > 0, top: area[1] > 0, right: area[2] < page.width, bottom: area[3] < page.height };
+  const figure = drawn(width, height, (pen) => {
+    pen.imageSmoothingQuality = 'high';
+    pen.drawImage(bitmap, 0, 0, pen.canvas.width, pen.canvas.height);
+    fadeCuts(pen, cut, FADES);
+  });
+  const circle = (pen: Pen, less: number): void => {
+    pen.beginPath();
+    pen.arc((square.left + square.width / 2 - box.left) * sharp, (square.top + square.height / 2 - box.top) * sharp, Math.max(0, square.width / 2 - less) * sharp, 0, 2 * Math.PI);
+  };
+  /** The part of the figure in the circle or past it, and in the view or past it. */
+  const part = (inCircle: boolean, inView: boolean | null): ImageBitmap => drawn(width, height, (pen) => {
+    pen.drawImage(figure, 0, 0);
+    const keep = (within: boolean, shape: (less: number) => void): void => {
+      pen.globalCompositeOperation = within ? 'destination-in' : 'destination-out';
+      shape(within ? 0 : OVERLAP);
+      pen.fill();
+    };
+    keep(inCircle, (less) => circle(pen, less));
+    if (inView !== null) keep(inView, (less) => {
+      pen.beginPath();
+      pen.rect((seen.left + less) * sharp, (seen.top + less) * sharp, (seen.right - seen.left - 2 * less) * sharp, (seen.bottom - seen.top - 2 * less) * sharp);
+    });
+  });
+  const whole = seen.left === 0 && seen.top === 0 && seen.right === box.width && seen.bottom === box.height;
+  const room = ROOM * SHADOW_SHARE;
+  const dark = (tiny: number): ImageBitmap => {
+    const shade = silhouette(figure, SHADOW_SHARE / sharp, '#000');
+    const softened = drawn(shade.width + 2 * room, shade.height + 2 * room, (pen) => soft(pen, shade, box, tiny, ROOM, 1));
+    shade.close();
+    return softened;
+  };
+  const made: ImageBitmap[] = [];
+  const steps: (() => ImageBitmap)[] = [
+    () => part(true, whole ? null : true),
+    () => part(false, whole ? null : true),
+    () => edgeLight(figure, box, sharp, cut, whole ? null : { x: seen.left, y: seen.top, width: seen.right - seen.left, height: seen.bottom - seen.top }),
+    () => dark(CONTACT_TINY),
+    () => dark(SHADOW_TINY),
+    ...(whole ? [] : [() => part(true, false), () => part(false, false)]),
+  ];
+  // Two to a frame: each is a few canvas calls.
+  for (const [at, step] of steps.entries()) {
+    if (at > 0 && at % 2 === 0) await pause();
+    if (signal.aborted) break;
+    made.push(step());
+  }
+  figure.close();
+  const [token, rest, light, contact, shadow, hiddenToken, hiddenRest] = made;
+  if (!token || !rest || !light || !contact || !shadow || signal.aborted) {
+    for (const picture of made) picture.close();
+    return null;
+  }
+  return { box, token, rest, light, contact, shadow, hidden: hiddenToken && hiddenRest ? { token: hiddenToken, rest: hiddenRest } : null };
+}
+
+export function letGo({ token, rest, hidden, contact, shadow, light }: LiftPictures): void {
+  for (const picture of [token, rest, hidden?.token, hidden?.rest, contact, shadow, light]) picture?.close();
 }

@@ -1,5 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { CutChoice } from '../../cutOut/cutChoice';
+import type { Rect } from '../../geometry/rect';
+import type { PagePoint } from '../../read/spreads';
 import type { BookDraft, Crop } from '../../scanJob/book/bookDraft';
 import type { SquareOwner } from '../scan/book/viewerState';
 import { BRUSH, NO_STEPS, type TouchUpSteps } from './touchUpState';
@@ -8,6 +10,25 @@ import { BRUSH, NO_STEPS, type TouchUpSteps } from './touchUpState';
  * What a view of the book shows of the figures cut out of its squares, beside the viewer's state: these change as the
  * pointer passes over a list or a page, and only what shows a figure follows them.
  */
+
+/** A click on a page that is being answered, or was a moment ago. */
+export interface Take {
+  readonly key: number;
+  readonly page: number;
+  readonly at: PagePoint;
+  /** The square it stands for; `null` until that is found. */
+  readonly rect: Rect | null;
+  /** Nothing was found there. */
+  readonly nothing: boolean;
+}
+
+/** A figure that stands on a page by itself, known before it is pointed at. */
+export interface StandingFigure {
+  /** The square a click on it takes. */
+  readonly rect: Rect;
+  /** Its outline in page points. */
+  readonly outline: string;
+}
 
 /** A square whose figure can be cut out: a token's, or a statblock's art. */
 export type CutOwner = Exclude<SquareOwner, { readonly kind: 'frame' }>;
@@ -33,6 +54,15 @@ export interface CutStageState {
   readonly sought: ReadonlySet<string>;
   /** The last of them. */
   readonly latest: CutOwner | null;
+  readonly takes: readonly Take[];
+  /** The last click found nothing, which the line over the pages says for a moment. */
+  readonly nothing: boolean;
+  /** A mouse or pen was moved over the pages: what it can point at is worth knowing. */
+  readonly pointing: boolean;
+  /** The figures standing on the pages in view, by page. */
+  readonly standing: ReadonlyMap<number, readonly StandingFigure[]>;
+  /** The token whose name the book just gave. */
+  readonly named: string | null;
 }
 
 export interface CutStage extends StoreApi<CutStageState> {
@@ -40,11 +70,13 @@ export interface CutStage extends StoreApi<CutStageState> {
   readonly corrections: Map<string, CutChoice>;
   /** The way back from the close-up of the square touched up; `null` where the pages were not zoomed for it. */
   zoomBack: (() => void) | null;
+  /** The pages whose standing figures are all known. */
+  readonly learned: Set<number>;
 }
 
 export function createCutStage(): CutStage {
-  const store = createStore<CutStageState>()(() => ({ pointed: null, touching: null, steps: NO_STEPS, brush: { keep: true, size: BRUSH.first }, swapped: false, arriving: [], framed: null, lit: [], sought: new Set<string>(), latest: null }));
-  return Object.assign(store, { corrections: new Map<string, CutChoice>(), zoomBack: null });
+  const store = createStore<CutStageState>()(() => ({ pointed: null, touching: null, steps: NO_STEPS, brush: { keep: true, size: BRUSH.first }, swapped: false, arriving: [], framed: null, lit: [], sought: new Set<string>(), latest: null, takes: [], nothing: false, pointing: false, standing: new Map(), named: null }));
+  return Object.assign(store, { corrections: new Map<string, CutChoice>(), zoomBack: null, learned: new Set<number>() });
 }
 
 export function ownerName(owner: CutOwner): string {

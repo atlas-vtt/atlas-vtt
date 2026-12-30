@@ -2,9 +2,16 @@ import type { Rect } from '../../geometry/rect';
 
 /** Which part of its page a square's figure is looked for in, how large it is drawn for that, and what names the square. */
 
-/** How far around the square a figure is followed, by the square's side: past it a token shows nothing (`WholeArt.frame`). */
-const AROUND = 0.6;
-/** The longer side in pixels of the art a figure is looked for in, and of a token's whole art as Atlas keeps it. */
+/**
+ * How far beyond the square a figure is followed, by the square's side: a square is drawn around a head or a bust, and the
+ * body goes on below it. All of it is less than the three token diameters a token's whole art may be long.
+ */
+const BESIDE = 0.6;
+const BELOW = 1.4;
+/** The square's side in the pixels of the art a figure is looked for in, and the most its area may be long. */
+const SQUARE = 512;
+const LONGEST = 1536;
+/** The longer side in pixels of a token's whole art as Atlas keeps it, and of a picture the network looks at. */
 export const SIDE = 1024;
 
 export interface PagePlace {
@@ -20,13 +27,14 @@ export interface PageSize {
 
 /** The part of its page a square's figure is followed on. */
 export function figureArea(rect: Rect, page: PageSize): Rect {
-  const more = (rect[2] - rect[0]) * AROUND;
-  return [Math.max(0, rect[0] - more), Math.max(0, rect[1] - more), Math.min(page.width, rect[2] + more), Math.min(page.height, rect[3] + more)];
+  const side = rect[2] - rect[0];
+  const beside = side * BESIDE;
+  return [Math.max(0, rect[0] - beside), Math.max(0, rect[1] - beside), Math.min(page.width, rect[2] + beside), Math.min(page.height, rect[3] + side * BELOW)];
 }
 
 export function placeOf(rect: Rect, page: PageSize): PagePlace {
   const area = figureArea(rect, page);
-  return { area, scale: SIDE / Math.max(1, area[2] - area[0], area[3] - area[1]) };
+  return { area, scale: Math.min(SQUARE / Math.max(1, rect[2] - rect[0]), LONGEST / Math.max(1, area[2] - area[0], area[3] - area[1])) };
 }
 
 /** A box of the page in the pixels of `place`. */

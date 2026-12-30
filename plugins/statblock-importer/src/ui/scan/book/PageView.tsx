@@ -4,7 +4,11 @@ import { editBox, LEAST_SIDE } from '../../../read/boxEdit';
 import { pointIn, rectFrom, squareFrom, type PagePoint } from '../../../read/spreads';
 import { BitmapCanvas } from '../../common/BitmapCanvas';
 import { CutLayer } from '../../cut/TouchUpLayer';
+import { StandingShown } from '../../cut/PageTaking';
 import { useCutStage } from '../../cut/useCut';
+import { usePagePress } from '../../cut/usePagePress';
+import { useStandingPointer } from '../../cut/useStandingPointer';
+import { useTaking } from '../../cut/useTaking';
 import { Skeleton } from '../../common/primitives';
 import { useBookSession } from '../../panel/PanelContext';
 import { useExtractionState, useOwnPrint } from '../useExtraction';
@@ -66,9 +70,21 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
     const bounds = box.current?.getBoundingClientRect();
     return bounds ? pointIn({ x: event.clientX, y: event.clientY }, bounds, size) : { x: 0, y: 0 };
   };
+  // A square may be drawn, or taken by a click.
+  const taking = tool.kind === 'crop';
+  const standing = useStandingPointer(page);
+  const take = useTaking(page);
+  const press = usePagePress((at) => {
+    standing.leave();
+    take(at);
+  }, (from) => {
+    standing.leave();
+    dispatch({ type: 'dragStart', page, at: from });
+  });
   const finish = (event: React.PointerEvent): void => {
-    if (!drag) return;
-    const rect = shape(drag.origin, pointAt(event), size);
+    const from = drag?.origin ?? (taking ? press.dragged() : null);
+    if (!from) return;
+    const rect = shape(from, pointAt(event), size);
     if (tool.kind === 'mark') {
       marks.end(rect);
       return;
@@ -79,6 +95,7 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
     }
     if (rect[2] - rect[0] < LEAST_SIDE || rect[3] - rect[1] < LEAST_SIDE) {
       dispatch({ type: 'cancel' });
+      if (taking) take(from);
       return;
     }
     drawn({ page, rect });
@@ -115,6 +132,7 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
       className="asi-book-page"
       style={{ width, height }}
       data-drawing={drawing ? tool.kind : undefined}
+      data-standing={standing.over ? '' : undefined}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         if (!drawing) {
@@ -124,18 +142,23 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
         }
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
-        dispatch({ type: 'dragStart', page, at: pointAt(event) });
+        if (taking) press.down(event, pointAt(event));
+        else dispatch({ type: 'dragStart', page, at: pointAt(event) });
       }}
       onPointerMove={(event) => {
-        if (drag) dispatch({ type: 'dragMove', at: pointAt(event) });
+        if (press.move(event)) return;
+        if (taking && !drag) standing.move(event, () => pointAt(event));
+        else if (drag) dispatch({ type: 'dragMove', at: pointAt(event) });
         else marks.move(event);
       }}
       onPointerUp={(event) => {
         marks.release();
-        finish(event);
+        if (!press.up(event)) finish(event);
       }}
+      onPointerLeave={standing.leave}
       onPointerCancel={() => {
         marks.release();
+        press.cancel();
         dispatch({ type: 'cancel' });
       }}
     >
@@ -146,11 +169,12 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
       <FieldHighlight rects={highlight} page={size} />
       {viewer.mode === 'statblocks' && draft.statblocks.flatMap((statblock) => (statblock.art?.kind === 'crop' && statblock.art.crop.page === page ? [<ArtMark key={`art-${statblock.id}`} statblock={statblock} crop={statblock.art.crop} page={size} />] : []))}
       {viewer.mode === 'statblocks' && adding.filter((box) => box.page === page).map((box) => <ReadingBox key={box.key} rect={box.rect} page={size} />)}
-      {viewer.mode === 'tokens' && draft.tokens.filter((token) => token.crop.page === page).map((token) => <TokenBox key={token.id} token={token} page={size} />)}
+      {viewer.mode === 'tokens' && draft.tokens.filter((token) => token.crop.page === page).map((token) => <TokenBox key={token.id} token={token} page={size} onTake={take} />)}
       <TeachOverlay page={page} size={size} />
       {drag && tool.kind === 'box' && <BoxPreview rect={rectFrom(drag.origin, drag.to, size)} page={size} />}
       {drag && pointed && <PointPreview drag={rectFrom(drag.origin, drag.to, size)} words={pointed.words} text={chip} page={size} />}
       {marks.overlay}
+      {standing.over && <StandingShown figure={standing.over} page={size} />}
       <SquareDim rect={square} active={squareInSpread} page={size} />
       <CutLayer page={page} size={size} />
       {cropping && <CropPreview rect={cropping} page={size} />}

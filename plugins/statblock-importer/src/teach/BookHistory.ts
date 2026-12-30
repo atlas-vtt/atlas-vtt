@@ -68,8 +68,8 @@ interface Asked {
 /** Steps kept; the oldest go first. */
 const KEPT = 100;
 
-/** What the user changed in the vault, an import they took back with it. */
-const FOLLOWED: ReadonlySet<DraftAction['type']> = new Set(['adopt', 'moved', 'artGone']);
+/** What is no step of its own but belongs in those there are: what the user changed in the vault, an import they took back with it, and the name read for a token they drew. */
+const FOLLOWED: ReadonlySet<DraftAction['type']> = new Set(['adopt', 'moved', 'artGone', 'nameToken']);
 /** What a reading makes of what the user did. */
 const READ: ReadonlySet<DraftAction['type']> = new Set(['teach', 'restore', 'putBack']);
 /** Changes after which the steps before hold what no longer fits the Book. */

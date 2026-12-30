@@ -7,6 +7,7 @@ import { placed, type PageSize } from '../read/placed';
 import { useBookView, useDraft } from '../scan/book/BookContext';
 import { useSpreadMover } from '../tools/toolHosts';
 import { adds, cropOf, type CutOwner } from './cutStage';
+import { TakenRings } from './PageTaking';
 import { OutlineLines } from './FigureOutline';
 import { useCutStage, useFigureOutline } from './useCut';
 import { useFigureSheet } from './useFigureSheet';
@@ -15,7 +16,9 @@ import { useTwoFingers } from './useTwoFingers';
 
 /** A figure smaller than this share of the view, its square with it, is zoomed to; it then takes `FILLS` of it. */
 const SMALL = 0.6;
-const FILLS = 0.78;
+const FILLS = 0.86;
+/** The room the bar takes at the view's top, in CSS pixels, the line under it included. */
+const BAR_ROOM = 84;
 
 /** The close-up waits this long to know the figure, which may reach past its square; then it takes the square alone. */
 const KNOWN_WITHIN_MS = 250;
@@ -41,8 +44,8 @@ function useCloseUp(square: React.RefObject<HTMLElement | null>, crop: Crop, out
     const box = square.current?.getBoundingClientRect();
     const view = square.current?.closest('.asi-book-spread')?.getBoundingClientRect();
     if (!whole || !box || !view || box.width === 0) return;
-    const share = Math.max(box.height / view.height, box.width / view.width);
-    if (share < SMALL) stage.zoomBack ??= mover()?.showBox(box, FILLS / share) ?? null;
+    const share = Math.max(box.height / Math.max(1, view.height - BAR_ROOM), box.width / view.width);
+    if (share < SMALL) stage.zoomBack ??= mover()?.showBox(box, FILLS / share, BAR_ROOM) ?? null;
   }, [whole, square, mover, stage]);
   return whole ?? crop.rect;
 }
@@ -148,6 +151,7 @@ function TouchUpSheet({ crop, page }: { readonly crop: Crop; readonly page: Page
     >
       <div ref={square} className="asi-cut-touch__square" style={placed(whole, page)} aria-hidden="true" />
       <canvas ref={sheet.canvas} className="asi-cut-touch__figure" style={placed(sheet.area, page)} aria-hidden="true" />
+      <canvas ref={sheet.ghost} className="asi-cut-touch__figure asi-cut-touch__ghost" style={placed(sheet.area, page)} aria-hidden="true" />
       {traced.current && <OutlineLines outline={traced.current} page={page} settled={outline !== null} />}
       <div ref={ring} className="asi-cut-brush" data-adds={keep || undefined} style={{ '--asi-brush': `${brush}px` } as React.CSSProperties} aria-hidden="true" />
     </div>
@@ -170,6 +174,7 @@ export function CutLayer({ page, size }: { readonly page: number; readonly size:
   return (
     <>
       <div className="asi-cut-dim" data-active={touching !== null || lit || undefined} data-touching={touching !== null || undefined} aria-hidden="true" />
+      <TakenRings page={page} size={size} />
       {touching && <TouchUp owner={touching} page={page} size={size} />}
     </>
   );

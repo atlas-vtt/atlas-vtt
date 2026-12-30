@@ -1,12 +1,12 @@
 // What an import made, in the token panel in place of its list (`TokensSaved.tsx`): its title on the reader's bar's
-// line, the book's tokens under it four to a row, the way to them in Atlas under those, all at the panel's inset and a
+// line, the book's tokens under it three to a row, the way to them in Atlas under those, all at the panel's inset and a
 // section's room apart; the panel's foot, where Import stood, holds the ways on.
 @use '../kit/tokens' as *;
 @use '../kit/mixins' as *;
 
-/// A token's picture there: four across the panel less its inset, as far apart as a section's room.
-$picture: 48px;
-$per-row: 4;
+/// A token's picture there: three across the panel less its inset, large enough to tell a creature by.
+$picture: 68px;
+$per-row: 3;
 
 @mixin tokens-saved {
   .asi-importer {

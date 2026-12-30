@@ -30,11 +30,11 @@ export class PointHost {
   constructor(private readonly steps: PointSteps) {}
 
   async answer(request: PointRequest): Promise<PointAnswer> {
-    const { art, place, turn, look } = request;
+    const { art, place, turn, look, nearest } = request;
     const at: Place = { x: (request.at.x - place.area[0]) * place.scale, y: (request.at.y - place.area[1]) * place.scale };
     const given = art.art ?? (art.source === 'ground' ? this.steps.paper(art.bare, art.known) : null);
     const outline = given && maskOf(given);
-    const under = outline && figureUnder(outline, at);
+    const under = outline && figureUnder(outline, at, nearest);
     // What fills the box around it is a framed picture on the paper, in which the creature is yet to be found.
     const told = under && shareOfBox(under) < PANEL ? under : null;
     if (told && turn === 0) return this.square(request, told, outline);

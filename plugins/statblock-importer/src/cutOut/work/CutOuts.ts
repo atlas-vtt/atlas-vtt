@@ -2,12 +2,13 @@ import { ringCrop } from '../../scanJob/book/ringCrop';
 import type { TokenRing } from '../../atlas/tokenRing';
 import type { PdfDocument } from '../../book/pdfDocument';
 import type { Rect } from '../../geometry/rect';
+import type { Place } from '../figure/pointedFigure';
 import type { Crop } from '../../scanJob/book/bookDraft';
 import type { PageBitmap } from '../../worker/protocol';
 import type { CutClient } from './CutClient';
 import type { CutAnswer, CutRequest, CutWish, TokenPictures } from './cutProtocol';
 import { pixelsOf } from './figurePixels';
-import { frameAt } from './frameAt';
+import { frameAt, type FrameFinder, type FrameOptions } from './frameAt';
 import { PointedSquares } from './PointedSquares';
 import { placeOf, SIDE, squareKey, within, type PagePlace } from './squarePlace';
 import { strokePath } from './strokePath';
@@ -30,7 +31,7 @@ const WORTH_FINER = 1.15;
 let openings = 0;
 
 /** The figures of a book's squares (`Crop.cut`), cut from what its pages say of them. */
-export class CutOuts {
+export class CutOuts implements FrameFinder {
   /** One worker cuts for every open book, and a book opened again counts its layers' changes anew: each opening has names of its own. */
   private readonly opening = ++openings;
   /** Pages under way to the worker, by the name of their art: a figure asked for twice at once is read once. */
@@ -81,16 +82,12 @@ export class CutOuts {
     return this.token(crop, ring, side);
   }
 
-  /**
-   * The square for the token of the creature at a place of a page, in page points; `null` where there is none (print, empty
-   * paper). The figure of that square is known then, also where it is moved a little. `turn`: how often the same place was
-   * asked before in a row, for the next of what may be meant: the whole creature, another reading of it, one of a group.
-   */
-  async frameAt(page: number, at: { readonly x: number; readonly y: number }, signal?: AbortSignal, turn = 0): Promise<Rect | null> {
+  /** What the figure of the square found is, is known then: its cut, also where it is moved a little, asks nothing more. */
+  async frameAt(page: number, at: Place, signal?: AbortSignal, { turn = 0, told = false }: FrameOptions = {}): Promise<Rect | null> {
     signal?.throwIfAborted();
     const { client } = this;
     const key = this.pageKey(page);
-    const square = await frameAt(this.document, { key, page, at, turn }, (request) => client.point?.(request) ?? Promise.resolve({ kind: 'nothing' }), signal);
+    const square = await frameAt(this.document, { key, page, at, turn, told }, (request) => client.point?.(request) ?? Promise.resolve({ kind: 'nothing' }), signal);
     if (square) this.pointed.keep(key, square);
     return square;
   }

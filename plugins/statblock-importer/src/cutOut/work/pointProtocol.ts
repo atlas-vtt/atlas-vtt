@@ -19,6 +19,8 @@ export interface PointRequest {
   readonly turn: number;
   /** Whether to look for a creature where the page itself does not give one: slow, and in vain in art drawn small. */
   readonly look: boolean;
+  /** Take the figure nearest to the place where none lies under it. */
+  readonly nearest: boolean;
 }
 
 export type PointAnswer =

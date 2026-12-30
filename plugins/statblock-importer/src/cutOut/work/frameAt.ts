@@ -20,17 +20,29 @@ const ROOM = 0.06;
 /** A click may miss a picture by this many points and still mean the thin limb at its edge. */
 const SLACK_PT = 4;
 
-export interface Pointed {
+export interface FrameOptions {
+  /** How often the same place was asked before in a row, for the next of what may be meant: the whole creature, another reading of it, one of a group. */
+  readonly turn?: number;
+  /** Only what the page itself tells at once, of the figure nearest to the place: nothing is looked for. */
+  readonly told?: boolean;
+}
+
+/** Finds the square a click on a page stands for. */
+export interface FrameFinder {
+  /** The square for the token of the creature at `at`, in page points; `null` where there is none (print, empty paper). */
+  readonly frameAt: (page: number, at: Place, signal?: AbortSignal, options?: FrameOptions) => Promise<Rect | null>;
+}
+
+export interface Pointed extends Required<FrameOptions> {
   /** What names the page as it is shown now. */
   readonly key: string;
   readonly page: number;
   /** In page points. */
   readonly at: Place;
-  readonly turn: number;
 }
 
 /** In page points; `null` where there is no creature. */
-export async function frameAt(document: Pages, { key, page, at, turn }: Pointed, ask: (request: PointRequest) => Promise<PointAnswer>, signal?: AbortSignal): Promise<Rect | null> {
+export async function frameAt(document: Pages, { key, page, at, turn, told }: Pointed, ask: (request: PointRequest) => Promise<PointAnswer>, signal?: AbortSignal): Promise<Rect | null> {
   const size = document.pageSize(page);
   const { pageArt } = document;
   if (!pageArt) throw new Error('This book cuts nothing out.');
@@ -38,7 +50,7 @@ export async function frameAt(document: Pages, { key, page, at, turn }: Pointed,
     const place = { area, scale: side / Math.max(rectWidth(area), rectHeight(area)) };
     const art = await pageArt.call(document, page, area, framed, place.scale);
     signal?.throwIfAborted();
-    const answer = await ask({ page: key, size, art, place, at, turn, look });
+    const answer = await ask({ page: key, size, art, place, at, turn, look, nearest: told });
     signal?.throwIfAborted();
     return answer;
   };
@@ -50,6 +62,7 @@ export async function frameAt(document: Pages, { key, page, at, turn }: Pointed,
     const answer = await asked(roomAround(rect, whole), rect, SMALL, false);
     if (answer.kind === 'square') return answer.square;
   }
+  if (told) return null;
   const near = around(at, whole);
   const painting = under[0]?.rect;
   // A painting smaller than what would be looked at is all there is to see; the page around it only makes it smaller.
