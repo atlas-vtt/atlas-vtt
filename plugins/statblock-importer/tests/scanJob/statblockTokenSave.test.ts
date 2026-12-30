@@ -3,6 +3,8 @@ import type { TokenLibrary } from '../../src/atlas/atlasLibrary';
 import { chosenArt } from '../../src/scanJob/book/artChoice';
 import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
+import { importList } from '../../src/scanJob/book/importList';
+import { undoPreview } from '../../src/scanJob/book/importUndo';
 import { withToken } from '../../src/scanJob/book/statblockTokens';
 import { ART, BAT, book, bytesOf, frontmatterOf, pictures, save, WITH_INITIALS } from './bookSaveSupport';
 import { bookOver } from './scanBookSupport';
@@ -53,34 +55,89 @@ describe('a statblock without art', () => {
   });
 });
 
-describe('art that is the picture of a token in Atlas\'s library', () => {
-  const choose = async (statblockPath?: string): Promise<{ library: LibraryStandIn; vault: MemoryVault; own: unknown; action: DraftAction }> => {
-    const library = tokenLibrary();
+describe('a token of Atlas\'s library chosen as art', () => {
+  const PATH = 'Atlas/tokens/Cleric old1.png';
+  const choose = (id = 'statblock-1'): DraftAction => ({ type: 'setArt', id, art: chosenArt({ kind: 'token', tokenId: 'old1', imagePath: PATH, name: 'Cleric', linkedNote: null }) });
+  const held = (statblockPath?: string, collectionId = 'c1'): { library: LibraryStandIn; vault: MemoryVault } => {
+    const library = tokenLibrary([{ id: 'c1', name: 'Monsters' }, { id: 'c2', name: 'Party' }]);
     const vault = memoryVault();
-    const tokenId = library.hold({ collectionId: 'c1', name: 'Cleric', ...(statblockPath ? { statblockPath } : {}) });
-    const [own] = await library.list('c1');
-    const imagePath = own?.imagePath ?? '';
-    vault.pictures.set(imagePath, bytesOf('the cleric'));
-    return { library, vault, own, action: { type: 'setArt', id: 'statblock-1', art: chosenArt({ kind: 'token', tokenId, imagePath, name: 'Cleric', linkedNote: statblockPath ?? null }) } };
+    library.hold({ collectionId, name: 'Cleric', ...(statblockPath ? { statblockPath } : {}) });
+    vault.pictures.set(PATH, bytesOf('the cleric'));
+    return { library, vault };
   };
+  const imageOf = (vault: MemoryVault, name: string): unknown => frontmatterOf(vault.files.get(pathOf(name))).image;
 
-  it('makes the statblock a token of its own name from that picture, and leaves the one chosen exactly as it was, linked to a note or not', async () => {
-    for (const linked of [undefined, 'Party/Cleric.md']) {
-      const { library, vault, own, action } = await choose(linked);
-      await imported(vault, book(IN_MONSTERS, action), library);
-      expect([made(library), library.updated, library.removed]).toEqual([[['Aboleth', 'the cleric', pathOf('Aboleth')]], [], []]);
-      expect((await library.list('c1'))[0]).toEqual(own);
-      expect(frontmatterOf(vault.files.get(pathOf('Aboleth')))).toMatchObject({ image: 'Atlas/tokens/Aboleth 1.png' });
+  it('is the statblock\'s token itself, whatever collection it lies in: none is made, and only its note is given to it', async () => {
+    for (const collection of ['c1', 'c2']) {
+      const { library, vault } = held(undefined, collection);
+      const { draft, finished, failed } = await imported(vault, book(IN_MONSTERS, choose()), library);
+      expect([library.made, library.updated, imageOf(vault, 'Aboleth'), failed]).toEqual([[], [{ id: 'old1', change: { statblockPath: pathOf('Aboleth') } }], PATH, 0]);
+      expect(finished.statblocks).toContain('statblock-1');
+      const done = change(draft, { type: 'imported', from: book(IN_MONSTERS, choose()), finished, at: 1 });
+      expect(importList(done).waiting).toEqual([]);
+      const again = await imported(vault, change(done, { type: 'setField', id: 'statblock-1', key: 'hp', value: 4 }), library);
+      expect([library.made.length, library.updated.length, again.draft.library]).toEqual([0, 1, []]);
     }
   });
 
-  it('is left as it was by Undo import too', async () => {
-    const { library, own, action } = await choose();
-    const over = bookOver(book(IN_MONSTERS, action), { atlas: () => atlasWith({ tokens: library }), vaultPicture: () => Promise.resolve(bytesOf('the cleric')) });
+  it('stays with the note it belongs to, unless the vault holds that no more', async () => {
+    const { library, vault } = held('Party/Cleric.md');
+    vault.files.set('Party/Cleric.md', 'a note');
+    await imported(vault, book(IN_MONSTERS, choose()), library);
+    expect([library.made, library.updated, imageOf(vault, 'Aboleth')]).toEqual([[], [], PATH]);
+    const gone = held('Party/Cleric.md');
+    await imported(gone.vault, book(IN_MONSTERS, choose()), gone.library);
+    expect(gone.library.updated).toEqual([{ id: 'old1', change: { statblockPath: pathOf('Aboleth') } }]);
+  });
+
+  it('is shown by every statblock it is chosen for, and is the first one\'s', async () => {
+    const { library, vault } = held();
+    await imported(vault, book(IN_MONSTERS, choose('statblock-3'), choose('statblock-1')), library);
+    expect([library.made, library.updated.map(({ change }) => change), imageOf(vault, 'Aboleth'), imageOf(vault, 'Goblin')]).toEqual([[], [{ statblockPath: pathOf('Aboleth') }], PATH, PATH]);
+  });
+
+  it('is never given other art: a square of the page chosen after it makes the statblock a token of its own', async () => {
+    const { library, vault } = held();
+    const first = await imported(vault, book(IN_MONSTERS, choose()), library);
+    await imported(vault, change(first.draft, CROPPED), library);
+    expect([made(library), library.updated.length]).toEqual([[['Aboleth', 'png 1 300 80 400 180', pathOf('Aboleth')]], 1]);
+  });
+
+  it('leaves the token an import made of other art as it is, which is the statblock\'s again with that art', async () => {
+    const { library, vault } = held();
+    const cropped = await imported(vault, book(IN_MONSTERS, CROPPED), library);
+    const chosen = await imported(vault, change(cropped.draft, choose()), library);
+    expect(imageOf(vault, 'Aboleth')).toBe(PATH);
+    await imported(vault, change(chosen.draft, CROPPED), library);
+    expect([library.made.length, library.updated, imageOf(vault, 'Aboleth')]).toEqual([1, [{ id: 'old1', change: { statblockPath: pathOf('Aboleth') } }], 'Atlas/tokens/Aboleth 1.png']);
+  });
+
+  it('waits with its statblock where Atlas could not give it the note', async () => {
+    const { library, vault } = held();
+    library.refuse.add('Cleric');
+    const { failed, finished } = await imported(vault, book(IN_MONSTERS, choose()), library);
+    expect([failed, finished.statblocks.includes('statblock-1'), finished.begun]).toEqual([1, false, ['statblock-1']]);
+  });
+
+  it('is told as the statblock\'s token, and is as it was before after Undo import', async () => {
+    const { library } = held();
+    const [own] = await library.list('c1');
+    const over = bookOver(book(IN_MONSTERS, choose()), { atlas: () => atlasWith({ tokens: library }) });
     await over.book.save();
-    expect(over.store.getState().step).toBe('saved');
+    const { summary, lastImport, draft } = over.store.getState();
+    expect([summary?.notes.find(({ path }) => path === pathOf('Aboleth'))?.token, summary?.library]).toEqual([true, null]);
+    expect(lastImport && draft && undoPreview(lastImport, draft)).toMatchObject({ notes: 3, tokens: 0, changedTokens: 0 });
     await over.book.undo();
-    expect([library.removed, await library.list('c1')]).toEqual([[['t1']], [own]]);
+    expect([library.made, library.removed, await library.list('c1'), over.store.getState().undone?.changed]).toEqual([[], [], [own], 0]);
+  });
+});
+
+describe('a picture of the vault that is no token\'s', () => {
+  it('makes the statblock a token', async () => {
+    const [library, vault] = [tokenLibrary(), memoryVault()];
+    vault.pictures.set('Art/mine.png', bytesOf('mine'));
+    await imported(vault, book(IN_MONSTERS, { type: 'setArt', id: 'statblock-1', art: { kind: 'vault', path: 'Art/mine.png' } }), library);
+    expect(made(library)).toEqual([['Aboleth', 'mine', pathOf('Aboleth')]]);
   });
 });
 

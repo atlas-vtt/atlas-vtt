@@ -14,6 +14,7 @@ import type { PlanNames } from './bookPlan';
 import { messageOf, saveBook, type BookSaveInput } from './bookSave';
 import type { Autosave } from '../../store/autosave';
 import { boxStatblock, draftReducer, QUIET_ACTIONS, type DraftAction } from './draftReducer';
+import { mayShowTokens } from './chosenTokens';
 import { lookExisting } from './existingLookup';
 import type { CutTokenArt } from './libraryTokens';
 import { ImportJournal, wroteAnything } from './importJournal';
@@ -223,8 +224,9 @@ export class ScanBook {
       const journal = this.journal ?? new ImportJournal({ saved: draft.saved, library: draft.library, imported: draft.imported });
       this.journal = journal;
       const vault = this.deps.vault();
-      const listed = tokens && draft.library.length > 0 && draft.collectionId !== null
-        ? await listLibraryNow(tokens, draft.collectionId, new Set(draft.library.map((token) => token.tokenId)))
+      const chosen = mayShowTokens(draft);
+      const listed = tokens && draft.collectionId !== null && (chosen || draft.library.length > 0)
+        ? await listLibraryNow(tokens, draft.collectionId, chosen ? null : new Set(draft.library.map((token) => token.tokenId)))
         : null;
       enteredSave = true;
       const result = await saveBook({

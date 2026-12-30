@@ -114,6 +114,21 @@ describe('the import list of a book at work', () => {
     expect((await library.list('c1')).map((token) => token.name)).toContain('Bat');
   });
 
+  it('knows a token taken out of the book and brought back by a step back as imported', async () => {
+    const library = tokenLibrary();
+    const { extraction, waiting, edit } = await opened(library);
+    edit({ type: 'addToken', name: 'Rat', crop: BAT });
+    await extraction.book.save();
+    edit({ type: 'removeToken', id: 't1' });
+    edit({ type: 'toggle', id: 'statblock-3' });
+    await extraction.book.save();
+    extraction.history.undo();
+    extraction.history.undo();
+    expect(waiting()).toEqual([]);
+    await extraction.book.save();
+    expect(library.made.length).toBe(1);
+  });
+
   it('takes an edit made while the import runs for the next one', async () => {
     const user = { does: (): { names: Record<string, string> } => ({ names: { Rat: 'Rat' } }) };
     const { extraction, waiting, edit } = await opened(tokenLibrary(), user);

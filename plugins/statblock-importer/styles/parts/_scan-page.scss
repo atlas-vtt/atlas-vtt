@@ -143,8 +143,12 @@ $box-art-ring: 2px;
         background: color-mix(in oklch, dimgray 82%, white);
         color: white;
 
-        &:hover {
+        &:hover:not([aria-disabled]) {
           background: var(--interactive-accent-hover);
+        }
+
+        &[aria-disabled] {
+          cursor: default;
         }
       }
     }

@@ -1,6 +1,6 @@
 import type { TokenChange, TokenLibrary } from '../../atlas/atlasLibrary';
 import type { NoteVault, UndoResult } from '../noteWriter';
-import { fileKey, type LibraryToken, type WrittenFile } from './bookDraft';
+import { fileKey, type LibraryToken, type SavedRecord } from './bookDraft';
 import { itemKey } from './importList';
 import { fingerprintNow, type ImportJournal, type JournalFile, type RecordBefore } from './importJournal';
 
@@ -9,7 +9,7 @@ import { fingerprintNow, type ImportJournal, type JournalFile, type RecordBefore
  * or took away is put back as it was, and the tokens it made leave Atlas's library; a file changed
  * since the Import stays as it is, and so does a token the Import only changed, which the user may
  * have changed in Atlas since: the book keeps its tie to it and its record of what it last handed
- * over. The book's template stays, since notes made since may name it. What the draft recorded goes
+ * over. One of the user's own that a statblock showed (`chosenTokens`) is freed of the note that goes. The book's template stays, since notes made since may name it. What the draft recorded goes
  * back to what it recorded before the Import, but for the template, the tokens it changed, and tokens
  * Atlas could not take out.
  */
@@ -37,7 +37,15 @@ export interface UndoPreview {
   readonly changedTokens: number;
 }
 
-export function undoPreview(undo: ImportUndo, saved: readonly WrittenFile[]): UndoPreview {
+/** The tokens of the user's own it only linked to a note it made, each with that note. */
+function lent({ changed, made, files }: ImportUndo, library: readonly LibraryToken[]): ReadonlyMap<string, string> {
+  const ours = new Set([...made, ...library.map(({ tokenId }) => tokenId)]);
+  const notes = new Set(files.filter(({ before }) => before === null).map(({ path }) => path));
+  return new Map([...changed].flatMap(([id, { statblockPath }]) => (statblockPath && !ours.has(id) && notes.has(statblockPath) ? [[id, statblockPath] as const] : [])));
+}
+
+export function undoPreview(undo: ImportUndo, { saved, library }: SavedRecord): UndoPreview {
+  const freed = lent(undo, library);
   const kinds = new Map(saved.map((file) => [file.path, file.of.kind]));
   const made = undo.files.filter((file) => file.before === null && kinds.get(file.path) !== 'template');
   return {
@@ -45,7 +53,7 @@ export function undoPreview(undo: ImportUndo, saved: readonly WrittenFile[]): Un
     pictures: made.filter((file) => kinds.get(file.path) === 'art' || kinds.get(file.path) === 'token').length,
     restored: undo.files.filter((file) => file.before !== null).length,
     tokens: undo.made.length,
-    changedTokens: [...undo.changed].filter(([id, change]) => Object.keys(change).length > 0 && !undo.made.includes(id)).length,
+    changedTokens: [...undo.changed].filter(([id, change]) => Object.keys(change).length > 0 && !undo.made.includes(id) && !freed.has(id)).length,
   };
 }
 
@@ -54,6 +62,21 @@ async function putBack(vault: NoteVault, file: JournalFile, there: boolean): Pro
   if (!before) await vault.trash(path);
   else if ('text' in before) await (there ? vault.replace(path, before.text) : vault.create(path, before.text));
   else await (there ? vault.replaceBinary(path, before.bytes) : vault.createBinary(path, before.bytes));
+}
+
+/** Takes the links to notes that are `gone` away again; one an older Atlas cannot take away stays, and counts as changed. */
+async function freeLent(tokens: TokenLibrary | null, links: ReadonlyMap<string, string>, gone: ReadonlySet<string>): Promise<ReadonlySet<string>> {
+  const freed = new Set<string>();
+  for (const [id, note] of links) {
+    if (!tokens || !gone.has(note)) continue;
+    try {
+      await tokens.update(id, { statblockPath: null });
+      freed.add(id);
+    } catch (error: unknown) {
+      console.error('[Atlas Books] A token could not be freed of a note that is gone', error);
+    }
+  }
+  return freed;
 }
 
 export interface UndoneImport extends UndoResult {
@@ -95,7 +118,8 @@ export async function undoImport(vault: NoteVault, tokens: TokenLibrary | null, 
       }
     }
   }
-  const changed = new Set([...undo.changed.keys()].filter((id) => !undo.made.includes(id)));
+  const freed = await freeLent(tokens, lent(undo, now.library), new Set(removed));
+  const changed = new Set([...undo.changed.keys()].filter((id) => !undo.made.includes(id) && !freed.has(id)));
   // A token the Import changed stays so in Atlas, and keeps the record of what it was handed.
   const asLeft = now.library.filter((token) => changed.has(token.tokenId));
   const leftIds = new Set(asLeft.map((token) => token.tokenId));

@@ -55,11 +55,11 @@ function madeNow<T extends { readonly of: Parameters<typeof fileKey>[0] }>(befor
  * apart from others an import tried before in another left (`elsewhere`). A note is said to be written, added to or left as
  * the user has it, and every ticked statblock nothing was written of is named with the reason; `skipped`: those the user chose to skip.
  */
-export function saveSummary(before: SavedRecord, after: BookDraft, tokens: TokenLibrary | null, result: Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures'> & { readonly unchangedTokens?: number }, made?: ReadonlyMap<string, string>, skipped: Matches = []): SaveSummary {
+export function saveSummary(before: SavedRecord, after: BookDraft, tokens: TokenLibrary | null, result: Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures'> & Partial<Pick<BookSaveResult, 'unchangedTokens' | 'choseToken'>>, made?: ReadonlyMap<string, string>, skipped: Matches = []): SaveSummary {
   const files = madeNow(before.saved, after.saved, fileState);
   const count = (kind: string): number => files.filter((file) => file.of.kind === kind).length;
   const inLibrary = new Set(madeNow(before.library, after.library, tokenState).map((token) => token.tokenId));
-  const linked = tokens ? withToken(after) : new Set<string>();
+  const linked = new Set(tokens ? [...withToken(after), ...(result.choseToken ?? [])] : []);
   const written = new Set(files.map((file) => file.path));
   const howOf = (path: string): 'written' | 'merged' | 'kept' | null => (result.patched.includes(path) ? 'merged' : written.has(path) ? 'written' : [...result.conflicts, ...result.keptPictures].includes(path) ? 'kept' : null);
   const notes = after.saved.flatMap((file): SavedNote[] => {

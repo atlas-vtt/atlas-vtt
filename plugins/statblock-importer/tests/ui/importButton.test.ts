@@ -71,7 +71,8 @@ describe('the book\'s Import choices', () => {
     const recorded = book(INTO, { type: 'recordSaved', saved: [1, 2, 4, 6].map((page) => ({ of: { kind: 'note', id: `statblock-${page}` }, path: `Deep Dwellers/${page}.md`, written: 'w', made: 'm' })), library: [] });
     const done = draftReducer(recorded, { type: 'imported', from: recorded, finished: everythingIn(recorded), at: 1 });
     expect(pressed({}, done)).toEqual(['ticked', 0, 'true']);
-    expect(pressed({}, draftReducer(done, UNTICK_HAG)), 'one asked for again').toEqual(['ticked', 1, null]);
+    expect(pressed({}, draftReducer(done, UNTICK_HAG)), 'one the user has').toEqual(['ticked', 0, 'true']);
+    expect(pressed({}, draftReducer(done, { type: 'again', kind: 'statblock', id: 'statblock-6' })), 'one asked for again').toEqual(['ticked', 1, null]);
     view = renderInBook(React.createElement(ImportButton, { onOptions: () => undefined, onUndo: NO_UNDO }), done, WITH_TOKENS);
     expect(openMenu(view).map((item) => item.title)).toEqual(['Import options']);
   });

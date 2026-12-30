@@ -2,6 +2,8 @@ import { parseYaml } from 'obsidian';
 import type { TokenLibrary } from '../../src/atlas/atlasLibrary';
 import { readStatblocks, type BookDraft, type Crop } from '../../src/scanJob/book/bookDraft';
 import { saveBook, type BookSaveInput, type BookSaveResult } from '../../src/scanJob/book/bookSave';
+import { mayShowTokens } from '../../src/scanJob/book/chosenTokens';
+import { libraryNow } from '../../src/scanJob/book/libraryTokens';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { importList, type FinishedItems } from '../../src/scanJob/book/importList';
 import { kindTemplatesOf } from '../../src/scanJob/kindTemplates';
@@ -78,6 +80,7 @@ export async function save(vault: MemoryVault, draft: BookDraft, draw: (crop: Cr
   const kinds = kindTemplatesOf(readStatblocks(draft), templatesFrom([]), mode, 'x', book.made ? [book.template] : []);
   let current = draft;
   const input: BookSaveInput = {
+    libraryNow: tokens && mayShowTokens(draft) ? await libraryNow(tokens) : null,
     vault, draft, book, kinds, picture: draw, names: NAMES, options: { pause: () => Promise.resolve() }, tokens, cutOut,
     vaultPicture: async (path) => {
       const bytes = await vault.readBinary(path);

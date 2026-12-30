@@ -76,7 +76,8 @@ function readTokenChange(app: App, value: unknown): { record: TokenRecordChange;
     if (!read) throw apiError(UPDATE, 'name is empty.');
     record.name = read;
   }
-  if (statblock !== undefined) record.statblockPath = readStatblockPath(UPDATE, statblock);
+  // Undefined under its key takes the link off the record.
+  if (statblock !== undefined) record.statblockPath = statblock === null ? undefined : readStatblockPath(UPDATE, statblock);
   const art = image === undefined ? null : readArt(UPDATE, image, record.name ?? 'token');
   const whole = readWholeArt(UPDATE, Reflect.get(value, 'whole'), image, record.name ?? 'token');
   const tags = readTags(UPDATE, Reflect.get(value, 'tags'));

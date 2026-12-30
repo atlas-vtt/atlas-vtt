@@ -88,7 +88,7 @@ export type DraftAction =
   | { readonly type: 'clearPending' }
   /** An import ended, however: what it `finished` of `from`, the draft it was made from, is imported as it stood there. */
   | { readonly type: 'imported'; readonly from: BookDraft; readonly finished: FinishedItems; readonly at: number }
-  /** The next import takes an item again that an earlier one took as it stands. */
+  /** The next import makes an item anew that an earlier one took as it stands and the user no longer has (`missingParts`). */
   | { readonly type: 'again'; readonly kind: ItemKind; readonly id: string }
   /** An Import was taken back: the draft records again what it recorded before it, and counts as saved as it did then. */
   | ({ readonly type: 'recordUndone'; readonly imported: Imported } & SavedRecord)
@@ -124,12 +124,12 @@ export function boxStatblock(id: string, { page, rect }: Crop, reading: BoxReadi
 
 /**
  * Ticks the statblock or takes its tick away, which then stays away until the user ticks it. One imported as it stands
- * is asked for again, and that taken back.
+ * is the user's already and keeps its tick; one asked for again (`again`) is asked for no more.
  */
 function pressed(draft: BookDraft, statblock: DraftStatblock): DraftStatblock {
   const { again, ...asked } = statblock;
   if (again) return statblockStatus(draft, asked) === 'imported' ? asked : toggled(asked);
-  return statblock.included && statblockStatus(draft, statblock) === 'imported' ? { ...statblock, again: true } : toggled(statblock);
+  return statblock.included && statblockStatus(draft, statblock) === 'imported' ? statblock : toggled(statblock);
 }
 
 function toggled({ unticked: _away, ticked: _own, ...statblock }: DraftStatblock): DraftStatblock {

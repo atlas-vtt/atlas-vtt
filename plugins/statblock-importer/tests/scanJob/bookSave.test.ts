@@ -235,7 +235,7 @@ describe('saving a book into Atlas\'s library', () => {
     expect([library.made, [...without.pictures.keys()]]).toEqual([[], ['Bestiary/art/Aboleth.png']]);
   });
 
-  it('makes no second token when saved again, changes in place one whose square changed, and lets go of a token removed from the book, which stays in Atlas', async () => {
+  it('makes no second token when saved again, changes in place one whose square changed, and leaves a token removed from the book in Atlas', async () => {
     const vault = memoryVault();
     const library = tokenLibrary();
     const first = await save(vault, book(IN_MONSTERS, { type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: ART } }, { type: 'addToken', name: 'Cave bat', crop: BAT }), pictures().draw, 'with', library);
@@ -247,7 +247,7 @@ describe('saving a book into Atlas\'s library', () => {
     expect(library.removed).toEqual([]);
     expect(library.made.map((token) => token.image)).toEqual(['png 1 300 80 400 180', 'png 4 10 10 74 74']);
     expect(library.updated).toEqual([{ id: 't1', change: { image: 'png 1 310 90 400 180' } }]);
-    expect(changed.draft.library.map((token) => token.tokenId)).toEqual(['t1']);
+    expect(changed.draft.library.map((token) => token.tokenId)).toEqual(['t1', 't2']);
     expect(frontmatterOf(vault.files.get('Bestiary/Aboleth.md'))).toMatchObject({ image: 'Atlas/tokens/Aboleth 1.png' });
   });
 

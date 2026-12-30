@@ -14,6 +14,7 @@ import { CropToken, TokenRingPicture } from './CropToken';
 import { ImportRow, StatblockArt, type RowAct } from './ImportRow';
 import { ListHead } from './ListHead';
 import { useChecks } from './useChecks';
+import { useMissing } from './useMissing';
 import { HEAD_HEIGHT, useListRows, type ListRow } from './useListRows';
 
 /** A row's height: a token's art and the row's padding (`_scan-list.scss`). */
@@ -43,6 +44,7 @@ export function ImportList({ onUndo }: { readonly onUndo: () => void }): React.J
   const { app } = usePanel();
   const pageCount = usePageCount();
   const { items } = useChecks();
+  const missing = useMissing();
   const ended = useExtractionState((state) => state.step === 'saved' && state.summary !== null);
   const scroller = useRef<HTMLDivElement>(null);
   const list = useMemo(() => rowsOf(draft), [draft]);
@@ -69,14 +71,18 @@ export function ImportList({ onUndo }: { readonly onUndo: () => void }): React.J
       dispatch({ type: 'goto', page, pageCount });
     };
     const note = item.kind === 'statblock' ? draft.saved.find((file) => file.of.kind === 'note' && file.of.id === id)?.path : undefined;
+    const lacks = imported ? missing(item.kind, id) : null;
+    const held = item.kind === 'statblock' && item.held;
     const left = item.kind === 'statblock' && !imported ? items.filter((check) => check.statblockId === id).length : 0;
-    const told = imported ? [...(item.at === null ? [] : [formatDay(item.at)]), ...(item.kind === 'statblock' && item.held ? [t('list.held')] : [])] : [
+    const told = imported ? [...(item.at === null ? [] : [formatDay(item.at)]), ...(held ? [t('list.held')] : []), ...(lacks === 'deleted' ? [t('list.deleted')] : [])] : [
       ...(draft.imported[itemKey(item.kind, id)] ? [t('list.update')] : []),
       ...(left > 0 ? [t('book.toCheck', { count: left })] : []),
     ];
     const acts: RowAct[] = imported ? [
-      ...(note === undefined ? [] : [{ icon: 'note', label: t('list.openNote'), run: () => void app.workspace.openLinkText(note, '', 'tab') } as const]),
-      { icon: 'again', label: t('list.again'), run: () => work.book.edit({ type: 'again', kind: item.kind, id }) },
+      ...(note === undefined || app.vault.getAbstractFileByPath(note) === null ? [] : [{ icon: 'note', label: t('list.openNote'), run: () => void app.workspace.openLinkText(note, '', 'tab') } as const]),
+      // What the user has is theirs to copy or move: only what is missing is offered again, and a change held back.
+      ...(lacks !== null ? [{ icon: 'again', label: t('list.again'), run: () => work.book.edit({ type: 'again', kind: item.kind, id }) } as const] : []),
+      ...(lacks === null && held ? [{ icon: 'on', label: t('list.putOn'), run: () => work.book.edit({ type: 'toggle', id }) } as const] : []),
     ] : [{
       icon: 'off',
       label: t(item.kind === 'statblock' ? 'list.takeOff' : 'book.token.remove'),

@@ -76,10 +76,13 @@ export function leaveOut(draft: BookDraft, matches: Matches): BookDraft {
 
 /**
  * The draft without what earlier imports recorded of statblocks and tokens it no longer has: their notes, tokens and
- * pictures are the user's from then on, and one the draft makes anew finds them by their name (`existingMatches`).
+ * pictures are the user's from then on, and one the draft makes anew finds them by their name (`existingMatches`). The
+ * library's token of a square taken out of the book stays recorded: no other square has its id, and a step back that
+ * brings the square again finds it imported.
  */
 export function withoutGone(draft: BookDraft): BookDraft {
   const there = new Set([...draft.statblocks.map(({ id }) => id), ...draft.tokens.map(({ id }) => id)]);
   const has = ({ of }: { readonly of: WrittenFile['of'] }): boolean => of.kind === 'template' || there.has(of.id);
-  return draft.saved.every(has) && draft.library.every(has) ? draft : { ...draft, saved: draft.saved.filter(has), library: draft.library.filter(has) };
+  const kept = (token: LibraryToken): boolean => token.of.kind === 'token' || has(token);
+  return draft.saved.every(has) && draft.library.every(kept) ? draft : { ...draft, saved: draft.saved.filter(has), library: draft.library.filter(kept) };
 }

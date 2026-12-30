@@ -131,7 +131,8 @@ export interface TokenChange {
   /** The token's new picture as PNG bytes. */
   readonly image?: ArrayBuffer;
   readonly whole?: WholeArt;
-  readonly statblockPath?: string;
+  /** `null` takes its link away, which an Atlas older than that refuses. */
+  readonly statblockPath?: string | null;
   /** Tags that replace the token's own; only for an Atlas that lists tags, as an older one refuses a change of them alone. */
   readonly tags?: readonly string[];
 }

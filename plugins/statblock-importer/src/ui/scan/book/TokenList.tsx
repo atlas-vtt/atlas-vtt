@@ -10,6 +10,7 @@ import { useBookView, useDraft } from './BookContext';
 import { TokenRingPicture } from './CropToken';
 import { ListHead } from './ListHead';
 import { EmptyTokens, TokenRow } from './TokenRow';
+import { useMissing } from './useMissing';
 import { HEAD_HEIGHT, useListRows, type ListRow } from './useListRows';
 import type { TokenList as Listed } from './viewerState';
 import { SCROLL_AREA } from '../../kit/scrollArea';
@@ -56,6 +57,7 @@ export function TokenList(): React.JSX.Element {
   // The row being named keeps its section until the typing ends: moved, it would lose the focus.
   const [naming, setNaming] = useState<{ readonly id: string; readonly done: boolean } | null>(null);
   const isDone = useCallback((token: DraftToken): boolean => (naming?.id === token.id ? naming.done : tokenStatus(draft, token) === 'imported'), [draft, naming]);
+  const missing = useMissing();
   const list = useMemo(() => sections(tokens, isDone), [tokens, isDone]);
   const rows = useListRows(list, scroller);
   // A token drawn is scrolled into view, where its figure lands: in the whole book's list it takes its page's place.
@@ -106,6 +108,7 @@ export function TokenList(): React.JSX.Element {
                     token={token}
                     inView={pages.has(token.crop.page)}
                     importedAt={isDone(token) ? draft.imported[itemKey('token', token.id)]?.at ?? null : undefined}
+                    missing={isDone(token) ? missing('token', token.id) : null}
                     top={row.start}
                     onShow={onShow}
                     onRename={onRename}

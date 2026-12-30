@@ -35,6 +35,7 @@ export const book: Translation = {
   'list.update': 'Обновление',
   'list.held': 'Изменён с тех пор',
   'list.takeOff': 'Убрать из списка',
+  'list.putOn': 'Добавить в список',
   'list.openNote': 'Открыть заметку',
   'list.open': 'Показать: {name}',
   'book.art.fromPage': 'Выбрать изображение из книги',

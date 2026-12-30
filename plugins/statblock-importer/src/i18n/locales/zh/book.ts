@@ -59,6 +59,7 @@ export const book: Translation = {
   'list.toImport': '待导入',
   'list.imported': '已导入',
   'list.again': '重新导入',
+  'list.deleted': '此后已删除',
   'list.today': '今天',
   'list.count': '{count} 项待导入',
   'list.allIn': '已全部导入',

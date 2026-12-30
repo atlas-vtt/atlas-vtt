@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { RotateCcw, X } from 'lucide-react';
 import { formatDay, t } from '../../../i18n';
 import type { DraftToken } from '../../../scanJob/book/bookDraft';
+import type { Missing } from '../../../scanJob/book/missingParts';
 import type { FieldValue } from '../../../atlasModel/statblocks/model/templateTypes';
 import { Button, LabelTooltip } from '../../common/primitives';
 import { BackgroundButton, TouchUpButton } from '../../cut/CutButtons';
@@ -22,6 +23,8 @@ interface TokenRowProps {
   readonly inView: boolean;
   /** When it was imported, `null` where that was not written down; none while the next import takes it. */
   readonly importedAt: number | null | undefined;
+  /** What the user does not have of it, though it was imported. */
+  readonly missing: Missing | null;
   readonly top: number;
   readonly onShow: (page: number) => void;
   /** `statblock`: the one it was drawn for, as its own name is given back to it. */
@@ -33,7 +36,7 @@ interface TokenRowProps {
 }
 
 /** Under a token's name: that no figure was found in its square, else the page it is from, where the name does not say it, or is too long to be read to its end, where it would. */
-function TokenTold({ token, importedAt }: { readonly token: DraftToken; readonly importedAt: number | null | undefined }): React.JSX.Element {
+function TokenTold({ token, importedAt, missing }: Pick<TokenRowProps, 'token' | 'importedAt' | 'missing'>): React.JSX.Element {
   const none = useFigureOutcome(token.crop) === 'none';
   const page = usePageNumbers().label(token.crop.page);
   const named = t('book.token.fromPage', { book: useBookName(), page });
@@ -44,7 +47,7 @@ function TokenTold({ token, importedAt }: { readonly token: DraftToken; readonly
     if (name) setCut(name.scrollHeight > name.clientHeight + 1);
   }, [token.name]);
   const where = none ? t('cut.none') : token.name.startsWith(named) && !cut ? null : t('book.pageLabel', { page });
-  return <span ref={own} className="asi-token-row__told">{[where, typeof importedAt === 'number' ? formatDay(importedAt) : null].filter((said) => said !== null).join(' · ')}</span>;
+  return <span ref={own} className="asi-token-row__told">{[where, typeof importedAt === 'number' ? formatDay(importedAt) : null, missing === 'deleted' ? t('list.deleted') : null].filter((said) => said !== null).join(' · ')}</span>;
 }
 
 /** What can be done with a token's figure, each in a place of its own, whether it applies or not. */
@@ -61,7 +64,7 @@ function TokenFigure({ token, owner }: { readonly token: DraftToken; readonly ow
  * A token's picture and its name, which is typed where it stands, over what can be done with its figure, whose outline
  * shows on its page while the row is pointed at; and its removal. Off the pages in view, its picture leads to its page.
  */
-export const TokenRow = React.memo(function TokenRow({ token, inView, importedAt, top, onShow, onRename, onNaming, onRemove, onAgain }: TokenRowProps): React.JSX.Element {
+export const TokenRow = React.memo(function TokenRow({ token, inView, importedAt, missing, top, onShow, onRename, onNaming, onRemove, onAgain }: TokenRowProps): React.JSX.Element {
   const [remove, again] = [t('book.token.remove'), t('list.again')];
   const show = t('book.token.show', { page: usePageNumbers().label(token.crop.page) });
   const art = <CropToken token={token} label={token.name} />;
@@ -112,9 +115,9 @@ export const TokenRow = React.memo(function TokenRow({ token, inView, importedAt
           focusPages(event.currentTarget);
         }}
       />
-      <TokenTold token={token} importedAt={importedAt} />
+      <TokenTold token={token} importedAt={importedAt} missing={missing} />
       {figures && <TokenFigure token={token} owner={owner} />}
-      {importedAt !== undefined && (
+      {missing !== null && (
         <LabelTooltip label={again}>
           <Button type="button" variant="ghost" size="icon" className="asi-token-row__again" aria-label={again} onClick={() => onAgain(token.id)}><RotateCcw aria-hidden /></Button>
         </LabelTooltip>

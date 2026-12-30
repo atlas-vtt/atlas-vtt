@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React, { act } from 'react';
-import { Menu } from 'obsidian';
+import { Menu, type App } from 'obsidian';
 import { afterEach, describe, expect, it } from 'vitest';
 import { templatesFrom } from '../../src/atlas/vaultTemplates';
 import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
@@ -121,5 +121,32 @@ describe('a statblock box\'s right-click menu', () => {
     openMenu(view);
     await choose('Pick art');
     expect(view.viewer().tool).toEqual({ kind: 'crop', for: { kind: 'art', statblockId: 'statblock-1' }, drag: null });
+  });
+});
+
+describe('the tick on a statblock\'s box', () => {
+  /** The book imported whole; `there`: the vault still holds its note. */
+  function imported(there: boolean, ...since: DraftAction[]): Element {
+    const draft = book({ type: 'toggle', id: 'statblock-1' }, { type: 'recordSaved', saved: [{ of: { kind: 'note', id: 'statblock-1' }, path: 'Deep Dwellers/Aboleth.md', written: 'w', made: 'm' }], library: [] });
+    const done = [{ type: 'imported', from: draft, finished: { statblocks: ['statblock-1'], tokens: [] }, at: 1 } as const, ...since].reduce(draftReducer, draft);
+    const vault = { on: () => ({}), offref: () => undefined, getAbstractFileByPath: (path: string) => (there ? { path } : null) };
+    view = renderInBook(React.createElement(Box), done, null, { template: bookTemplate(done), templates: TEMPLATES }, 0, { app: { vault } as unknown as App });
+    return view.host.querySelector('.asi-book-box__tick')!;
+  }
+  const press = (tick: Element): (string | null | undefined)[] => {
+    const says = tick.getAttribute('aria-label');
+    view?.click(tick);
+    return [says, view?.edits.map(({ type }) => type).join()];
+  };
+
+  it('stands and takes no press once the statblock is imported, and imports again one whose note was deleted', () => {
+    expect(press(imported(true))).toEqual(['Imported', '']);
+    view?.unmount();
+    expect(press(imported(false))).toEqual(['Import again', 'again']);
+  });
+
+  it('puts back a change the user held back', () => {
+    const changed: DraftAction[] = [{ type: 'setField', id: 'statblock-1', key: 'hp', value: 7 }, { type: 'toggle', id: 'statblock-1' }];
+    expect(press(imported(true, ...changed))).toEqual(['Keep Aboleth', 'toggle']);
   });
 });

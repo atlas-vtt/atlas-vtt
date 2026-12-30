@@ -224,6 +224,18 @@ describe('libraryTokens.update', () => {
     expect(stored?.type === 'encounter' && stored.tokens).toEqual([{ id: made.id, name: 'Bog Warden', imagePath: made.imagePath, statblockPath: 'Bestiary/Bog Warden.md' }]);
   });
 
+  it('takes the note away with null, in the encounters that hold the token too', async () => {
+    const { api, assets, collection } = await setup();
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png(), statblockPath: 'Bestiary/Hag.md' });
+    const encounter = await assets.createEncounter({ name: 'Bog', collection, tags: [], tokens: [{ id: made.id, name: 'Hag', imagePath: made.imagePath, statblockPath: 'Bestiary/Hag.md' }] });
+
+    expect(await api.libraryTokens.update(made.id, { statblockPath: null })).toEqual({ id: made.id, imagePath: made.imagePath });
+
+    expect(await token(assets, made.id)).not.toHaveProperty('statblockPath');
+    const stored = await assets.getAssetById(encounter.id);
+    expect(stored?.type === 'encounter' && stored.tokens.map(({ statblockPath }) => statblockPath)).toEqual([undefined]);
+  });
+
   it('changes the name alone without converting or writing art', async () => {
     const { api, assets, files, collection } = await setup();
     const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() });

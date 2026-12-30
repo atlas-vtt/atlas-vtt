@@ -47,17 +47,42 @@ describe('the import list in the strip', () => {
     expect([...host.querySelectorAll('.asi-segmented__option')].map((tab) => tab.textContent)).toContain('Import list (1)');
   });
 
-  it('takes one off, asks for one again, and opens its note', () => {
+  it('takes one off, opens the note of one imported, and offers to import none again that the user has', () => {
     const openLinkText = vi.fn(async () => undefined);
     const host = list(later(), 4, { workspace: { openLinkText } } as unknown as App);
     view?.click(act_(host, 'Goblin', 'Take off the list'));
     expect(rows(host)[0]).toBe('# Imported');
     expect(host.textContent).toContain('Tick statblocks on the pages');
-    view?.click(act_(host, 'Aboleth', 'Import again'));
-    expect(rows(host).slice(0, 2)).toEqual(['# To import', 'Aboleth|Page 2|Update · 1 to check']);
-    view?.click(act_(host, 'Aboleth', 'Take off the list'));
     view?.click(act_(host, 'Aboleth', 'Open note'));
     expect(openLinkText.mock.calls).toEqual([['Bestiary/Aboleth.md', '', 'tab']]);
+    expect(host.querySelector('[aria-label="Import again"]')).toBeNull();
+  });
+
+  it('says what was deleted since, as it is deleted, and imports that again', () => {
+    vi.useFakeTimers();
+    const there = new Set(['Bestiary/Aboleth.md', 'Atlas/bat.webp']);
+    const told: (() => void)[] = [];
+    const vault = { on: (_: string, tell: () => void) => told.push(tell), offref: () => undefined, getAbstractFileByPath: (path: string) => (there.has(path) ? { path } : null) };
+    const host = list(later(), 4, { vault } as unknown as App);
+    expect(host.querySelector('[aria-label="Import again"]')).toBeNull();
+    there.clear();
+    React.act(() => {
+      told.forEach((tell) => tell());
+      vi.runAllTimers();
+    });
+    vi.useRealTimers();
+    expect(rows(host).slice(3)).toEqual(['Aboleth|Page 2|May 7, 2001 · Deleted since', 'Cave bat|Page 5|May 7, 2001 · Deleted since']);
+    expect(act_(host, 'Aboleth', 'Open note')).toBeNull();
+    view?.click(act_(host, 'Aboleth', 'Import again'));
+    expect(rows(host).slice(0, 2)).toEqual(['# To import', 'Aboleth|Page 2|Update · 1 to check']);
+  });
+
+  it('puts a change held back on the list again', () => {
+    const host = list(apply(later(), { type: 'setField', id: 'statblock-1', key: 'hp', value: 7 }));
+    view?.click(act_(host, 'Aboleth', 'Take off the list'));
+    expect(rows(host)).toContain('Aboleth|Page 2|May 7, 2001 · Changed since');
+    view?.click(act_(host, 'Aboleth', 'Put on the list'));
+    expect(rows(host)[1]).toBe('Aboleth|Page 2|Update · 1 to check');
   });
 
   it('opens a statblock with the pages left as they are, and leads to its page only by its page', () => {

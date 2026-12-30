@@ -10,11 +10,11 @@ import { useArtSrc } from './useBookArt';
 /** One thing a row can do, as an icon at its end. */
 export interface RowAct {
   readonly label: string;
-  readonly icon: 'note' | 'again' | 'off';
+  readonly icon: 'note' | 'again' | 'on' | 'off';
   readonly run: () => void;
 }
 
-const ICONS = { note: FileText, again: RotateCcw, off: X } as const;
+const ICONS = { note: FileText, again: RotateCcw, on: Plus, off: X } as const;
 
 interface ImportRowProps {
   readonly name: string;

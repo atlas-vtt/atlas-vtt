@@ -34,6 +34,7 @@ export const book = {
   'list.update': 'Mise à jour',
   'list.held': 'Modifiée depuis',
   'list.takeOff': 'Retirer de la liste',
+  'list.putOn': 'Mettre sur la liste',
   'list.openNote': 'Ouvrir la note',
   'list.open': 'Afficher {name}',
   'book.art.fromPage': 'Choisir une image du livre',

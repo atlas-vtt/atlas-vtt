@@ -20,6 +20,7 @@ import { FrameGrips } from './FrameGrips';
 import { useStatblocksInView } from './shownStatblock';
 import { useArtSrc } from './useBookArt';
 import { useBoxMenu } from './useBoxMenu';
+import { useMissing } from './useMissing';
 import { sameOwner, type SquareOwner } from './viewerState';
 
 /** A statblock's art at its box's corner, so the pages tell which statblock has which picture. */
@@ -45,6 +46,10 @@ export function StatblockBox({ part, page }: { part: StatblockPart; page: PageSi
   const name = statblockName(statblock) ?? t('scan.unnamed');
   const { id } = statblock;
   const imported = statblockStatus(useDraft(), statblock) === 'imported';
+  const missing = useMissing();
+  // One the user has takes no tick; one they changed and held back, or miss, does.
+  const again = imported && main && missing('statblock', id) !== null;
+  const settled = imported && !again && statblock.included;
   const art = main ? statblock.art : null;
   const shown = useStatblocksInView().shown?.id === id;
   const picked = shown && viewer.picked && viewer.tool.kind === 'browse';
@@ -74,8 +79,8 @@ export function StatblockBox({ part, page }: { part: StatblockPart; page: PageSi
       >
         <button type="button" className="asi-book-box__pick" data-statblock={id} aria-pressed={shown} aria-label={name} onClick={() => dispatch({ type: 'select', id })} />
         {main && (
-          <LabelTooltip label={t('list.again')} shown={imported}>
-            <button type="button" className="asi-book-box__tick" aria-pressed={statblock.included && !imported} aria-label={imported ? t('list.again') : t('book.box.keep', { name })} onClick={() => work.book.edit(imported ? { type: 'again', kind: 'statblock', id } : { type: 'toggle', id })}>
+          <LabelTooltip label={t(settled ? 'list.imported' : 'list.again')} shown={settled || again}>
+            <button type="button" className="asi-book-box__tick" aria-disabled={settled || undefined} aria-pressed={statblock.included && !imported} aria-label={settled ? t('list.imported') : again ? t('list.again') : t('book.box.keep', { name })} onClick={settled ? undefined : () => work.book.edit(again ? { type: 'again', kind: 'statblock', id } : { type: 'toggle', id })}>
               {(statblock.included || imported) && <Check aria-hidden />}
             </button>
           </LabelTooltip>

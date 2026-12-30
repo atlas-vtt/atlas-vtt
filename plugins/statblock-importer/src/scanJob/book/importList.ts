@@ -1,7 +1,7 @@
 import { textFingerprint } from '../fingerprint';
 import { fileKey, isBlank, type BookDraft, type DraftStatblock, type DraftToken, type SaveScope } from './bookDraft';
 import { canonical } from './canonical';
-import { cropKey } from './cropKey';
+import { cropKey, vaultKey } from './cropKey';
 import { drawnTokens } from './statblockTokens';
 
 /**
@@ -33,8 +33,8 @@ type Told = Pick<BookDraft, 'imported' | 'templateId'> & Drawn & Recorded;
 /** What is looked up of a draft again and again. */
 interface Looked {
   readonly drawn: ReadonlyMap<string, DraftToken>;
-  /** Where the picture of an item of an import's records is now, by `fileKey`. */
-  readonly pictures: ReadonlyMap<string, string>;
+  /** Where the picture of an item of an import's records is now, by `fileKey`, and what it was made of. */
+  readonly pictures: ReadonlyMap<string, { readonly path: string; readonly made: string }>;
 }
 
 const looked = new WeakMap<object, Looked>();
@@ -43,7 +43,7 @@ function lookedUp(draft: Drawn & Recorded): Looked {
   let known = looked.get(draft);
   if (!known) {
     // A token of the library is what a note names, also where the picture of before still lies beside it.
-    const pictures = new Map([...draft.saved.map((file) => [fileKey(file.of), file.path] as const), ...draft.library.map((token) => [fileKey(token.of), token.imagePath] as const)]);
+    const pictures = new Map([...draft.saved.map((file) => [fileKey(file.of), { path: file.path, made: file.made }] as const), ...draft.library.map((token) => [fileKey(token.of), { path: token.imagePath, made: token.made.art }] as const)]);
     known = { drawn: drawnTokens(draft), pictures };
     looked.set(draft, known);
   }
@@ -55,10 +55,12 @@ export const wornToken = (draft: Drawn & Recorded, statblock: DraftStatblock): D
 
 /** The picture the statblock's note is to name, where it lies now; `null` for none, or one not made yet. */
 export function namedPicture(draft: Drawn & Recorded, statblock: DraftStatblock): string | null {
+  const { art } = statblock;
   const worn = wornToken(draft, statblock);
-  if (!worn && !statblock.art) return null;
-  const { pictures } = lookedUp(draft);
-  return pictures.get(fileKey(worn ? { kind: 'token', id: worn.id } : { kind: 'art', id: statblock.id })) ?? (statblock.art?.kind === 'vault' ? statblock.art.path : null);
+  if (!worn && !art) return null;
+  const made = lookedUp(draft).pictures.get(fileKey(worn ? { kind: 'token', id: worn.id } : { kind: 'art', id: statblock.id }));
+  // What was made of other art before is none of a picture of the vault, which the note names where it is.
+  return art?.kind === 'vault' && made?.made !== vaultKey(art.path) ? art.path : made?.path ?? null;
 }
 
 const made = new WeakMap<object, { readonly from: string; readonly asked: string }>();

@@ -18,14 +18,15 @@ import { drawInitials, type InitialsArt } from './initialsArt';
 import { ensureNote, UNMADE, type WantedImage } from './noteSave';
 import { PICTURE_MIN_SIDE, TOKEN_PICTURE_SIDE } from './pictures';
 import { isMadeWithUser, makeWithUser } from './makeWithUser';
+import { tokensByPicture } from './chosenTokens';
 import { runTokenWork, type ActiveTokenWork } from './saveTokens';
 import { BUILD_EXTRACTS } from '../../plugin/extracts';
 
 /**
  * Saving a book: first the new tokens with a picture, which the user makes in Atlas's token creator where Atlas has one
  * to open (`makeWithUser`); then the book's template and those of its other kinds where one is made and a note names it,
- * every other token (into Atlas's library with a collection, else as pictures beside the notes, art from the vault named
- * where it is), then a note per statblock the save writes,
+ * every other token (into Atlas's library with a collection, else as pictures beside the notes, art from the vault and
+ * of a token chosen in the library named where it is), then a note per statblock the save writes,
  * naming its template and its art. It goes on from what an earlier save made: a file or token
  * still as wanted is left, a file the draft asks otherwise for is written again where nobody changed
  * it since and a token is changed in place, and no note or token goes (`planBook`). A note the user
@@ -82,6 +83,8 @@ export interface BookSaveResult extends SavedRecord {
   readonly keptPictures: readonly string[];
   /** Tokens already imported and unchanged in this save, skipped without redrawing or calling Atlas. */
   readonly unchangedTokens: number;
+  /** The statblocks whose notes show a token of the library the user chose as their art. */
+  readonly choseToken: readonly string[];
   /** The tokens the user was shown in Atlas's token creator and did not make. */
   readonly left: number;
   /** The user closed Atlas's token creator on all of them: nothing at all was written. */
@@ -175,7 +178,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     notes: vault.fileNames(draft.folder, 'md'),
     art: vault.fileNames(pathIn(draft.folder, ART_FOLDER), PICTURE_EXTENSION),
     tokens: vault.fileNames(pathIn(draft.folder, TOKEN_FOLDER), PICTURE_EXTENSION),
-  }, input.names, tokens ? draft.collectionId : null);
+  }, input.names, tokens ? draft.collectionId : null, tokensByPicture(input.libraryNow ?? null, (path) => vault.exists(path)));
   // A note may name the picture of a token drawn for it.
   const arts = [...new Set([...plan.notes.flatMap((note) => (note.art ? [note.art] : [])), ...plan.tokens, ...plan.initials])];
   const pictures = arts.filter((art): art is PlannedPicture => art.place === 'file');
@@ -203,6 +206,17 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       } else if (classified.kind === 'update' || !token.linkOnly) workTokens.push(classified);
     }
     if (marked) tell();
+  }
+
+  /** Gives the token a note shows that note, once it is written, where the token has none; one Atlas refuses waits for the next import with its statblock. */
+  async function linkChosen({ id, path, art }: PlannedNote): Promise<void> {
+    if (!tokens || art?.place !== 'vault' || !art.token?.link) return;
+    try {
+      await tokens.update(art.token.id, { statblockPath: saved.get(fileKey({ kind: 'note', id }))?.path ?? path });
+    } catch (error: unknown) {
+      unlike.add(id);
+      throw error;
+    }
   }
 
   try {
@@ -243,7 +257,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     let left = 0;
     let cutOff = false;
     let madeIn: string | null = null;
-    const result = (declined = false): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures, unchangedTokens, left, declined, cutOff, madeIn });
+    const result = (declined = false): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures, unchangedTokens, choseToken: plan.notes.flatMap(({ id, art }) => (art?.place === 'vault' && art.token ? [id] : [])), left, declined, cutOff, madeIn });
     // Before anything is written: closed without making a token, Atlas's token creator cancels the import.
     const withUser = tokens?.makeWithUser ? workTokens.filter(isMadeWithUser) : [];
     const [first] = withUser;
@@ -329,6 +343,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
           if (outcome.conflicts) conflicts.push(note.path);
           if (outcome.keptPicture) keptPictures.push(note.path);
           if (outcome.conflicts || outcome.keptPicture) unlike.add(note.id);
+          if (!outcome.keptPicture) await linkChosen(note);
         });
       }
     }

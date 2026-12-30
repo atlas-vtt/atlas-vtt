@@ -61,6 +61,16 @@ describe('a book imported again after its draft lost what an earlier import made
     expect(draft?.library.map((token) => token.tokenId)).toEqual(['t1']);
   });
 
+  it('finds the token in whatever collection the user keeps it by now, and makes none in the one chosen', async () => {
+    const vault = memoryVault();
+    const library = tokenLibrary([{ id: 'c1', name: 'Monsters' }, { id: 'c2', name: 'Party' }]);
+    await save(vault, book(IN_MONSTERS, ABOLETH_ART, NOT_OGRE), pictures().draw, 'with', library);
+    const over = bookOver(book({ type: 'chooseCollection', collectionId: 'c2' }, ABOLETH_ART, NOT_OGRE), { atlas: () => atlasWith({ tokens: library }) }, vault);
+    await over.book.save();
+    await over.book.answer('replace');
+    expect([over.store.getState().step, library.made.length, over.store.getState().draft?.library.map(({ tokenId }) => tokenId)]).toEqual(['saved', 1, ['t1']]);
+  });
+
   it('after Replace, asks nothing and writes nothing when saved again', async () => {
     const over = await importedAgain();
     await over.book.answer('replace');

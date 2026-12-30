@@ -95,8 +95,8 @@ export interface TokenChange {
    * token had. New art without it leaves the token no whole art.
    */
   readonly whole?: WholeArt;
-  /** The statblock note the token links. */
-  readonly statblockPath?: string;
+  /** The statblock note the token links. Since API 0.5 `null` takes its link away; an older Atlas refuses it. Neither note is written. */
+  readonly statblockPath?: string | null;
   /** Tags that replace the token's own, taken as `create` takes them; left out, the token keeps its tags. */
   readonly tags?: readonly string[];
   /**

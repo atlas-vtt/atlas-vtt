@@ -60,6 +60,7 @@ export const book = {
   'list.toImport': 'To import',
   'list.imported': 'Imported',
   'list.again': 'Import again',
+  'list.deleted': 'Deleted since',
   'list.today': 'Today',
   'list.count': '{count} to import',
   'list.allIn': 'Everything is imported',

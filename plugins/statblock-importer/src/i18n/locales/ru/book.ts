@@ -60,6 +60,7 @@ export const book: Translation = {
   'list.toImport': 'К импорту',
   'list.imported': 'Импортировано',
   'list.again': 'Импортировать снова',
+  'list.deleted': 'Удалён с тех пор',
   'list.today': 'Сегодня',
   'list.count': '{count} к импорту',
   'list.allIn': 'Всё импортировано',
