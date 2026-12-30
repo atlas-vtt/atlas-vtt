@@ -19,9 +19,16 @@ export interface PageFigure {
   readonly outline?: string;
 }
 
-/** How far around the square a figure is followed, by the square's side: past it a token shows nothing (`WholeArt.frame`). */
-const AROUND = 0.6;
-/** The longer side in pixels of the art a figure is looked for in, and of a token's whole art as Atlas keeps it. */
+/**
+ * How far beyond the square a figure is followed, by the square's side: a square is drawn around a head or a bust, and the
+ * body goes on below it. All of it is less than the three token diameters a token's whole art may be long.
+ */
+const BESIDE = 0.6;
+const BELOW = 1.4;
+/** The square's side in the pixels of the art a figure is looked for in, and the most its area may be long. */
+const SQUARE = 512;
+const LONGEST = 1536;
+/** The longer side in pixels of a token's whole art as Atlas keeps it. */
 const SIDE = 1024;
 /** A figure is cut from art at most this much finer than it was found in: few books hold more, and memory grows by the square. */
 const MOST_FINER = 2;
@@ -36,13 +43,14 @@ interface PagePlace {
 
 /** The part of its page a square's figure is followed on. */
 export function figureArea(rect: Rect, page: { readonly width: number; readonly height: number }): Rect {
-  const more = (rect[2] - rect[0]) * AROUND;
-  return [Math.max(0, rect[0] - more), Math.max(0, rect[1] - more), Math.min(page.width, rect[2] + more), Math.min(page.height, rect[3] + more)];
+  const side = rect[2] - rect[0];
+  const beside = side * BESIDE;
+  return [Math.max(0, rect[0] - beside), Math.max(0, rect[1] - beside), Math.min(page.width, rect[2] + beside), Math.min(page.height, rect[3] + side * BELOW)];
 }
 
 function placeOf({ rect }: Crop, page: { readonly width: number; readonly height: number }): PagePlace {
   const area = figureArea(rect, page);
-  return { area, scale: SIDE / Math.max(1, area[2] - area[0], area[3] - area[1]) };
+  return { area, scale: Math.min(SQUARE / Math.max(1, rect[2] - rect[0]), LONGEST / Math.max(1, area[2] - area[0], area[3] - area[1])) };
 }
 
 const within = ([x0, y0, x1, y1]: Rect, { area, scale }: PagePlace): Rect => [(x0 - area[0]) * scale, (y0 - area[1]) * scale, (x1 - area[0]) * scale, (y1 - area[1]) * scale];
