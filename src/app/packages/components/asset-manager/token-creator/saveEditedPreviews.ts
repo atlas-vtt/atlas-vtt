@@ -13,9 +13,10 @@ import { inPool } from '../../../../utils/inPool';
 import { SerialLock } from '../../../../utils/serialLock';
 import { SAVE_BYTES, SAVE_CONCURRENCY } from './saveLimits';
 import { saveEditedPreview, type EditedPreviewSave } from './saveEditedPreview';
+import type { TriedRecord } from './editedOverRecord';
 import type { EditTokenInput, TokenPreview } from './types';
 
-export interface EditedPreviewsSave extends Omit<EditedPreviewSave, 'editToken' | 'preview' | 'framed' | 'held' | 'inTurn' | 'written' | 'replaced' | 'ringSwitches' | 'onChanged' | 'again'> {
+export interface EditedPreviewsSave extends Omit<EditedPreviewSave, 'editToken' | 'preview' | 'framed' | 'held' | 'inTurn' | 'written' | 'replaced' | 'ringSwitches' | 'onChanged' | 'again' | 'tried' | 'onTry'> {
   editTokens: readonly EditTokenInput[];
   previews: readonly TokenPreview[];
   /** The collection the edited assets belong to afterwards; null leaves each in its own. */
@@ -26,8 +27,8 @@ export interface EditedPreviewsSave extends Omit<EditedPreviewSave, 'editToken' 
   onProgress?: ((done: number, total: number) => void) | undefined;
 }
 
-/** Tokens whose last save failed, until one succeeds (`EditedPreviewSave.again`). */
-const failed = new WeakSet<EditTokenInput>();
+/** Tokens whose last save failed, until one succeeds (`EditedPreviewSave.again`), with what a failed try gave the record. */
+const failed = new WeakMap<EditTokenInput, TriedRecord | undefined>();
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : t('creator.saveFailed'));
 
@@ -82,14 +83,16 @@ async function storeEdits({ editTokens, previews, collectionId: _, framed, onPro
   const results = await inPool(previews, SAVE_CONCURRENCY, async (preview) => {
     const editToken = byId.get(preview.id);
     if (!editToken) return false;
+    let tried = failed.get(editToken);
     try {
       const stored = await gate.hold(preview.file?.size ?? 0, () => saveEditedPreview({
-        ...save, editToken, preview, framed: framed(preview), again: failed.has(editToken), held, written, replaced, ringSwitches, onChanged, inTurn: (task) => records.run(task),
+        ...save, editToken, preview, framed: framed(preview), again: failed.has(editToken), tried, held, written, replaced, ringSwitches, onChanged, inTurn: (task) => records.run(task),
+        onTry: (updates) => { tried = updates; },
       }));
       if (stored) failed.delete(editToken);
       return stored;
     } catch (error) {
-      failed.add(editToken);
+      failed.set(editToken, tried);
       failures.push({ preview, error });
       return false;
     } finally {

@@ -287,3 +287,18 @@ it('stores what the card changed over the look the library gave meanwhile, and t
   expect(await save([{ ...cards[0]!, look: { ring: 'atlas:oak', colour: '#ff0000' } }])).toBe(1);
   expect((await tokens())[0]!.look).toEqual({ art, ring: 'atlas:oak', colour: '#ff0000' });
 });
+
+it('keeps a picture the library gave a token between a save of it that failed and the next', async () => {
+  const { app, assetService, cards, files, save, tokens } = await threeOpened();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const sized = cards.map((card) => ({ ...card, size: 3 }));
+  const allow = refuseRecordOf(app, cards[1]!.id);
+  expect(await save(sized)).toBeLessThan(3);
+  allow();
+  const path = `atlas-vtt/assets/${lookPictureName('new', 'webp')}`;
+  files.set(path, 'new whole art');
+  await assetService.updateAsset(cards[1]!.id, { look: { art: { picture: path, x: 0, y: 0, scale: 1 } } });
+  expect(await save(sized)).toBe(3);
+  expect(files.has(path)).toBe(true);
+  expect((await tokens()).map(({ size, look }) => [size, look?.art?.picture])).toEqual([[3, undefined], [3, path], [3, undefined]]);
+});
