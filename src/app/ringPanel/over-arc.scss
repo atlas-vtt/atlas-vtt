@@ -108,6 +108,15 @@ $gutter: 36.2%;
   pointer-events: none;
 }
 
+// While the eraser is on, the wheel looks closer (`useEraserView`): token and eraser as one, the bar over them stays.
+.atlas-token-card__art,
+.atlas-adjust-over__stage {
+  .atlas-token-portrait,
+  .atlas-eraser {
+    transform: var(--atlas-eraser-view, none);
+  }
+}
+
 .atlas-eraser__surface {
   position: absolute;
   inset: -$gutter;
@@ -121,8 +130,9 @@ $gutter: 36.2%;
   aspect-ratio: 1;
   translate: -50% -50%;
   border-radius: 50%;
-  border: 1px solid white;
-  box-shadow: 0 0 0 1px black;
+  // As thin on the screen however far in the art is looked at.
+  border: var(--atlas-eraser-line, 1px) solid white;
+  box-shadow: 0 0 0 var(--atlas-eraser-line, 1px) black;
 }
 
 .atlas-token-card__art:has(.atlas-eraser) .atlas-token-portrait__ghost,
@@ -167,5 +177,13 @@ $gutter: 36.2%;
   .slider-root {
     width: 72px;
     margin-inline: $spacing-s;
+  }
+
+  // As wide at 100 % as at 800 %.
+  .btn.atlas-eraser-tools__zoom {
+    width: 44px;
+    padding: 0;
+    font-size: $font-ui-smaller;
+    font-variant-numeric: tabular-nums;
   }
 }

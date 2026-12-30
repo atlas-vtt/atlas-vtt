@@ -57,6 +57,7 @@ export const ringPanel: Translation = {
   'ringPanel.arcEnd': 'Конец части поверх кольца',
   'ringPanel.arcAdjust': 'Задать область выступа',
   'ringPanel.erase': 'Стереть выступающие части',
+  'ringPanel.eraseHint': 'Прокрутка — масштаб · Перетаскивание правой кнопкой — сдвиг',
   'ringPanel.eraseLimit': 'Достигнут лимит стирания. Отмените штрих, чтобы освободить место.',
   'ringPanel.undoErase': 'Отменить последний штрих ластика',
   'ringPanel.restoreOverflow': 'Восстановить все выступающие части',

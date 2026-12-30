@@ -57,6 +57,7 @@ export const ringPanel: Translation = {
   'ringPanel.arcEnd': 'Fim da parte sobre o anel',
   'ringPanel.arcAdjust': 'Definir área transbordante',
   'ringPanel.erase': 'Apagar transbordamento',
+  'ringPanel.eraseHint': 'Role para dar zoom · Arraste com o botão direito para mover',
   'ringPanel.eraseLimit': 'Limite da borracha atingido. Desfaça um traço para liberar espaço.',
   'ringPanel.undoErase': 'Desfazer o último traço da borracha',
   'ringPanel.restoreOverflow': 'Restaurar todo o transbordamento',

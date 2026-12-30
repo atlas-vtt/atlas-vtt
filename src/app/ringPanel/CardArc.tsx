@@ -21,13 +21,15 @@ interface CardArcProps {
   open: boolean;
   onOpen: (open: boolean) => void;
   onChange: (change: PanelChange) => void;
+  /** Hears whether the eraser is on. */
+  onErasing: (erasing: boolean) => void;
 }
 
 /**
  * A card's own choice of where its art comes over the ring: a button on its art that brings out the handles, letting the
  * art over the ring where it was inside, and puts them away again.
  */
-export function CardArc({ preview, size, arc, framed, open, onOpen, onChange }: CardArcProps): React.JSX.Element {
+export function CardArc({ preview, size, arc, framed, open, onOpen, onChange, onErasing }: CardArcProps): React.JSX.Element {
   const { chooseArt } = useContext(CreatorRingContext);
   const defaults = useCardRingDefaults(useOptionalApp());
   const label = !framed ? t('ringPanel.noRingSelected') : t('ringPanel.arcAdjust');
@@ -43,7 +45,7 @@ export function CardArc({ preview, size, arc, framed, open, onOpen, onChange }: 
   };
   return (
     <>
-      {open && arc && <div className="atlas-token-card__over"><OverflowEditor art={cardShownLook(preview, defaults, size).art} arc={arc} onChange={(next) => onChange({ arc: next })} /></div>}
+      {open && arc && <div className="atlas-token-card__over"><OverflowEditor art={cardShownLook(preview, defaults, size).art} arc={arc} onChange={(next) => onChange({ arc: next })} onErasing={onErasing} /></div>}
       <LabelTooltip label={label}>
         <Button
           variant="ghost"

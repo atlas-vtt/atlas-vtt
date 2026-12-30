@@ -57,6 +57,7 @@ export const ringPanel: Translation = {
   'ringPanel.arcEnd': 'Ende des Teils über dem Ring',
   'ringPanel.arcAdjust': 'Überstand festlegen',
   'ringPanel.erase': 'Überstand wegradieren',
+  'ringPanel.eraseHint': 'Scrollen zum Zoomen · Mit rechter Maustaste ziehen zum Verschieben',
   'ringPanel.eraseLimit': 'Radierlimit erreicht. Mache einen Strich rückgängig, um Platz zu schaffen.',
   'ringPanel.undoErase': 'Letzten Radierstrich rückgängig machen',
   'ringPanel.restoreOverflow': 'Gesamten Überstand wiederherstellen',

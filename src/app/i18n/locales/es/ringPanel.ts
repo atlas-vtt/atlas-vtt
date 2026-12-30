@@ -57,6 +57,7 @@ export const ringPanel: Translation = {
   'ringPanel.arcEnd': 'Fin de la parte sobre el anillo',
   'ringPanel.arcAdjust': 'Definir zona desbordada',
   'ringPanel.erase': 'Borrar desbordamiento',
+  'ringPanel.eraseHint': 'Desplaza para hacer zoom · Arrastra con el botón derecho para mover',
   'ringPanel.eraseLimit': 'Límite de borrado alcanzado. Deshaz un trazo para hacer espacio.',
   'ringPanel.undoErase': 'Deshacer el último trazo del borrador',
   'ringPanel.restoreOverflow': 'Restaurar todo el desbordamiento',

@@ -57,6 +57,7 @@ export const ringPanel: Translation = {
   'ringPanel.arcEnd': 'Fin de la partie sur l\'anneau',
   'ringPanel.arcAdjust': 'Définir la zone débordante',
   'ringPanel.erase': 'Gommer le débordement',
+  'ringPanel.eraseHint': 'Molette pour zoomer · Glisser avec le bouton droit pour déplacer',
   'ringPanel.eraseLimit': 'Limite de gommage atteinte. Annulez un trait pour libérer de la place.',
   'ringPanel.undoErase': 'Annuler le dernier coup de gomme',
   'ringPanel.restoreOverflow': 'Restaurer tout le débordement',

@@ -141,6 +141,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
   const arcOpen = stage === 'open' && over !== null;
   const setArcOpen = (open: boolean): void => onHandles?.(preview.id, open);
   // Its art put back inside the ring, by the ring sidebar or with the ring itself, there is no area left to set.
+  const [erasing, setErasing] = useState(false);
   const nothingToSet = stage === 'open' && !over;
   useEffect(() => { if (nothingToSet) onHandles?.(preview.id, false); }, [nothingToSet, onHandles, preview.id]);
   const setScale = (scale: number): void => onChange(zoomedTo(preview, framed, scale));
@@ -202,7 +203,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       {preview.isOptimizing && <Skeleton className="atlas-token-card__pending" live />}
       {preview.refused !== undefined && <p className="atlas-token-card__refused" role="alert">{preview.refused}</p>}
       {drawsLook && aspect && !preview.isOptimizing && preview.refused === undefined && <CardFigure app={app} preview={preview} size={aspect} lean={!arcOpen} sharp={stage !== null} />}
-      {drawsLook && aspect && <CardArc size={aspect} preview={preview} arc={over} framed={framed} open={arcOpen} onOpen={setArcOpen} onChange={(change) => onChange(previewLookPatch(preview, change))} />}
+      {drawsLook && aspect && <CardArc size={aspect} preview={preview} arc={over} framed={framed} open={arcOpen} onOpen={setArcOpen} onChange={(change) => onChange(previewLookPatch(preview, change))} onErasing={setErasing} />}
 
       <LabelTooltip label={t('creator.select', { name: preview.name })}>
         <button
@@ -241,7 +242,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
         setArcOpen(false);
       } : undefined}
     >
-      {isCropEditable ? <LabelTooltip label={t('creator.cropHint')}>{art}</LabelTooltip> : art}
+      {isCropEditable ? <LabelTooltip label={t(erasing ? 'ringPanel.eraseHint' : 'creator.cropHint')}>{art}</LabelTooltip> : art}
 
       <span id={nameLabelId} hidden>{t(`creator.${mode}.name`)}</span>
       <input

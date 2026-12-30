@@ -57,6 +57,7 @@ export const ringPanel = {
   'ringPanel.arcEnd': 'End of the part over the ring',
   'ringPanel.arcAdjust': 'Set overflow area',
   'ringPanel.erase': 'Erase overflow',
+  'ringPanel.eraseHint': 'Scroll to zoom · Right-drag to move',
   'ringPanel.eraseLimit': 'Eraser limit reached. Undo a stroke to make room.',
   'ringPanel.undoErase': 'Undo last eraser stroke',
   'ringPanel.restoreOverflow': 'Restore all overflow',

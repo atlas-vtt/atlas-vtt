@@ -57,6 +57,7 @@ export const ringPanel: Translation = {
   'ringPanel.arcEnd': '越过环部分的终点',
   'ringPanel.arcAdjust': '设置溢出区域',
   'ringPanel.erase': '擦除溢出部分',
+  'ringPanel.eraseHint': '滚动缩放 · 按住右键拖动可移动',
   'ringPanel.eraseLimit': '已达到擦除上限。请撤销一笔以腾出空间。',
   'ringPanel.undoErase': '撤销上次擦除',
   'ringPanel.restoreOverflow': '恢复所有溢出部分',
