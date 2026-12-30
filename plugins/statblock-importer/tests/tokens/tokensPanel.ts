@@ -40,7 +40,7 @@ export interface MountedPanel {
   /** A drag on a page from one point to another, in the page's pixels on screen. */
   readonly drag: (page: Element | null | undefined, from: readonly [number, number], to: readonly [number, number]) => void;
   /** Types `text` into a field, as the user does. */
-  readonly type: (input: HTMLInputElement | null | undefined, text: string) => void;
+  readonly type: (input: HTMLInputElement | HTMLTextAreaElement | null | undefined, text: string) => void;
   readonly settle: () => Promise<void>;
   readonly unmount: () => void;
   /** An arrow key or Space pressed on `target`, bound as the overlay binds the book's keys: whether the book took it. */
@@ -108,7 +108,8 @@ export function mountPanel(rig: Pick<TokenBookRig, 'job'> & { readonly vault: Pi
     },
     type: (input, text) => act(() => {
       if (!input) return;
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, text);
+      const field = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+      Object.getOwnPropertyDescriptor(field.prototype, 'value')?.set?.call(input, text);
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }),
     settle: () => act(async () => {

@@ -13,6 +13,8 @@ export interface PagePress {
   readonly down: (event: React.PointerEvent, at: PagePoint) => void;
   /** Whether the press is still one that may become a click; once it is a drag, `onDrag` was told where it began. */
   readonly move: (event: React.PointerEvent) => boolean;
+  /** Where the drag it became began; `null` before it is one. Known at once, though the view is drawn with it a moment later. */
+  readonly dragged: () => PagePoint | null;
   /** Whether the press ended as a click. */
   readonly up: (event: React.PointerEvent) => boolean;
   readonly cancel: () => void;
@@ -22,9 +24,12 @@ export function usePagePress(onClick: (at: PagePoint) => void, onDrag: (from: Pa
   const told = useRef({ onClick, onDrag });
   told.current = { onClick, onDrag };
   return useMemo((): PagePress => {
+    let from: PagePoint | null = null;
     let held: { readonly x: number; readonly y: number; readonly at: PagePoint; readonly since: number } | null = null;
     return {
+      dragged: () => from,
       down: (event, at) => {
+        from = null;
         held = { x: event.clientX, y: event.clientY, at, since: event.timeStamp };
       },
       move: (event) => {
@@ -32,6 +37,7 @@ export function usePagePress(onClick: (at: PagePoint) => void, onDrag: (from: Pa
         if (Math.hypot(event.clientX - held.x, event.clientY - held.y) < (event.pointerType === 'touch' ? DRAG_TOUCH_PX : DRAG_PX)) return true;
         const { at } = held;
         held = null;
+        from = at;
         told.current.onDrag(at);
         return false;
       },
@@ -44,6 +50,7 @@ export function usePagePress(onClick: (at: PagePoint) => void, onDrag: (from: Pa
       },
       cancel: () => {
         held = null;
+        from = null;
       },
     };
   }, []);

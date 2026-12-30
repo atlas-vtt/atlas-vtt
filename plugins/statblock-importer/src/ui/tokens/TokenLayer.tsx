@@ -91,10 +91,13 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
     take(at);
   }, (from) => {
     goOn();
+    // The pages may have moved under the pointer since it was pressed.
+    dragBounds.current = null;
     dispatch({ type: 'dragStart', page, at: from });
   });
   const finish = (event: React.PointerEvent): void => {
-    if (!drag) {
+    const from = drag?.origin ?? press.dragged();
+    if (!from) {
       if (dragging.current || dragBounds.current) {
         dragging.current = false;
         dragBounds.current = null;
@@ -107,11 +110,11 @@ export const TokenLayer = React.memo(function TokenLayer({ page }: { page: numbe
     dragging.current = false;
     dragBounds.current = null;
     setLocalTo(null);
-    const rect = squareFrom(drag.origin, end, size);
+    const rect = squareFrom(from, end, size);
     if (rect[2] - rect[0] < LEAST_SIDE || rect[3] - rect[1] < LEAST_SIDE) {
       // Too small for a square: a click with an unsteady hand.
       dispatch({ type: 'cancel' });
-      take(drag.origin);
+      take(from);
     } else drawn({ page, rect });
   };
   const dragTo = drag ? (localTo ?? drag.to) : null;

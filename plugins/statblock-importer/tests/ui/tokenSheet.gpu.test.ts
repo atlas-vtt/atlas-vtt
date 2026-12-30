@@ -79,7 +79,7 @@ describe('the token tool in a narrow floating panel', () => {
     act(() => element<HTMLButtonElement>(book!.host, '.asi-token-sheet-button').click());
     await settle();
     const sheet = element(book.host, '.asi-token-side');
-    const controls = [...sheet.querySelectorAll('[role="radio"], .asi-token-row input, .asi-token-row__remove, .asi-token-foot button')];
+    const controls = [...sheet.querySelectorAll('[role="radio"], .asi-token-row__name, .asi-token-row__remove, .asi-token-foot button')];
     expect(controls.length).toBe(8);
     expect(unreached(controls)).toEqual([]);
 

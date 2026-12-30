@@ -6,6 +6,7 @@ import type { Rect } from '../../src/geometry/rect';
 import { t } from '../../src/i18n';
 import type { Crop } from '../../src/scanJob/book/bookDraft';
 import { DISC, drawnFigures } from '../support/drawnFigure';
+import type { PageDraws } from '../support/pagePictures';
 import { openToolBook, type ToolBook } from '../support/toolBook';
 import { PAGE } from './pageTurnScene';
 
@@ -45,8 +46,8 @@ async function until(what: () => boolean, name: string): Promise<void> {
 }
 
 /** The book at pages 4 and 5 with the token tool on. */
-async function opened(ms = 0): Promise<ToolBook> {
-  const next = await openToolBook({ mode: 'floating', width: 1100, height: 720, page: 3, cutter: drawnFigures(ms) });
+async function opened(ms = 0, imageDraws: PageDraws = {}): Promise<ToolBook> {
+  const next = await openToolBook({ mode: 'floating', width: 1100, height: 720, page: 3, cutter: drawnFigures(ms), imageDraws });
   book = next;
   act(() => element(next.host, `.asi-reader-tools [aria-label="${t('reader.tool.tokens')}"]`).click());
   await settle(250);
@@ -149,6 +150,51 @@ describe('a figure cut out of a page', () => {
   });
 });
 
+describe('a figure that stands on a page by itself', () => {
+  /** A picture on the first page in view, stored see-through or not. */
+  const picture = (masked: boolean): PageDraws => ({ 3: [{ bbox: SQUARE, visible: SQUARE, kind: 'image', ...(masked ? { masked: true as const } : {}) }], 4: [] });
+  const point = (shown: ToolBook, x: number, y: number): void => act(() => {
+    element(pageOf(shown), '.asi-token-layer').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', pointerId: 1, ...onScreen(shown, x, y) }));
+  });
+  const lit = (shown: ToolBook): SVGPathElement | null => shown.host.querySelector('.asi-cut-standing__figure');
+
+  it('shows its edge while the mouse rests on it, not beside it, and gone at once as it leaves; a click takes it', async () => {
+    const shown = await opened(0, picture(true));
+    point(shown, 20, 20);
+    await settle(1200);
+    // In its picture's corner, where the picture is clear.
+    point(shown, 126, 166);
+    await settle(200);
+    const beside = lit(shown) !== null;
+    point(shown, 210, 250);
+    await until(() => lit(shown) !== null, 'shown');
+    const box = lit(shown)?.getBoundingClientRect();
+    const [left, right] = [onScreen(shown, 0, 0).clientX, onScreen(shown, 1, 0).clientX];
+    const radius = (box?.width ?? 0) / (right - left) / 2;
+    point(shown, 126, 166);
+    const after = lit(shown) !== null;
+    point(shown, 210, 250);
+    const layer = element(pageOf(shown), '.asi-token-layer');
+    send(layer, 'pointerdown', onScreen(shown, 210, 250));
+    send(layer, 'pointerup', onScreen(shown, 210, 250));
+    await until(() => shown.host.querySelector('.asi-token-row canvas[data-drawn]') !== null, 'in the list');
+    const { rect } = cropNow(shown);
+    expect([beside, after]).toEqual([false, false]);
+    // The cutter's disc is 0.3 of the square's side: the square around the whole picture, with its room.
+    expect(Math.abs(radius - DISC * (rect[2] - rect[0]))).toBeLessThan(1.5);
+    expect([(rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2].map(Math.round)).toEqual([210, 250]);
+  });
+
+  it('is told of no scene in a frame, which only a click looks into', async () => {
+    const shown = await opened(0, picture(false));
+    point(shown, 20, 20);
+    await settle(1200);
+    point(shown, 210, 250);
+    await settle(250);
+    expect(lit(shown)).toBeNull();
+  });
+});
+
 describe('a brush over a figure', () => {
   /** How much of the figure's canvas is painted at a point of the page, 0 to 255. */
   function paintedAt(shown: ToolBook, x: number, y: number): number {
@@ -199,7 +245,7 @@ describe('a brush over a figure', () => {
     drawSquare(shown, SQUARE);
     await until(() => shown.host.querySelector('.asi-token-row canvas[data-drawn]') !== null && !lifting(shown), 'in the list');
     act(() => element(shown.host, `.asi-token-row__figure button:last-of-type`).click());
-    await settle(600);
+    await settle(1100);
     const layer = element(shown.host, '.asi-cut-touch');
     const finger = (type: string, pointerId: number, x: number, y: number): void => act(() => {
       layer.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerType: 'touch', pointerId, clientX: x, clientY: y }));
@@ -218,6 +264,27 @@ describe('a brush over a figure', () => {
     finger('pointerup', 1, 400, 300);
     await settle(700);
     const spread = pageOf(shown).getBoundingClientRect().width / before;
-    expect([cropNow(shown).cut, spread > 1.5 && spread < 2.4]).toEqual([{}, true]);
+    expect(cropNow(shown).cut).toEqual({});
+    // The fingers went from 90 to 170 pixels apart.
+    expect(spread).toBeGreaterThan(1.5);
+    expect(spread).toBeLessThan(2.4);
+  });
+
+  it('leaves what it erases to fade: seen through while the stroke is drawn, and gone after', async () => {
+    const shown = await opened();
+    drawSquare(shown, SQUARE);
+    await until(() => shown.host.querySelector('.asi-token-row canvas[data-drawn]') !== null && !lifting(shown), 'in the list');
+    act(() => element(shown.host, `.asi-token-row__figure button:last-of-type`).click());
+    await settle(600);
+    act(() => element(shown.host, '.asi-cut-bar [role="radio"]:last-of-type').click());
+    const layer = element(shown.host, '.asi-cut-touch');
+    const ghost = element<HTMLCanvasElement>(shown.host, '.asi-cut-touch__ghost');
+    const seen = (): number => Number(getComputedStyle(ghost).opacity);
+    send(layer, 'pointerdown', onScreen(shown, 195, 250));
+    send(layer, 'pointermove', onScreen(shown, 225, 250));
+    const [erased, during] = [paintedAt(shown, 210, 250), seen()];
+    send(layer, 'pointerup', onScreen(shown, 225, 250));
+    await settle(500);
+    expect([erased, during > 0.2 && during < 0.4, seen(), paintedAt(shown, 210, 250), paintedAt(shown, 210, 215)]).toEqual([0, true, 0, 0, 255]);
   });
 });

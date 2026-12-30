@@ -3,6 +3,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
 import type { CutAnswer, CutRequest } from '../../src/cutOut/work/cutProtocol';
+import type { FrameFinder } from '../../src/cutOut/frameFinder';
 import type { DraftAction } from '../../src/scanJob/book/draftReducer';
 import { TokenPictures } from '../../src/tokens/TokenPictures';
 import { memoryApp, tokenLibrary } from '../scanJob/scanFixtures';
@@ -19,7 +20,7 @@ afterEach(() => {
 const named = (root: ParentNode, name: string): HTMLButtonElement | null => [...root.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === name || button.textContent === name) ?? null;
 
 /** A book with the token tool on and one token drawn, whose figures `answer` cuts. */
-async function drawn(answer: (request: CutRequest) => CutAnswer): Promise<{ readonly panel: MountedPanel; readonly crop: () => unknown; readonly edit: (action: DraftAction) => void; readonly row: () => HTMLElement }> {
+async function drawn(answer: (request: CutRequest) => CutAnswer): Promise<{ readonly panel: MountedPanel; readonly crop: () => unknown; readonly edit: (action: DraftAction) => void; readonly row: () => HTMLElement; readonly frames: (find: FrameFinder['frameAt']) => void }> {
   // jsdom scrolls nothing and escapes no selector.
   vi.stubGlobal('CSS', { escape: (text: string) => text });
   const vault = memoryApp();
@@ -38,7 +39,9 @@ async function drawn(answer: (request: CutRequest) => CutAnswer): Promise<{ read
     if (!found) throw new Error('no row');
     return found;
   };
-  return { panel, row, crop: () => work.store.getState().draft?.tokens[0]?.crop.cut, edit: (action) => act(() => work.book.edit(action)) };
+  const { frames } = rig.job;
+  if (!frames) throw new Error('nothing finds squares');
+  return { panel, row, frames: (find) => void vi.spyOn(frames, 'frameAt').mockImplementation(find), crop: () => work.store.getState().draft?.tokens[0]?.crop.cut, edit: (action) => act(() => work.book.edit(action)) };
 }
 
 const NONE = (): CutAnswer => ({ kind: 'figure', figure: null });
@@ -86,6 +89,50 @@ describe('a square drawn', () => {
     const kept = crop();
     panel.click(named(row(), t('cut.removeBackground')));
     expect([kept, crop()]).toEqual([undefined, { marks }]);
+  });
+});
+
+describe('a click on a page', () => {
+  /** A click on the page at a point of the screen, where 300 by 400 pixels show 600 by 800 points. */
+  const click = (panel: MountedPanel, at: readonly [number, number]): void => panel.drag(panel.host.querySelector('.asi-token-layer'), at, at);
+  const line = (panel: MountedPanel): string[] => [...panel.host.querySelectorAll('.asi-book-status')].map((each) => each.textContent ?? '');
+
+  it('takes the square its creature stands in, as if it had been drawn, with a ring of light under the pointer meanwhile', async () => {
+    const { panel, row, frames } = await drawn(NONE);
+    const asked: unknown[] = [];
+    let answer: (rect: readonly [number, number, number, number]) => void = () => undefined;
+    frames((page, at) => {
+      asked.push([page, at]);
+      return new Promise((resolve) => { answer = resolve; });
+    });
+    click(panel, [200, 250]);
+    // Pressed again while it is looked for, it is the same click.
+    click(panel, [203, 251]);
+    const waiting = panel.host.querySelectorAll('.asi-cut-taking').length;
+    await act(async () => answer([350, 450, 470, 570]));
+    await panel.settle();
+    expect([asked, waiting, panel.host.querySelectorAll('.asi-token-row').length, row().dataset.token]).toEqual([[[0, { x: 400, y: 500 }]], 1, 2, 't1']);
+  });
+
+  it('that finds nothing makes no token, and the line over the pages says so', async () => {
+    const { panel, frames } = await drawn(NONE);
+    frames(async () => null);
+    const before = line(panel);
+    click(panel, [200, 250]);
+    await panel.settle();
+    expect([before, line(panel), panel.host.querySelectorAll('.asi-token-row').length]).toEqual([[t('book.tokenHint')], [t('cut.nothing')], 1]);
+  });
+
+  it('takes nothing any more once its page was turned away', async () => {
+    const { panel, frames } = await drawn(NONE);
+    let answer: (rect: readonly [number, number, number, number]) => void = () => undefined;
+    frames(() => new Promise((resolve) => { answer = resolve; }));
+    click(panel, [200, 250]);
+    panel.click(named(panel.host, t('book.next')));
+    await panel.settle();
+    await act(async () => answer([350, 450, 470, 570]));
+    await panel.settle();
+    expect(panel.host.querySelectorAll('.asi-token-row')).toHaveLength(1);
   });
 });
 

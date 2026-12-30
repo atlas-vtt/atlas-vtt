@@ -82,8 +82,9 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
     dispatch({ type: 'dragStart', page, at: from });
   });
   const finish = (event: React.PointerEvent): void => {
-    if (!drag) return;
-    const rect = shape(drag.origin, pointAt(event), size);
+    const from = drag?.origin ?? (taking ? press.dragged() : null);
+    if (!from) return;
+    const rect = shape(from, pointAt(event), size);
     if (tool.kind === 'mark') {
       marks.end(rect);
       return;
@@ -94,7 +95,7 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
     }
     if (rect[2] - rect[0] < LEAST_SIDE || rect[3] - rect[1] < LEAST_SIDE) {
       dispatch({ type: 'cancel' });
-      if (taking) take(drag.origin);
+      if (taking) take(from);
       return;
     }
     drawn({ page, rect });

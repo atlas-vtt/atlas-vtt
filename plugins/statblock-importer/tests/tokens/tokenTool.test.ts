@@ -57,7 +57,7 @@ describe('a book in a build that extracts no statblocks', () => {
 
     panel.drag(host.querySelector('.asi-token-layer'), [20, 20], [200, 300]);
     await panel.settle();
-    const name = host.querySelector<HTMLInputElement>('.asi-token-row input');
+    const name = host.querySelector<HTMLTextAreaElement>('.asi-token-row__name');
     expect(name?.value).toBe(drawnName(rig.job, 1));
     panel.type(name, 'Gnoll');
     await panel.settle();
