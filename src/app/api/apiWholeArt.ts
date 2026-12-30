@@ -38,6 +38,8 @@ interface LaidWhole {
   readonly width: number;
   readonly x: number;
   readonly y: number;
+  /** Whether the token wears a ring. */
+  readonly ringed: boolean;
 }
 
 /** Whole art converted for one token, not written yet. */
@@ -92,32 +94,34 @@ async function layWhole(app: App, { art, size, frame }: WholeInput, token: LookH
   const { defaultRing, ringOf } = ringDefaultsOf(app);
   const aspect = size.height / size.width;
   // In token diameters, from the token's middle.
-  const width = pictureSpan(resolveShownLook(token, null, defaultRing, ringOf).ring) / frame.side;
+  const { ring } = resolveShownLook(token, null, defaultRing, ringOf);
+  const ringed = ring !== null;
+  const width = pictureSpan(ring) / frame.side;
   const height = width * aspect;
   const x = (0.5 - frame.x - frame.side / 2) * width;
   const y = (aspect / 2 - frame.y - frame.side / 2) * width;
   const longest = Math.max(width, height);
   const side = clamp(longest, LOOK_SCALE.min, LOOK_SCALE.max);
-  if (side === longest) return { art, drawn: false, size, width, x, y };
+  if (side === longest) return { art, drawn: false, size, width, x, y, ringed };
   const middle = { x: held(x, width, side), y: held(y, height, side) };
   const placement = { centerX: 0.5 + (x - middle.x) / side, centerY: 0.5 + (y - middle.y) / side, width: width / side };
   const { image } = await renderFramedImage(art, placement, { minSize: 1, maxSize: WHOLE_ART_PRESET.maxWidth, quality: WHOLE_ART_PRESET.quality });
-  return { art: new File([image], art.name, { type: image.type }), drawn: true, size: { width: WHOLE_ART_PRESET.maxWidth, height: WHOLE_ART_PRESET.maxWidth }, width: side, ...middle };
+  return { art: new File([image], art.name, { type: image.type }), drawn: true, size: { width: WHOLE_ART_PRESET.maxWidth, height: WHOLE_ART_PRESET.maxWidth }, width: side, ...middle, ringed };
 }
 
-/** A creator's crop that shows the art as it is laid. */
-const cropOf = ({ width, x, y }: LaidWhole): CardFraming['crop'] => ({ imageScale: width * CARD_TOKEN_FRACTION, imagePosition: { x: x * CARD_TOKEN_FRACTION, y: y * CARD_TOKEN_FRACTION } });
+/** A creator's crop that shows the art as it is laid, by the units of `cardArt`: a card without a ring is as large as its art's longer side. */
+const cropOf = ({ width, x, y, size }: LaidWhole, framed: boolean): CardFraming['crop'] => ({ imageScale: framed ? width * CARD_TOKEN_FRACTION : width * Math.max(1, size.height / size.width), imagePosition: { x: x * CARD_TOKEN_FRACTION, y: y * CARD_TOKEN_FRACTION } });
 
 /** `whole` as an upload to the token creator, whose card shows of it what the token's square picture shows. */
 export async function frameWhole(app: App, whole: WholeInput, token: LookHolder): Promise<{ readonly art: File; readonly framing: CardFraming }> {
   const laid = await layWhole(app, whole, token);
-  return { art: laid.art, framing: { crop: cropOf(laid), size: laid.size } };
+  return { art: laid.art, framing: { framed: laid.ringed, crop: cropOf(laid, laid.ringed), size: laid.size } };
 }
 
 /** Converts `whole` for `token`, laid as its square picture shows it. */
 export async function convertWhole(app: App, whole: WholeInput, token: LookHolder): Promise<ConvertedWhole> {
   const laid = await layWhole(app, whole, token);
-  const { imageScale, imagePosition } = cropOf(laid);
+  const { imageScale, imagePosition } = cropOf(laid, true);
   return {
     bytes: laid.drawn ? await laid.art.arrayBuffer() : (await convertWholeArt(laid.art)).bytes,
     // Through the crop editor's units, as Create tokens stores a card.

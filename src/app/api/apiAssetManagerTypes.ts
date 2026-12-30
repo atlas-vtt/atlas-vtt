@@ -34,7 +34,8 @@ export interface AssetManagerApi {
    * Create, and nothing at all where they close it instead; cards left in the asset manager's own creator are not
    * touched. `collectionId` is the collection it opens with; left out, Atlas's default. It lies over everything in
    * Atlas's window, plugins' panels included. Resolves once it has closed, with what became of each token, in the order
-   * given: null for one that was not made. While a creator or editor of these calls is open already, nothing opens and
+   * given: null for one that was not made. One is named also where the vault could not say whether it was stored, so look
+   * it up (`libraryTokens.list`) before you count on it. While a creator or editor of these calls is open already, nothing opens and
    * all are null. Rejects, before anything opens, for a token `libraryTokens.create` would refuse, and for an unknown
    * collection.
    */

@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatList, t } from '../../../i18n';
+import { t } from '../../../i18n';
 import { nextStatblock } from '../../../scanJob/book/nextStatblock';
 import { roleOfKey } from '../../../ownSchema/tokenFields';
 import { tokenLabels } from '../../../ownSchema/tokenLabels';
@@ -19,6 +19,7 @@ import { useBookView, useDraft } from './BookContext';
 import { fixLine, teachLine } from './teachTexts';
 import { useChecks } from './useChecks';
 import { CorrectionLine, TokenPointLine } from './CorrectionLine';
+import { named, savingText } from './savingText';
 import { armedValue } from './subject';
 import { useOwnActions } from './useFixActions';
 import { useSubject } from './useSubject';
@@ -28,14 +29,6 @@ import type { ViewerState } from './viewerState';
 
 /** What is told of the statblock shown while nothing else is: what its box holds beside it, that it may end too soon, that its words come from a picture. */
 const TOLD: ReadonlySet<Doubt['kind']> = new Set(['box-of-two', 'box-short', 'page-pictured']);
-
-/** Paths named one by one in a line about files. */
-const NAMED_PATHS = 3;
-
-function named(paths: readonly string[]): string {
-  const shown = paths.slice(0, NAMED_PATHS);
-  return formatList(paths.length > shown.length ? [...shown, t('scan.fit.lackMore', { count: paths.length - shown.length })] : shown);
-}
 
 /** A field's label on a statblock's template, its key where the template has none. */
 function useLabel(statblockId: string | null, key: string): string {
@@ -166,6 +159,7 @@ function Line({ viewer }: { viewer: ViewerState }): React.JSX.Element | null {
   const teaching = teaches ? teachLine(teach.state, items.length, draft.statblocks.some((statblock) => statblock.included), own !== null) : null;
   let text: string | null = null;
   let alert = false;
+  const unsaved = savingText(saving);
   if (viewer.tool.kind === 'crop' && viewer.tool.for.kind === 'art') {
     const { statblockId } = viewer.tool.for;
     const statblock = draft.statblocks.find((candidate) => candidate.id === statblockId);
@@ -174,8 +168,7 @@ function Line({ viewer }: { viewer: ViewerState }): React.JSX.Element | null {
     const { partOf } = viewer.tool;
     const whole = draft.statblocks.find((candidate) => candidate.id === partOf);
     text = partOf === null ? t('book.boxHint') : t('book.partHint', { name: (whole && statblockName(whole)) ?? t('scan.unnamed') });
-  } else if (saving.kind === 'failed') [text, alert] = [t('book.saveFailed', { message: saving.message }), true];
-  else if (saving.kind === 'partial') [text, alert] = [t('book.savePartial', { count: saving.failed.length, files: named(saving.failed.map((file) => file.path)) }), true];
+  } else if (unsaved) [text, alert] = [unsaved, true];
   else if (viewer.mode === 'tokens' && nothing) text = t(nothing === 'here' ? 'cut.nothing' : 'cut.noOther');
   else if (viewer.mode === 'tokens') text = undone ? undoneText(undone, true) : resting ? null : t(draft.tokens.some(({ id }) => id === offer) ? 'cut.again' : 'book.tokenHint');
   else if (teaches && teach.state.phase.kind === 'reading' && teach.state.step > 0 && teach.result === null) text = t('teach.reading');

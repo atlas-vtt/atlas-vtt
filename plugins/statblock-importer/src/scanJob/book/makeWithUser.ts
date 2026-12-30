@@ -26,6 +26,8 @@ export interface MakeWithUserInput {
   readonly signal?: AbortSignal | undefined;
   readonly onFailed: (name: string, error: unknown) => void;
   readonly onStep: () => Promise<void>;
+  /** Atlas's token creator is about to open. */
+  readonly onOpen?: (() => void) | undefined;
   /** Resolves once the tokens the user is about to be asked for are written down. */
   readonly pending: (work: readonly NewTokenWork[]) => Promise<void>;
 }
@@ -36,9 +38,11 @@ export interface MadeWithUser {
   readonly collectionId: string | null;
   /** How many the user was shown and did not make. */
   readonly left: number;
+  /** The import was stopped while the creator was open. */
+  readonly cutOff: boolean;
 }
 
-const NOTHING: MadeWithUser = { made: [], collectionId: null, left: 0 };
+const NOTHING: MadeWithUser = { made: [], collectionId: null, left: 0, cutOff: false };
 
 /** Resolves as `answer` does, or with `null` once `signal` is aborted: a book that closes does not wait for the user. */
 function unlessStopped<T>(answer: Promise<T>, signal: AbortSignal | undefined): Promise<T | null> {
@@ -74,15 +78,16 @@ export async function makeWithUser(input: MakeWithUserInput): Promise<MadeWithUs
   const drawn = input.work.flatMap((item) => { const picture = pictures.get(item); return picture ? [{ item, picture }] : []; });
   if (signal?.aborted || drawn.length === 0) return NOTHING;
   await input.pending(drawn.map(({ item }) => item));
+  input.onOpen?.();
   const answers = await unlessStopped(input.ask(drawn.map(({ item: { planned }, picture }) => ({
     name: planned.name, ...picture,
     ...(planned.statblockPath !== null ? { statblockPath: planned.statblockPath } : {}),
     ...(tag !== null ? { tags: [tag] } : {}),
   })), collectionId), signal);
-  if (!answers) return NOTHING;
+  if (!answers) return { ...NOTHING, cutOff: true };
   const made = drawn.flatMap(({ item }, index): LibraryToken[] => {
     const token = answers[index];
     return token ? [{ of: item.planned.of, tokenId: token.id, imagePath: token.imagePath, made: item.targetMade, ...(tag !== null ? { tagged: true as const } : {}) }] : [];
   });
-  return { made, collectionId: answers.find((token) => token !== null)?.collectionId ?? null, left: drawn.length - made.length };
+  return { made, collectionId: answers.find((token) => token !== null)?.collectionId ?? null, left: drawn.length - made.length, cutOff: false };
 }

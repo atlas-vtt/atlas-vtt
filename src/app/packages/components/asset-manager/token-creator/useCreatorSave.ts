@@ -11,7 +11,7 @@ import type { SavedToken } from './tokenStatblocks';
 import type { useTokenPreviews } from './useTokenPreviews';
 import type { useStatblockRow } from './useStatblockRow';
 import { useDoubtedCards } from './useDoubtedCards';
-import type { CreatedCard, CreatorMode, EditTokenInput } from './types';
+import type { CreatorMode, EditTokenInput, HandedCards } from './types';
 import { t } from '../../../../i18n';
 import { REFRESH_ASSETS } from '../../../../services/assetEvents';
 
@@ -28,8 +28,8 @@ interface CreatorSaveOptions {
   editTokens: readonly EditTokenInput[] | null;
   /** The previews are the draft a closed creator left, and are one again when this creator closes. */
   keepsDraft: boolean;
-  /** Hears of the tokens made of cards a plugin handed over. */
-  onCreated: ((created: readonly CreatedCard[]) => void) | undefined;
+  /** The previews are cards a plugin handed over. */
+  handed: HandedCards | null;
   playerCharacters: boolean;
   previews: ReturnType<typeof useTokenPreviews>;
   statblockRow: ReturnType<typeof useStatblockRow>;
@@ -60,15 +60,16 @@ export interface CreatorSave {
 }
 
 /** Saving the creator's previews: one at a time, with progress, and what is left after a failure staying in place. */
-export function useCreatorSave({ app, assetService, libraryFailed, mode, collection, staysInCollection, editTokens, keepsDraft, onCreated, playerCharacters, previews, statblockRow, signal, allowed, onStored, onSaved }: CreatorSaveOptions): CreatorSave {
+export function useCreatorSave({ app, assetService, libraryFailed, mode, collection, staysInCollection, editTokens, keepsDraft, handed, playerCharacters, previews, statblockRow, signal, allowed, onStored, onSaved }: CreatorSaveOptions): CreatorSave {
   const [saveError, setSaveError] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const progress = useProgressSource();
   const { report, clear: clearProgress } = progress;
   // Creating opens with the draft a closed creator left, which the saves before may have stored some of.
-  const doubted = useDoubtedCards(mode, previews.removeMany, onCreated);
-  const draft = useSettledDraft(mode, keepsDraft, { app, assetService, failed: libraryFailed }, doubted.stored);
+  const owner = handed?.owner ?? mode;
+  const doubted = useDoubtedCards(owner, previews.removeMany, handed?.onCreated);
+  const draft = useSettledDraft(mode, keepsDraft, { app, assetService, failed: libraryFailed }, doubted.stored, owner);
   const { settle } = draft;
 
   const submit = useCallback(async (): Promise<void> => {
@@ -94,7 +95,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
         onUnsettled: doubted.keep,
         signal,
         editTokens,
-        onCreated,
+        onCreated: handed?.onCreated,
         playerCharacters,
         waitForOptimized: previews.waitForOptimized,
         preparedSave: previews.preparedSave,
@@ -102,10 +103,12 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
         onTokensSaved: (tokens) => savedTokens.push(...tokens),
       });
       // A creator open through a save in doubt ends as one opened after it does: the previews the library holds count as saved.
-      const saved = await (keepsDraft ? keepCreatorSave(mode, run) : run).catch(async (error: unknown) => {
+      const settled = (keepsDraft ? keepCreatorSave(mode, run) : run).catch(async (error: unknown) => {
         if (!(error instanceof AssetRegistrationUncertainError)) throw error;
         return registered + await settle();
       });
+      handed?.onSaving(settled);
+      const saved = await settled;
       // `saveTokenPreviews` / `saveEditedPreviews` already trigger REFRESH_ASSETS when anything changed; trigger here only for newly settled drafts.
       if (!editTokens && saved > registered) app.workspace.trigger(REFRESH_ASSETS);
       if (saved > 0) onStored?.();
@@ -116,7 +119,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
       } else {
         setSaveFailed(true);
         // While a draft is in doubt the footer says so; "the others stay here" is not true of it once it settles or goes.
-        if (saved > 0 && (editTokens || !hasUnsettledPreviews(mode))) setSaveError(t('creator.savedSome', { saved, total }));
+        if (saved > 0 && (editTokens || !hasUnsettledPreviews(owner))) setSaveError(t('creator.savedSome', { saved, total }));
       }
     } catch (error) {
       setSaveFailed(true);
@@ -128,7 +131,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
       setIsSubmitting(false);
       clearProgress();
     }
-  }, [allowed, isSubmitting, draft.phase, settle, app, assetService, collection, staysInCollection, editTokens, keepsDraft, onCreated, doubted.keep, mode, playerCharacters, onStored, onSaved, previews, signal, report, clearProgress, statblockRow]);
+  }, [allowed, isSubmitting, draft.phase, settle, app, assetService, collection, staysInCollection, editTokens, keepsDraft, handed, owner, doubted.keep, mode, playerCharacters, onStored, onSaved, previews, signal, report, clearProgress, statblockRow]);
 
   const clear = useCallback((): void => {
     setIsSubmitting(false);

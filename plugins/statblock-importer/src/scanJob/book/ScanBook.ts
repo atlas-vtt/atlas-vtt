@@ -17,6 +17,7 @@ import { boxStatblock, draftReducer, QUIET_ACTIONS, type DraftAction } from './d
 import { lookExisting } from './existingLookup';
 import type { CutTokenArt } from './libraryTokens';
 import { ImportJournal, wroteAnything } from './importJournal';
+import { ImportLeave, type ImportOutcome, type LeaveListener } from './importLeave';
 import { endedImport, undoImport } from './importUndo';
 import { draftTemplates } from './draftTemplates';
 import type { ExistingAnswer, Matches } from './existingMatches';
@@ -83,7 +84,15 @@ export class ScanBook {
   /** What the Import under way did so far: one that stopped or failed partway goes on in it when pressed again. */
   private journal: ImportJournal | null = null;
 
+  private readonly leaveListeners = new Set<LeaveListener>();
+
   constructor(private readonly deps: ScanBookDeps) {}
+
+  /** Hears each import that leaves the book for Atlas (`ImportLeave`); the function returned stops hearing. */
+  onLeave(listener: LeaveListener): () => void {
+    this.leaveListeners.add(listener);
+    return () => { this.leaveListeners.delete(listener); };
+  }
 
   private get state(): ExtractionState {
     return this.deps.store.getState();
@@ -173,7 +182,8 @@ export class ScanBook {
     const templates = this.tokensAlone ? { book: null, kinds: {} } : template && { book: template, kinds: kindTemplates };
     if (this.closed || !draft || !templates || this.busy) return;
     const controller = new AbortController();
-    const write = (): Promise<void> => this.write(this.state.draft ?? draft, templates, controller.signal, answered);
+    const leave = new ImportLeave(this.leaveListeners);
+    const write = async (): Promise<void> => leave.end(await this.write(this.state.draft ?? draft, templates, controller.signal, answered, leave.leave));
     // The book is held while it is waited for as while it is written.
     if (this.coming.any) this.deps.store.setState({ saving: { kind: 'saving', done: 0, total: 0 }, undone: null });
     const done = this.coming.any ? this.coming.all(controller.signal).then(write) : write();
@@ -197,7 +207,7 @@ export class ScanBook {
     await this.save({ leaveOut: answer === 'skip' ? saving.matches : [] });
   }
 
-  private async write(started: BookDraft, templates: Pick<BookSaveInput, 'book' | 'kinds'>, signal: AbortSignal, answered: { readonly leaveOut: Matches } | null): Promise<void> {
+  private async write(started: BookDraft, templates: Pick<BookSaveInput, 'book' | 'kinds'>, signal: AbortSignal, answered: { readonly leaveOut: Matches } | null, onCreator: () => void): Promise<ImportOutcome> {
     const tokens = this.deps.atlas()?.tokens ?? null;
     let enteredSave = false;
     try {
@@ -207,7 +217,7 @@ export class ScanBook {
       const matches = answered ? [] : await lookExisting(this.deps.vault(), tokens, withoutGone(adopted), this.deps.names);
       if (signal.aborted || matches.length > 0) {
         this.deps.store.setState({ saving: signal.aborted ? { kind: 'idle' } : { kind: 'asking', matches }, undone: null });
-        return;
+        return { kind: 'stopped' };
       }
       const draft = leaveOut(adopted, answered?.leaveOut ?? []);
       const journal = this.journal ?? new ImportJournal({ saved: draft.saved, library: draft.library, savedContent: draft.savedContent });
@@ -223,6 +233,7 @@ export class ScanBook {
         names: this.deps.names,
         options: { pause: this.deps.pause, signal, onProgress: (done, total) => this.deps.store.setState({ saving: { kind: 'saving', done, total }, undone: null }) },
         tokens: journal.tokens(tokens), libraryNow: listed?.byId ?? null, knownByCollection: listed?.collectionIds,
+        onCreator,
         tag: tokens ? await bookTag(this.deps.atlas(), this.deps.pdf) : null,
         record: (record) => void this.kept({ type: 'recordSaved', ...record }),
         pending: (pending) => this.kept({ type: 'tokenPending', ...pending }),
@@ -230,18 +241,20 @@ export class ScanBook {
       });
       if (signal.aborted) {
         this.deps.store.setState({ saving: { kind: 'idle' }, ...this.unfinished() });
-        await this.kept({ type: 'clearPending' });
-        return;
+        // The next import finds what the user makes in a creator still open by what is pending.
+        await (result.cutOff ? this.deps.autosave.flush() : this.kept({ type: 'clearPending' }));
+        return { kind: 'stopped' };
       }
       if (result.failed.length > 0) {
         this.deps.store.setState({ saving: { kind: 'partial', failed: result.failed }, ...this.unfinished() });
         await this.kept({ type: 'clearPending' });
-        return;
+        return { kind: 'failed', saving: this.state.saving };
       }
       if (result.declined) {
+        if (!wroteAnything(journal)) this.journal = null;
         this.deps.store.setState({ saving: { kind: 'idle' } });
         await this.kept({ type: 'clearPending' });
-        return;
+        return { kind: 'declined' };
       }
       this.journal = null;
       const collectionId = result.madeIn ?? draft.collectionId;
@@ -251,9 +264,13 @@ export class ScanBook {
       this.edit(result.left > 0 ? { type: 'clearPending' } : { type: 'savedAll', from: { ...draft, collectionId } });
       await this.deps.autosave.flush();
       this.deps.store.setState((state) => ({ saving: { kind: 'idle' }, undone: null, step: 'saved', lastImport, summary: state.draft ? saveSummary(journal.before, state.draft, tokens, result, journal.madeIn, answered?.leaveOut) : null }));
+      const now = [...journal.made, ...journal.changed.keys()];
+      return { kind: 'imported', tokens: now.length > 0 ? now : result.library.map(({ tokenId }) => tokenId) };
     } catch (error: unknown) {
       this.deps.store.setState({ saving: { kind: 'failed', message: messageOf(error) }, ...this.unfinished() });
+      const { saving } = this.state;
       await (enteredSave ? this.kept({ type: 'clearPending' }) : this.deps.autosave.flush());
+      return { kind: 'failed', saving };
     }
   }
 
@@ -279,6 +296,8 @@ export class ScanBook {
     });
     if (typeof done === 'string') return done;
     const { record, gone, ...undone } = done;
+    // One that began before tells of a book as it was before this undo.
+    this.journal = null;
     this.edit({ type: 'recordUndone', ...record, savedContent: lastImport.before.savedContent });
     this.edit({ type: 'artGone', pictures: gone });
     this.deps.store.setState({ undone, lastImport: null, step: this.workedOn, summary: null, saving: { kind: 'idle' } });

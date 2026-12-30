@@ -56,6 +56,8 @@ export interface BookSaveInput {
   readonly knownByCollection?: ReadonlyMap<string, readonly string[]> | undefined;
   /** The book's name as Atlas's library shows it, which the tokens the save makes are tagged with; `null` for none. */
   readonly tag?: string | null;
+  /** Hears that Atlas's token creator is about to open for the new tokens. */
+  readonly onCreator?: () => void;
   /** Hears what is made as it is, so a save cut off goes on from there. */
   readonly record?: (record: SavedRecord) => void;
   /** Resolves once a token about to be asked of Atlas is written down as pending (`pendingTokens`). */
@@ -80,6 +82,8 @@ export interface BookSaveResult extends SavedRecord {
   readonly left: number;
   /** The user closed Atlas's token creator on all of them: nothing at all was written. */
   readonly declined: boolean;
+  /** The import was stopped while the user had Atlas's token creator open: what they make there now is not heard of. */
+  readonly cutOff: boolean;
   /** The collection the user made the tokens in there, where they made any. */
   readonly madeIn: string | null;
 }
@@ -212,8 +216,9 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   const artPicture = artDrawer((crop) => cropPicture(input, tokens?.ring() ?? null, crop), input.vaultPicture, (art) => (input.initials ?? drawInitials)(art, TOKEN_PICTURE_SIDE));
   const onFailed = (name: string, error: unknown): void => { failed.push({ path: name, reason: messageOf(error) }); };
   let left = 0;
+  let cutOff = false;
   let madeIn: string | null = null;
-  const result = (declined = false): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures, unchangedTokens, left, declined, madeIn });
+  const result = (declined = false): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures, unchangedTokens, left, declined, cutOff, madeIn });
   // Before anything is written: closed without making a token, Atlas's token creator cancels the import.
   const withUser = tokens?.makeWithUser ? workTokens.filter(isMadeWithUser) : [];
   const [first] = withUser;
@@ -221,14 +226,14 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   if (tokens && ask && first && !stopped()) {
     const { collectionId } = first.planned;
     const answer = await makeWithUser({
-      tokens, ask, work: withUser, collectionId, artPicture, withPictureHelpers: input.withPictureHelpers, tag: input.tag ?? null, signal: input.options.signal, onFailed, onStep: advance,
+      tokens, ask, work: withUser, collectionId, artPicture, withPictureHelpers: input.withPictureHelpers, tag: input.tag ?? null, signal: input.options.signal, onFailed, onStep: advance, onOpen: input.onCreator,
       pending: async (work) => input.pendingBatch?.({ collectionId, known: await knownFor(collectionId), tokens: work.map(({ planned, targetMade }) => ({ of: planned.of, made: targetMade })) }),
     });
     for (const token of answer.made) {
       library.set(fileKey(token.of), token);
       images.set(fileKey(token.of), token.imagePath);
     }
-    [left, madeIn] = [answer.left, answer.collectionId];
+    [left, cutOff, madeIn] = [answer.left, answer.cutOff, answer.collectionId];
     if (answer.made.length > 0) tell();
     if (stopped() || (answer.made.length === 0 && left > 0)) return result(!stopped());
   }
@@ -262,8 +267,11 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     });
   }
   if (tokens) {
+    // The other new tokens go where the user put these.
+    const others = withUser.length > 0 ? workTokens.filter((item) => !isMadeWithUser(item)) : workTokens;
+    const into = madeIn;
     await runTokenWork({
-      tokens, work: withUser.length > 0 ? workTokens.filter((item) => !isMadeWithUser(item)) : workTokens, artPicture, library, tell,
+      tokens, work: into === null ? others : others.map((item) => (item.kind === 'create' ? { ...item, planned: { ...item.planned, collectionId: into } } : item)), artPicture, library, tell,
       pending: (token, collectionId) => tokenRecord.pending(token, collectionId),
       pendingBatch: input.pendingBatch ? async (batch, collectionId) => input.pendingBatch!({ collectionId, known: await knownFor(collectionId), tokens: batch }) : undefined,
       withPictureHelpers: input.withPictureHelpers, tag: input.tag ?? null, stopped, signal: input.options.signal,
@@ -291,7 +299,8 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     }
   }
   // A picture no longer asked for goes only once everything asked for is there: a note that failed may still name it.
-  if (stopped() || failed.length > 0) return result();
+  // Nor while the user left tokens out: a note keeps the picture it names until its token is there.
+  if (stopped() || failed.length > 0 || left > 0) return result();
   for (const file of plan.stale) {
     try {
       if ((await currentFingerprint(vault, file)) === file.written) await vault.trash(file.path);

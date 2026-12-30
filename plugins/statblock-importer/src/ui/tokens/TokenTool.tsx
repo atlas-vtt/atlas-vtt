@@ -16,6 +16,7 @@ import type { ToolProps } from '../tools/toolViews';
 import { TokenLayer } from './TokenLayer';
 import { TokenBarEnd } from './TokenBarEnd';
 import { useEndRoom } from './useEndRoom';
+import { useLeaveWithImport } from './useLeaveWithImport';
 import { TokenSide } from './TokenSide';
 
 /**
@@ -39,6 +40,7 @@ function TokensOn({ viewer, dispatch, end }: ToolProps): React.JSX.Element {
   const closeSheet = useCallback(() => { if (compact) setOpen(false); }, [compact, setOpen]);
   const pageHosts = useMemo(() => [...hosts.pages], [hosts.pages]);
   useEndRoom(!end.compact);
+  useLeaveWithImport();
   // Said as an import ends, by a region that stands while the tool is on: one shown with its text is not read.
   const told = useExtractionState((state) => (state.step === 'saved' && state.summary ? savedTitle(state.summary) : ''));
   return (

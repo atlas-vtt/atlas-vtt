@@ -183,7 +183,7 @@ describe('the token editor over a plugin\'s panel', () => {
     const { image, whole } = await figure();
     // Framed on its head, on its middle, and so closely that the figure is longer than a token holds.
     const frames = [{ x: 1 / 6, y: 0, side: 2 / 3 }, { x: 0.2, y: 0.6, side: 0.6 }, { x: 0.35, y: 0.1, side: 0.3 }];
-    const tokens = [...frames.map((frame, at) => ({ name: `Orc ${at}`, image, whole: { image: whole, frame }, tags: ['Deep Dwellers'] })), { name: 'Square', image }];
+    const tokens = [...frames.map((frame, at) => ({ name: `Orc ${at}`, image, whole: { image: whole, frame }, tags: ['Deep Dwellers'] })), { name: 'Square', image }, { name: 'Ringless', image, whole: { image: whole, frame: frames[0]! }, look: { ring: null } }];
     let answer!: ReturnType<AtlasApi['assetManager']['createTokens']>;
     await act(async () => { answer = api.assetManager.createTokens(tokens, collection); });
     await expect.poll(() => document.querySelectorAll('.atlas-token-card__look').length).toBe(tokens.length);

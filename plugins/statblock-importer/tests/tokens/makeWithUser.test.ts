@@ -2,8 +2,9 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
-import type { MadeToken, NewToken, TokenLibrary } from '../../src/atlas/atlasLibrary';
+import type { AtlasAssetManager } from '../../src/atlas/atlasViews';
 import { memoryApp, tokenLibrary, type LibraryStandIn } from '../scanJob/scanFixtures';
+import { CLOSES, KEEPS, withCreator, type Asked, type User } from './creatorStandIn';
 import { openBook } from './tokenBookRig';
 import { mountPanel } from './tokensPanel';
 
@@ -17,36 +18,16 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-type Asked = readonly Omit<NewToken, 'collectionId'>[];
-/** What the user does in Atlas's token creator: the names they give, by the ones handed over; a name left out is not made. */
-type User = (asked: Asked) => { readonly collectionId?: string; readonly names: Readonly<Record<string, string>> };
-
-const KEEPS: User = (asked) => ({ names: Object.fromEntries(asked.map(({ name }) => [name, name])) });
-const CLOSES: User = () => ({ names: {} });
-
-/** `library`, with a token creator in which `user.does` what it does. */
-function withCreator(library: LibraryStandIn, user: { does: User }, opened: { asked: Asked; collectionId: string }[]): TokenLibrary {
-  return {
-    ...library,
-    makeWithUser: async (asked, collectionId) => {
-      opened.push({ asked, collectionId });
-      const done = user.does(asked);
-      const into = done.collectionId ?? collectionId;
-      return Promise.all(asked.map(async (token): Promise<MadeToken | null> => {
-        const name = done.names[token.name];
-        return name === undefined ? null : { ...await library.create({ ...token, name, collectionId: into }), collectionId: into };
-      }));
-    },
-  };
-}
-
-async function book(does: User = KEEPS): Promise<{ readonly library: LibraryStandIn; readonly opened: { asked: Asked; collectionId: string }[]; readonly user: { does: User }; readonly work: NonNullable<Awaited<ReturnType<typeof openBook>>['job']['tokens']>; readonly panel: ReturnType<typeof mountPanel>; readonly importNow: () => Promise<void> }> {
+/** A book of three tokens in the token tool; `went` is where its panel and Atlas's asset manager were told to go. */
+async function book(does: User = KEEPS): Promise<{ readonly went: string[];  readonly library: LibraryStandIn; readonly opened: { asked: Asked; collectionId: string }[]; readonly user: { does: User }; readonly work: NonNullable<Awaited<ReturnType<typeof openBook>>['job']['tokens']>; readonly panel: ReturnType<typeof mountPanel>; readonly importNow: () => Promise<void> }> {
   const vault = memoryApp();
   const library = tokenLibrary([{ id: 'c1', name: 'Monsters' }, { id: 'c2', name: 'Villains' }]);
   const user = { does };
   const opened: { asked: Asked; collectionId: string }[] = [];
-  const rig = await openBook({ library: withCreator(library, user, opened), app: vault.app });
-  const panel = mountPanel({ job: rig.job, vault });
+  const went: string[] = [];
+  const assetManager: AtlasAssetManager = { openBooks: () => went.push('books'), openTokens: (ids) => went.push(`tokens ${ids?.join(',') ?? ''}`), close: () => undefined };
+  const rig = await openBook({ library: withCreator(library, { does: (asked) => { went.push('creator'); return user.does(asked); } }, opened), app: vault.app, assetManager });
+  const panel = mountPanel({ job: rig.job, vault }, { close: () => went.push('closed') });
   await panel.settle();
   panel.click(panel.host.querySelector(`.asi-reader-tools [aria-label="${t('reader.tool.tokens')}"]`));
   await panel.settle();
@@ -59,7 +40,7 @@ async function book(does: User = KEEPS): Promise<{ readonly library: LibraryStan
     await vi.waitFor(() => expect(work.busy).toBe(false));
     await panel.settle();
   };
-  return { library, opened, user, work, panel, importNow };
+  return { went, library, opened, user, work, panel, importNow };
 }
 
 describe('an import of new tokens', () => {
@@ -69,8 +50,8 @@ describe('an import of new tokens', () => {
     // No question about the collection first: it is asked there.
     expect(document.body.querySelector('.asi-book-save-dialog')).toBeNull();
     expect(opened.map(({ asked, collectionId }) => [collectionId, asked.map(({ name, tags }) => [name, tags])])).toEqual([['c1', [['Wight', ['Deep Dwellers']], ['Ghoul', ['Deep Dwellers']], ['Ghast', ['Deep Dwellers']]]]]);
-    const { draft, step } = work.store.getState();
-    expect([library.made.length, step, draft?.library.length, draft?.savedContent === null]).toEqual([3, 'saved', 3, false]);
+    const { draft } = work.store.getState();
+    expect([library.made.length, draft?.library.length, draft?.savedContent === null]).toEqual([3, 3, false]);
   });
 
   it('makes nothing where the user closes the creator: the book is as it was, and can be imported again', async () => {
@@ -80,16 +61,15 @@ describe('an import of new tokens', () => {
     expect([library.made, step, saving.kind, lastImport, draft?.library, draft?.pending, panel.host.querySelectorAll('.asi-token-row').length]).toEqual([[], 'book', 'idle', null, [], undefined, 3]);
     user.does = KEEPS;
     await importNow();
-    expect([opened.length, library.made.length, work.store.getState().step]).toEqual([2, 3, 'saved']);
+    expect([opened.length, library.made.length]).toEqual([2, 3]);
   });
 
   it('records what the user made, under the collection and names they chose, and offers the rest again', async () => {
     const { opened, importNow, library, work, user } = await book(() => ({ collectionId: 'c2', names: { Wight: 'Barrow King', Ghast: 'Ghast' } }));
     await importNow();
-    const { draft, summary } = work.store.getState();
-    expect([library.made.map(({ name, collectionId }) => [name, collectionId]), draft?.collectionId, summary?.library?.tokens, summary?.library?.collection, draft?.savedContent]).toEqual([[['Barrow King', 'c2'], ['Ghast', 'c2']], 'c2', 2, 'Villains', null]);
+    const { draft } = work.store.getState();
+    expect([library.made.map(({ name, collectionId }) => [name, collectionId]), draft?.collectionId, draft?.savedContent]).toEqual([[['Barrow King', 'c2'], ['Ghast', 'c2']], 'c2', null]);
     user.does = KEEPS;
-    act(() => work.book.reopen());
     await importNow();
     // Neither those made, nor the one renamed there, are asked about again.
     expect(opened[1]?.asked.map(({ name }) => name)).toEqual(['Ghoul']);
@@ -103,12 +83,33 @@ describe('an import of new tokens', () => {
     expect([library.removed.flat().toSorted(), work.store.getState().draft?.library]).toEqual([['t1', 't2', 't3'], []]);
   });
 
-  it('changes a token imported before where it lies, without the creator', async () => {
-    const { importNow, library, work, opened } = await book();
+  it('leaves the book for the creator, and ends at the tokens made in Atlas\'s asset manager', async () => {
+    const { importNow, went, work } = await book();
     await importNow();
-    act(() => work.book.reopen());
+    expect(went).toEqual(['creator', 'closed', 'tokens t1,t2,t3']);
+    // Opened again, the book is where it was, not at what the import made.
+    expect([work.store.getState().step, work.store.getState().summary]).toEqual(['book', null]);
+  });
+
+  it('ends at the books where the user closed the creator', async () => {
+    const { importNow, went } = await book(CLOSES);
+    await importNow();
+    expect(went).toEqual(['creator', 'closed', 'books']);
+  });
+
+  it('says at the books what failed once the creator was open', async () => {
+    const { importNow, went, work, library } = await book(() => { throw new Error('Atlas has gone.'); });
+    await importNow();
+    expect([went, work.store.getState().saving.kind, library.made]).toEqual([['creator', 'closed', 'books'], 'failed', []]);
+    expect(document.body.textContent).toContain('Atlas has gone.');
+  });
+
+  it('changes a token imported before where it lies, without the creator', async () => {
+    const { importNow, library, work, opened, went } = await book();
+    await importNow();
     act(() => work.book.edit({ type: 'renameToken', id: work.store.getState().draft?.tokens[0]?.id ?? '', name: 'Barrow Wight' }));
     await importNow();
     expect([opened.length, library.updated.map(({ change }) => change.name)]).toEqual([1, ['Barrow Wight']]);
+    expect(went.slice(3)).toEqual(['closed', 'tokens t1']);
   });
 });

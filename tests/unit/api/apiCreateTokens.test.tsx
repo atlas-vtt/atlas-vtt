@@ -4,10 +4,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import { createAtlasApi } from '../../../src/app/api/atlasApi';
 import type { AtlasApi, TokenForCreator, TokenMadeByGm } from '../../../src/app/api/apiTypes';
-import { creatorDraft, discardCreatorDrafts, keepCreatorDraft } from '../../../src/app/packages/components/asset-manager/token-creator/creatorDraft';
+import { creatorDraft, discardCreatorDrafts, hasUnsettledPreviews, keepCreatorDraft, keepUnsettledPreviews } from '../../../src/app/packages/components/asset-manager/token-creator/creatorDraft';
 import { previewFromFile } from '../../../src/app/packages/components/asset-manager/token-creator/previewItems';
 import type { SaveTokenPreviewsOptions } from '../../../src/app/packages/components/asset-manager/token-creator/saveTokenPreviews';
-import { AssetService } from '../../../src/app/services/AssetService';
+import { AssetRegistrationUncertainError } from '../../../src/app/services/assetRegistrationRecovery';
+import { AssetService, type TokenAsset } from '../../../src/app/services/AssetService';
 import { removeHostedDialogs } from '../../../src/app/statblocks/editor/hostedDialog';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
 import { stubLayout } from '../../mocks/jsdomLayout';
@@ -138,4 +139,56 @@ it('goes with Atlas, and opens nothing once Atlas unloaded', async () => {
   await expect(answer).resolves.toEqual([null]);
   expect(creator()).toBeNull();
   await expect(api.assetManager.createTokens([token('Orc')])).resolves.toEqual([]);
+});
+
+it('shows a card for each of two tokens that link the same statblock', async () => {
+  const { api } = await atlas();
+  const { answer } = await opened(api, [token('Ogre', { statblockPath: 'Bestiary/Ogre.md' }), token('Enraged Ogre', { statblockPath: 'Bestiary/Ogre.md' })]);
+  expect(names()).toEqual(['Ogre', 'Enraged Ogre']);
+  await press('Cancel');
+  await answer;
+});
+
+it('writes a tag typed there into no collection until Create is pressed', async () => {
+  const { api, assets, caves } = await atlas();
+  const { answer } = await opened(api, [token('Orc')], caves);
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Add tags' }), { key: 'Enter' });
+  const field = await screen.findByRole('combobox', { name: 'Search or create tags' });
+  fireEvent.change(field, { target: { value: 'Temporary' } });
+  await act(async () => { fireEvent.keyDown(field, { key: 'Enter' }); });
+  expect(document.querySelector('.atlas-token-creator__chips')?.textContent).toContain('Temporary');
+  await press('Cancel');
+  await answer;
+  expect(await assets.getCollectionTags(caves, 'tokens')).toEqual([]);
+});
+
+it('waits for a save under way where Atlas goes meanwhile, and names what it stored', async () => {
+  const { api, unload } = await atlas();
+  let store = (): void => undefined;
+  const held = new Promise<void>((resolve) => { store = resolve; });
+  fake.save.mockImplementation(async (options: SaveTokenPreviewsOptions) => { await held; return saving()(options); });
+  const { answer } = await opened(api, [token('Orc')]);
+  await press(/^Create/);
+  unload();
+  store();
+  expect((await answer).map((each) => each?.name)).toEqual(['Orc']);
+});
+
+it('names a token whose save the vault could not tell the end of, and leaves what the GM\'s own draft has in doubt alone', async () => {
+  const { api, caves } = await atlas();
+  const wolf = { id: 'wolf', art: 'atlas-vtt/assets/Wolf.webp' };
+  keepUnsettledPreviews('token', [wolf]);
+  fake.save.mockImplementation(async ({ previews, onUnsettled }: SaveTokenPreviewsOptions) => {
+    const record = { id: 'token-orc', type: 'token', name: 'Orc', imagePath: 'atlas-vtt/assets/Orc.webp', tags: [], collection: caves, createdAt: 1, modifiedAt: 1 } as unknown as TokenAsset;
+    onUnsettled?.([{ id: previews[0]!.id, art: record.imagePath, record }]);
+    throw new AssetRegistrationUncertainError([record]);
+  });
+  const { answer } = await opened(api, [token('Orc')], caves);
+  // The library cannot be read, so nobody can say whether it holds the token.
+  vi.spyOn(AssetService.prototype, 'getAssets').mockRejectedValue(new Error('The vault is away.'));
+  await press(/^Create/);
+  await press('Cancel');
+  expect((await answer).map((each) => each?.id)).toEqual(['token-orc']);
+  expect(hasUnsettledPreviews('token')).toBe(true);
+  vi.restoreAllMocks();
 });

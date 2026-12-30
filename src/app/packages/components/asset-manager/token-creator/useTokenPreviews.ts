@@ -189,13 +189,13 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
   }, [framed, optimizeOne, startOptimizations, scheduleFlush]);
 
   const addImages = useCallback((images: PreviewImage[]): void => {
-    // A statblock or a vault image is added once; the same key never names both.
+    // A statblock or a vault image is added once; the same key never names both. A card with an id is asked for as it is.
     const sourceOf = (image: Pick<PreviewImage, 'statblockPath' | 'vaultPath'>): string | undefined => image.statblockPath ?? image.vaultPath;
     const paths = new Set(previewsRef.current.filter(p => !images.some(image => image.id === p.id)).flatMap(p => sourceOf(p) ?? []));
     const fresh = images.filter(image => {
       const source = sourceOf(image);
       const takes = image.file.type.startsWith('image/') || takesVideo(mode, image.file.name);
-      if (!takes || (source && paths.has(source))) return false;
+      if (!takes || (source && image.id === undefined && paths.has(source))) return false;
       if (source) paths.add(source);
       return true;
     }).map(previewFromImage);

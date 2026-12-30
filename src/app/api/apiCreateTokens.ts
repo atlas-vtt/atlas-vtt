@@ -1,4 +1,5 @@
 import type { App } from 'obsidian';
+import { takeUnsettledPreviews } from '../packages/components/asset-manager/token-creator/creatorDraft';
 import type { CreatedCard, PreviewImage } from '../packages/components/asset-manager/token-creator/types';
 import { ringSwitch } from '../ringPanel/ringPanelModel';
 import { AssetService, type TokenAsset } from '../services/AssetService';
@@ -41,14 +42,20 @@ export async function createTokens(app: App, running: Running, value: unknown, c
   await stillRunning(running, requireCollection(CALL, AssetService.getInstance(app), collection));
 
   const ids = newIds('handed', tokens.length);
+  const owner = Symbol(CALL);
+  const saves: Promise<unknown>[] = [];
   const made = new Map<string, TokenAsset>();
   const onCreated = (created: readonly CreatedCard[]): void => { for (const { id, token } of created) made.set(id, token); };
   if (tokens.length > 0) {
     await hostTokenCreator(app, async () => {
       const images = await stillRunning(running, inPool(tokens.map((token, at) => ({ token, id: ids[at]! })), FRAMED_AT_ONCE, ({ token, id }) => cardOf(app, token, id)));
-      return { handed: { images, onCreated }, selectedCollection: collection };
+      return { handed: { owner, images, onCreated, onSaving: (save) => { saves.push(save); } }, selectedCollection: collection };
     });
   }
+  // A save goes on for a moment where the creator went with its window or with Atlas.
+  await Promise.allSettled(saves);
+  // Tokens nobody can tell were stored are named too: a token the library lacks is made again, one it has never twice.
+  for (const { id, record } of takeUnsettledPreviews(owner)) if (record?.type === 'token' && !made.has(id)) made.set(id, record);
   return Object.freeze(ids.map((id) => {
     const token = made.get(id);
     return token ? Object.freeze({ id: token.id, imagePath: token.imagePath, name: token.name, collectionId: token.collection }) : null;

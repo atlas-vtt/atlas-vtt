@@ -16,6 +16,9 @@ export interface KeptConversion {
   kind: PreviewConversionKind;
 }
 
+/** Whose previews are in doubt: the draft of a kind of creator, or one creator that makes a plugin's cards. */
+export type DraftOwner = CreatorMode | symbol;
+
 /** The images a creator held when it closed without saving them. */
 export interface CreatorDraft {
   previews: readonly TokenPreview[];
@@ -50,7 +53,7 @@ const settings = new Map<CreatorMode, CreatorSettings>();
 const takers = new Map<CreatorMode, (ids: readonly string[]) => void>();
 const saves = new Map<CreatorMode, Promise<void>>();
 // Previews of a save that could not tell whether it registered them, until a creator opening asks the library.
-const unsettled = new Map<CreatorMode, readonly UnsettledPreview[]>();
+const unsettled = new Map<DraftOwner, readonly UnsettledPreview[]>();
 // The pictures its cards' looks hold (`holdPicture`) are a draft's until it goes.
 keepHeld(() => picturesOfLooks([...drafts.values()].flatMap((draft) => draft.previews)));
 
@@ -112,23 +115,30 @@ export function runningCreatorSave(mode: CreatorMode): Promise<void> | undefined
 }
 
 /** Previews a save may or may not have registered: saving them again could register them twice. */
-export function keepUnsettledPreviews(mode: CreatorMode, previews: readonly UnsettledPreview[]): void {
-  unsettled.set(mode, [...(unsettled.get(mode) ?? []), ...previews]);
+export function keepUnsettledPreviews(owner: DraftOwner, previews: readonly UnsettledPreview[]): void {
+  unsettled.set(owner, [...(unsettled.get(owner) ?? []), ...previews]);
 }
 
-export function hasUnsettledPreviews(mode: CreatorMode): boolean {
-  return unsettled.has(mode);
+export function hasUnsettledPreviews(owner: DraftOwner): boolean {
+  return unsettled.has(owner);
 }
 
-function keepUnsettledOnly(mode: CreatorMode, left: readonly UnsettledPreview[]): void {
-  if (left.length > 0) unsettled.set(mode, left);
-  else unsettled.delete(mode);
+/** Forgets the previews in doubt of a creator that is gone, and gives them back. */
+export function takeUnsettledPreviews(owner: symbol): readonly UnsettledPreview[] {
+  const left = unsettled.get(owner) ?? [];
+  unsettled.delete(owner);
+  return left;
+}
+
+function keepUnsettledOnly(owner: DraftOwner, left: readonly UnsettledPreview[]): void {
+  if (left.length > 0) unsettled.set(owner, left);
+  else unsettled.delete(owner);
 }
 
 /** Previews the GM took out of the creator: Create can no longer register them twice. */
-export function forgetUnsettledPreviews(mode: CreatorMode, ids: readonly string[]): void {
+export function forgetUnsettledPreviews(owner: DraftOwner, ids: readonly string[]): void {
   const removed = new Set(ids);
-  keepUnsettledOnly(mode, (unsettled.get(mode) ?? []).filter(preview => !removed.has(preview.id)));
+  keepUnsettledOnly(owner, (unsettled.get(owner) ?? []).filter(preview => !removed.has(preview.id)));
 }
 
 /**
@@ -137,15 +147,15 @@ export function forgetUnsettledPreviews(mode: CreatorMode, ids: readonly string[
  * unsettled for the next creator that asks. So does a preview kept while this asks. Returns how many were stored.
  */
 export async function settleCreatorDraft(
-  mode: CreatorMode,
+  owner: DraftOwner,
   standingsOf: (waiting: readonly UnsettledPreview[]) => Promise<ReadonlyMap<UnsettledPreview, DraftStanding>>,
   removeSaved: (ids: readonly string[]) => void,
 ): Promise<number> {
-  const waiting = unsettled.get(mode);
+  const waiting = unsettled.get(owner);
   if (!waiting) return 0;
   const standings = await standingsOf(waiting);
   const known = new Set(waiting.filter(preview => standings.get(preview) === 'stored' || standings.get(preview) === 'unregistered'));
-  keepUnsettledOnly(mode, (unsettled.get(mode) ?? []).filter(preview => !known.has(preview)));
+  keepUnsettledOnly(owner, (unsettled.get(owner) ?? []).filter(preview => !known.has(preview)));
   const stored = waiting.filter(preview => standings.get(preview) === 'stored').map(preview => preview.id);
   if (stored.length > 0) removeSaved(stored);
   return stored.length;

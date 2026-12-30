@@ -96,7 +96,7 @@ export function TokenCreator({ isOpen, onClose, onStored, mode = 'token', select
 
   const loadingArt = previews.previews.some(awaitsWholeArt);
   const save = useCreatorSave({
-    app, assetService, libraryFailed, mode, collection, staysInCollection: !creating && collection === selectedCollection, editTokens, keepsDraft, onCreated: handed?.onCreated, playerCharacters, previews, statblockRow, onStored,
+    app, assetService, libraryFailed, mode, collection, staysInCollection: !creating && collection === selectedCollection, editTokens, keepsDraft, handed, playerCharacters, previews, statblockRow, onStored,
     signal: importController.signal, allowed: !choosingImages && !isCreatingTag && !loadingArt, onSaved: onClose,
   });
   const { isSubmitting } = save;
@@ -167,6 +167,8 @@ export function TokenCreator({ isOpen, onClose, onStored, mode = 'token', select
   };
   const shown = { ...previews, remove: (id: string) => removePreviews([id]), removeSelected: () => removePreviews(previews.selectedIds) };
   const addChosen = (images: PreviewImage[]): void => { previews.addImages(images); setSource('images'); };
+  // A new tag of a plugin's cards is the collection's once they are created (`registeredTagNames`).
+  const newTag = (tag: string): Promise<string> => Promise.resolve(availableTags.find((each) => each.toLowerCase() === tag.trim().toLowerCase()) ?? tag.trim());
   // Closing keeps the draft; this is the one way to drop it.
   const discard = (): void => {
     if (isSubmitting) return;
@@ -222,7 +224,7 @@ export function TokenCreator({ isOpen, onClose, onStored, mode = 'token', select
           onCollectionChange={setCollection}
           availableTags={handed ? [...new Set([...availableTags, ...handed.images.flatMap(({ tags }) => tags ?? [])])] : availableTags}
           selectedTags={selectedTags}
-          onCreateTag={createTag}
+          onCreateTag={handed ? newTag : createTag}
           tagsDisabled={!assetService || isSubmitting || selectedPreviews.length === 0}
           onToggleTag={previews.toggleTag}
           statblocks={statblockRow}

@@ -27,6 +27,8 @@ export interface ImagePosition {
 
 /** How an image lies in the ring as it comes to the creator, and its proportions. */
 export interface CardFraming {
+  /** Whether the card shows a ring then: `crop` is one for that. */
+  readonly framed: boolean;
   readonly crop: { readonly imageScale: number; readonly imagePosition: ImagePosition };
   readonly size: { readonly width: number; readonly height: number };
 }
@@ -50,10 +52,14 @@ export interface PreviewImage {
 
 /** Cards a plugin hands the creator to make tokens of, instead of the draft the GM left in it. */
 export interface HandedCards {
+  /** Whose cards in doubt they are (`DraftOwner`): never the draft's of the asset manager's own creator. */
+  readonly owner: symbol;
   /** Each with an id of its own. */
   readonly images: readonly PreviewImage[];
   /** Called with the tokens a save made of them, each with its card's id. */
   readonly onCreated: (created: readonly CreatedCard[]) => void;
+  /** Called with each save as it starts; it settles once the save ended, also after the creator is gone. */
+  readonly onSaving: (save: Promise<unknown>) => void;
 }
 
 export interface CreatedCard {
