@@ -33,7 +33,7 @@ describe('the Graphics page', () => {
     const presets = within(screen.getByRole('radiogroup', { name: 'Qualità' }));
     expect(presets.getByRole('radio', { name: 'Alta' }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('radiogroup', { name: 'Tracciamento dei raggi' })).toBeTruthy();
-    expect(within(screen.getByRole('radiogroup', { name: 'Ombre dei token' })).getAllByRole('radio')[0]?.textContent).toBe('Disattivate');
+    expect(within(screen.getByRole('radiogroup', { name: 'Token in 3D' })).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Disattivati', 'Attivi']);
     fireEvent.click(presets.getByRole('radio', { name: 'Risparmio' }));
     expect(settings.getGraphics()).toEqual({ preset: 'saver', overrides: {} });
     expect(settings.getGraphicsQuality().tokenShadows).toBe('off');
@@ -48,12 +48,27 @@ describe('the Graphics page', () => {
     fireEvent.click(presets.getByRole('radio', { name: 'Saver' }));
     expect(settings.getGraphics()).toEqual({ preset: 'saver', overrides: {} });
     expect(settings.getGraphicsQuality()).toMatchObject({ picture: 'polygons', liquidFps: 10, tokenShadows: 'off' });
-    const shadows = within(screen.getByRole('radiogroup', { name: 'Token shadows' }));
-    expect(shadows.getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Off', 'Low', 'Medium', 'High']);
-    fireEvent.click(shadows.getByRole('radio', { name: 'Low' }));
-    expect(settings.getGraphics()).toEqual({ preset: 'saver', overrides: { tokenShadows: 'coarse' } });
-    fireEvent.click(shadows.getByRole('radio', { name: 'Off' }));
-    expect(settings.getGraphics()).toEqual({ preset: 'saver', overrides: {} });
+  });
+
+  it('switches 3D tokens on and off at any preset, keeping the shadows\' quality greyed out while they are flat', async () => {
+    const settings = await openPage();
+    const press = (row: string, choice: string): void => { fireEvent.click(within(screen.getByRole('radiogroup', { name: row })).getByRole('radio', { name: choice })); };
+    const shadows = (): HTMLElement => screen.getByRole('radiogroup', { name: 'Token shadows' });
+    expect(within(shadows()).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Low', 'Medium', 'High']);
+    press('Token shadows', 'Medium');
+    press('3D tokens', 'Off');
+    expect(settings.getGraphicsQuality().tokenShadows).toBe('off');
+    expect(shadows().getAttribute('aria-disabled')).toBe('true');
+    expect(shadows().closest('.atlas-setting-group')!.querySelector('.atlas-setting-hint')?.textContent).toBe('Needs 3D tokens.');
+    press('3D tokens', 'On');
+    expect(settings.getGraphicsQuality().tokenShadows).toBe('medium');
+    expect(shadows().getAttribute('aria-disabled')).not.toBe('true');
+
+    press('Quality', 'Saver');
+    expect(settings.getGraphicsQuality().tokenShadows).toBe('off');
+    press('3D tokens', 'On');
+    expect(settings.getGraphics()).toEqual({ preset: 'saver', overrides: { tokenDepth: 'on' } });
+    expect(settings.getGraphicsQuality()).toMatchObject({ picture: 'polygons', tokenShadows: 'coarse' });
   });
 
   it('lights Custom when one knob is set away from the preset, and greys the traced knobs under the polygon picture', async () => {

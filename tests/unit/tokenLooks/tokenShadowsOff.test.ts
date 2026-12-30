@@ -173,13 +173,13 @@ describe('Token shadows set to Off', () => {
     expect(redraw).toHaveBeenCalledTimes(2);
   });
 
-  it('provides Off label and updated hint in all 8 locales', () => {
+  it('names the switch and its two sides in all 8 locales', () => {
     const locales = Object.keys(TRANSLATIONS) as Locale[];
     expect(locales).toHaveLength(8);
     for (const locale of locales) {
       const messages = TRANSLATIONS[locale];
-      expect(messages['graphics.tokenShadowsOff'], locale).toBeTruthy();
-      expect(messages['graphics.tokenShadowsHint'], locale).toBeTruthy();
+      expect(messages['graphics.tokenDepth'], locale).toBeTruthy();
+      expect(messages['graphics.tokenDepthOff'], locale).not.toBe(messages['graphics.tokenDepthOn']);
     }
   });
 });
