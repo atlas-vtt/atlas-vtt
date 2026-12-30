@@ -1,5 +1,6 @@
 import { t } from '../../../../i18n';
 import { assetNameFromFileName } from '../../../../services/assetImageFiles';
+import { NEW_TOKEN_LOOK } from '../../../../tokenLooks/newTokenLook';
 import { takesAutoVellum } from '../../../../tokenLooks/lookVellum';
 import type { ShownRing } from '../../../../tokenLooks/shownLook';
 import { cropReset } from './cropMath';
@@ -23,6 +24,7 @@ export function previewFromFile(file: File): TokenPreview {
     previewUrl: '',
     name: baseName || t('creator.untitled'),
     ...cropReset({ file }, true),
+    look: NEW_TOKEN_LOOK,
     isSelected: true,
     isOptimizing: true,
   };

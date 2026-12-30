@@ -10,6 +10,12 @@ import type { FontRef, ImagePlacement, RawSpan, VectorShape } from './pdfTypes';
 
 export const STEXT_OPTIONS = 'preserve-spans,preserve-images,vectors';
 
+/**
+ * For a page whose fonts say no letters: each glyph's number stands for its letter, for of two glyphs near each other that
+ * read the same MuPDF keeps one, as of a word printed twice for bold.
+ */
+export const NAMELESS_STEXT_OPTIONS = `${STEXT_OPTIONS},use-gid-for-unknown-unicode`;
+
 export const REPLACEMENT_CHARACTER = 0xfffd;
 
 export interface TextWalkResult {

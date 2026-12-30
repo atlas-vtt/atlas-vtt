@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { Container } from 'pixi.js';
+import { describe, expect, it, vi } from 'vitest';
 import { wall } from '../../helpers/fallbackPictureScenes';
+import { seededRandom } from '../../helpers/randomFog';
 import type { WallSegment } from '../../../src/app/types/wallTypes';
 import type { EngineLight } from '../../../src/app/pixi/lighting/engine/types';
+import type { FlickerSample } from '../../../src/app/pixi/lighting/lightFlicker';
+import { computeVisibility } from '../../../src/app/vision/visibility';
 import { areaParts } from '../../../src/app/vision/areaReach';
 import { Reaches } from '../../../src/app/pixi/token-renderer/look/depth/lampReach';
 import { DAYLIGHT, lightOn, type SceneLights, type TokenLight } from '../../../src/app/pixi/token-renderer/look/depth/lamps';
+import { LampUniforms } from '../../../src/app/pixi/token-renderer/look/depth/lampUniforms';
+import { lightTokens } from '../../../src/app/pixi/token-renderer/look/depth/sceneLights';
 
 const R = 50;
 
@@ -58,9 +64,46 @@ describe('the light that shapes a token', () => {
   it('tells nothing of a light behind a wall, however near the wall the token stands', () => {
     // The light's area ends at 150; the token's middle is just past it.
     const behind = (x: number): EngineLight => torch(x, 0, { area: circle(x, 0, 600, 150) });
-    expect(on([behind(0)], 155)).toBe(DAYLIGHT);
-    expect(on([behind(60)], 155)).toBe(DAYLIGHT);
-    expect(shares(on([behind(0)], 125))).toBeGreaterThan(0.8);
+    const walls = [wall('w', { x: 150, y: -700 }, { x: 150, y: 700 })];
+    for (const x of [151, 155, 170, 199]) {
+      expect(on([behind(0)], x, 0, { walls }), `${x}`).toBe(DAYLIGHT);
+      expect(on([behind(60)], x, 0, { walls }), `${x}`).toBe(DAYLIGHT);
+    }
+    expect(shares(on([behind(0)], 125, 0, { walls }))).toBeGreaterThan(0.8);
+  });
+
+  it('leaves a light bit by bit, from the first part of it in the dark to the last', () => {
+    // Out of its range, and into the shadow a wall throws.
+    const range = Array.from({ length: 14 }, (_, i) => shares(on([torch(0, 0)], 530 + i * 10, 0, { ambient: 0 })));
+    const walls = [wall('w', { x: 100, y: 0 }, { x: 100, y: 900 })];
+    const lamp = torch(0, 0, { area: computeVisibility({ x: 0, y: 0 }, 600, walls) });
+    const shadow = Array.from({ length: 14 }, (_, i) => shares(on([lamp], 300, -70 + i * 10, { walls })));
+    for (const [name, seen] of [['range', range], ['shadow', shadow]] as const) {
+      for (let i = 1; i < seen.length; i++) {
+        expect(seen[i], `${name} ${i}`).toBeLessThan(seen[i - 1]! + 0.005);
+        expect(seen[i - 1]! - seen[i]!, `${name} ${i}`).toBeLessThan(0.25);
+      }
+      // Its middle past the edge, part of it still stands in the light; none does 50 pixels, its radius, further.
+      expect(seen[8], name).toBeGreaterThan(0);
+      expect(seen[12], name).toBe(0);
+    }
+    // A light is faint at its own end, and strong beside a shadow: there half the token holds a good part of it.
+    expect(shadow[0]).toBeGreaterThan(0.8);
+    expect(shadow[7]).toBeGreaterThan(0.25);
+    expect(shadow[10]).toBeGreaterThan(0.02);
+  });
+
+  it('never jumps among walls, wherever a token is taken', () => {
+    const rand = seededRandom(7);
+    for (let round = 0; round < 12; round++) {
+      const at = (): { x: number; y: number } => ({ x: rand() * 800 - 400, y: rand() * 800 - 400 });
+      const walls = Array.from({ length: 5 }, (_, i) => wall(`w${i}`, at(), at()));
+      const from = at();
+      const lamp = torch(from.x, from.y, { dim: 500, area: computeVisibility(from, 500, walls) });
+      const [a, b] = [at(), at()];
+      const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
+      expect(widestStep((i) => on([lamp], a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps, { walls }), 0, steps), `${round}`).toBeLessThan(0.12);
+    }
   });
 
   it('tells nothing of a light a magical darkness swallows, unless the light is stronger', () => {
@@ -191,5 +234,79 @@ describe('the light that shapes a token', () => {
     expect(widestStep((x) => on([torch(200, 200)], x, 0, { zones }), -200, 600)).toBeLessThan(0.12);
     const darkness = torch(300, 0, { key: 'dark', darkness: true, dim: 150, priority: 1 });
     expect(widestStep((x) => on([torch(200, 300), darkness], x, 0), -200, 700)).toBeLessThan(0.12);
+  });
+
+  it('skips uniform updates on flicker ticks that do not affect the token\'s own lamps', () => {
+    const scene = new Container();
+    const token = new Container();
+    scene.addChild(token);
+    const uniforms = new LampUniforms(R);
+    const update = vi.spyOn(uniforms.group, 'update');
+    let burn: ReadonlyMap<string, FlickerSample> | null = null;
+    const near = torch(200, 0, { key: 'near' });
+    const far = torch(2000, 0, { key: 'far' });
+    const shown = new Set(['near', 'far']);
+    lightTokens(scene, { lights: [near, far], ambient: 0.05 }, { flames: () => burn, shownLights: () => shown, texel: 1 });
+    uniforms.follow(token);
+    update.mockClear();
+
+    // Unrelated distant flame flickers: this token's lamp did not change.
+    burn = new Map([['far', { intensity: 1.08, radiusScale: 1.02 }]]);
+    uniforms.follow(token);
+    expect(update).not.toHaveBeenCalled();
+
+    // Another tick with a new Map, still only the distant flame changing.
+    burn = new Map([['far', { intensity: 0.92, radiusScale: 0.98 }]]);
+    uniforms.follow(token);
+    expect(update).not.toHaveBeenCalled();
+
+    // Now the lamp that actually lights this token flickers.
+    burn = new Map([['near', { intensity: 1.06, radiusScale: 1.02 }], ['far', { intensity: 0.92, radiusScale: 0.98 }]]);
+    uniforms.follow(token);
+    expect(update).toHaveBeenCalledTimes(1);
+    update.mockClear();
+
+    // Same sample on the token's lamp in a fresh Map still skips the upload.
+    burn = new Map([['near', { intensity: 1.06, radiusScale: 1.02 }], ['far', { intensity: 1.01, radiusScale: 1.0 }]]);
+    uniforms.follow(token);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('counts of two lights as strong as each other the first as the stronger, also when their order alone changes', () => {
+    const [a, b] = [torch(200, 0, { key: 'a' }), torch(-200, 0, { key: 'b' })];
+    const reaches = new Reaches();
+    const kept = (...lights: EngineLight[]): (string | null)[] => lightOn({ lights, ambient: 0 }, { x: 0, y: 0 }, R, 1, reaches).lamps.map(({ key }) => key);
+    expect(kept(a, b)).toEqual(['a', 'b']);
+    expect(kept(b, a)).toEqual(['b', 'a']);
+  });
+
+  it('skips recomputing and uploading uniforms when a moved torch stays outside the token\'s reach', () => {
+    const scene = new Container();
+    const token = new Container();
+    scene.addChild(token);
+    const uniforms = new LampUniforms(R);
+    const update = vi.spyOn(uniforms.group, 'update');
+    const near = torch(200, 0, { key: 'near' });
+    const set = (farX: number, ambient = 0.05): void => {
+      lightTokens(scene, { lights: [near, torch(farX, 0, { key: 'far' })], ambient });
+    };
+    set(2000);
+    uniforms.follow(token);
+    update.mockClear();
+
+    // Dragging a distant torch outside reach does not re-upload this token's uniforms.
+    set(2050);
+    uniforms.follow(token);
+    expect(update).not.toHaveBeenCalled();
+
+    // Bringing the torch into reach or changing ambient does update.
+    set(300);
+    uniforms.follow(token);
+    expect(update).toHaveBeenCalledTimes(1);
+    update.mockClear();
+
+    set(300, 0.8);
+    uniforms.follow(token);
+    expect(update).toHaveBeenCalledTimes(1);
   });
 });

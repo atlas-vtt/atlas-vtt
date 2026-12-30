@@ -205,9 +205,9 @@ export class BookLibrary {
     return lost.length === 1 ? lost[0]?.sha256 ?? null : null;
   }
 
-  /** A file or folder moved in the vault: every book whose draft records it follows. */
-  moved(from: string, to: string): Promise<void> {
-    return this.moves.moved(from, to);
+  /** A file or folder moved in the vault: every book whose draft records it follows, and so does where a note came from. */
+  async moved(from: string, to: string): Promise<void> {
+    await Promise.all([this.moves.moved(from, to), this.deps.books.origins.moved(from, to)]);
   }
 
   /** Writes any deferred catalogue update now, such as when a book panel closes. */

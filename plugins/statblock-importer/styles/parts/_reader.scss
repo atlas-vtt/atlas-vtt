@@ -38,12 +38,6 @@ $side-row-gap: $spacing-xs;
       margin: $spacing-l;
     }
 
-    // The system's label and help line read from the start edge, as fields do, in the centred card.
-    .asi-find-start__system {
-      width: min(100%, 320px);
-      text-align: start;
-    }
-
     .asi-reader {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -457,6 +451,14 @@ $side-row-gap: $spacing-xs;
 
     .asi-reader-flash {
       fill: color-mix(in oklch, var(--interactive-accent) 30%, transparent);
+      stroke: var(--interactive-accent);
+      stroke-width: 2px;
+      vector-effect: non-scaling-stroke;
+    }
+
+    // A printed statblock a note asked for: its words stay as readable as the page's.
+    .asi-reader-frame {
+      fill: color-mix(in oklch, var(--interactive-accent) 8%, transparent);
       stroke: var(--interactive-accent);
       stroke-width: 2px;
       vector-effect: non-scaling-stroke;

@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { BookStore } from '../../src/store/bookStore';
-import { NO_TEACHING, withAnswer, withBox, withFix, withFixes, withoutFixes, withPart, withPartOf, type BookTeaching } from '../../src/teach/bookTeaching';
+import { NO_TEACHING, withAnswer, withFix, withFixes, withFrame, withoutFixes, withoutFrame, type BookTeaching } from '../../src/teach/bookTeaching';
 import { parseTeaching, teachingFile } from '../../src/teach/teachingParse';
-import type { BoxPart } from '../../src/textReader/teach/boxes/boxTypes';
+import type { BoxedStatblock, BoxPart } from '../../src/textReader/teach/boxes/boxTypes';
 import type { DraggedWord } from '../../src/textReader/teach/fixes/fixTypes';
 import { memoryAdapter } from '../scanJob/scanFixtures';
 
@@ -19,35 +19,55 @@ const candidate = { parts: [{ page: 7, rect: [40, 80, 290, 420] as const }] };
 const speed: DraggedWord = { text: '30', page: 7, line: 3, rect: [60, 120, 72, 130] };
 const climb: DraggedWord = { text: 'climb', page: 7, line: 4, rect: [40, 132, 66, 142] };
 
+/** A statblock set in one box. */
+const whole = (part: BoxPart): BoxedStatblock => ({ parts: [part] });
+
 describe('a book\'s teaching', () => {
-  it('holds each statblock boxed once, however often the same box is drawn', () => {
-    const once = withBox(NO_TEACHING, top);
-    const twice = withBox(once.teaching, top);
-    expect(twice.teaching).toEqual({ version: 1, boxes: [{ parts: [top] }], answers: [] });
-    expect(twice.growing).toEqual({ kind: 'box', index: 0 });
+  it('holds one frame of a statblock, the last the user gave it, however often it is boxed, grown and drawn otherwise', () => {
+    const once = withFrame(NO_TEACHING, null, whole(top));
+    expect(withFrame(once, null, whole(top))).toEqual({ version: 1, boxes: [whole(top)], answers: [] });
+    const both = withFrame(withFrame(NO_TEACHING, null, whole(later)), null, whole(top));
+    const grown = withFrame(both, whole(top), { parts: [top, below] });
+    expect(grown.boxes).toEqual([whole(later), { parts: [top, below] }]);
+    const larger: BoxPart = { page: 5, rect: [36, 50, 300, 620] };
+    expect(withFrame(grown, whole(later), whole(larger)).boxes).toEqual([whole(larger), { parts: [top, below] }]);
   });
 
-  it('adds a part to the statblock boxed last, and boxes a new statblock where none is growing', () => {
-    const boxed = withBox(withBox(NO_TEACHING, later).teaching, top);
-    const split = withPart(boxed.teaching, boxed.growing, below);
-    expect(split.teaching.boxes).toEqual([{ parts: [later] }, { parts: [top, below] }]);
-    expect(withPart(split.teaching, split.growing, below).teaching).toEqual(split.teaching);
-    expect(withPart(split.teaching, null, below).teaching.boxes).toEqual([{ parts: [later] }, { parts: [top, below] }, { parts: [below] }]);
+  it('takes the fixes made on a statblock along to its new frame, and leaves those of another', () => {
+    const fixed = withFixes(withFrame(NO_TEACHING, null, whole(top)), [
+      { statblock: whole(top), key: 'hp', value: { kind: 'typed', text: '9' } },
+      { statblock: whole(later), key: 'hp', value: { kind: 'none' } },
+    ]);
+    // Drawn a third as high: too little of the ground of both for the learner to know it by its old frame.
+    const small: BoxPart = { page: 2, rect: [40, 60, 290, 170] };
+    expect(withFrame(fixed, whole(top), whole(small)).fixes?.map((fix) => [fix.statblock, fix.value.kind])).toEqual([[whole(small), 'typed'], [whole(later), 'none']]);
   });
 
-  it('keeps only the last answer about a candidate, and grows the boxes an adjusting answer gave it', () => {
+  it('drops an answer about ground the user has framed since, a yes that would frame it as it was and a no that would leave it out', () => {
+    const asked: BoxPart = { page: 7, rect: [40, 80, 290, 420] };
+    const framed: BoxPart = { page: 7, rect: [40, 70, 290, 640] };
+    for (const verdict of ['yes', 'no'] as const) {
+      const answered = withAnswer(NO_TEACHING, { candidate: whole(asked), verdict });
+      expect(withFrame(answered, null, whole(framed))).toEqual({ version: 1, boxes: [whole(framed)], answers: [] });
+      expect(withFrame(answered, null, whole(top)).answers).toHaveLength(1);
+    }
+  });
+
+  it('forgets the box of a statblock the user removed and the yes to it, and keeps what its fixes taught of the others', () => {
+    const fix = { statblock: whole(top), key: 'hp', value: { kind: 'region', words: [speed] } } as const;
+    const taught = withFix(withAnswer(withFrame(withFrame(NO_TEACHING, null, whole(top)), null, whole(later)), { candidate, verdict: 'yes' }), fix);
+    expect(withoutFrame(taught, whole(top))).toEqual({ ...taught, boxes: [whole(later)] });
+    expect(withoutFrame(taught, candidate).answers).toEqual([]);
+    expect(withoutFrame(taught, whole(below))).toBe(taught);
+  });
+
+  it('keeps only the last answer about a candidate', () => {
     const yes = withAnswer(NO_TEACHING, { candidate, verdict: 'yes' });
-    expect(yes.growing).toBeNull();
-    const adjusted = withAnswer(yes.teaching, { candidate, verdict: 'adjust', to: { parts: [top] } });
-    expect(adjusted.teaching.answers).toEqual([{ candidate, verdict: 'adjust', to: { parts: [top] } }]);
-    const split = withPart(adjusted.teaching, adjusted.growing, below);
-    expect(split.teaching.answers).toEqual([{ candidate, verdict: 'adjust', to: { parts: [top, below] } }]);
-    expect(split.teaching.boxes).toEqual([]);
-    expect(withAnswer(split.teaching, { candidate, verdict: 'no' }).teaching.answers).toEqual([{ candidate, verdict: 'no' }]);
+    expect(withAnswer(yes, { candidate, verdict: 'no' }).answers).toEqual([{ candidate, verdict: 'no' }]);
   });
 
   it('reads back from its file as written, and refuses a file with a part that is not a box on a page', () => {
-    const teaching: BookTeaching = withAnswer(withBox(NO_TEACHING, top).teaching, { candidate, verdict: 'adjust', to: { parts: [top, later] } }).teaching;
+    const teaching: BookTeaching = withAnswer(withFrame(NO_TEACHING, null, whole(top)), { candidate, verdict: 'adjust', to: { parts: [top, later] } });
     expect(parseTeaching(JSON.stringify(teaching))).toEqual({ teaching, unread: [] });
     expect(parseTeaching(JSON.stringify({ ...teaching, version: 2 }))).toBeNull();
     expect(parseTeaching(JSON.stringify({ ...teaching, boxes: [{ parts: [{ page: -1, rect: [0, 0, 10, 10] }] }] }))).toBeNull();
@@ -78,36 +98,31 @@ describe('a book\'s teaching', () => {
     expect(withFix(set, { statblock: candidate, key: 'speed', value: { kind: 'right' } })).toBe(set);
   });
 
-  it('confirms a whole statblock in one change, takes a fix back, and adds a part to the statblock a fix reached outside of', () => {
+  it('confirms a whole statblock in one change, and takes a fix back', () => {
     const whole = withFixes(NO_TEACHING, ['name', 'speed', 'hp'].map((key) => ({ statblock: candidate, key, value: { kind: 'right' } as const })));
     expect(whole.fixes?.map((fix) => fix.key)).toEqual(['name', 'speed', 'hp']);
     const back = withoutFixes(whole, (fix) => fix.key === 'speed');
     expect(back.fixes?.map((fix) => fix.key)).toEqual(['name', 'hp']);
     expect(withoutFixes(back, () => false)).toBe(back);
-    const found = withPartOf(NO_TEACHING, candidate, later);
-    expect([found.teaching.boxes, found.statblock]).toEqual([[{ parts: [...candidate.parts, later] }], { parts: [...candidate.parts, later] }]);
-    const boxed = withBox(NO_TEACHING, top).teaching;
-    const grown = withPartOf(boxed, { parts: [top] }, later);
-    expect([grown.teaching.boxes, grown.statblock]).toEqual([[{ parts: [top, later] }], { parts: [top, later] }]);
   });
 
   it('reads its fixes back as written, and a record kept before fixes as fixing nothing', () => {
-    const fixed = withFix(withBox(NO_TEACHING, top).teaching, { statblock: candidate, key: 'speed', value: { kind: 'region', words: [speed, climb] } });
+    const fixed = withFix(withFrame(NO_TEACHING, null, whole(top)), { statblock: candidate, key: 'speed', value: { kind: 'region', words: [speed, climb] } });
     expect(parseTeaching(JSON.stringify(fixed))).toEqual({ teaching: fixed, unread: [] });
-    const before = withBox(NO_TEACHING, top).teaching;
+    const before = withFrame(NO_TEACHING, null, whole(top));
     expect(parseTeaching(JSON.stringify(before))).toEqual({ teaching: before, unread: [] });
     expect(parseTeaching(JSON.stringify(before))?.teaching.fixes).toBeUndefined();
   });
 
   it('reads a drag fix whose words carry the text beside them, which an earlier form of the file held, as words without it', () => {
     const earlier = { statblock: candidate, key: 'speed', value: { kind: 'region', words: [{ ...speed, before: 'Speed', after: 'ft.' }] } };
-    const read = parseTeaching(JSON.stringify({ ...withBox(NO_TEACHING, top).teaching, fixes: [earlier] }));
+    const read = parseTeaching(JSON.stringify({ ...withFrame(NO_TEACHING, null, whole(top)), fixes: [earlier] }));
     expect([read?.teaching.fixes, read?.unread]).toEqual([[{ ...earlier, value: { kind: 'region', words: [speed] } }], []]);
   });
 
   it('leaves out a fix it cannot read with an error logged, keeps it to write back in its place, and still refuses a record whose boxes it cannot read', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const before = withBox(NO_TEACHING, top).teaching;
+    const before = withFrame(NO_TEACHING, null, whole(top));
     const known = { statblock: candidate, key: 'hp', value: { kind: 'none' } } as const;
     const newer = { statblock: candidate, key: 'speed', value: { kind: 'measured', inches: 3 } };
     const file = { ...before, fixes: [newer, known, { ...known, key: '' }] };
@@ -124,7 +139,7 @@ describe('a book\'s teaching', () => {
   it('is kept in its book\'s own file as the record alone, and read back with its book', async () => {
     const disk = memoryAdapter();
     const store = new BookStore(disk, DIR);
-    const { teaching } = withBox(NO_TEACHING, top);
+    const teaching = withFrame(NO_TEACHING, null, whole(top));
     await store.teachings.write({ sha256: A, teaching });
     expect(JSON.parse(disk.files.get(`${DIR}/teaching/${A}.json`) ?? 'null')).toEqual(teaching);
     expect(await new BookStore(disk, DIR).teachings.read(A)).toEqual({ sha256: A, teaching, unread: [] });

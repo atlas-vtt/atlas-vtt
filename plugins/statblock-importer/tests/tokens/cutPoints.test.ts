@@ -51,7 +51,7 @@ async function lockedNotice(extracts: boolean, added = false): Promise<string[]>
   const job = sessionStandIn({ sha256: 'a'.repeat(64), sessionId: 'book-1', extractable: false, extracts, source: { kind: 'file', name: 'Locked.pdf' }, document: { pageSize: () => ({ width: 600, height: 800 }) } }, { extracted: false }).session;
   const sessions = { lives: new BookLives(), extracts, probe: async () => job, get: () => job } as unknown as BookSessions;
   const plugin = { app: { workspace: { getLeavesOfType: () => [] } }, manifest: { version: '1.0.0' } } as unknown as Plugin;
-  const importer = unloadAfterTest(new Importer(plugin, { sessions, library: { worked: () => undefined, heldOutside: () => undefined, load: async () => undefined, getSnapshot: () => ({ books: [] }), choose: async () => undefined }, atlas: atlasSource(atlasWith({ views: { overlayHost: async () => null } })) } as unknown as ImporterParts));
+  const importer = unloadAfterTest(new Importer(plugin, { sessions, library: { worked: () => undefined, heldOutside: () => undefined, load: async () => undefined, getSnapshot: () => ({ books: [] }), choose: async () => undefined }, covers: { settled: async () => undefined }, atlas: atlasSource(atlasWith({ views: { overlayHost: async () => null } })) } as unknown as ImporterParts));
   vi.spyOn(importer, 'showBook').mockResolvedValue(undefined);
   const file = new File(['%PDF'], 'Locked.pdf', { type: 'application/pdf' });
   await (added ? importer.addBook(vaultFile('Books/Locked.pdf'), 'c1') : importer.openFiles([file]));

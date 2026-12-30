@@ -10,7 +10,7 @@ import type { OutlineEntry } from '../../src/source/pdfTypes';
 import { BookShell } from '../../src/ui/panel/BookShell';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { ScanKeys } from '../../src/ui/read/scanKeys';
-import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
+import { atlasSource, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
 import { atlasWith, memoryAdapter, memoryApp } from '../scanJob/scanFixtures';
 import { stage, type Stage } from './flightStage';
 import { panelOf } from './panelStandIn';
@@ -41,7 +41,7 @@ export async function layerBooks(names: readonly string[], { outline = [] }: { r
   const vault = memoryApp();
   const sessions = new BookSessions({
     app: vault.app, workers: await pageWorkers([], [], 0, outline), ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith({}), { app: vault.app }),
-    stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), extracts: false,
+    stampOf: () => null, unopened: () => undefined, extracts: false,
   });
   const settings = new ImporterSettings({ loadData: () => Promise.resolve({ pageTurnAnimation: false, pageTurnSound: false }), saveData: () => Promise.resolve() });
   await settings.load();

@@ -5,7 +5,6 @@ export const fix: Translation = {
   'ask.read': 'Прочитано здесь',
   'ask.unread': 'Здесь ничего не прочитано',
   'ask.misfit': 'Прочитано как напечатано: не подходит ни к одному полю',
-  'ask.dragHint': 'Выделите на странице или',
   'ask.right': 'Верно',
   'ask.empty': 'Пусто',
   'ask.type': 'Ввести',

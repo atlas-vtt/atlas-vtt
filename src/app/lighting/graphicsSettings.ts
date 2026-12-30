@@ -1,6 +1,6 @@
 import { isRecord } from '../utils/guards';
 import { FLICKER_INTERVAL_MS, MAX_TEXELS, TILE_RAYS } from './lightingConstants';
-import { LIGHTING_QUALITY, LIGHTING_QUALITY_LEVELS, isLightingQualityLevel, type LightingQuality, type LightingQualityLevel } from './lightingQuality';
+import { LIGHTING_QUALITY, LIGHTING_QUALITY_LEVELS, isLightingQualityLevel, type LightingQuality, type LightingQualityLevel, type TokenShadows } from './lightingQuality';
 
 /** The lighting picture: traced on the graphics device, or the rules' polygons filled. */
 export type PictureChoice = 'traced' | 'polygons';
@@ -24,6 +24,8 @@ export interface GraphicsKnobs {
   readonly bounce: BounceChoice;
   readonly flames: FlamesChoice;
   readonly shadows: ShadowsChoice;
+  /** The shadows tokens in 3D throw. */
+  readonly tokenShadows: TokenShadows;
   readonly liquids: LiquidsChoice;
   readonly litMap: LitMapChoice;
 }
@@ -32,9 +34,9 @@ export type GraphicsKnob = keyof GraphicsKnobs;
 
 /** The three presets: what `LIGHTING_QUALITY` holds, as knobs (`graphicsSettings.test.ts` holds them equal). */
 export const GRAPHICS_PRESETS: Record<LightingQualityLevel, GraphicsKnobs> = {
-  high: { picture: 'traced', detail: 'fine', bounce: 'all', flames: 'lively', shadows: 'fine', liquids: 30, litMap: 'sharp' },
-  balanced: { picture: 'traced', detail: 'medium', bounce: 'smaller', flames: 'calm', shadows: 'medium', liquids: 15, litMap: 'standard' },
-  saver: { picture: 'polygons', detail: 'coarse', bounce: 'off', flames: 'calm', shadows: 'coarse', liquids: 10, litMap: 'standard' },
+  high: { picture: 'traced', detail: 'fine', bounce: 'all', flames: 'lively', shadows: 'fine', tokenShadows: 'fine', liquids: 30, litMap: 'sharp' },
+  balanced: { picture: 'traced', detail: 'medium', bounce: 'smaller', flames: 'calm', shadows: 'medium', tokenShadows: 'medium', liquids: 15, litMap: 'standard' },
+  saver: { picture: 'polygons', detail: 'coarse', bounce: 'off', flames: 'calm', shadows: 'coarse', tokenShadows: 'off', liquids: 10, litMap: 'standard' },
 };
 
 /** The values a knob may take, from the cheapest to the finest, as a game's options list them. */
@@ -44,6 +46,7 @@ const CHOICES: { readonly [K in GraphicsKnob]: readonly GraphicsKnobs[K][] } = {
   bounce: ['off', 'smaller', 'all'],
   flames: ['calm', 'lively'],
   shadows: ['coarse', 'medium', 'fine'],
+  tokenShadows: ['off', 'coarse', 'medium', 'fine'],
   liquids: [10, 15, 30],
   litMap: ['standard', 'sharp'],
 };
@@ -77,10 +80,10 @@ export function qualityOf(knobs: GraphicsKnobs): LightingQuality {
   const key = GRAPHICS_KNOBS.map((knob) => String(knobs[knob])).join('|');
   let quality = MIXES.get(key);
   if (!quality) {
-    const screen = knobs.litMap === 'standard' ? { compositePixelRatio: 1 } : {};
+    const both = { maxTexels: TEXELS[knobs.detail], liquidFps: knobs.liquids, tokenShadows: knobs.tokenShadows, ...(knobs.litMap === 'standard' && { compositePixelRatio: 1 }) };
     quality = knobs.picture === 'polygons'
-      ? { picture: 'polygons', maxTexels: TEXELS[knobs.detail], liquidFps: knobs.liquids, ...screen }
-      : { maxTexels: TEXELS[knobs.detail], bounceMaxSide: BOUNCE_SIDE[knobs.bounce], flickerMs: FLICKER[knobs.flames], tileRays: RAYS[knobs.shadows], liquidFps: knobs.liquids, ...screen };
+      ? { picture: 'polygons', ...both }
+      : { ...both, bounceMaxSide: BOUNCE_SIDE[knobs.bounce], flickerMs: FLICKER[knobs.flames], tileRays: RAYS[knobs.shadows] };
     MIXES.set(key, quality);
   }
   return quality;

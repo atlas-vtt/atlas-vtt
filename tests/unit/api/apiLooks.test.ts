@@ -53,6 +53,8 @@ describe('the ring and colour of a library token', () => {
     const look = async (): Promise<unknown> => (await api.libraryTokens.list(collection))[0]!.look;
     expect(await look()).toEqual({ ring: 'atlas:oak', colour: '#aa2200' });
     expect(Object.isFrozen(await look())).toBe(true);
+    // It is a new token like any other, and starts with depth.
+    expect((await AssetService.getInstance(app).getAssetById(made.id) as { look?: unknown }).look).toEqual({ ring: 'atlas:oak', colour: '#aa2200', depth: true });
 
     await api.libraryTokens.update(made.id, { look: { colour: null } });
     expect(await look()).toEqual({ ring: 'atlas:oak' });

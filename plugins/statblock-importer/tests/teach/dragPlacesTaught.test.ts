@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { templatesFrom } from '../../src/atlas/vaultTemplates';
-import { boxesOf } from '../../src/scanJob/book/teachMerge';
+import { boxesOf } from '../../src/scanJob/book/ground';
 import { NO_TEACHING, withFix } from '../../src/teach/bookTeaching';
 import { readLayout } from '../../src/textReader/readLayout';
 import { teachBook } from '../../src/textReader/teach/teachBook';

@@ -8,7 +8,7 @@ import { ImporterSettings } from '../../src/plugin/importerSettings';
 import type { AtlasPlayerView } from '../../src/atlas/atlasPlayerView';
 import type { ScreenImporter } from '../../src/ui/screen/ScreenBook';
 import { atlasWith, memoryAdapter, memoryApp } from '../scanJob/scanFixtures';
-import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
+import { atlasSource, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
 import { App as ObsidianApp } from '../mocks/obsidian';
 import { inPageWorkers, type InPageWorkers } from './inPageWorkers';
 import { THEMES, type Theme } from './toolBook';
@@ -73,7 +73,7 @@ export async function screenStage(pdf?: ArrayBuffer, playerView?: AtlasPlayerVie
   Object.assign(vault.app, { scope: obsidian.scope, keymap: obsidian.keymap });
   const sessions = new BookSessions({
     app: vault.app, workers, ...TEXTS, books: storeOn(memoryAdapter()), atlas: atlasSource(atlasWith(playerView !== undefined ? { playerView } : {}), { app: vault.app }),
-    stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), extracts: false,
+    stampOf: () => null, unopened: () => undefined, extracts: false,
   });
   const settings = new ImporterSettings({ loadData: () => Promise.resolve({ pageTurnAnimation: false, pageTurnSound: false }), saveData: () => Promise.resolve() });
   await settings.load();

@@ -3,6 +3,7 @@ import '../setup/obsidianDom';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { choicesOf, GRAPHICS_KNOBS, GRAPHICS_PRESETS, qualityOf, TRACED_KNOBS, type GraphicsKnob, type GraphicsKnobs } from '../../src/app/lighting/graphicsSettings';
 import { bouncesOn, LIGHTING_QUALITY, pictureTexel, type LightingQuality } from '../../src/app/lighting/lightingQuality';
+import { shadowsOver } from '../../src/app/pixi/token-renderer/look/depth/sceneLights';
 import { generatedDungeon, openDungeonView, type DungeonView } from '../helpers/generatedDungeonView';
 
 vi.mock('events', async () => import('eventemitter3'));
@@ -49,6 +50,7 @@ function shown(ctx: DungeonView, quality: LightingQuality): Record<string, unkno
     flicker: world.picture === 'traced' ? world.flickerMs : null,
     pixelRatio: engine.composite!.filter.maxPixelRatio,
     compositePicture: engine.composite!.picture,
+    tokenShadows: shadowsOver(ctx.view.viewport),
   };
 }
 
@@ -75,6 +77,7 @@ describe('the Graphics page\'s knobs on the real engine', () => {
         case 'bounce': expect(result.bounce).toBe(quality.picture !== 'polygons' && bouncesOn(quality, mapSide)); break;
         case 'flames': expect(result.flicker).toBe((quality as { flickerMs: number }).flickerMs); break;
         case 'shadows': expect(result.rays).toBe((quality as { tileRays: number }).tileRays); break;
+        case 'tokenShadows': expect(result.tokenShadows).toBe(value); break;
         case 'litMap': expect(result.pixelRatio).toBe(value === 'standard' ? 1 : undefined); break;
         case 'detail': case 'liquids': break;
       }
@@ -83,9 +86,9 @@ describe('the Graphics page\'s knobs on the real engine', () => {
     // A knob that changes the picture is seen: its values do not all show the same.
     const distinct = new Set(results.map(({ world: _world, value: _value, ...rest }) => JSON.stringify(rest)));
     if (knob !== 'liquids') expect(distinct.size, `${knob} shows`).toBeGreaterThan(1);
-    // Flames, liquids and the lit map's pixels change nothing of the world: it stays the same object.
+    // Flames, liquids, token shadows and the lit map's pixels change nothing of the world: it stays the same object.
     const worlds = new Set(results.map((result) => result.world));
-    if (knob === 'flames' || knob === 'liquids' || knob === 'litMap') expect(worlds.size, `${knob} keeps the world`).toBe(1);
+    if (knob === 'flames' || knob === 'liquids' || knob === 'litMap' || knob === 'tokenShadows') expect(worlds.size, `${knob} keeps the world`).toBe(1);
     else expect(worlds.size, `${knob} rebuilds the world`).toBeGreaterThan(1);
   });
 
@@ -105,7 +108,7 @@ describe('the Graphics page\'s knobs on the real engine', () => {
   it('comes back to the preset\'s own picture once every knob is set back', { timeout: 120_000 }, () => {
     const high = shown(ctx, LIGHTING_QUALITY.high);
     shown(ctx, LIGHTING_QUALITY.saver);
-    expect(shown(ctx, qualityOf({ ...GRAPHICS_PRESETS.saver, picture: 'traced', detail: 'fine', bounce: 'all', flames: 'lively', shadows: 'fine', liquids: 30, litMap: 'sharp' }))).toEqual(high);
+    expect(shown(ctx, qualityOf({ ...GRAPHICS_PRESETS.saver, picture: 'traced', detail: 'fine', bounce: 'all', flames: 'lively', shadows: 'fine', tokenShadows: 'fine', liquids: 30, litMap: 'sharp' }))).toEqual(high);
     expect(qualityOf({ ...GRAPHICS_PRESETS.high })).toBe(LIGHTING_QUALITY.high);
     console.log(`map ${mapSide.width} × ${mapSide.height} px, cell ${ctx.view.store.getState().grid.size} px`);
   });

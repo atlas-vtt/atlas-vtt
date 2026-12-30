@@ -52,7 +52,7 @@ describe('a book forgotten', () => {
         return answer;
       },
     });
-    const adding = scan.addStatblock({ page: 2, rect: [36, 72, 300, 400] });
+    const adding = scan.readBox('statblock-1', { page: 2, rect: [36, 72, 300, 400] });
     await scan.forget();
     answer = { fields: { name: 'Gnoll' }, doubts: [] };
     reading.open();

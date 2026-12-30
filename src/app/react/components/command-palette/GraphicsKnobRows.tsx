@@ -2,6 +2,7 @@ import React from 'react';
 import { SegmentedControl, type SegmentedOption } from '../../../packages/components/primitives/SegmentedControl';
 import { t } from '../../../i18n';
 import { choicesOf, TRACED_KNOBS, type DetailChoice, type GraphicsKnob, type GraphicsKnobs, type LiquidsChoice, type ShadowsChoice } from '../../../lighting/graphicsSettings';
+import type { TokenShadows } from '../../../lighting/lightingQuality';
 import { SettingChoiceRow } from './SettingRows';
 
 /** Under which heading a knob stands on the Graphics page. */
@@ -19,6 +20,7 @@ interface KnobRow<K extends GraphicsKnob> {
 }
 
 const LEVEL_NAMES: Record<'coarse' | 'medium' | 'fine', () => string> = { coarse: () => t('graphics.low'), medium: () => t('graphics.medium'), fine: () => t('graphics.highChoice') };
+const TOKEN_SHADOW_NAMES: Record<TokenShadows, () => string> = { off: () => t('graphics.tokenShadowsOff'), ...LEVEL_NAMES };
 const LIQUID_NAMES: Record<LiquidsChoice, () => string> = { 10: () => t('graphics.low'), 15: () => t('graphics.medium'), 30: () => t('graphics.highChoice') };
 
 const KNOB_ROWS: readonly KnobRow<GraphicsKnob>[] = [
@@ -27,6 +29,7 @@ const KNOB_ROWS: readonly KnobRow<GraphicsKnob>[] = [
   { knob: 'bounce', group: 'lighting', label: () => t('graphics.bounce'), hint: () => t('graphics.bounceHint'), name: (value) => (value === 'all' ? t('graphics.bounceAll') : value === 'smaller' ? t('graphics.bounceSmaller') : t('graphics.bounceOff')) },
   { knob: 'flames', group: 'lighting', label: () => t('graphics.flames'), hint: () => t('graphics.flamesHint'), name: (value) => (value === 'lively' ? t('graphics.highChoice') : t('graphics.low')) },
   { knob: 'shadows', group: 'lighting', label: () => t('graphics.shadows'), hint: () => t('graphics.shadowsHint'), name: (value) => LEVEL_NAMES[value as ShadowsChoice]() },
+  { knob: 'tokenShadows', group: 'lighting', label: () => t('graphics.tokenShadows'), hint: () => t('graphics.tokenShadowsHint'), name: (value) => TOKEN_SHADOW_NAMES[value as TokenShadows]() },
   { knob: 'liquids', group: 'animated', label: () => t('graphics.liquids'), hint: () => t('graphics.liquidsHint'), name: (value) => LIQUID_NAMES[value as LiquidsChoice]() },
   { knob: 'litMap', group: 'screen', label: () => t('graphics.litMap'), hint: () => t('graphics.litMapHint'), name: (value) => (value === 'sharp' ? t('graphics.full') : t('graphics.reduced')) },
 ] as readonly KnobRow<GraphicsKnob>[];
@@ -56,7 +59,7 @@ export function GraphicsKnobRows({ knobs, group, onKnob }: GraphicsKnobRowsProps
         const inert = polygons && TRACED_KNOBS.includes(row.knob);
         const options = choicesOf(row.knob).map((value): SegmentedOption<string> => ({ value: String(value), label: row.name(value) }));
         return (
-          <SettingChoiceRow key={row.knob} label={row.label()} hint={inert ? t('graphics.tracedOnly') : row.hint()}>
+          <SettingChoiceRow key={row.knob} label={row.label()} hint={inert ? t('graphics.tracedOnly') : row.hint()} otherHint={TRACED_KNOBS.includes(row.knob) ? (inert ? row.hint() : t('graphics.tracedOnly')) : undefined}>
             <SegmentedControl<string>
               value={String(knobs[row.knob])}
               options={options}

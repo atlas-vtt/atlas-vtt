@@ -5,7 +5,6 @@ export const fix = {
   'ask.read': 'Read here',
   'ask.unread': 'Nothing read here',
   'ask.misfit': 'Read as printed: it fits no field',
-  'ask.dragHint': 'Drag over it, or',
   'ask.right': 'Right',
   'ask.empty': 'Empty',
   'ask.type': 'Type',

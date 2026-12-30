@@ -5,6 +5,8 @@ import type { TokenRing } from '../../src/atlas/tokenRing';
 import type { DraftPdf } from '../../src/book/pdfRecord';
 import { parseDoubt } from '../../src/scanJob/doubtKind';
 import type { BookAdapter } from '../../src/store/bookFiles';
+import { draftOf } from '../../src/scanJob/book/bookDraft';
+import { draftReducer } from '../../src/scanJob/book/draftReducer';
 import type { NoteVault } from '../../src/scanJob/noteWriter';
 import type { ReadStatblock, StatblockFields } from '../../src/scanJob/scanJobTypes';
 
@@ -76,6 +78,10 @@ export function memoryVault(files: Readonly<Record<string, string>> = {}, folder
       const at = path.lastIndexOf('/');
       return path.slice(0, Math.max(0, at)) === folder && path.endsWith(`.${extension}`) ? [path.slice(at + 1, -extension.length - 1)] : [];
     }),
+    folderNames: (folder) => {
+      const under = folder ? `${folder}/` : '';
+      return [...new Set([...made, ...[...held.keys(), ...pictures.keys()].map((path) => path.slice(0, Math.max(0, path.lastIndexOf('/'))))].flatMap((path) => (path.startsWith(under) && path !== folder ? [path.slice(under.length).split('/')[0] ?? ''] : [])))].filter((name) => name !== '');
+    },
     create: async (path, text) => {
       fresh(path);
       held.set(path, text);
@@ -119,8 +125,9 @@ export interface MemoryApp {
 }
 
 /** As much of an `App` as a scan job touches: files in memory, folders, the trash, and word of a changed file. */
-export function memoryApp(files: Readonly<Record<string, string>> = {}): MemoryApp {
-  const held = new Map(Object.entries(files));
+/** A vault in memory of `files`; two over one map are one vault. */
+export function memoryApp(files: Readonly<Record<string, string>> | Map<string, string> = {}): MemoryApp {
+  const held = files instanceof Map ? files : new Map(Object.entries(files));
   const folders = new Set<string>();
   const trashed: string[] = [];
   const listeners = new Map<string, Set<(file: TAbstractFile) => void>>();
@@ -308,3 +315,6 @@ export function tokenLibrary(named: readonly (Pick<CollectionSummary, 'id' | 'na
 export function atlasWith(parts: Partial<Atlas>): Atlas {
   return { sheet: null, tokens: null, systems: null, books: null, assetManager: null, views: null, playerView: null, libraryMaps: null, dice: null, ...parts };
 }
+
+/** A new draft (`draftOf`) every statblock of which the user ticked. */
+export const tickedDraftOf: typeof draftOf = (...made) => draftReducer(draftOf(...made), { type: 'tickAll', included: true });

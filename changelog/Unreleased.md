@@ -1,12 +1,13 @@
 ## New
 
-- **3D tokens** — Set Depth to 3D in the ring options and the art stands out of its ring as you pan, zoom or move the token. With dynamic lighting, torches light it from their side and its shadows move with them.
-- **Online play** — Players can now view and change their character sheet when no table is running.
+- **3D tokens** — Art stands out of its ring as you pan, zoom or move the token, and torches light the token and any ring from their side with shadows that move. New tokens start in 3D; for the ones you have, set Depth to 3D in the ring options. Graphics Settings has their quality and an Off step.
 
 ## Improved
 
+- **Online play** — What players change in their book between sessions is kept on the server and shows on all their devices, even if they clear their browser.
+- **Dynamic lighting** — Maps with torches run faster, most of all on weaker graphics and with many tokens.
 - **Edit token** — Select several tokens and edit them all at once.
-- **Starter tokens** — All 155 tokens now have vellum backgrounds and artwork that reaches over the ring. Tokens already in your collection stay as you left them.
+- **Starter tokens** — All 155 tokens now have vellum backgrounds, artwork that reaches over the ring, and 3D switched on. Tokens already in your collection stay as you left them.
 
 ## Fixed
 
@@ -18,6 +19,7 @@
 - **Edit token** — A token keeps its picture and its crop when you edit it.
 - **Health bars** — Saving Collection settings no longer hides them on new scenes.
 - **Shortcuts** — Ctrl+Z and the other map keys no longer stop working beside notes or plugins that contain a menu.
+- **Lights** — Dragging a light with the lighting tool is smooth on maps with many walls.
 - **Sounds** — A sound plays again as soon as its missing file is back.
 - **Universal VTT** — When Atlas cannot read a map you dropped, it now points you to the file picker.
 

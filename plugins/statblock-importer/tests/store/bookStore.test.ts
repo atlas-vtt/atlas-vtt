@@ -57,10 +57,10 @@ describe('a book\'s file', () => {
     await expect(store.drafts.write(draftReducer(draft, { type: 'toggle', id: 'statblock-1' }))).rejects.toThrow('The disk is full.');
     disk.rename = rename;
     // The old draft was removed and the new one is complete beside it: that one is read.
-    expect((await store.drafts.read(A))?.statblocks[0]?.included).toBe(false);
+    expect((await store.drafts.read(A))?.statblocks[0]?.included).toBe(true);
     disk.files.set(`${DIR}/drafts/${A}.json.tmp`, '{"version":1,"pdf":');
     disk.files.set(`${DIR}/drafts/${A}.json`, JSON.stringify(draftFile(draft)));
-    expect((await store.drafts.read(A))?.statblocks[0]?.included).toBe(true);
+    expect((await store.drafts.read(A))?.statblocks[0]?.included).toBe(false);
   });
 
   it('is written, changed and removed in the order asked for, across every folder of the book', async () => {

@@ -4,7 +4,6 @@ export const fix = {
   'ask.read': 'Letto qui',
   'ask.unread': 'Nulla di letto qui',
   'ask.misfit': 'Letto com’è stampato: non corrisponde a nessun campo',
-  'ask.dragHint': 'Trascina sopra, oppure',
   'ask.right': 'Corretto',
   'ask.empty': 'Vuoto',
   'ask.type': 'Scrivi',

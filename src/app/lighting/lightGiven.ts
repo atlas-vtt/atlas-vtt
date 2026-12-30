@@ -1,7 +1,8 @@
 import type { EngineLight } from '../pixi/lighting/engine/types';
 import type { Point } from '../types/visionTypes';
 import { areaDistance } from '../vision/areaReach';
-import { pointInPolygon } from '../vision/visibility';
+import { inBox, polygonBox } from '../vision/polygonBounds';
+import { insidePolygon } from '../vision/polygonIndex';
 import { beamEdge, fadeOf, HALO, LIGHT_FADE_MIN, LIGHT_LEVELS, softEdge } from './lightingConstants';
 
 /** The share of a beam `light` gives toward (`dx`, `dy`), `distance` away (`inCone` in the light map's shader, which this mirrors). */
@@ -23,12 +24,18 @@ function beamShare({ cone, inner, edge, dim }: EngineLight, dx: number, dy: numb
  * which this mirrors) with texels of `texel` world pixels; 0 where it does not reach, behind a wall or past its dim radius.
  */
 export function lightGiven(light: EngineLight, at: Point, texel = 1): number {
-  const [dx, dy] = [at.x - light.x, at.y - light.y];
-  const distance = light.surface && light.area
-    ? areaDistance(at, { polygon: light.area, ...(light.parts && { parts: light.parts }) }, light.dim)
-    : Math.hypot(dx, dy);
-  if (distance >= light.dim && distance > 0) return 0;
-  if (!light.surface && light.area && !pointInPolygon(at, light.area)) return 0;
+  const dx = at.x - light.x;
+  const dy = at.y - light.y;
+  let distance: number;
+  if (light.surface && light.area) {
+    distance = areaDistance(at, { polygon: light.area, ...(light.parts && { parts: light.parts }) }, light.dim);
+    if (distance >= light.dim && distance > 0) return 0;
+  } else {
+    if (light.dim > 0 && (Math.abs(dx) >= light.dim || Math.abs(dy) >= light.dim)) return 0;
+    distance = Math.hypot(dx, dy);
+    if (distance >= light.dim && distance > 0) return 0;
+    if (light.area && (!inBox(at, polygonBox(light.area)) || !insidePolygon(at, light.area))) return 0;
+  }
   const dim = Math.max(light.dim, 1);
   const level = LIGHT_LEVELS.dim + (LIGHT_LEVELS.bright - LIGHT_LEVELS.dim) / (1 + (distance / Math.max(light.bright, 1)) ** 4);
   const halo = HALO.gain * Math.exp(-(distance ** 2) / (2 * Math.max(Math.max(light.bright, dim * 0.25) * HALO.size, 1) ** 2));

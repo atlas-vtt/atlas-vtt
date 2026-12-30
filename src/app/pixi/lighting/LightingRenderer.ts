@@ -34,7 +34,7 @@ import { levelExploredMask, viewedLevelId } from '../../levels/sceneLevels';
 import { MOTION_SLOW_MS, prefersReducedMotion } from '../../utils/motion';
 import { frameTime } from '../utils/animationFrames';
 import { cameraBox, grownBox } from '../utils/shownView';
-import { lightTokens } from '../token-renderer/look/depth/sceneLights';
+import { lightTokens, shadeTokensBy } from '../token-renderer/look/depth/sceneLights';
 
 /**
  * Flicker is looked at in the GM's view grown by half its size on every side, as liquids are
@@ -168,6 +168,7 @@ export class LightingRenderer implements SceneLightingView {
   private readonly levelsBelow: LevelsBelow | null;
   private readonly unsubscribe: () => void;
   private readonly unsubscribeQuality: () => void;
+  private readonly unsubscribeShadows: () => void;
   private quality: LightingQuality;
   private readonly tick = (): void => this.run(() => this.animate());
 
@@ -212,6 +213,7 @@ export class LightingRenderer implements SceneLightingView {
     deps.viewport.addChild(this.layer);
     this.modeLayer = this.playerView;
     this.unsubscribe = deps.store.subscribe((state) => this.run(() => this.update(state)));
+    this.unsubscribeShadows = shadeTokensBy(deps.viewport, deps.quality, () => requestRender(deps.app));
     this.unsubscribeQuality = deps.quality?.onChange(() => this.followQuality()) ?? ((): void => undefined);
     deps.app.ticker.add(this.tick);
     this.run(() => this.update(deps.store.getState()));
@@ -525,6 +527,7 @@ export class LightingRenderer implements SceneLightingView {
     this.stopped = true;
     this.unsubscribe();
     this.unsubscribeQuality();
+    this.unsubscribeShadows();
     lightTokens(this.deps.viewport, null);
     this.deps.app.ticker.remove(this.tick);
     this.deps.app.renderer.canvas.removeEventListener('webglcontextlost', this.onContextLost);

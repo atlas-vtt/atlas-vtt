@@ -1,4 +1,4 @@
-import { Matrix, UniformGroup, type Container, type Renderer } from 'pixi.js';
+import { Matrix, Point, UniformGroup, type Container, type Renderer } from 'pixi.js';
 import { getDomHost } from '../../../../host/dom';
 
 /** `uEye`: where the view looks straight down, in the coordinates of the tokens' render group, and one over half its shorter side there. */
@@ -9,6 +9,8 @@ export interface Eye {
 }
 
 const placed = new Matrix();
+const centre = new Point();
+const looked = new Point();
 
 /** How `root` lies in the picture being drawn: PIXI works its own matrices out only after `onRender`. */
 function placeOf(root: Container): Matrix {
@@ -50,11 +52,14 @@ export function eyeOver(root: Container): Eye {
       // In the view's points, as its containers lie: `size` counts pixels, twice as many on a sharp screen.
       const { width, height } = renderer.renderTarget.rootRenderTarget;
       const place = placeOf(root);
-      const { x, y } = place.applyInverse({ x: width / 2, y: height / 2 });
+      centre.set(width / 2, height / 2);
+      const { x, y } = place.applyInverse(centre, looked);
       const reach = calm?.matches || fromAbove.has(root) ? 0 : (Math.hypot(place.a, place.b) * 2) / Math.min(width, height);
       const value = group.uniforms.uEye;
       if (value[0] === Math.fround(x) && value[1] === Math.fround(y) && value[2] === Math.fround(reach)) return;
-      value.set([x, y, reach]);
+      value[0] = x;
+      value[1] = y;
+      value[2] = reach;
       group.update();
     },
   };

@@ -92,6 +92,8 @@ export class LightingEngine {
     this.levelIndex = options.levelIndex ?? 0;
     this.device = new EngineDeviceCheck(renderer);
     this.layer.eventMode = 'none';
+    // PIXI still measures it for the filter, without blending a transparent quad over every sight pixel.
+    this.boundsRect.includeInBuild = false;
     this.layer.addChild(this.boundsRect, this.sightLayers.view);
     renderer.runners.contextChange.add(this.contextListener);
   }
@@ -428,11 +430,12 @@ export class LightingEngine {
     this.sightLayers.clear();
   }
 
-  /** PIXI takes the filter area from the children's bounds: keep the whole map covered, and what lies beyond it through the openings. */
+  /** PIXI takes the filter area from the children's bounds: two 1 px corners span the map without rasterizing a full-screen quad. */
   private drawBounds(): void {
     if (!this.world) return;
-    const { width, height } = this.world.bounds;
-    this.boundsRect.clear().rect(0, 0, Math.max(width, this.coverage?.width ?? 0), Math.max(height, this.coverage?.height ?? 0)).fill({ color: 0, alpha: 0 });
+    const [w, h] = [Math.max(this.world.bounds.width, this.coverage?.width ?? 0), Math.max(this.world.bounds.height, this.coverage?.height ?? 0)];
+    const s = Math.min(1, w, h);
+    this.boundsRect.clear().rect(0, 0, s, s).rect(w - s, h - s, s, s).fill({ color: 0, alpha: 0 });
   }
 }
 

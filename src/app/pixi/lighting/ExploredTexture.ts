@@ -61,9 +61,9 @@ export class ExploredTexture {
     this.clear();
   }
 
-  /** Stamps `shapes` in; `level` (0..1) is what a fully covered texel then holds at least: 1 for the memory itself. */
-  add(source: ExploredShapes, level = 1): void {
-    const shapes = clippedStamp(source, this.scale);
+  /** Stamps `shapes` in; `level` (0..1) is what a fully covered texel then holds at least: 1 for the memory itself. `settled`: no drag is under way (`clippedStamp`). */
+  add(source: ExploredShapes, level = 1, settled = false): void {
+    const shapes = clippedStamp(source, this.scale, settled);
     const region = stampRegion(shapes, this.scale, this.texture);
     if (!region) return;
     this.mergeSprite.alpha = level;

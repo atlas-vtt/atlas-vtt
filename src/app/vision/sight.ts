@@ -14,7 +14,7 @@ import { visibleOutline, type MapBounds, type Polygon } from './visibility';
 import { sameCone, tokenFacing, visionCone, type VisionCone } from './visionCone';
 import { computeTokenPixelSize } from '../pixi/token-renderer/tokenSizing';
 
-export { areaLightReach, kindOf, lightReach, litPolygons, reachOf, type LightReach, type LightReachKind } from './lightReach';
+export { areaLightReach, kindOf, lightReach, litPolygons, reachOf, recordedPolygons, type LightReach, type LightReachKind } from './lightReach';
 
 /**
  * The scene's light without its sources: at or above `litThreshold` (unset: 0.25) ambient light,

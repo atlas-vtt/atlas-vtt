@@ -1,4 +1,4 @@
-import { Container, Texture, type TextureSource } from 'pixi.js';
+import { Container, Texture } from 'pixi.js';
 import { IRON_RING_ID, shownBuiltInRing } from '../../../tokenLooks/builtInRings';
 import { layOutLook, type LaidPart, type LookBox, type LookClip, type LookLayout } from '../../../tokenLooks/lookLayout';
 import { lookSource } from '../../../tokenLooks/lookSource';
@@ -11,7 +11,10 @@ import { boxKey, holdComposed, type ComposedHold, type Composition, type Placed 
 import { cutPart, cutsLive } from './cutMesh';
 import { holdLoadedPicture, holdPicture, type PictureHold } from './lookPictures';
 import { depthOfLook } from './depth/depthOfLook';
+import { ringReliefOf } from './depth/ringRelief';
+import { drawsFlat, hasShadowsOver, watchFlatShadows } from './depth/sceneLights';
 import { backgroundFill, overFill, ringFill, type PartInputs } from './partFills';
+import { ArtMotion, movesOnItsOwn } from './ArtMotion';
 import { LookMotion } from './LookMotion';
 import { ART_PART_LABEL, LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL, destroyPart, meshPart, scaledBox, slicePart, spritePart, standInRing, turnPart, type DrawnPart, RING_PART_LABEL } from './lookParts';
 
@@ -33,9 +36,6 @@ export interface LookDraw {
 
 const OWN_ART = Object.freeze({ picture: null, scale: 1, x: 0, y: 0 });
 
-/** Sources seen showing a new frame: art that moves (a video, an animated image), which a composed picture would freeze. */
-const moving = new WeakSet<TextureSource>();
-
 /**
  * One token's look on the canvas, as `layOutLook` lays it out (one with depth as one mesh, `depthOfLook`): effects behind, background, art cut by its clip, ring,
  * the art over the ring, effects in front. Its parts are plain sprites and meshes, batched with every other token's;
@@ -54,10 +54,12 @@ export class TokenLookDrawing {
   private last: LookDraw | null = null;
   private shownRing: ShownRing | null = null;
   private drawnLayout: LookLayout | null = null;
+  private drawnFlat = false;
+  private waitsForForm = false;
   private destroyed = false;
-  /** The art drawn through a composed picture, watched for a new frame, and what stops watching it. */
-  private watched: { source: TextureSource; stop: () => void } | null = null;
+  private readonly artMotion = new ArtMotion(() => this.again());
   private composedArt: Texture | null = null;
+  private readonly flatWatch = watchFlatShadows(this.behind, () => { if (!this.destroyed && this.last?.look.depth && drawsFlat(this.behind) !== this.drawnFlat) this.again(); });
   /** What of its look moves: a view that plays it hands in its player and says whether the token is seen. */
   readonly motion = new LookMotion(() => this.again());
 
@@ -75,7 +77,7 @@ export class TokenLookDrawing {
 
   /** The disc the art is cut to, where it is one, flat, and no art comes over the ring: glass lies over it, and would end at a line there. */
   get artDisc(): number | null {
-    const art = this.last?.look.depth || (this.last?.look.over && this.last.look.ring) ? undefined : this.drawnLayout?.parts.find((part) => part.part === 'art');
+    const art = (this.last?.look.depth && !this.drawnFlat) || (this.last?.look.over && this.last.look.ring) ? undefined : this.drawnLayout?.parts.find((part) => part.part === 'art');
     return art?.part === 'art' && art.clip && 'radius' in art.clip ? art.clip.radius * 2 : null;
   }
 
@@ -92,8 +94,7 @@ export class TokenLookDrawing {
     this.pictures = new Map();
     this.composed = new Map();
     this.motion.begin();
-    const take = (picture: PictureRef, load: boolean): PictureHold | null => {
-      const url = lookSource.pictureUrl(picture);
+    const take = (url: string | null, load: boolean): PictureHold | null => {
       if (url === null) return null;
       const held = this.pictures.get(url) ?? oldPictures.get(url) ?? (load ? holdPicture(url) : holdLoadedPicture(url));
       if (!held) return null;
@@ -102,11 +103,11 @@ export class TokenLookDrawing {
       return held;
     };
     try {
-      this.build(input, (picture) => take(picture, true), (picture) => {
-        const held = take(picture, false);
+      this.build(input, (picture) => take(lookSource.pictureUrl(picture), true), (picture) => {
+        const held = take(lookSource.pictureUrl(picture), false);
         return held?.texture ? held : null;
-      });
-      this.watch(this.composedArt);
+      }, (url) => take(url, true));
+      this.artMotion.watch(this.composedArt);
     } finally {
       for (const [url, held] of oldPictures) if (this.pictures.get(url) !== held) held.release();
       for (const [key, held] of oldComposed) if (this.composed.get(key) !== held) held.release();
@@ -123,7 +124,8 @@ export class TokenLookDrawing {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
-    this.watch(null);
+    this.flatWatch.stop();
+    this.artMotion.watch(null);
     this.clear();
     this.motion.destroy();
     for (const held of [...this.pictures.values(), ...this.composed.values()]) held.release();
@@ -131,25 +133,6 @@ export class TokenLookDrawing {
     this.composed.clear();
     destroyTree(this.behind);
     destroyTree(this.front);
-  }
-
-  /**
-   * Watches art drawn through a composed picture for its first new frame: from then on it is cut as it is drawn
-   * (`cutPart`), so a video or an animated image keeps moving inside a ring's shape and under its mask.
-   */
-  private watch(art: Texture | null): void {
-    const source = art && !moving.has(art.source) ? art.source : null;
-    if (this.watched?.source === source) return;
-    this.watched?.stop();
-    this.watched = null;
-    if (!source) return;
-    const moved = (): void => {
-      moving.add(source);
-      this.watch(null);
-      this.again();
-    };
-    source.once('update', moved);
-    this.watched = { source, stop: () => source.off('update', moved) };
   }
 
   private await(url: string, held: PictureHold): void {
@@ -161,29 +144,42 @@ export class TokenLookDrawing {
     });
   }
 
+  /** A ring's form arrived, which the look as drawn last may not want any more. */
+  private readonly formed = (): void => { if (this.waitsForForm) this.again(); };
+
   /** Draws the look again by itself: a picture of it arrived. */
-  private again(): void {
+  private readonly again = (): void => {
     if (this.destroyed || !this.last) return;
     this.draw(this.last);
     this.onRedrawn();
-  }
+  };
 
-  /** The ring drawn for `wanted`: its own while its picture is there, else the one shown before, the default ring, iron. */
-  private ringFor(wanted: ShownRing, hold: Hold, holdLoaded: Hold): { ring: ShownRing; picture: PictureHold | null } {
+  /** The ring drawn for `wanted`: its own once its picture is there, else the one shown before, the default ring, iron. */
+  private ringFor(wanted: ShownRing, hold: Hold, holdLoaded: Hold, reliefOf: PartInputs['reliefOf']): { ring: ShownRing; picture: PictureHold | null } {
     const own = hold(wanted.picture);
-    if (own?.texture) return { ring: wanted, picture: own };
+    // Drawn with depth another ring gives way to it once its form is here too, or the light on it would turn when that arrives.
+    // A ring whose form is read from its picture is shown flat until then: that takes its turn after many others.
+    if (own?.texture && (reliefOf(wanted, own) !== undefined || !wanted.builtIn || this.shownRing === wanted)) return { ring: wanted, picture: own };
     for (const ring of [this.shownRing, lookSource.defaultRing(), shownBuiltInRing(IRON_RING_ID)]) {
       const loaded = ring && ring !== wanted ? holdLoaded(ring.picture) : null;
       if (ring && loaded) return { ring, picture: loaded };
     }
-    return { ring: wanted, picture: null };
+    return { ring: wanted, picture: own?.texture ? own : null };
   }
 
-  private build(input: LookDraw, hold: Hold, holdLoaded: Hold): void {
+  private build(input: LookDraw, hold: Hold, holdLoaded: Hold, holdOwn: (url: string) => PictureHold | null): void {
     let look = input.look;
+    const flat = (this.drawnFlat = look.depth && drawsFlat(this.behind));
+    const useDepth = look.depth && !flat;
+    const reliefOf: PartInputs['reliefOf'] = (ring, picture) => {
+      const relief = useDepth ? ringReliefOf(ring, picture, holdOwn, this.formed) : null;
+      this.waitsForForm = relief === undefined;
+      return relief;
+    };
+    this.waitsForForm = false;
     let ringPicture: PictureHold | null = null;
     if (look.ring) {
-      const chosen = this.ringFor(look.ring, hold, holdLoaded);
+      const chosen = this.ringFor(look.ring, hold, holdLoaded, reliefOf);
       ringPicture = chosen.picture;
       if (chosen.ring !== look.ring) look = { ...look, ring: chosen.ring };
       if (ringPicture) this.shownRing = chosen.ring;
@@ -200,11 +196,12 @@ export class TokenLookDrawing {
 
     this.clear();
     this.composedArt = null;
+    this.flatWatch.sync(look.depth && !hasShadowsOver(this.behind));
     const at: PartInputs = {
-      look, art, artKey, shape, ringPicture, ringScale: input.ringScale, tint, colourTint, motion: this.motion, hold,
+      look, art, artKey, shape, ringPicture, ringScale: input.ringScale, tint, colourTint, motion: this.motion, hold, reliefOf,
       compose: (composition) => this.compose(composition).texture,
     };
-    const depth = depthOfLook(layout, at, art !== null && moving.has(art.source));
+    const depth = useDepth ? depthOfLook(layout, at, art !== null && movesOnItsOwn(art)) : null;
     if (depth && art) this.composedArt = art;
     for (const laid of layout.parts) {
       // One mesh is all of them, where the art lies in the order.
@@ -257,7 +254,7 @@ export class TokenLookDrawing {
    * stands still, cut as it is drawn once it moves (`moving`), so all of it moves together with what lies around it.
    */
   private cutArt(picture: Placed, cutter: Placed, label: string, key: string): DrawnPart {
-    if (moving.has(picture.texture.source) && cutsLive(picture, cutter)) return cutPart(picture, cutter, label);
+    if (movesOnItsOwn(picture.texture) && cutsLive(picture, cutter)) return cutPart(picture, cutter, label);
     this.composedArt = picture.texture;
     return this.composedPart({ key: `${key}|${cutter.texture.source.uid}|${boxKey(picture.box, cutter.box)}`, frame: cutter.box, picture, cutter }, cutter.box, label);
   }

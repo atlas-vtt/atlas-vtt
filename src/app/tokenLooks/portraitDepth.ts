@@ -1,4 +1,4 @@
-import { FLOOR, RELIEF } from '../pixi/token-renderer/look/depth/depthShader';
+import { FLOOR, RELIEF } from '../pixi/token-renderer/look/depth/relief';
 import { erasureMask } from './erasureMask';
 import { layOutLook, type LookBox } from './lookLayout';
 import { isFullTurn, SOFT_END } from './overArc';

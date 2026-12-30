@@ -4,7 +4,6 @@ export const fix = {
   'ask.read': 'Lido aqui',
   'ask.unread': 'Nada lido aqui',
   'ask.misfit': 'Lido como impresso: não cabe em nenhum campo',
-  'ask.dragHint': 'Arraste sobre o texto, ou',
   'ask.right': 'Certo',
   'ask.empty': 'Vazio',
   'ask.type': 'Digitar',

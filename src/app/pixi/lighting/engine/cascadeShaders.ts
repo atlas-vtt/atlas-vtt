@@ -164,8 +164,11 @@ void main() {
 export const BOUNCE_GATHER_GLSL = `
 uniform sampler2D uFluence;
 uniform float uFluSpacing;
-vec3 bounceAt(vec2 w) {
+vec3 bounceAt(vec2 w, float clear) {
   ivec2 count = textureSize(uFluence, 0);
+  if (clear > uFluSpacing * 1.415) {
+    return textureLod(uFluence, w / (vec2(count) * uFluSpacing), 0.0).rgb;
+  }
   vec2 g = w / uFluSpacing - 0.5;
   vec2 base = floor(g);
   vec2 f = g - base;
@@ -179,12 +182,11 @@ vec3 bounceAt(vec2 w) {
   vec3 f10 = texelFetch(uFluence, q10, 0).rgb;
   vec3 f01 = texelFetch(uFluence, q01, 0).rgb;
   vec3 f11 = texelFetch(uFluence, q11, 0).rgb;
-  // Unlit areas have zero fluence on all four surrounding probes: skip clearance and up to 4 traces.
+  // Unlit areas have zero fluence on all four surrounding probes: skip up to 4 traces.
   vec3 peak = max(max(f00, f10), max(f01, f11));
   if (peak.r + peak.g + peak.b <= 0.0) return vec3(0.0);
   vec2 inv = 1.0 - f;
   float w00 = inv.x * inv.y, w10 = f.x * inv.y, w01 = inv.x * f.y, w11 = f.x * f.y;
-  if (clearance(w) > uFluSpacing * 1.415) return f00 * w00 + f10 * w10 + f01 * w01 + f11 * w11;
   vec3 s = vec3(0.0);
   float ws = 0.0;
   if (reaches(w, (vec2(q00) + 0.5) * uFluSpacing)) { s += w00 * f00; ws += w00; }
@@ -192,4 +194,5 @@ vec3 bounceAt(vec2 w) {
   if (reaches(w, (vec2(q01) + 0.5) * uFluSpacing)) { s += w01 * f01; ws += w01; }
   if (reaches(w, (vec2(q11) + 0.5) * uFluSpacing)) { s += w11 * f11; ws += w11; }
   return ws > 1e-4 ? s / ws : vec3(0.0);
-}`;
+}
+vec3 bounceAt(vec2 w) { return bounceAt(w, clearance(w)); }`;

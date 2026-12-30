@@ -49,13 +49,13 @@ describe('a book with text read for another game system', () => {
     const asked: BookTeaching[] = [];
     const readFor: ReadInto[] = [];
     const { extraction, books } = taughtBook(asked, fakeTeach(asked, readFor));
-    await extraction.teacher?.box(part(2, [40, 60, 290, 400]));
+    extraction.frames.box(part(2, [40, 60, 290, 400]));
     const first = (await settled(extraction, isAsking)).draft?.statblocks[0]?.id ?? '';
     extraction.book.edit({ type: 'setField', id: first, key: 'name', value: 'Marsh Hag' });
     extraction.chooseSystem({ kind: 'template', templateId: 'builtin:cairn-creature' });
     const state = await settled(extraction, (current) => isAsking(current) && current.teach.state.step === 2);
     expect(readFor).toEqual([null, ['builtin:cairn-creature']]);
-    expect(asked.at(-1)?.boxes).toEqual([{ parts: [part(2, [40, 60, 290, 400])] }]);
+    expect(asked.at(-1)?.boxes).toEqual([{ id: first, parts: [part(2, [40, 60, 290, 400])] }]);
     expect([state.draft?.templateId, state.draft?.createMode, state.templateId]).toEqual(['builtin:cairn-creature', 'extended', 'builtin:cairn-creature']);
     expect(state.draft?.statblocks.map((statblock) => statblock.fields.name)).toEqual(['Marsh Hag', 'Found 1']);
     await vi.waitFor(() => expect(books.entry(SHA)?.system).toEqual({ kind: 'template', templateId: 'builtin:cairn-creature' }));
@@ -76,16 +76,16 @@ describe('a book with text and nothing taught, read for another game system', ()
 });
 
 describe('teaching a book with text by its boxes', () => {
-  it('teaches a book with text by its boxes, but not one whose draft names the scan reader\'s template, whose boxes that reader reads one by one', () => {
+  it('teaches a book with text by its boxes, whatever template its draft names, but not a scanned one, whose boxes the scan reader reads one by one', () => {
     expect(taughtBook().extraction.teaches).toBe(true);
     const scanned = draftOf(bookPdf(SHA, 'Bestiary.pdf', 10), [], { templateId: 'builtin:5e-2024-monster', createMode: 'with', folder: 'Bestiary' });
-    expect(makeExtraction([], 10, { draft: scanned, sha256: SHA, teach: fakeTeach([]) }).extraction.teaches).toBe(false);
+    expect(makeExtraction([], 10, { draft: scanned, sha256: SHA, teach: fakeTeach([]) }).extraction.teaches).toBe(true);
     expect(makeExtraction([], 10, { draft: scanned, sha256: SHA }).extraction.teaches).toBe(false);
   });
 
-  it('teaches a book with text in which neither reader read a statblock by its boxes, as any book with text', async () => {
+  it('teaches a book with text in which none was found by its boxes, as any book with text', async () => {
     const { extraction } = makeExtraction([], 10, { sha256: SHA, text: { ...fakeTextReader([]), teach: fakeTeach([]) } });
-    extraction.start({ kind: 'template', templateId: 'builtin:cairn-creature' });
+    extraction.goOn();
     await settled(extraction, (state) => state.phase.kind === 'read');
     expect(extraction.teaches).toBe(true);
   });
@@ -95,43 +95,24 @@ describe('teaching a book with text by its boxes', () => {
     const { extraction, disk } = taughtBook(asked);
     const { teacher } = extraction;
     if (!teacher) throw new Error('A book with text is taught.');
-    await teacher.box(part(2, [40, 60, 290, 400]));
+    extraction.frames.box(part(2, [40, 60, 290, 400]));
     const state = await settled(extraction, isAsking);
     expect(state.teach.state).toEqual({ phase: { kind: 'asking', question: { kind: 'statblock', candidate: LOOK_ALIKE } }, step: 1, found: 2, toCheck: 0, unsure: [], fixes: [] });
     expect(state.draft?.statblocks.map((statblock) => [statblock.page, statblock.fields.name])).toEqual([[2, 'Found 0'], [6, 'Found 1']]);
     await teacher.flush();
-    expect(JSON.parse(disk.files.get(`${PLUGIN_DIR}/teaching/${SHA}.json`) ?? 'null')).toEqual({ version: 1, boxes: [{ parts: [part(2, [40, 60, 290, 400])] }], answers: [] });
+    expect(JSON.parse(disk.files.get(`${PLUGIN_DIR}/teaching/${SHA}.json`) ?? 'null')).toEqual({ version: 1, boxes: [{ id: 'at-3-40-60', parts: [part(2, [40, 60, 290, 400])] }], answers: [] });
   });
 
   it('records an answer about the candidate asked of, and is confident once nothing is left to ask', async () => {
     const asked: BookTeaching[] = [];
     const { extraction } = taughtBook(asked);
-    await extraction.teacher?.box(part(2, [40, 60, 290, 400]));
+    extraction.frames.box(part(2, [40, 60, 290, 400]));
     await settled(extraction, isAsking);
     await extraction.teacher?.answer('no');
     const state = await settled(extraction, isSettled);
-    expect(asked.at(-1)?.answers).toEqual([{ candidate: { parts: LOOK_ALIKE.parts }, verdict: 'no' }]);
+    expect(asked.at(-1)?.answers).toEqual([{ candidate: { id: 'at-7-320-60', parts: LOOK_ALIKE.parts }, verdict: 'no' }]);
     expect(state.teach.state.found).toBe(1);
     expect(state.draft?.statblocks.map((statblock) => statblock.page)).toEqual([2]);
-  });
-
-  it('adds a part to the statblock drawn last until an answer, and takes the boxes of an adjusting answer with their parts', async () => {
-    const asked: BookTeaching[] = [];
-    const { extraction } = taughtBook(asked);
-    const { teacher } = extraction;
-    await teacher?.box(part(2, [40, 600, 290, 780]));
-    await teacher?.addPart(part(2, [320, 60, 570, 200]));
-    await settled(extraction, (state) => isAsking(state) && state.teach.state.step === 2);
-    expect(extraction.store.getState().teach.drawing).toEqual({ parts: [part(2, [40, 600, 290, 780]), part(2, [320, 60, 570, 200])] });
-    await teacher?.adjust(part(6, [300, 50, 580, 300]));
-    await teacher?.addPart(part(7, [40, 60, 290, 120]));
-    await settled(extraction, (state) => isSettled(state) && state.teach.state.step === 4);
-    expect(asked.at(-1)).toEqual({
-      version: 1,
-      boxes: [{ parts: [part(2, [40, 600, 290, 780]), part(2, [320, 60, 570, 200])] }],
-      answers: [{ candidate: { parts: LOOK_ALIKE.parts }, verdict: 'adjust', to: { parts: [part(6, [300, 50, 580, 300]), part(7, [40, 60, 290, 120])] } }],
-    });
-    expect(extraction.store.getState().draft?.statblocks.find((statblock) => statblock.page === 2)?.continuation).toEqual([320, 60, 570, 200]);
   });
 
   it('reads what was taught meanwhile in one more step, and lays only that one over the draft', async () => {
@@ -147,8 +128,9 @@ describe('teaching a book with text by its boxes', () => {
       return teach(pages, teaching);
     });
     const edits = vi.spyOn(extraction.book, 'edit');
-    await extraction.teacher?.box(part(2, [40, 60, 290, 400]));
-    await extraction.teacher?.box(part(3, [40, 60, 290, 400]));
+    extraction.frames.box(part(2, [40, 60, 290, 400]));
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    extraction.frames.box(part(3, [40, 60, 290, 400]));
     first.open();
     const state = await settled(extraction, (each) => isAsking(each) && each.teach.state.step === 2);
     expect(asked.map((teaching) => teaching.boxes.length)).toEqual([1, 2]);
@@ -161,17 +143,17 @@ describe('teaching a book with text by its boxes', () => {
     const teach = fakeTeach(asked);
     let fail = true;
     const { extraction } = taughtBook(asked, (pages, teaching) => (fail ? Promise.reject(new Error('The PDF reader was closed.')) : teach(pages, teaching)));
-    await extraction.teacher?.box(part(2, [40, 60, 290, 400]));
+    extraction.frames.box(part(2, [40, 60, 290, 400]));
     expect((await settled(extraction, (state) => state.teach.state.phase.kind === 'failed')).teach.state.phase).toEqual({ kind: 'failed', message: 'The PDF reader was closed.' });
     fail = false;
-    await extraction.teacher?.box(part(3, [40, 60, 290, 400]));
+    extraction.frames.box(part(3, [40, 60, 290, 400]));
     await settled(extraction, isAsking);
   });
 
   it('goes on where teaching was left when the book opens again, and not where nothing was taught', async () => {
     const disk = memoryAdapter();
     const before = taughtBook([], undefined, disk);
-    await before.extraction.teacher?.box(part(2, [40, 60, 290, 400]));
+    before.extraction.frames.box(part(2, [40, 60, 290, 400]));
     await settled(before.extraction, isAsking);
     before.extraction.dispose();
     await before.extraction.teacher?.flush();
@@ -192,15 +174,15 @@ describe('teaching a book with text by its boxes', () => {
     const disk = memoryAdapter();
     await disk.write(file, broken);
     const held = taughtBook([], undefined, disk);
-    await held.extraction.teacher?.box(part(2, [40, 60, 290, 400]));
+    held.extraction.frames.box(part(2, [40, 60, 290, 400]));
     await held.extraction.teacher?.flush();
     expect(disk.files.get(file)).toBe(broken);
     const newer = { statblock: { parts: [part(2, [40, 60, 290, 400])] }, key: 'hp', value: { kind: 'measured' } };
     await disk.write(file, JSON.stringify({ version: 1, boxes: [], answers: [], fixes: [newer] }));
     const kept = taughtBook([], undefined, disk);
-    await kept.extraction.teacher?.box(part(3, [40, 60, 290, 400]));
+    kept.extraction.frames.box(part(3, [40, 60, 290, 400]));
     await kept.extraction.teacher?.flush();
-    expect(JSON.parse(disk.files.get(file) ?? 'null')).toEqual({ version: 1, boxes: [{ parts: [part(3, [40, 60, 290, 400])] }], answers: [], fixes: [newer] });
+    expect(JSON.parse(disk.files.get(file) ?? 'null')).toEqual({ version: 1, boxes: [{ id: 'at-4-40-60', parts: [part(3, [40, 60, 290, 400])] }], answers: [], fixes: [newer] });
     expect(errors).toHaveBeenCalled();
     errors.mockRestore();
   });
@@ -218,14 +200,14 @@ describe('teaching a book with text by its boxes', () => {
     const { extraction, disk } = taughtBook(asked, spreading);
     const teacher = extraction.teacher;
     if (!teacher) throw new Error('no teacher');
-    for (const page of [2, 3, 4]) await teacher.box(part(page, [40, 60, 290, 400]));
+    for (const page of [2, 3, 4]) extraction.frames.box(part(page, [40, 60, 290, 400]));
     await settled(extraction, (state) => isAsking(state) && state.teach.state.step === 3);
     await teacher.answer('no');
     await settled(extraction, isSettled);
     const ids = (extraction.store.getState().draft?.statblocks ?? []).map((statblock) => statblock.id);
-    await teacher.fix({ statblock: { parts: [part(3, [40, 60, 290, 400])] }, key: 'speed', value: { kind: 'right' } });
+    await teacher.fix({ statblock: { id: ids[1] ?? '', parts: [part(3, [40, 60, 290, 400])] }, key: 'speed', value: { kind: 'right' } });
     expect((await settled(extraction, (each) => each.teach.state.phase.kind !== 'reading' && each.teach.fixes.length === 1)).teach.result).toBeNull();
-    const region = { statblock: { parts: [part(2, [40, 60, 290, 400])] }, key: 'speed', value: { kind: 'region', words: [{ text: 'climb', page: 2, line: 9, rect: [60, 200, 200, 212], before: '', after: '' }] } } as const;
+    const region = { statblock: { id: ids[0] ?? '', parts: [part(2, [40, 60, 290, 400])] }, key: 'speed', value: { kind: 'region', words: [{ text: 'climb', page: 2, line: 9, rect: [60, 200, 200, 212], before: '', after: '' }] } } as const;
     await teacher.fix(region);
     const state = await settled(extraction, (each) => each.teach.result !== null);
     expect(state.teach.result).toEqual({ fix: region, reach: 'kind', changed: [ids[0], ids[2]], kept: [ids[1]], differ: [], unseen: [ids[2]] });
@@ -237,7 +219,7 @@ describe('teaching a book with text by its boxes', () => {
     const undone = await settled(extraction, (each) => each.teach.state.phase.kind !== 'reading' && each.teach.fixes.length === 1);
     expect([undone.teach.result, undone.draft?.statblocks.map((statblock) => statblock.fields.speed)]).toEqual([null, ['30 ft.', '30 ft.', '30 ft.']]);
     await teacher.flush();
-    expect(JSON.parse(disk.files.get(`${PLUGIN_DIR}/teaching/${SHA}.json`) ?? 'null').fixes).toEqual([{ statblock: { parts: [part(3, [40, 60, 290, 400])] }, key: 'speed', value: { kind: 'right' } }]);
+    expect(JSON.parse(disk.files.get(`${PLUGIN_DIR}/teaching/${SHA}.json`) ?? 'null').fixes).toEqual([{ statblock: { id: ids[1], parts: [part(3, [40, 60, 290, 400])] }, key: 'speed', value: { kind: 'right' } }]);
   });
 
   it('keeps the rule a fix taught for the kind when its statblock is then confirmed whole, and tells no result for the confirmation', async () => {
@@ -253,7 +235,7 @@ describe('teaching a book with text by its boxes', () => {
     const { extraction, disk } = taughtBook(asked, ruling);
     const teacher = extraction.teacher;
     if (!teacher) throw new Error('no teacher');
-    for (const page of [2, 3, 4]) await teacher.box(part(page, [40, 60, 290, 400]));
+    for (const page of [2, 3, 4]) extraction.frames.box(part(page, [40, 60, 290, 400]));
     await settled(extraction, (state) => isAsking(state) && state.teach.state.step === 3);
     await teacher.answer('no');
     await settled(extraction, isSettled);
@@ -272,7 +254,7 @@ describe('teaching a book with text by its boxes', () => {
 
   it('is let go of once the teaching it holds is written', async () => {
     const { extraction, disk } = taughtBook();
-    await extraction.teacher?.box(part(2, [40, 60, 290, 400]));
+    extraction.frames.box(part(2, [40, 60, 290, 400]));
     await settled(extraction, isAsking);
     await extraction.book.flush();
     const [write, held] = [disk.write, gate()];
@@ -291,9 +273,9 @@ describe('teaching a book with text by its boxes', () => {
   it('teaches no book of scanned pages, and forgets the teaching with the book', async () => {
     expect(makeExtraction([], 4).extraction.teacher).toBeNull();
     const { extraction, disk } = taughtBook();
-    await extraction.teacher?.box(part(2, [40, 60, 290, 400]));
+    extraction.frames.box(part(2, [40, 60, 290, 400]));
     await extraction.forget();
-    await extraction.teacher?.box(part(3, [40, 60, 290, 400]));
+    extraction.frames.box(part(3, [40, 60, 290, 400]));
     await extraction.teacher?.flush();
     expect(disk.files.has(`${PLUGIN_DIR}/teaching/${SHA}.json`)).toBe(false);
   });

@@ -15,7 +15,7 @@ export function savedContent(draft: BookDraft): string {
     .filter((statblock) => inSaveScope(statblock, draft.saveScope))
     .map((statblock) => [statblock.id, statblock.fields, statblock.art, statblock.templateId]);
   const tokens = draft.tokens.map((token) => [token.id, token.name, token.crop]);
-  return textFingerprint(JSON.stringify([draft.templateId, draft.createMode, draft.folder, draft.collectionId, draft.saveScope, statblocks, tokens]));
+  return textFingerprint(JSON.stringify([draft.templateId, draft.createMode, draft.folder, draft.collectionId, draft.saveScope, statblocks, tokens, ...(draft.initials === false ? ['no initials'] : [])]));
 }
 
 /** Whether a save has written anything of the book that is still recorded (an undone save has not). */

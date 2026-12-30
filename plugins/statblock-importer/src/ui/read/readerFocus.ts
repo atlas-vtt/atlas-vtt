@@ -1,4 +1,5 @@
 import type { Rect } from '../../geometry/rect';
+import type { PagePart } from '../../read/readerTypes';
 
 /** What the pointer did on the reader's pages, as one state changed by one reducer. Pure. */
 
@@ -18,7 +19,9 @@ export type ReaderFocus =
   /** A highlight clicked or followed to: its popover offers its colour, its link and removing it. */
   | { readonly kind: 'highlight'; readonly id: string; readonly page: number }
   /** The place a link names, lit for a moment. */
-  | { readonly kind: 'flash'; readonly page: number; readonly rects: readonly Rect[] };
+  | { readonly kind: 'flash'; readonly page: number; readonly rects: readonly Rect[] }
+  /** A printed statblock a note asked for, outlined on every page it is on until the user goes on; `page` is its first. */
+  | { readonly kind: 'frame'; readonly page: number; readonly parts: readonly PagePart[] };
 
 export type FocusAction =
   | { readonly type: 'press'; readonly page: number }
@@ -26,6 +29,7 @@ export type FocusAction =
   | { readonly type: 'select'; readonly selection: PageSelection | null }
   | { readonly type: 'open'; readonly id: string; readonly page: number }
   | { readonly type: 'flash'; readonly page: number; readonly rects: readonly Rect[] }
+  | { readonly type: 'frame'; readonly page: number; readonly parts: readonly PagePart[] }
   /** The pages now in view: what lies on another goes. */
   | { readonly type: 'shown'; readonly pages: readonly number[] }
   /** The flash is over. */
@@ -56,9 +60,12 @@ export function focusReducer(focus: ReaderFocus, action: FocusAction): ReaderFoc
       return { kind: 'highlight', id: action.id, page: action.page };
     case 'flash':
       return { kind: 'flash', page: action.page, rects: action.rects };
+    case 'frame':
+      return { kind: 'frame', page: action.page, parts: action.parts };
     case 'shown': {
       const page = focusPage(focus);
-      return page === null || action.pages.includes(page) ? focus : IDLE;
+      const pages = focus.kind === 'frame' ? focus.parts.map((part) => part.page) : page === null ? action.pages : [page];
+      return pages.some((each) => action.pages.includes(each)) ? focus : IDLE;
     }
     case 'settle':
       return focus.kind === 'flash' ? IDLE : focus;

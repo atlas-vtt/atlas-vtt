@@ -11,8 +11,11 @@ export function sameValue(a: FieldValue | undefined, b: FieldValue | undefined):
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+export const withoutKeys = (fields: StatblockFields, keys: readonly string[]): StatblockFields => Object.fromEntries(Object.entries(fields).filter(([key]) => !keys.includes(key)));
+
 /** The keys whose values the user changed since the reading. */
 export function changedKeys(statblock: { readonly read: StatblockFields; readonly fields: StatblockFields }): string[] {
+  if (statblock.read === statblock.fields) return [];
   const keys = new Set([...Object.keys(statblock.read), ...Object.keys(statblock.fields)]);
   return [...keys].filter((key) => !sameValue(statblock.fields[key], statblock.read[key]));
 }

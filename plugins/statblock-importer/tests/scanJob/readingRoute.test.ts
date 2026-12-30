@@ -27,12 +27,12 @@ function textAsked(asked: { reads: number }): TextStatblockReader {
 }
 
 const RECOGNISED = '{"version":3,"pages":[]}' as OcrTextJson;
-const OUTCOME: ReadingOutcome = { reader: { reader: 'text', version: 2 }, template: 'builtin:cairn-creature', statblocks: [], complete: true };
+const OUTCOME: ReadingOutcome = { reader: { reader: 'text', version: 3 }, template: 'builtin:cairn-creature', statblocks: [], complete: true };
 
 /** A text reader that notes the recognition it was handed, and reads `read` or teaches nothing. */
 function textHearing(heard: { ocr: unknown[] }, read: ReadingOutcome | null): TextStatblockReader {
   return {
-    version: 2,
+    version: 3,
     read: (_pages, _signal, _progress, _only, ocr) => {
       heard.ocr.push(ocr);
       return Promise.resolve(read);
@@ -77,17 +77,17 @@ describe('the route of a book', () => {
     expect([outcome.reader, asked.reads, text.reads]).toEqual([{ reader: 'scan', version: 1 }, [null], 0]);
   });
 
-  it('gives a book with text to the text reader, which reads one no profile knows by the rules alone, and on to the scan reader where its text holds no statblock, whose outcome names the text reader that handed it on', async () => {
+  it('gives a book with text to the text reader, which reads one no profile knows by the rules alone, and to no other where its text holds no statblock: a text book is never a scan for want of one', async () => {
     expect(readingRoute(info(4))).toEqual({ kind: 'text' });
     const known: ScanAsked = { reads: [], boxes: [] };
     const read = await routedReader('text', readers(known)).read((await textPages((await layoutDBook()).bytes)).pages, new AbortController().signal, PROGRESS, null, null);
-    expect([read.reader, read.template, known.reads]).toEqual([{ reader: 'text', version: 2 }, 'builtin:cairn-creature', []]);
+    expect([read.reader, read.template, known.reads]).toEqual([{ reader: 'text', version: 3 }, 'builtin:cairn-creature', []]);
     const unknown: ScanAsked = { reads: [], boxes: [] };
     const rules = await routedReader('text', readers(unknown)).read((await textPages((await fiveEBook()).bytes)).pages, new AbortController().signal, PROGRESS, null, null);
-    expect([rules.reader, rules.statblocks.length, unknown.reads]).toEqual([{ reader: 'text', version: 2 }, 20, []]);
+    expect([rules.reader, rules.statblocks.length, unknown.reads]).toEqual([{ reader: 'text', version: 3 }, 20, []]);
     const prose: ScanAsked = { reads: [], boxes: [] };
-    const handedOn = await routedReader('text', readers(prose)).read((await textPages((await proseBook()).bytes)).pages, new AbortController().signal, PROGRESS, null, null);
-    expect([handedOn.reader, handedOn.template, prose.reads]).toEqual([{ reader: 'scan', version: 1, textVersion: 2 }, 'builtin:5e-2024-monster', [null]]);
+    const empty = await routedReader('text', readers(prose)).read((await textPages((await proseBook()).bytes)).pages, new AbortController().signal, PROGRESS, null, null);
+    expect([empty, prose.reads]).toEqual([{ reader: { reader: 'text', version: 3 }, template: null, statblocks: [], complete: true }, []]);
   });
 
   it('teaches a book with text, and a scanned one only through our recogniser\'s reading of its pages, through the worker that holds it, on the lines its reading laid out', async () => {
@@ -121,7 +121,7 @@ describe('the route of a book', () => {
     const recognition = recognitionStandIn(RECOGNISED);
     const asked: ScanAsked = { reads: [], boxes: [] };
     const scan = routedReader('scan', { scan: scanStandIn(asked), text: textHearing(heard, OUTCOME) }, recognition);
-    expect(scan.stamps).toEqual([{ reader: 'scan', version: 1 }, { reader: 'text', version: 2 }]);
+    expect(scan.stamps).toEqual([{ reader: 'scan', version: 1 }, { reader: 'text', version: 3 }]);
     const drawn: number[] = [];
     const { pages } = await textPages((await layoutDBook()).bytes);
     const outcome = await scan.read({ ...pages, renderGray: (page, width) => {
@@ -142,34 +142,18 @@ describe('the route of a book', () => {
     await expect(failed.read(pages, new AbortController().signal, PROGRESS, null, null)).rejects.toThrow('could not be recognised');
   });
 
-  it('goes on from a checkpoint with the scan reader that made it, never the text reader', async () => {
-    const asked: ScanAsked = { reads: [], boxes: [] };
-    const text = { reads: 0 };
-    const from: ReadingCheckpoint = { nextPage: 1, boxes: [], vocabulary: [], widths: [] };
-    const { pages } = await textPages((await layoutDBook()).bytes);
-    const outcome = await routedReader('text', readers(asked, textAsked(text))).read(pages, new AbortController().signal, PROGRESS, from, null);
-    expect([outcome.reader, asked.reads, text.reads]).toEqual([{ reader: 'scan', version: 1, textVersion: 1 }, [1], 0]);
-  });
-
-  it('keeps a stopped reading as the scan reader\'s, and lets a kept one stand as either reader\'s of the versions now', () => {
+  it('keeps a stopped reading of a scanned book as the scan reader\'s, and none of a book with text, which is read in one go', () => {
     const asked: ScanAsked = { reads: [], boxes: [] };
     expect(routedReader('scan', readers(asked))).toMatchObject({ stamps: [{ reader: 'scan', version: 1 }], partial: { reader: { reader: 'scan', version: 1 }, template: 'builtin:5e-2024-monster' } });
-    expect(routedReader('text', readers(asked))).toMatchObject({
-      stamps: [{ reader: 'text', version: 2 }, { reader: 'scan', version: 1, textVersion: 2 }],
-      partial: { reader: { reader: 'scan', version: 1, textVersion: 2 } },
-    });
+    expect(routedReader('text', readers(asked))).toMatchObject({ stamps: [{ reader: 'text', version: 3 }], partial: null });
   });
 
-  it('reads a box drawn on a book with text by the scan reader only where its notes name that reader\'s template, and every box of a scanned book', async () => {
+  it('reads a box by itself with the scan reader on a scanned book alone', async () => {
     const { pages } = await textPages((await layoutDBook()).bytes);
     const asked: ScanAsked = { reads: [], boxes: [] };
-    const text = routedReader('text', readers(asked));
     const signal = new AbortController().signal;
-    expect(await text.readBox(pages, 0, [50, 50, 300, 120], signal, 'builtin:cairn-creature')).toEqual({ fields: {}, doubts: [plainDoubt('box-not-read')] });
-    expect(await text.readBox(pages, 0, [50, 50, 300, 120], signal, null)).toEqual({ fields: {}, doubts: [plainDoubt('box-not-read')] });
-    expect(asked.boxes).toEqual([]);
-    await text.readBox(pages, 1, [50, 50, 300, 120], signal, 'builtin:5e-2024-monster');
-    await routedReader('scan', readers(asked)).readBox(pages, 2, [50, 50, 300, 120], signal, 'builtin:cairn-creature');
-    expect(asked.boxes).toEqual([1, 2]);
+    expect(await routedReader('text', readers(asked)).readBox(pages, 0, [50, 50, 300, 120], signal)).toEqual({ fields: {}, doubts: [plainDoubt('box-not-read')] });
+    await routedReader('scan', readers(asked)).readBox(pages, 2, [50, 50, 300, 120], signal);
+    expect(asked.boxes).toEqual([2]);
   });
 });

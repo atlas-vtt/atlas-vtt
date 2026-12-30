@@ -2,8 +2,8 @@ import { Application, Container, Graphics } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import type { RenderLayer } from 'pixi.js';
 import { gridMarkerArmLength } from './gridLineStyle';
-import type { GridBounds, GridLineType } from './gridLineStyle';
-import { createHexLayout, hexCellExtent, isHexGridType, nearestHexCenter } from './hexGeometry';
+import type { GridLineType } from './gridLineStyle';
+import { createHexLayout, isHexGridType, nearestHexCenter } from './hexGeometry';
 import type { HexLayout } from './hexGeometry';
 import { contrastColorForPixels } from './gridContrastColor';
 import { snapTokenCenter } from './gridPlacement';
@@ -170,19 +170,11 @@ export class GridSystem implements UnlitGrid {
     const { x: mapX, y: mapY, width: mapWidth, height: mapHeight } = mapRect;
     const hexLayout = this.getHexLayout();
 
-    // One cell of padding around the map; the mask clips the overflow.
-    const padding = hexLayout ? Math.max(hexCellExtent(hexLayout).width, hexCellExtent(hexLayout).height) : size;
-    const bounds: GridBounds = {
-      minX: mapX - padding,
-      minY: mapY - padding,
-      maxX: mapX + mapWidth + padding,
-      maxY: mapY + mapHeight + padding,
-    };
     const look = { lineType, lineWidth: lineWidth!, color: gridColor, alpha: isAligning ? Math.min(alpha! * 1.5, 1) : alpha!, markerArm: gridMarkerArmLength(size) };
 
     const grid = new Container({ label: 'grid', eventMode: 'none', interactiveChildren: false });
-    grid.addChild(this.createLines(bounds, look));
-    grid.position.set(bounds.minX, bounds.minY);
+    grid.addChild(this.createLines(mapRect, look));
+    grid.position.set(mapX, mapY);
 
     // Labels for the cells in and around the view alone, which `followView` keeps up with.
     const cellNumbers = this.options.cellNumbers;
@@ -190,26 +182,24 @@ export class GridSystem implements UnlitGrid {
       const lattice: CellLattice = hexLayout ? hexLattice(hexLayout) : squareLattice(size, offsetX, offsetY);
       this.cellNumberLabels = new CellNumberLabels(
         { lattice, map: mapRect, format: cellNumbers.format },
-        { x: bounds.minX, y: bounds.minY },
+        { x: mapX, y: mapY },
         { color: gridColor, opacity: cellNumbers.opacity },
         this.numberView(),
       );
       grid.addChild(this.cellNumberLabels.container);
     }
 
-    // Clip the grid to the map bounds. The mask is the grid's own child so it is hidden with it:
-    // a visible mask whose grid is hidden is left out of PIXI's batch yet still updated in place on
-    // every zoom, writing its corners over whatever took its slot (the map folded towards a pin).
-    const maskGraphics = new Graphics();
-    // A scan turned level lies askew in its world rect: the grid ends at the image, not at the rect's empty corners.
+    // The lines already fit the map's rect. Only numbers can spill over, and only a turned
+    // image leaves empty corners. Otherwise a stencil mask draws the whole rect twice for nothing.
     const outline = this.map.outline;
-    if (outline) maskGraphics.poly(outline.flatMap((corner) => [corner.x - mapX, corner.y - mapY]));
-    else maskGraphics.rect(0, 0, mapWidth, mapHeight);
-    maskGraphics.fill(0xffffff);
-    maskGraphics.position.set(mapX - bounds.minX, mapY - bounds.minY);
-    grid.addChild(maskGraphics);
-    grid.mask = maskGraphics;
-    this.markBacking = createMarkBacking(mapX - bounds.minX, mapY - bounds.minY, mapWidth, mapHeight);
+    if (outline || cellNumbers) {
+      // A mask outside the grid stays visible when the grid hides, overwriting another batch's vertices on zoom.
+      const mask = grid.addChild(new Graphics());
+      if (outline) mask.poly(outline.flatMap((corner) => [corner.x - mapX, corner.y - mapY]));
+      else mask.rect(0, 0, mapWidth, mapHeight);
+      grid.mask = mask.fill(0xffffff);
+    }
+    this.markBacking = createMarkBacking(0, 0, mapWidth, mapHeight);
     grid.addChildAt(this.markBacking, 0);
     applyGridMark(grid, this.markBacking, this.marked);
     this.drawnColor = { color: gridColor, contrasting: !isAligning && color === undefined };
@@ -217,8 +207,8 @@ export class GridSystem implements UnlitGrid {
     // Hidden for the players' frame too, which takes the grid as the GM sets it.
     grid.visible = this.options.enabled !== false;
     this.gridSprite = grid;
-    this._gridSpriteInitialWorldX = bounds.minX;
-    this._gridSpriteInitialWorldY = bounds.minY;
+    this._gridSpriteInitialWorldX = mapX;
+    this._gridSpriteInitialWorldY = mapY;
     this._gridOptionsOffsetXAtCreation = offsetX;
     this._gridOptionsOffsetYAtCreation = offsetY;
 
@@ -238,14 +228,14 @@ export class GridSystem implements UnlitGrid {
   }
 
   /**
-   * The lines, in coordinates local to the grid container at `bounds.minX/minY`: one quad drawn by
+   * The lines, in coordinates local to the map's top left: one quad drawn by
    * the grid shader, whatever the map's size or the cell's.
    */
-  private createLines(bounds: GridBounds, look: Omit<GridShaderLook, 'kind' | 'cell' | 'offsetX' | 'offsetY'>): Container {
+  private createLines(rect: PixelRect, look: Omit<GridShaderLook, 'kind' | 'cell' | 'offsetX' | 'offsetY'>): Container {
     const { size, offsetX = 0, offsetY = 0, type = 'square' } = this.options;
     this.mesh = new GridMesh(
-      { minX: 0, minY: 0, maxX: bounds.maxX - bounds.minX, maxY: bounds.maxY - bounds.minY },
-      { ...look, kind: type, cell: size, offsetX: offsetX - bounds.minX, offsetY: offsetY - bounds.minY },
+      { minX: 0, minY: 0, maxX: rect.width, maxY: rect.height },
+      { ...look, kind: type, cell: size, offsetX: offsetX - rect.x, offsetY: offsetY - rect.y },
     );
     return this.mesh.view;
   }

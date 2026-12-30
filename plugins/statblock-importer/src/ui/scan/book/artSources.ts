@@ -78,7 +78,7 @@ export class ArtSources {
   private make(art: DraftArt): Entry {
     const entry: Entry = { src: null, users: 0, owned: null, controller: new AbortController() };
     if (art.kind !== 'crop') {
-      entry.src = this.maker.vaultSrc(art.kind === 'vault' ? art.path : art.imagePath);
+      entry.src = this.maker.vaultSrc(art.path);
       return entry;
     }
     const { signal } = entry.controller;

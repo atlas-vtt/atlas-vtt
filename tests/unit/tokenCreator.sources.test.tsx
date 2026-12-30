@@ -62,8 +62,8 @@ it('stages statblocks beside uploads and applies ring and tag edits to the same 
   await waitFor(() => expect(fake.save).toHaveBeenCalled());
   const queued = fake.save.mock.lastCall![0].previews;
   expect(queued.map((p: { name: string; showRing: boolean; look?: object; tags: string[]; statblockPath?: string }) => ({ name: p.name, showRing: p.showRing, look: p.look, tags: p.tags, statblockPath: p.statblockPath }))).toEqual([
-    { name: 'Wolf', showRing: false, look: { ring: null, colour: '#086ddd' }, tags: [], statblockPath: undefined },
-    { name: 'Goblin', showRing: true, look: { ring: 'atlas:iron', colour: '#086ddd' }, tags: ['Enemy'], statblockPath: 'Bestiary/Goblin.md' },
+    { name: 'Wolf', showRing: false, look: { depth: true, ring: null, colour: '#086ddd' }, tags: [], statblockPath: undefined },
+    { name: 'Goblin', showRing: true, look: { depth: true, ring: 'atlas:iron', colour: '#086ddd' }, tags: ['Enemy'], statblockPath: 'Bestiary/Goblin.md' },
   ]);
 });
 
@@ -117,6 +117,8 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: /Update/ }));
   await waitFor(() => expect(fake.save).toHaveBeenCalled());
   expect(fake.save.mock.lastCall![0].previews).toEqual([expect.objectContaining({ name: kept, file: replacement })]);
+  // It is no new token: flat before, it stays flat.
+  expect(fake.save.mock.lastCall![0].previews[0].look).toBeUndefined();
 });
 
 it('Escape dismisses the layout menu before closing the importer over an active map', async () => {

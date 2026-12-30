@@ -15,13 +15,13 @@ describe('a book in which the reading found no statblock', () => {
   it('says in one line that a box drawn around a statblock is the way on, and Add statblock opens the book with the box tool on', async () => {
     const { job } = makeJob([], 4);
     const extraction = job.extract();
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.phase.kind === 'read');
     let viewer: ViewerState = initialViewer(0);
     function Reading(): React.JSX.Element {
       const [state, dispatch] = useReducer(viewerReducer, viewer);
       viewer = state;
-      return React.createElement(ScanReading, { onAddStatblock: (purpose) => dispatch({ type: 'addBox', for: purpose }) });
+      return React.createElement(ScanReading, { onAddStatblock: () => dispatch({ type: 'addBox' }) });
     }
     const host = document.createElement('div');
     document.body.append(host);
@@ -39,6 +39,6 @@ describe('a book in which the reading found no statblock', () => {
       await settled(extraction, (state) => state.step === 'book');
     });
     const { draft, saving, template } = extraction.store.getState();
-    expect([draft?.statblocks.length, saving.kind, template !== null, viewer.tool]).toEqual([0, 'idle', true, { kind: 'box', for: 'add', drag: null }]);
+    expect([draft?.statblocks.length, saving.kind, template !== null, viewer.tool]).toEqual([0, 'idle', true, { kind: 'box', partOf: null, drag: null }]);
   });
 });

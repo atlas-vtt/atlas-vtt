@@ -51,15 +51,14 @@ const keyed = (statblocks: readonly { readonly fields: { readonly name?: unknown
   (statblocks ?? []).map((statblock) => [statblock.fields.name, statblock.templateId]);
 
 describe('a book read for one of Atlas\'s game systems', () => {
-  it('is read into the system\'s templates, each kind into its own, and keeps the system as the book\'s choice', async () => {
+  it('is read into the system\'s templates, each kind into its own', async () => {
     const asked: ReadInto[] = [];
-    const { extraction, books } = makeExtraction([], 4, { atlas, sha256: SHA, text: { version: 1, ...twoKinds(asked) } });
-    extraction.start({ kind: 'system', systemId: PF2E.id });
+    const { extraction } = makeExtraction([], 4, { atlas, sha256: SHA, system: { kind: 'system', systemId: PF2E.id }, text: { version: 1, ...twoKinds(asked) } });
+    extraction.goOn();
     const state = await settled(extraction, (current) => current.step === 'book');
     expect(asked).toEqual([[CREATURE, HAZARD]]);
     expect([state.templateId, state.draft?.templateId, state.draft?.createMode]).toEqual([CREATURE, CREATURE, 'extended']);
     expect(keyed(state.draft?.statblocks)).toEqual([['Goblin', null], ['Ogre', null], ['Spiked pit', HAZARD]]);
-    await vi.waitFor(() => expect(books.entry(SHA)?.system).toEqual({ kind: 'system', systemId: PF2E.id }));
   });
 
   it('set later on a book read for one template, is read again and takes the system\'s templates, keeping the values the user changed', async () => {
@@ -79,8 +78,8 @@ describe('a book read for one of Atlas\'s game systems', () => {
     const asked: ReadInto[] = [];
     const roles = [{ name: 'Adversary', templateId: 'builtin:generic-creature' }, { name: 'Environment', templateId: 'builtin:generic-hazard' }];
     const own = atlasWith({ systems: () => [PF2E], tokens: tokenLibrary([{ id: 'c1', name: 'Loose' }, { id: 'c2', name: 'Fenwatch', systemId: PF2E.id, roles }]) });
-    const { extraction } = makeExtraction([], 4, { atlas: own, sha256: SHA, text: { version: 1, ...twoKinds(asked) } });
-    extraction.start({ kind: 'system', systemId: PF2E.id });
+    const { extraction } = makeExtraction([], 4, { atlas: own, sha256: SHA, system: { kind: 'system', systemId: PF2E.id }, text: { version: 1, ...twoKinds(asked) } });
+    extraction.goOn();
     const state = await settled(extraction, (current) => current.step === 'book');
     expect(asked).toEqual([['builtin:generic-creature', 'builtin:generic-hazard']]);
     expect(state.draft?.templateId).toBe('builtin:generic-creature');

@@ -1,13 +1,15 @@
 import '../setup/obsidianDom';
 import { act, cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
+import { allBuiltInTemplates } from '../../src/app/statblocks/library/builtInTemplates';
+import { sampleRecord } from '../../src/app/statblocks/model/sampleValues';
 import type { App, TFile } from 'obsidian';
 import { TemplateLibrary } from '../../src/app/statblocks/library/TemplateLibrary';
 import { createAtlasApi } from '../../src/app/api/atlasApi';
 import { releaseStatblockSheets } from '../../src/app/api/statblockSheet';
 import { serializeTemplate } from '../../src/app/statblocks/format/templateFormat';
-import { TEMPLATE_FORMAT } from '../../src/app/statblocks/model/templateTypes';
+import { TEMPLATE_FORMAT, type StatblockTemplate } from '../../src/app/statblocks/model/templateTypes';
 import { NOTE_PATH, renderPane, type PaneHarness } from '../unit/statblocks/editor/paneKit';
 import { frames, useEditorStyles } from './sidePanesHarness';
 
@@ -215,5 +217,82 @@ describe('the token art panel', () => {
     const socket = document.querySelector<HTMLElement>('.atlas-sb-token-socket')!;
     expect(socket.classList.contains('atlas-sb-token-socket--empty')).toBe(false);
     expect(socket.querySelector('img')).not.toBeNull();
+  });
+});
+
+describe('rows under the pointer in the hosted sheet', () => {
+  useEditorStyles();
+  it('keeps visible rows in place on every built-in with pointing enabled', async () => {
+    const harness = await pane();
+    harness.result.unmount();
+    const host = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'atlas-test-sheet' }));
+    host.style.cssText = 'width: 430px; height: 780px; --size-4-4: 16px;';
+    const api = createAtlasApi(harness.app, () => harness.app, '1.0.0');
+    const visited: string[] = [];
+    for (const { template, id } of allBuiltInTemplates()) {
+      await act(async () => {
+        api.statblocks.sheet(host, { templateId: id, values: sampleRecord(template), onChange: () => undefined, onFix: () => undefined });
+      });
+      await frames(4);
+      const blocks = [...host.querySelectorAll<HTMLElement>('[data-block-id]')].filter((block) => block.offsetWidth && block.querySelector('[data-fix]'));
+      const positions = () => blocks.map((block) => block.getBoundingClientRect().top + (host.querySelector('.atlas-sb-note-panel__scroll')?.scrollTop ?? 0));
+      for (const block of blocks.slice(0, 3)) {
+        const before = positions();
+        await userEvent.hover(block);
+        expect(positions(), id).toEqual(before);
+      }
+      if (blocks.length) visited.push(id);
+      await act(async () => { releaseStatblockSheets(); });
+    }
+    expect(visited).toHaveLength(allBuiltInTemplates().length);
+  });
+
+  it('shows every crosshair whole inside the card, beside a value at its edge as well, on every built-in', async () => {
+    const harness = await pane();
+    harness.result.unmount();
+    const host = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'atlas-test-sheet' }));
+    // All of them at once, as each shows while its own block is under the pointer.
+    host.append(Object.assign(document.createElement('style'), { textContent: '.atlas-test-sheet .atlas-sb-field-fix { display: inline-flex !important; }' }));
+    const sheetHost = host.appendChild(document.createElement('div'));
+    const api = createAtlasApi(harness.app, () => harness.app, '1.0.0');
+    // A row spread over the card, whose last value ends at its edge.
+    const spread: StatblockTemplate = {
+      format: TEMPLATE_FORMAT, version: 1, id: 'spreadrow-q8m2qa',
+      fields: [{ key: 'name', label: 'Name', type: 'text' }, { key: 'motive', label: 'Motive', type: 'text' }, { key: 'attack', label: 'Attack', type: 'text' }],
+      layout: { maxColumns: 1, blocks: [{ id: 'title001', type: 'title', field: 'name', level: 1 }, { id: 'row00001', type: 'row', align: 'spread', blocks: [
+        { id: 'stat0001', type: 'stat', field: 'motive', look: 'run-in', whenEmpty: 'fallback', fallback: '-' },
+        { id: 'stat0002', type: 'stat', field: 'attack', look: 'run-in', whenEmpty: 'fallback', fallback: '-' },
+      ] }] },
+    };
+    const sheets = [
+      ...allBuiltInTemplates().map(({ template, id }) => ({ id, drawn: { templateId: id }, sample: sampleRecord(template) })),
+      { id: spread.id, drawn: { template: JSON.parse(serializeTemplate(spread)) as unknown }, sample: { name: 'Eel', motive: 'Hunt', attack: 'Bite' } },
+    ];
+    const cut: string[] = [];
+    let seen = 0;
+    let atEdge = 0;
+    for (const width of [300, 430]) {
+      sheetHost.style.cssText = `width: ${width}px; height: 780px; --size-4-4: 16px;`;
+      for (const { id, drawn, sample } of sheets) {
+        for (const values of [sample, {}]) {
+          await act(async () => {
+            api.statblocks.sheet(sheetHost, { ...drawn, values, onChange: () => undefined, onFix: () => undefined });
+          });
+          await frames(4);
+          const card = rect(sheetHost.querySelector('.atlas-statblock')!);
+          for (const button of sheetHost.querySelectorAll<HTMLElement>('[data-fix]')) {
+            const { left, right, width: wide } = rect(button);
+            if (wide === 0) continue;
+            seen += 1;
+            if (id === spread.id && button.dataset.fix === 'attack' && card.right - right < 24) atEdge += 1;
+            if (left < card.left || right > card.right) cut.push(`${id} ${button.dataset.fix} at ${width}: ${Math.round(right - card.right)} px out`);
+          }
+          await act(async () => { releaseStatblockSheets(); });
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(100);
+    expect(atEdge, 'the last value of the spread row stands at the edge').toBe(4);
+    expect(cut).toEqual([]);
   });
 });

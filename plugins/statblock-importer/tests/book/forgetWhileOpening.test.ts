@@ -7,7 +7,7 @@ import type { PdfWorkers } from '../../src/book/pdfDocument';
 import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
 import { WorkerTaskError, type WorkerRequest } from '../../src/worker/protocol';
 import { memoryAdapter, memoryApp } from '../scanJob/scanFixtures';
-import { atlasSource, fakeReader, fakeTextReader, memoryLastSystem, PLUGIN_DIR, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
+import { atlasSource, fakeReader, fakeTextReader, PLUGIN_DIR, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
 import { info } from '../support/jobFixtures';
 
 beforeAll(() => {
@@ -33,7 +33,7 @@ function opening(): { jobs: BookSessions; library: BookLibrary; disk: ReturnType
   const books = storeOn(disk);
   const jobs = new BookSessions({
     app: memoryApp().app, workers, readers: () => ({ scan: fakeReader([]), text: fakeTextReader([]) }), books, atlas: atlasSource(),
-    stampOf: (path) => (path === PATH ? { path, size: 1000, mtime: 1 } : null), unopened: () => undefined, ...TEXTS, lastSystem: memoryLastSystem(),
+    stampOf: (path) => (path === PATH ? { path, size: 1000, mtime: 1 } : null), unopened: () => undefined, ...TEXTS,
   });
   const library = new BookLibrary({ books, covers: new Covers(books.covers), sessions: jobs, vault: () => pdfVault({}), coverOf: async (_sha, data) => data });
   // The worker is asked to open the PDF once its bytes are read.
@@ -74,7 +74,7 @@ describe('an opening that does not come to a book', () => {
     const client = { start: () => undefined, dispose: () => undefined, call: () => Promise.reject(error) } as unknown as PdfWorkerClient;
     return new BookSessions({
       app: memoryApp().app, workers: { create: () => client, release: () => undefined }, readers: () => ({ scan: fakeReader([]), text: fakeTextReader([]) }), books: storeOn(memoryAdapter()), atlas: atlasSource(),
-      stampOf: () => null, unopened: () => undefined, ...TEXTS, lastSystem: memoryLastSystem(),
+      stampOf: () => null, unopened: () => undefined, ...TEXTS,
     });
   }
 

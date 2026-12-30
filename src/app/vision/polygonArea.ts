@@ -28,12 +28,12 @@ export function areaHandlePoint(polygon: readonly Point[]): Point {
     y += (a.y + b.y) * cross;
   }
   const centroid = Math.abs(area) > 1e-6 ? { x: x / (3 * area), y: y / (3 * area) } : polygon[0]!;
-  if (pointInPolygon(centroid, polygon as Point[])) return centroid;
+  if (pointInPolygon(centroid, polygon)) return centroid;
   // ponytail: the middle of the first corner's ear; a pole of inaccessibility if areas get shapes this misses.
   for (let i = 0; i < polygon.length; i++) {
     const [a, b, c] = [polygon[i]!, polygon[(i + 1) % polygon.length]!, polygon[(i + 2) % polygon.length]!];
     const ear = { x: (a.x + b.x + c.x) / 3, y: (a.y + b.y + c.y) / 3 };
-    if (pointInPolygon(ear, polygon as Point[])) return ear;
+    if (pointInPolygon(ear, polygon)) return ear;
   }
   return polygon[0]!;
 }

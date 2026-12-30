@@ -1,6 +1,7 @@
 import { Container, Graphics, Matrix, Sprite, Texture, WebGLRenderer } from 'pixi.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SEES_ALL } from '../../../../vision/sight';
+import { LIGHTING_QUALITY } from '../../../../lighting/lightingQuality';
 import { PLAIN_BACK_BUFFER_RESOLUTION } from '../backBuffer';
 import { LightingEngine } from '../LightingEngine';
 import type { EngineScene } from '../types';
@@ -175,6 +176,42 @@ describe('the lighting back buffer', () => {
       render();
 
       expect(backBufferMultisampled(renderer)).toBe(true);
+    });
+
+    it('resolves the multisampled scene once for lighting and once to present it', async () => {
+      const { renderer, engine, render } = await setup(1, true);
+      engine.setEnabled(true);
+      engine.update(scene);
+      engine.flush();
+      const resolves = vi.spyOn(renderer.gl, 'blitFramebuffer');
+
+      const { lit, dark } = render();
+
+      expect(lit).toBeGreaterThan(150);
+      expect(dark).toBe(0);
+      expect(resolves).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([1, 2])('draws just the map and opaque composite passes with unrestricted sight at resolution %i', async (resolution) => {
+      const { renderer, engine, render } = await setup(resolution, true);
+      engine.setQuality(LIGHTING_QUALITY.balanced);
+      engine.setEnabled(true);
+      engine.update(scene);
+      engine.flush();
+      const { gl } = renderer;
+      const draws: boolean[] = [];
+      const draw = gl.drawElements.bind(gl);
+      vi.spyOn(gl, 'drawElements').mockImplementation((...args): void => {
+        draws.push(gl.isEnabled(gl.BLEND));
+        draw(...args);
+      });
+
+      const { lit, dark } = render();
+
+      expect(lit).toBeGreaterThan(150);
+      expect(dark).toBe(0);
+      // The map blends with the background. At resolution 2 Balanced also draws the upscale.
+      expect(draws).toEqual(resolution === 1 ? [true, false] : [true, false, false]);
     });
 
     it('antialiases edges as much as an antialiased canvas did', async () => {

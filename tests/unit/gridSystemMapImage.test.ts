@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Container, type Graphics } from 'pixi.js';
+import { Container } from 'pixi.js';
 
 const contrastColorForPixels = vi.fn<(pixels: unknown) => Promise<number | null>>();
 vi.mock('../../src/app/grid/gridContrastColor', async (importOriginal) => ({
@@ -30,18 +30,27 @@ function gridOver(map: FakeMapImageView, options: Partial<GridOptions> = {}): { 
 /** The rect the grid is clipped to, in world units. */
 function clip(grid: GridSystem): { x: number; y: number; width: number; height: number } {
   const sprite = grid.getGridSprite()!;
-  const mask = sprite.mask as Graphics;
-  const bounds = mask.getLocalBounds();
-  return { x: sprite.x + mask.x + bounds.x, y: sprite.y + mask.y + bounds.y, width: bounds.width, height: bounds.height };
+  const lines = sprite.getChildByLabel('grid-lines')!;
+  const bounds = lines.getLocalBounds();
+  return { x: sprite.x + lines.x + bounds.x, y: sprite.y + lines.y + bounds.y, width: bounds.width, height: bounds.height };
 }
 
 describe('the grid over a map image', () => {
-  it('clips to the world rect and lies just above the image layer', () => {
+  it('fits the world rect without a stencil mask and lies just above the image layer', () => {
     const map = fakeMapImageView(400, 300);
     const { grid, viewport } = gridOver(map, { color: 0xff0000 });
 
     expect(clip(grid)).toEqual({ x: 0, y: 0, width: 400, height: 300 });
+    expect(grid.getGridSprite()!.mask).toBeFalsy();
     expect(viewport.children.indexOf(grid.getGridSprite()!)).toBe(viewport.children.indexOf(map.layer) + 1);
+  });
+
+  it('still clips to the outline of a turned image', () => {
+    const map = Object.assign(fakeMapImageView(400, 300), {
+      outline: [{ x: 20, y: 0 }, { x: 400, y: 20 }, { x: 380, y: 300 }, { x: 0, y: 280 }],
+    });
+    const { grid } = gridOver(map, { color: 0xff0000 });
+    expect(grid.getGridSprite()!.mask).toBeInstanceOf(Container);
   });
 
   it('follows the image to another size, takes itself off without one and comes back with the next', () => {

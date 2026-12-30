@@ -35,7 +35,7 @@ describe('a book open in a session', () => {
     job.subscribe(() => told.push(job.getStatus()));
     const extraction = job.extract();
     expect(told).toHaveLength(1);
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.step === 'book');
     expect(told.at(-1)).toEqual({ stage: { kind: 'draft', statblocks: 2, withArt: 0, save: 'unsaved' }, pending: 'review' });
     expect(new Set(told).size).toBe(told.length);
@@ -46,7 +46,7 @@ describe('a book open in a session', () => {
     const tokens = tokenLibrary();
     const { job, document } = makeJob(book, 8, { atlas: atlasWith({ tokens }) });
     const extraction = job.extract();
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.step === 'book');
     extraction.book.edit({ type: 'chooseCollection', collectionId: 'c1' });
     extraction.book.edit({ type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: { page: 1, rect: [300, 80, 400, 180] } } });

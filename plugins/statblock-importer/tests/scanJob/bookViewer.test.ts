@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { Rect } from '../../src/geometry/rect';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
-import { tokenName } from '../../src/scanJob/book/tokenName';
+import { drawnFor } from '../../src/scanJob/book/tokenName';
 import { viewOf } from '../../src/read/spreads';
 import { shownPages } from '../../src/ui/read/pageView';
 import { initialViewer, viewerReducer, type ViewerAction, type ViewerState } from '../../src/ui/scan/book/viewerState';
@@ -89,23 +90,27 @@ describe('the book view', () => {
 
   it('draws the box of a missed statblock once, then browses again; Escape lets go of the box, then of the tool', () => {
     const drawing = after({ type: 'mode', mode: 'tokens' }, { type: 'addBox' }, { type: 'dragStart', page: 3, at: { x: 20, y: 30 } }, { type: 'dragMove', at: { x: 220, y: 330 } });
-    expect([drawing.mode, drawing.tool]).toEqual(['statblocks', { kind: 'box', for: 'add', drag: { page: 3, origin: { x: 20, y: 30 }, to: { x: 220, y: 330 } } }]);
+    expect([drawing.mode, drawing.tool]).toEqual(['statblocks', { kind: 'box', partOf: null, drag: { page: 3, origin: { x: 20, y: 30 }, to: { x: 220, y: 330 } } }]);
     expect(viewerReducer(drawing, { type: 'dragEnd' }).tool).toEqual({ kind: 'browse' });
     const once = viewerReducer(drawing, { type: 'cancel' });
-    expect(once.tool).toEqual({ kind: 'box', for: 'add', drag: null });
+    expect(once.tool).toEqual({ kind: 'box', partOf: null, drag: null });
     expect(viewerReducer(once, { type: 'cancel' }).tool).toEqual({ kind: 'browse' });
-    expect(viewerReducer(drawing, { type: 'step', step: 1, pageCount: 8 }).tool).toEqual({ kind: 'box', for: 'add', drag: null });
+    expect(viewerReducer(drawing, { type: 'step', step: 1, pageCount: 8 }).tool).toEqual({ kind: 'box', partOf: null, drag: null });
     expect(viewerReducer(once, { type: 'mode', mode: 'tokens' }).tool).toEqual({ kind: 'crop', for: { kind: 'token' }, drag: null });
   });
 
-  it('ends a drag with the box tool still in hand, a Shift drag marking a part, and the box of the statblock asked about as a box to teach; the view puts the tool down after a whole box (useDrawn)', () => {
-    const teaching = after({ type: 'addBox', for: 'teach' }, { type: 'dragStart', page: 3, at: { x: 20, y: 30 }, shift: true }, { type: 'dragMove', at: { x: 220, y: 330 } });
-    expect(teaching.tool).toEqual({ kind: 'box', for: 'teach', drag: { page: 3, origin: { x: 20, y: 30 }, to: { x: 220, y: 330 }, shift: true } });
-    expect(viewerReducer(teaching, { type: 'dragEnd' }).tool).toEqual({ kind: 'box', for: 'teach', drag: null });
-    const adjusting = after({ type: 'addBox', for: 'adjust' }, { type: 'dragStart', page: 3, at: { x: 20, y: 30 } });
-    expect(adjusting.tool).toEqual({ kind: 'box', for: 'adjust', drag: { page: 3, origin: { x: 20, y: 30 }, to: { x: 20, y: 30 } } });
-    expect(viewerReducer(adjusting, { type: 'dragEnd' }).tool).toEqual({ kind: 'box', for: 'teach', drag: null });
-    expect(viewerReducer(viewerReducer(adjusting, { type: 'cancel' }), { type: 'cancel' }).tool).toEqual({ kind: 'browse' });
+  it('keeps the box tool of a part of a statblock through a turn of the pages, and puts it down once its box is drawn, the statblock picked', () => {
+    const adding = after({ type: 'select', id: 'goblin' }, { type: 'addBox', partOf: 'goblin' }, { type: 'step', step: 1, pageCount: 8 });
+    expect(adding.tool).toEqual({ kind: 'box', partOf: 'goblin', drag: null });
+    const drawn = viewerReducer(viewerReducer(adding, { type: 'dragStart', page: 1, at: { x: 5, y: 5 } }), { type: 'boxed', id: 'goblin' });
+    expect([drawn.tool, drawn.shown, drawn.picked]).toEqual([{ kind: 'browse' }, 'goblin', true]);
+  });
+
+  it('puts the frame of a statblock back on Escape while its edge is held, then lets go of the pick', () => {
+    const held = after({ type: 'select', id: 'goblin' }, { type: 'editStart', of: { kind: 'frame', statblockId: 'goblin', part: 0 }, page: 0, grip: 's', rect: [10, 10, 60, 60], at: { x: 30, y: 60 } }, { type: 'editMove', at: { x: 30, y: 90 } });
+    const back = viewerReducer(held, { type: 'cancel' });
+    expect([back.edit, back.picked]).toEqual([null, true]);
+    expect(viewerReducer(back, { type: 'cancel' }).picked).toBe(false);
   });
 
   it('zooms within its bounds and keeps the zoom from one spread to the next', () => {
@@ -150,7 +155,7 @@ describe('the book view', () => {
     const tokens = after({ type: 'mode', mode: 'tokens' }, { type: 'step', step: 1, pageCount: 9 }, { type: 'step', step: 1, pageCount: 9 });
     expect(tokens.tool).toEqual({ kind: 'crop', for: { kind: 'token' }, drag: null });
     const box = after({ type: 'addBox' }, { type: 'goto', page: 6, pageCount: 9 });
-    expect(box.tool).toEqual({ kind: 'box', for: 'add', drag: null });
+    expect(box.tool).toEqual({ kind: 'box', partOf: null, drag: null });
     expect(viewerReducer(box, { type: 'cancel' }).tool).toEqual({ kind: 'browse' });
     const art = after({ type: 'pickArt', statblockId: 'statblock-2' }, { type: 'step', step: 1, pageCount: 9 });
     expect(viewerReducer(art, { type: 'cancel' }).tool).toEqual({ kind: 'browse' });
@@ -163,10 +168,11 @@ describe('a new token\'s name', () => {
     { ...fiveE(2, 'Dire Wolf'), id: 'statblock-2b', rect: [320, 100, 580, 400] },
   ], { templateId: null, createMode: 'new', folder: 'B' });
 
-  it('is that of the statblock next on its page, else the one given', () => {
-    expect(tokenName(draft, { page: 2, rect: [40, 300, 140, 400] }, 'Token 1')).toBe('Wolf');
-    expect(tokenName(draft, { page: 2, rect: [330, 20, 430, 90] }, 'Token 1')).toBe('Dire Wolf');
-    expect(tokenName(draft, { page: 2, rect: [40, 720, 140, 780] }, 'Token 3')).toBe('Token 3');
-    expect(tokenName(draft, { page: 3, rect: [0, 0, 50, 50] }, 'Token 1')).toBe('Token 1');
+  it('is that of the statblock next on its page, which it is drawn for, where there is one', () => {
+    const name = (page: number, rect: Rect): string | null => drawnFor(draft, { page, rect })?.name ?? null;
+    expect([name(2, [40, 300, 140, 400]), name(2, [330, 20, 430, 90]), name(2, [40, 720, 140, 780]), name(3, [0, 0, 50, 50])]).toEqual(['Wolf', 'Dire Wolf', null, null]);
+    const unnamed = { ...draft, statblocks: draft.statblocks.flatMap((each) => (each.fields.name === 'Wolf' ? [{ ...each, id: 'empty', fields: {}, rect: [each.rect[0], each.rect[1] - 1, each.rect[2], each.rect[3]] as const }, each] : [each])) };
+    expect(drawnFor(unnamed, { page: 2, rect: [40, 300, 140, 400] })?.name, 'a box nothing was read in is passed over').toBe('Wolf');
+    expect(draft.statblocks.find(({ id }) => id === drawnFor(draft, { page: 2, rect: [40, 300, 140, 400] })?.id)?.fields.name).toBe('Wolf');
   });
 });

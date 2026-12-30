@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { plainDoubt } from '../../src/scanJob/doubtKind';
-import { NO_TEACHING, withAnswer, withBox, withFix, withPart, type BookTeaching } from '../../src/teach/bookTeaching';
+import { NO_TEACHING, withAnswer, withFrame, withFix, type BookTeaching } from '../../src/teach/bookTeaching';
 import type { TextBookReading, TextStep } from '../../src/textReader/readTextBook';
 import type { TeachReply } from '../../src/worker/protocol';
 import type { WorkerHost } from '../../src/worker/workerHost';
@@ -27,7 +27,7 @@ describe('teaching a book by text in the worker', () => {
     const first = reading.read?.statblocks[0];
     if (!first) throw new Error('Nothing was read.');
     const steps: TextStep[] = [];
-    const reply = await teach(host, withBox(NO_TEACHING, { page: first.page, rect: first.rect }).teaching, steps);
+    const reply = await teach(host, withFrame(NO_TEACHING, null, { parts: [{ page: first.page, rect: first.rect }] }), steps);
     expect(steps).toEqual([{ pass: 'book' }]);
     expect(reply.skipped).toEqual([]);
     expect(reply.read.statblocks).toHaveLength(reply.learning.candidates.length);
@@ -37,7 +37,7 @@ describe('teaching a book by text in the worker', () => {
     expect(boxed?.certainty).toBe(1);
     expect(reply.learning.next && reply.learning.next.certainty < 1).toBe(true);
     expect(reply.learning.settled).toBe(false);
-    expect(await teach(host, withBox(NO_TEACHING, { page: first.page, rect: first.rect }).teaching)).toEqual(reply);
+    expect(await teach(host, withFrame(NO_TEACHING, null, { parts: [{ page: first.page, rect: first.rect }] }))).toEqual(reply);
   });
 
   it('lays the book out first, step by step, where no reading did since it was opened', async () => {
@@ -57,11 +57,8 @@ describe('teaching a book by text in the worker', () => {
     await readText(host);
     const top = { page: 1, rect: [52, 679, 198, 737] as const };
     const column = { page: 1, rect: [315, 69, 478, 124] as const };
-    const later = { page: 2, rect: [300, 600, 500, 700] as const };
-    const boxed = withBox(NO_TEACHING, top);
-    const split = withPart(boxed.teaching, boxed.growing, column);
-    const further = withPart(split.teaching, split.growing, later);
-    const reply = await teach(host, further.teaching);
+    const later = { page: 5, rect: [300, 500, 500, 700] as const };
+    const reply = await teach(host, withFrame(NO_TEACHING, null, { parts: [top, column, later] }));
     const statblock = reply.read.statblocks.find((each) => each.page === 1 && each.rect[1] === 679);
     expect(statblock?.fields.name).toBe('Lantern Eel');
     expect(statblock?.continuation).toEqual(column.rect);
@@ -72,13 +69,13 @@ describe('teaching a book by text in the worker', () => {
     const { host } = await openBook();
     const reading = await readText(host);
     const blank = { page: 5, rect: [300, 500, 500, 700] as const };
-    const reply = await teach(host, withBox(NO_TEACHING, blank).teaching);
+    const reply = await teach(host, withFrame(NO_TEACHING, null, { parts: [blank] }));
     const unread = reply.read.statblocks.find((each) => each.page === 5 && each.rect[0] === 300);
     expect(unread).toMatchObject({ fields: {}, doubts: [plainDoubt('box-not-read')] });
     expect([...names(reply)].filter((name) => name !== 'UNDEFINED').sort()).toEqual((reading.read?.statblocks ?? []).map((statblock) => String(statblock.fields.name).toUpperCase()).sort());
     const { next } = reply.learning;
     if (!next) throw new Error('Nothing was asked.');
-    const refused = await teach(host, withAnswer(withBox(NO_TEACHING, blank).teaching, { candidate: next, verdict: 'no' }).teaching);
+    const refused = await teach(host, withAnswer(withFrame(NO_TEACHING, null, { parts: [blank] }), { candidate: next, verdict: 'no' }));
     expect(refused.read.statblocks.length).toBeLessThan(reply.read.statblocks.length);
   });
 
@@ -88,7 +85,7 @@ describe('teaching a book by text in the worker', () => {
     const [first, second] = reading.read?.statblocks ?? [];
     if (!first || !second) throw new Error('Too little was read.');
     const statblock = { parts: [{ page: first.page, rect: first.rect }, ...(first.continuation ? [{ page: first.page, rect: first.continuation }] : [])] };
-    const boxed = withBox(NO_TEACHING, { page: first.page, rect: first.rect }).teaching;
+    const boxed = withFrame(NO_TEACHING, null, { parts: [{ page: first.page, rect: first.rect }] });
     const before = await teach(host, boxed);
     const reply = await teach(host, withFix(boxed, { statblock, key: 'hp', value: { kind: 'typed', text: '99' } }));
     const named = (read: TeachReply, name: unknown): Record<string, unknown> | undefined => read.read.statblocks.find((each) => each.fields.name === name)?.fields;
@@ -110,7 +107,7 @@ describe('teaching a book by text in the worker', () => {
     const end = start + String(first.fields.hp).length;
     const over = { page: first.page, rect: [line[0] + (start + 0.3) * width, line[1], line[0] + (end - 0.3) * width, line[3]] as const };
     const statblock = { parts: [{ page: first.page, rect: first.rect }, ...(first.continuation ? [{ page: first.page, rect: first.continuation }] : [])] };
-    const boxed = withBox(NO_TEACHING, { page: first.page, rect: first.rect }).teaching;
+    const boxed = withFrame(NO_TEACHING, null, { parts: [{ page: first.page, rect: first.rect }] });
     const before = await teach(host, boxed);
     const pointed = withFix(boxed, { statblock, key: 'speed', value: { kind: 'region', words: [{ text: String(first.fields.hp), page: over.page, line: 0, rect: over.rect }] } });
     const slipped = await teach(host, pointed);

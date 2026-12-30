@@ -3,8 +3,9 @@ import { lightSegmentsNear } from '../lighting/lightSegmentsNear';
 import { distToSeg, segOf, splitBlocking, solidSegments, type Seg } from '../lighting/segments';
 import type { Point } from '../types/visionTypes';
 import type { WallSegment } from '../types/wallTypes';
-import { inBox, polygonBox } from './polygonBounds';
-import { computeVisibility, pointInPolygon, type Polygon } from './visibility';
+import { inBox, polygonBox, type Box } from './polygonBounds';
+import { insidePolygon } from './polygonIndex';
+import { computeVisibility, type Polygon } from './visibility';
 
 /**
  * Where a light that glows from an area (`LightSource.area`, lava) reaches, for the rules: a
@@ -129,6 +130,32 @@ interface AreaReach {
   parts?: readonly LightReachPart[];
 }
 
+interface PartsBounds {
+  readonly box: Box;
+  readonly boxes: readonly Box[];
+}
+
+const partsBounds = new WeakMap<readonly LightReachPart[], PartsBounds>();
+
+function boundsOf(parts: readonly LightReachPart[]): PartsBounds {
+  let entry = partsBounds.get(parts);
+  if (!entry) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const boxes: Box[] = new Array<Box>(parts.length);
+    for (let i = 0; i < parts.length; i++) {
+      const box = polygonBox(parts[i]!.polygon);
+      boxes[i] = box;
+      if (box.minX < minX) minX = box.minX;
+      if (box.minY < minY) minY = box.minY;
+      if (box.maxX > maxX) maxX = box.maxX;
+      if (box.maxY > maxY) maxY = box.maxY;
+    }
+    entry = { box: { minX, minY, maxX, maxY }, boxes };
+    partsBounds.set(parts, entry);
+  }
+  return entry;
+}
+
 /**
  * How far `point` lies from the nearest point of the area it has a clear line to, as the rule
  * counts it: 0 inside the area, the distance to the nearest traced point of the outline that
@@ -136,11 +163,22 @@ interface AreaReach {
  * a caller that counts nothing beyond it gets Infinity instead of their distance.
  */
 export function areaDistance(point: Point, { polygon, parts = [] }: AreaReach, limit = Infinity): number {
-  if (pointInPolygon(point, polygon)) return 0;
+  if (inBox(point, polygonBox(polygon)) && insidePolygon(point, polygon)) return 0;
+  if (parts.length === 0) return Infinity;
+  const { box, boxes } = boundsOf(parts);
+  if (!inBox(point, box)) return Infinity;
   let best = Infinity;
-  for (const part of parts) {
-    const distance = Math.hypot(point.x - part.origin.x, point.y - part.origin.y);
-    if (distance < best && distance <= limit && inBox(point, polygonBox(part.polygon)) && pointInPolygon(point, part.polygon)) best = distance;
+  const px = point.x;
+  const py = point.y;
+  for (let i = 0; i < parts.length; i++) {
+    if (!inBox(point, boxes[i]!)) continue;
+    const part = parts[i]!;
+    const dx = px - part.origin.x;
+    const dy = py - part.origin.y;
+    const cap = best < limit ? best : limit;
+    if (Math.abs(dx) > cap || Math.abs(dy) > cap) continue;
+    const distance = Math.hypot(dx, dy);
+    if (distance < best && distance <= limit && insidePolygon(point, part.polygon)) best = distance;
   }
   return best;
 }

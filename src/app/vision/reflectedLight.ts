@@ -6,7 +6,7 @@ import type { Point } from '../types/visionTypes';
 import type { WallSegment } from '../types/wallTypes';
 import { clearOfWalls, twoWayWalls, type LightReachPart } from './areaReach';
 import { inBox, polygonBox } from './polygonBounds';
-import { computeVisibility, pointInPolygon, type Polygon } from './visibility';
+import { computeVisibility, type Polygon } from './visibility';
 import { insidePolygon } from './polygonIndex';
 import type { VisionCone } from './visionCone';
 
@@ -186,7 +186,10 @@ function evenlyChosen<T>(items: readonly T[], count: number): readonly T[] {
 
 /** Whether reflected light the rule counts reaches `point`. */
 export function reflectedAt(point: Point, parts: readonly ReflectionPart[]): boolean {
-  return parts.some((part) => Math.hypot(point.x - part.origin.x, point.y - part.origin.y) <= part.reach && inBox(point, polygonBox(part.polygon)) && pointInPolygon(point, part.polygon));
+  const { x, y } = point;
+  // The box of a part is asked first: most of a light's parts are far from a point, and this is asked for every token at every step.
+  return parts.some(({ origin, reach, polygon }) => Math.abs(x - origin.x) <= reach && Math.abs(y - origin.y) <= reach
+    && Math.hypot(x - origin.x, y - origin.y) <= reach && inBox(point, polygonBox(polygon)) && insidePolygon(point, polygon));
 }
 
 const areas = new WeakMap<readonly ReflectionPart[], Polygon[]>();
@@ -209,6 +212,9 @@ export function reflectedArea(parts: readonly ReflectionPart[]): Polygon[] {
   }
   return area;
 }
+
+/** Whether `reflectedArea` of `parts` is known already. */
+export const reflectedAreaKnown = (parts: readonly ReflectionPart[]): boolean => areas.has(parts);
 
 /** Notes `area` as the `reflectedArea` of `parts`, worked out elsewhere with the same code (a worker's). */
 export function knownReflectedArea(parts: readonly ReflectionPart[], area: Polygon[]): void {

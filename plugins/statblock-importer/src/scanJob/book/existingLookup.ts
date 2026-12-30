@@ -18,7 +18,8 @@ export async function lookExisting(vault: NoteVault, tokens: TokenLibrary | null
     const text = await vault.read(path);
     const frontmatter = text === null ? null : noteFrontmatter(text);
     if (frontmatter?.[STATBLOCK_KEY] !== true) return null;
-    return { path, properties: tidyProperties(frontmatter), image: frontmatterImage(frontmatter) };
+    const image = frontmatterImage(frontmatter);
+    return { path, properties: tidyProperties(frontmatter), image, pictured: image !== null && vault.exists(image) };
   }));
   const listed = tokens && draft.collectionId !== null ? await tokens.list(draft.collectionId) : null;
   const collection = listed?.map((token): CollectionToken => ({ ...token, linksNote: token.statblockPath !== null && vault.exists(token.statblockPath) })) ?? null;

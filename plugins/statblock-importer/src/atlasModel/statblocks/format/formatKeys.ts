@@ -50,7 +50,7 @@ export const TEMPLATE_KEYS = keyOrder<keyof StatblockTemplate>({
 
 export const FIELD_KEYS = keyOrder<keyof TemplateField>({
   key: true, label: true, type: true, meaning: true, formerKeys: true, unit: true, options: true, open: true,
-  slots: true, slotKeys: true, entry: true, prompt: true,
+  slots: true, slotKeys: true, header: true, entry: true, prompt: true,
 });
 
 export const ENTRY_SHAPE_KEYS = keyOrder<keyof EntryShape>({ nameKey: true, textKey: true, extras: true });

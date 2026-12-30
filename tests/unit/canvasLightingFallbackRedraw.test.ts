@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Container } from 'pixi.js';
+import { LIGHTING_QUALITY, type LightingQualitySource, type TokenShadows } from '../../src/app/lighting/lightingQuality';
+import { shadowsOver } from '../../src/app/pixi/token-renderer/look/depth/sceneLights';
 import type { Viewport } from 'pixi-viewport';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../src/app/storeFactory';
 import { CanvasLightingFallback } from '../../src/app/pixi/lighting/CanvasLightingFallback';
@@ -27,6 +29,7 @@ describe('when the line-of-sight fallback composes its black', () => {
   });
 
   interface Opened {
+    viewport: Container;
     fallback: CanvasLightingFallback;
     store: ViewAtlasStore;
     /** Whether the black covers a point of the map, by what it was last composed from. */
@@ -39,7 +42,7 @@ describe('when the line-of-sight fallback composes its black', () => {
     resize: (width: number, height: number) => void;
   }
 
-  function open(tokens: Record<string, TokenEntity>, rules?: SightRules): Opened {
+  function open(tokens: Record<string, TokenEntity>, rules?: SightRules, quality?: LightingQualitySource): Opened {
     cleanup.push(stubJsdomGraphics());
     const store = createViewAtlasStore(createInMemoryApp().app, `fallback-redraw-${Math.random()}`);
     store.setState({ persistenceEnabled: false, objects: { ...store.getState().objects, tokens } });
@@ -51,6 +54,7 @@ describe('when the line-of-sight fallback composes its black', () => {
       viewport: viewport as unknown as Viewport, store, bounds: () => bounds, requestRender: renders,
       measurement: () => ({ mode: 'grid', unitType: 'feet', unitDistance: 5, diagonalRule: 'chebyshev', rangeBands: [] }) as never,
       ...(rules && { rules: () => rules }),
+      ...(quality && { quality }),
     });
     cleanup.push(() => {
       fallback.destroy();
@@ -62,8 +66,28 @@ describe('when the line-of-sight fallback composes its black', () => {
       bounds = { width, height };
       fallback.refreshBounds();
     };
-    return { fallback, store, covers: (x, y) => maskCovers(masks.shapesIn(viewport), x, y), shows: () => masks.shapesIn(viewport) !== null, renders, resize };
+    return { viewport, fallback, store, covers: (x, y) => maskCovers(masks.shapesIn(viewport), x, y), shows: () => masks.shapesIn(viewport) !== null, renders, resize };
   }
+
+  it('lets the tokens\' shadows follow the graphics quality while it lives, including Off', () => {
+    let level: TokenShadows = 'coarse';
+    const listeners = new Set<() => void>();
+    const { viewport, fallback, renders } = open({ hero }, undefined, {
+      current: () => ({ ...LIGHTING_QUALITY.saver, tokenShadows: level }),
+      onChange: (listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    });
+    expect(shadowsOver(viewport)).toBe('coarse');
+    level = 'off';
+    for (const listener of listeners) listener();
+    expect(shadowsOver(viewport)).toBe('off');
+    expect(renders).toHaveBeenCalledTimes(1);
+    level = 'medium';
+    for (const listener of listeners) listener();
+    expect(shadowsOver(viewport)).toBe('medium');
+    expect(renders).toHaveBeenCalledTimes(2);
+    fallback.destroy();
+    expect(listeners.size).toBe(0);
+  });
 
   it('composes nothing in the GM\'s view, where the black is not shown, and catches up once the players\' view shows it', () => {
     const { fallback, store, covers, shows } = open({ hero, prey });

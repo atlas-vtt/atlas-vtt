@@ -3,8 +3,13 @@ import { isPlainRecord } from '../../atlasModel/statblocks/values/fieldValueOf';
 import { parseDoubts, storedStatblocks } from '../doubtKind';
 import { pdfOf } from '../../book/pdfRecord';
 import { isNumber, isString, listOf, rectOf } from '../../store/fileParse';
-import { parseRegions } from '../fieldRegions';
+import { bookSchemaOf } from '../../ownSchema/bookSchemaRecord';
+import { bookCorrectionOf } from '../../ownSchema/correctionParse';
+import { statblockOf as frameOf } from '../../teach/teachingParse';
+import { placesOf } from '../fieldRegions';
 import type { CreateMode } from '../../extract/extractionState';
+import type { OfferedPart } from '../../textReader/teach/boxes/boxTypes';
+import type { Place } from './ground';
 import type { BookDraft, Crop, DraftArt, DraftStatblock, DraftToken, FileOf, LibraryToken, PendingToken, PendingTokens, SaveScope, TokenMade, WrittenFile } from './bookDraft';
 
 /**
@@ -21,14 +26,18 @@ function cropOf(value: unknown): Crop | null {
   return rect ? { page: value.page, rect } : null;
 }
 
+/** A place a statblock was offered to go on at. */
+function offerOf(value: unknown): OfferedPart | null {
+  const crop = cropOf(value);
+  return crop && { ...crop, ...(isPlainRecord(value) && value.before === true ? { before: true } : {}) };
+}
+
 /** A statblock's art. Drafts written before art could come from the vault hold a crop's page and rect alone. */
 function artOf(value: unknown): DraftArt | null {
   if (!isPlainRecord(value)) return null;
-  if (value.kind === 'vault') return isString(value.path) && value.path !== '' ? { kind: 'vault', path: value.path } : null;
-  if (value.kind === 'library') {
-    const { tokenId, imagePath, linksNote } = value;
-    return isString(tokenId) && tokenId !== '' && isString(imagePath) && imagePath !== '' && typeof linksNote === 'boolean' ? { kind: 'library', tokenId, imagePath, linksNote } : null;
-  }
+  // A token chosen from Atlas's library was taken over as it was before: its picture is what was chosen.
+  const path = value.kind === 'library' ? value.imagePath : value.path;
+  if (value.kind === 'vault' || value.kind === 'library') return isString(path) && path !== '' ? { kind: 'vault', path } : null;
   const crop = cropOf(value.kind === 'crop' ? value.crop : value.kind === undefined ? value : null);
   return crop ? { kind: 'crop', crop } : null;
 }
@@ -50,17 +59,26 @@ function statblockOf(value: unknown): DraftStatblock | null {
   // Drafts written before a statblock had a template of its own name the book's.
   const templateId = value.templateId ?? null;
   if (!rect || !read || !fields || !doubts || (value.art !== null && !art) || continuation === null || further === null || !(templateId === null || isString(templateId))) return null;
+  const offers = Array.isArray(value.offers) ? listOf(value.offers, offerOf) : null;
   const removed = art === null && value.artRemovedInVault === true ? { artRemovedInVault: true as const } : {};
   const accepted = Array.isArray(value.accepted) && value.accepted.length > 0 && value.accepted.every(isString) ? { accepted: value.accepted } : {};
-  const regions = parseRegions(value.regions);
   const kind = isString(value.kind) ? { kind: value.kind } : {};
-  return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), read, fields, doubts, ...(regions ? { regions } : {}), ...accepted, included: value.included, art, ...removed, templateId, ...kind };
+  const own = { ...(value.ticked === true ? { ticked: true as const } : {}), ...(value.unticked === true ? { unticked: true as const } : {}), ...(value.boxed === true ? { boxed: true as const } : {}), ...(value.drawn === true ? { drawn: true as const } : {}), ...(value.anew === true ? { anew: true as const } : {}), ...(value.otherwise === true ? { otherwise: true as const } : {}), ...(value.worked === true ? { worked: true as const } : {}) };
+  return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), ...(offers?.length ? { offers } : {}), read, fields, doubts, ...placesOf(value), ...accepted, included: value.included, ...own, art, ...removed, templateId, ...kind };
+}
+
+/** Where a statblock the user removed stood. */
+function removedOf(value: unknown): Place | null {
+  if (!isPlainRecord(value)) return null;
+  const parts = listOf(value.parts, cropOf);
+  const name = rectOf(value.name);
+  return parts && parts.length > 0 ? { parts, ...(name ? { name } : {}) } : null;
 }
 
 function tokenOf(value: unknown): DraftToken | null {
   if (!isPlainRecord(value) || !isString(value.id) || !isString(value.name)) return null;
   const crop = cropOf(value.crop);
-  return crop ? { id: value.id, name: value.name, crop } : null;
+  return crop ? { id: value.id, name: value.name, crop, ...(isString(value.statblock) ? { statblock: value.statblock } : {}) } : null;
 }
 
 function fileOfOf(value: unknown): FileOf | null {
@@ -93,8 +111,11 @@ function libraryTokenOf(value: unknown): LibraryToken | null {
   const { kind, id } = value.of;
   const made = tokenMadeOf(value.made);
   if ((kind !== 'art' && kind !== 'token') || !isString(id) || !made) return null;
-  return { of: { kind, id }, tokenId: value.tokenId, imagePath: value.imagePath, made, ...(value.linked === true ? { linked: true } : {}), ...(value.chosen === true ? { chosen: true } : {}), ...(value.tagged === true ? { tagged: true } : {}) };
+  return { of: { kind, id }, tokenId: value.tokenId, imagePath: value.imagePath, made, ...(value.linked === true ? { linked: true } : {}), ...(value.tagged === true ? { tagged: true } : {}) };
 }
+
+/** A token of the user's own that an import took for a statblock's before: it is theirs again, and the statblock gets its own. */
+const isTheirs = (value: unknown): boolean => isPlainRecord(value) && value.chosen === true;
 
 function pendingTokenOf(value: unknown): PendingToken | null {
   if (!isPlainRecord(value) || !isPlainRecord(value.of)) return null;
@@ -132,11 +153,14 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
   const tokens = listOf(raw.tokens, tokenOf);
   const saved = listOf(raw.saved, writtenOf);
   // Drafts written before saves put tokens into Atlas's library have neither of these.
-  const library = listOf(raw.library ?? [], libraryTokenOf);
+  const library = listOf(Array.isArray(raw.library) ? raw.library.filter((token: unknown) => !isTheirs(token)) : raw.library ?? [], libraryTokenOf);
   const collectionId = raw.collectionId ?? null;
   // Drafts written before a save could leave out statblocks without art, or knew whether it still held, have neither.
+  const removed = Array.isArray(raw.removed) ? listOf(raw.removed, removedOf) : null;
   const saveScope = SCOPES.find((scope) => scope === raw.saveScope) ?? 'ticked';
   const savedContent = isString(raw.savedContent) ? raw.savedContent : null;
+  const schema = raw.schema === undefined ? null : bookSchemaOf(raw.schema);
+  const through = listOf(raw.through, (each) => bookCorrectionOf(each, frameOf));
   if (!createMode || !isString(raw.folder) || !(raw.templateId === null || isString(raw.templateId)) || !statblocks || !tokens || !saved || !library || !(collectionId === null || isString(collectionId))) return null;
   return {
     version: 1,
@@ -146,11 +170,15 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
     folder: raw.folder,
     collectionId,
     statblocks,
+    ...(removed && removed.length > 0 ? { removed } : {}),
     tokens,
     saved,
     library,
     saveScope,
+    ...(raw.initials === false ? { initials: false as const } : {}),
     savedContent,
     ...pendingOf(raw.pending),
+    ...(schema ? { schema } : {}),
+    ...(through && through.length > 0 ? { through } : {}),
   };
 }

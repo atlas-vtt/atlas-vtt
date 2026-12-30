@@ -62,7 +62,7 @@ export function createSceneLighting({ viewport, app, store, obsApp, measurement,
   return new LightingViewHost({
     store,
     createEngineView: (onUnavailable) => new LightingRenderer({ viewport, app, store: scene, measurement, bounds, albedo, attempt, onUnavailable, prebuild: (request) => prebuild.compute(request), ...view, ...(grid && { grid }), ...(exploredWatcher && { exploredWatcher }), ...(quality && { quality }), ...(below && { below }), ...(roofFadeMs !== undefined && { roofFadeMs }), floors: floors() }),
-    createFallback: () => new CanvasLightingFallback({ viewport, store: scene, measurement, bounds, requestRender: () => requestRender(app), ...view }),
+    createFallback: () => new CanvasLightingFallback({ viewport, store: scene, measurement, bounds, requestRender: () => requestRender(app), ...view, ...(quality && { quality }) }),
     forgetAttempt: () => attempt.forget(),
     notify: showLightingUnavailableNotice,
     ...sight,

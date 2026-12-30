@@ -1,7 +1,8 @@
 import type { Rect } from '../../geometry/rect';
+import type { BookSchema, OwnReading } from '../../ownSchema/bookSchemaRecord';
 import type { ScanSource } from '../../scan/scanBook';
 import type { ScanBox } from '../../scan/scanTypes';
-import type { BookTeaching } from '../../teach/bookTeaching';
+import type { TeachingStep } from '../../teach/bookTeaching';
 import type { OcrTextJson } from '../../textReader/ocr/ocrText';
 import type { PdfWorkerClient } from '../../worker/PdfWorkerClient';
 import type { TeachReply } from '../../worker/protocol';
@@ -16,9 +17,8 @@ import type { ReadStatblock } from '../scanJobTypes';
  */
 
 /**
- * Which Statblock reader read a Book, at which version. A Book with text that the scan reader read
- * names the version of the text reader that knew no layout of it and handed it on, since a later
- * text reader may read that Book itself.
+ * Which Statblock reader read a Book, at which version. A Book with text was handed on to the scan reader before, where
+ * its text held no statblock, and its kept reading then names the text reader's version too.
  */
 export type ReaderStamp =
   | { readonly reader: 'text'; readonly version: number }
@@ -59,6 +59,8 @@ export interface ReadingOutcome {
   /** The template the statblocks are keyed for where they name none of their own; null where no template reads them. */
   readonly template: string | null;
   readonly statblocks: readonly ReadStatblock[];
+  /** The templates made of the Book itself, where it was read by what it prints. */
+  readonly schema?: BookSchema;
   /** False when the reading was stopped before the last page. */
   readonly complete: boolean;
 }
@@ -87,11 +89,11 @@ export interface TextStatblockReader {
   /**
    * Reads the book in one go, keeping no checkpoint, into the templates `only` names; `null` where the rules find no
    * statblock in its text. Stopping (`signal`) resolves with nothing read. `ocr`: the pages our recogniser read, whose
-   * text stands in for the PDF's own.
+   * text stands in for the PDF's own on those pages. `own`: a Book no profile knows is read by what it prints, whatever the templates.
    */
-  read(pages: ReaderPages, signal: AbortSignal, progress: Pick<ReaderProgress, 'onPage'>, only: ReadInto, ocr?: OcrTextJson | null): Promise<ReadingOutcome | null>;
+  read(pages: ReaderPages, signal: AbortSignal, progress: Pick<ReaderProgress, 'onPage'>, only: ReadInto, ocr?: OcrTextJson | null, own?: OwnReading | null): Promise<ReadingOutcome | null>;
   /** One step of teaching the Book: what `teaching` taught, and the statblocks found read through it into `only`, as `read` reads them. */
-  teach(pages: ReaderPages, teaching: BookTeaching, signal: AbortSignal, only: ReadInto, ocr?: OcrTextJson | null): Promise<TeachReply>;
+  teach(pages: ReaderPages, teaching: TeachingStep, signal: AbortSignal, only: ReadInto, ocr?: OcrTextJson | null, own?: OwnReading | null): Promise<TeachReply>;
 }
 
 export interface StatblockReaders {
