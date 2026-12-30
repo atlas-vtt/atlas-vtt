@@ -79,12 +79,12 @@ export class CutHost {
     if (given) {
       if (strokes.length === 0) return given.image;
       const steered = await figure.steer(strokes, given.outline);
-      return corrected(given.image, given.outline, steered, settle(bare, steered, unsaid(bare), true));
+      return corrected(given.image, given.outline, steered, settle(bare, steered, unsaid(bare)));
     }
     // A figure its page does not give stands in a painting, also where paper shows around that: its ground is not the paper.
-    if (strokes.length === 0) return settle(bare, await figure.mask(), known, true);
+    if (strokes.length === 0) return settle(bare, await figure.mask(), known);
     // What the page says for certain is a guess about what the user meant: their strokes come over it.
-    return settle(bare, await figure.steer(strokes), overKnown(known, strokes), true);
+    return settle(bare, await figure.steer(strokes), overKnown(known, strokes));
   }
 
   private async pictures(figure: RenderedImage, square: Rect, side: number): Promise<TokenPictures | null> {

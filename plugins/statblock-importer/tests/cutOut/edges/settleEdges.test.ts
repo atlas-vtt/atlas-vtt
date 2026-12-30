@@ -1,14 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import {
-  prepareEdgePicture,
-  settleEdges,
-  settleEdgesWithFacts,
-  settlePreparedEdges,
-} from '../../../src/cutOut/edges';
+import { settleEdges } from '../../../src/cutOut/edges';
 import { coarsenMask, compositeOver, edgeHaloError, mulberry32, openKnown } from './drawing';
 
 describe('settleEdges core matting and colour decontamination', () => {
-  it('removes white paper halo and snaps soft fur-like edges cleanly over dark vellum', () => {
+  it('removes the white fringe from a feathered edge on a flattened page over dark vellum', () => {
     const w = 160;
     const h = 160;
     const truthRgba = new Uint8ClampedArray(w * h * 4);
@@ -27,19 +22,14 @@ describe('settleEdges core matting and colour decontamination', () => {
 
     const scene = compositeOver(w, h, truthRgba, () => [255, 255, 255]);
     const likely = coarsenMask(truthRgba, w, h, 3, -2, 5);
-    const known = openKnown(w, h);
 
     const rawRgba = scene.bare.rgba.slice();
     for (let i = 0; i < w * h; i++) rawRgba[i * 4 + 3] = likely.data[i]!;
     const rawHalo = edgeHaloError({ width: w, height: h, rgba: rawRgba }, scene.truth, [44, 30, 20]);
 
-    const { image, facts } = settleEdgesWithFacts(scene.bare, likely, known);
+    const image = settleEdges(scene.bare, likely, openKnown(w, h));
     const settledHalo = edgeHaloError(image, scene.truth, [44, 30, 20]);
 
-    expect(facts.groundKind).toBe('plain');
-    expect(facts.empty).toBe(false);
-    expect(facts.nearlyEmpty).toBe(false);
-    expect(facts.edgeConfidence).toBeGreaterThan(0.6);
     expect(settledHalo).toBeLessThan(rawHalo * 0.25);
     expect(settledHalo).toBeLessThan(10);
   });
@@ -72,9 +62,8 @@ describe('settleEdges core matting and colour decontamination', () => {
       ];
     });
     const likely = coarsenMask(truthRgba, w, h, -2, 3, 4);
-    const { image, facts } = settleEdgesWithFacts(scene.bare, likely, openKnown(w, h));
+    const image = settleEdges(scene.bare, likely, openKnown(w, h));
 
-    expect(facts.groundKind).toBe('textured');
     // Exterior parchment corners must remain completely clear.
     expect(image.rgba[3]).toBe(0);
     expect(image.rgba[(w - 1) * 4 + 3]).toBe(0);
@@ -112,10 +101,9 @@ describe('settleEdges core matting and colour decontamination', () => {
     for (let i = 0; i < w * h; i++) rawRgba[i * 4 + 3] = likely.data[i]!;
     const rawHalo = edgeHaloError({ width: w, height: h, rgba: rawRgba }, scene.truth, [0, 0, 0]);
 
-    const { image, facts } = settleEdgesWithFacts(scene.bare, likely, known);
+    const image = settleEdges(scene.bare, likely, known);
     const settledHalo = edgeHaloError(image, scene.truth, [0, 0, 0]);
 
-    expect(facts.groundKind).toBe('complex');
     expect(image.rgba[(5 * w + 5) * 4 + 3]).toBe(0);
     expect(image.rgba[(80 * w + 80) * 4 + 3]).toBe(255);
     expect(settledHalo).toBeLessThan(rawHalo * 0.7);
@@ -138,10 +126,8 @@ describe('settleEdges core matting and colour decontamination', () => {
     const likely1 = coarsenMask(truthRgba, w, h, 0, 0, 3);
     const known = openKnown(w, h);
 
-    const prepared = prepareEdgePicture(scene.bare);
-    const first = settlePreparedEdges(prepared, likely1, known);
-    const plain = settleEdges(scene.bare, likely1, known, false);
-    expect(first.image.rgba).toEqual(plain.rgba);
+    const first = settleEdges(scene.bare, likely1, known);
+    expect(first.rgba[(64 * w + 80) * 4 + 3]).toBe(255);
 
     // Simulate a user erase brush stroke clearing the right half of the square.
     const likely2Data = likely1.data.slice();
@@ -152,32 +138,27 @@ describe('settleEdges core matting and colour decontamination', () => {
         known2Data[y * w + x] = 0;
       }
     }
-    const second = settlePreparedEdges(prepared, { width: w, height: h, data: likely2Data }, { width: w, height: h, data: known2Data });
-    expect(second.facts.keptShare).toBeLessThan(first.facts.keptShare * 0.65);
-    expect(second.image.rgba[(64 * w + 80) * 4 + 3]).toBe(0);
-    expect(second.image.rgba[(64 * w + 48) * 4 + 3]).toBe(255);
+    const second = settleEdges(scene.bare, { width: w, height: h, data: likely2Data }, { width: w, height: h, data: known2Data });
+    expect(second.rgba[(64 * w + 80) * 4 + 3]).toBe(0);
+    expect(second.rgba[(64 * w + 48) * 4 + 3]).toBe(255);
     const fresh = settleEdges(
       { ...scene.bare, rgba: scene.bare.rgba.slice() },
       { width: w, height: h, data: likely2Data },
       { width: w, height: h, data: known2Data },
-      false,
     );
-    expect(second.image.rgba).toEqual(fresh.rgba);
+    expect(second.rgba).toEqual(fresh.rgba);
   });
 
-  it('reports empty and nearly-empty facts honestly and rejects mismatched dimensions', () => {
+  it('returns transparent pixels for an empty mask and rejects mismatched dimensions', () => {
     const w = 64;
     const h = 64;
     const bare = { width: w, height: h, rgba: new Uint8ClampedArray(w * h * 4).fill(255) };
     const zeroLikely = { width: w, height: h, data: new Uint8Array(w * h) };
     const known = openKnown(w, h);
 
-    const res = settleEdgesWithFacts(bare, zeroLikely, known);
-    expect(res.facts.empty).toBe(true);
-    expect(res.facts.nearlyEmpty).toBe(true);
-    expect(res.facts.keptShare).toBe(0);
-    expect(res.facts.touchesBorder.any).toBe(false);
+    const result = settleEdges(bare, zeroLikely, known);
+    expect(result.rgba.every(value => value === 0)).toBe(true);
 
-    expect(() => settleEdgesWithFacts(bare, { width: 32, height: 32, data: new Uint8Array(1024) }, known)).toThrow(RangeError);
+    expect(() => settleEdges(bare, { width: 32, height: 32, data: new Uint8Array(1024) }, known)).toThrow(RangeError);
   });
 });
