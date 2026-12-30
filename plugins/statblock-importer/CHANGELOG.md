@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- **Token creator** cuts creatures out of their page: the background and the text go, and only the figure is left. **Touch up** adds or erases parts with a brush, and **Keep background** takes the square as printed. It all runs on your device.
+- **Token creator** cuts creatures out of their page: click one, or drag a square around it, and only the figure is left, without background and text. Click it again for another reading. It all runs on your device.
+- **Touch up** adds or erases parts of a figure with a brush, and **Keep background** takes the square as printed.
+- Tokens get the name the book prints for a creature, where it is certain.
 - After an import, Atlas's token editor opens on the new tokens, where you choose ring, background, Overflow and 3D (needs the next version of Atlas VTT).
 - PDFs import and open again on older Obsidian installers, and PDFs that were skipped before are tried once more.
 - Books says so when it cannot read a PDF, and opens it by itself once the file is there.

@@ -35,7 +35,7 @@ Open any book from the **Books** tab to read it in a floating panel right over y
 
 ### Token creator
 
-Open **Token creator** in the book's bar and draw a square around a monster or NPC on any page. Books cuts the creature out: the page's background and text go, and the figure lifts off the page into your token list. **Touch up** adds or erases parts with a brush where a painted scene needs a hint, and **Keep background** takes the square as printed. The cutting runs on your device, without any network access.
+Open **Token creator** in the book's bar and click a monster or NPC on any page, or draw a square around it. Books cuts the creature out: the page's background and text go, and the figure lifts off the page into your token list. Click it again for another reading, such as the rider without the horse. **Touch up** adds or erases parts with a brush where a painted scene needs a hint, and **Keep background** takes the square as printed. The cutting runs on your device, without any network access.
 
 Name your tokens in the strip on the right and click **Import**. Every token lands in your chosen Atlas collection, framed in Atlas's token ring and automatically tagged with the book's name, and Atlas's token editor opens on them for ring, background, Overflow and 3D. **Undo import** cleanly reverses the last batch if you change your mind.
 
