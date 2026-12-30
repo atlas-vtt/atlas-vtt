@@ -8,7 +8,7 @@ const CROP: Crop = { page: 0, rect: [200, 200, 300, 300], cut: {} };
 
 function artOf(red: number): PageArt {
   const image = { width: 1024, height: 1024, rgba: new Uint8ClampedArray(1024 * 1024 * 4).fill(red) };
-  return { source: 'stored', bare: image, art: image, known: { width: 1024, height: 1024, data: new Uint8Array(1024 * 1024) } };
+  return { source: 'stored', bare: image, art: image, known: { width: 1024, height: 1024, data: new Uint8Array(1024 * 1024) }, print: [] };
 }
 
 /** One worker's cutter, which every open book shares. */
