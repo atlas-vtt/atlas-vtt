@@ -1,3 +1,4 @@
+import { isCharacterSign } from './bookCharacter.ts';
 import { characterPartsOf, type CharacterParts } from './characterSheet.ts';
 import { isAssetId } from './asset.ts';
 import { parseGmMessage, type GmMessage } from './game.ts';
@@ -31,6 +32,8 @@ export type SavedMessage = Extract<GmMessage, { readonly t: (typeof SAVED_TYPES)
  */
 export interface SavedBook {
   readonly v: 1;
+  /** The public sign of the character the GM took back. Only the relay's reduced sheet carries it. */
+  readonly goneWho?: string;
   readonly characterParts?: CharacterParts;
   /** What the GM's Atlas serves (`GM_LEVEL`), which the page goes by until it hears otherwise. */
   readonly gmLevel: number;
@@ -85,7 +88,7 @@ export function parseSavedBook(value: unknown): SavedBook | null {
   if (messages[0]?.t !== 'book') return null;
   const found = (Array.isArray(value.found) ? value.found : []).map(parseLogEntry).filter((entry): entry is FoundEntry => entry?.kind === 'found');
   const characterParts = characterPartsOf(value.characterParts);
-  return { v: 1, gmLevel: readLevel(value.gmLevel), messages, found, ...(characterParts && { characterParts }) };
+  return { v: 1, gmLevel: readLevel(value.gmLevel), messages, found, ...(isCharacterSign(value.goneWho) && { goneWho: value.goneWho }), ...(characterParts && { characterParts }) };
 }
 
 const isTime = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);

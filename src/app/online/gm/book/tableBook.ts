@@ -14,7 +14,6 @@ import type { BookScene } from './bookScene.ts';
 import { BookShare } from './BookShare.ts';
 import type { AssetStoring } from '../assets/assetUses.ts';
 import type { StoredItem } from './bookStore.ts';
-import { ownBookOf } from './playerWritings.ts';
 import { PARTY_BOOK } from './partyMoves.ts';
 import { StoredQuests } from './storedQuests.ts';
 import { writeCharacterValue } from './characterValues.ts';
@@ -205,7 +204,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     const id = share.characters.of(player)?.placed.assetId;
     const character = id === undefined || !saving ? {} : {
       characterTag: characterTagOf(saving.code, id),
-      characterParts: characterPartsOfSheet(opened.book.book, ports.shelf.of(id), ports.shelf.of(ownBookOf(player)), sent, ports.shelf.of(PARTY_BOOK).items),
+      characterParts: characterPartsOfSheet(opened.book.book, ports.shelf.of(id), share.writingBooks.of(player, null).filter((key) => key !== id).map((key) => ports.shelf.of(key)), sent, ports.shelf.of(PARTY_BOOK).items),
     };
     return { ...character, messages: [opened.book, ...statblock, opened.party, opened.shared, { t: 'book-links', links: sent }], found: ports.found.foundOf?.(foundIn(opened.worldMap)) ?? [], links: sent };
   };

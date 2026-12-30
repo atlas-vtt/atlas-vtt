@@ -26,7 +26,7 @@ vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
 vi.mock('../../../../src/app/online/gm/atlasLighting.ts', async (original) => ({ ...(await original<typeof import('../../../../src/app/online/gm/atlasLighting.ts')>()), accentColour: () => '#112233' }));
 
 const HERO = 'library-hero';
-const player = { id: ANA, name: 'Ana' };
+const player = { id: ANA, name: 'Ana', characters: ['second'] };
 const note = { id: 'a'.repeat(24), title: 'Ana only', body: 'At the mill', at: 1 };
 const pin = { id: 'b'.repeat(24), x: 0.5, y: 0.5, kind: 'danger' as const, title: 'Mill', body: 'Goblins' };
 const item = { id: 'c'.repeat(24), name: 'Wand', description: '[[Fireball]]', type: null, rarity: null, price: null, properties: [], at: 1 };
@@ -61,7 +61,10 @@ it('leaves exactly what Atlas saves after Ana loses the character, including the
   const campaigns = playedCampaigns([player], { owners: { [BRANNOCH]: ANA }, playerTokens: {} });
   const shelf = new BookShelf();
   shelf.keep(ANA_OWN, { ...EMPTY_BOOK, notes: [note], pins: [pin], taken: [['abcd1234', 1, 'taken']] });
-  shelf.keep(HERO, { ...EMPTY_BOOK, items: [item], purse: [{ name: 'Gold', amount: 10 }], notes: [{ ...note, id: 'd'.repeat(24), body: 'Legacy' }] });
+  const sharedNote = { ...note, id: 'e'.repeat(24), body: 'Shared legacy' };
+  const sharedPin = { ...pin, id: 'f'.repeat(24), title: 'Bridge' };
+  shelf.keep('second', { ...EMPTY_BOOK, notes: [sharedNote], pins: [sharedPin] });
+  shelf.keep(HERO, { ...EMPTY_BOOK, items: [item], purse: [{ name: 'Gold', amount: 10 }], notes: [{ ...note, id: 'd'.repeat(24), body: 'Legacy' }, sharedNote], pins: [sharedPin] });
   shelf.keep(PARTY_BOOK, { ...EMPTY_BOOK, items: [{ ...item, name: 'Lamp', description: '[[Burning]]' }] });
   table = await openTable(shelf, [player], {}, [player], { brannoch: { assetId: HERO } }, undefined, campaigns);
   await advance(35_000);
@@ -74,8 +77,10 @@ it('leaves exactly what Atlas saves after Ana loses the character, including the
   campaigns.seats.setTokenOwners([BRANNOCH], null);
   await advance(70_000);
   const after = parseSavedBook(saves.at(-1)?.book);
-  expect(after?.messages[0]).toMatchObject({ book: { character: null, notes: [note], pins: [pin] } });
+  expect(after?.messages[0]).toMatchObject({ book: { character: null, notes: [sharedNote, note], pins: [sharedPin, pin] } });
   expect(JSON.stringify(after)).toContain('Cloud.');
   expect(saves.at(-1)?.characterTag).toBeUndefined();
   expect(withoutCharacter(saved)).toEqual(after);
+  expect(parseSavedBook({ ...after, goneWho: 'brakka' })).toMatchObject({ goneWho: 'brakka' });
+  expect(parseSavedBook({ ...after, goneWho: '' })).not.toHaveProperty('goneWho');
 });
