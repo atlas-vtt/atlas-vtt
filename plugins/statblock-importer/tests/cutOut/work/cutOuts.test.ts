@@ -26,10 +26,7 @@ function cutter(): CutHost {
   });
 }
 
-const asking = (host: CutHost, points?: PointHost): Pick<CutClient, 'ask' | 'point'> => ({
-  ask: (request) => host.answer(request),
-  point: (request) => (points ? points.answer(request) : Promise.reject(new Error('Not pointed at.'))),
-});
+const asking = (host: CutHost): Pick<CutClient, 'ask'> => ({ ask: (request) => host.answer(request) });
 
 describe('the figures of a book\'s squares', () => {
   it('are those of the book as it is open now, not of its last opening with other layers on', async () => {
@@ -50,7 +47,7 @@ describe('the figures of a book\'s squares', () => {
 
   /** A page 600 by 800 with an oval creature on paper, or in a painting, from 200 to 400 across and 300 to 460 down. */
   const isCreature = (x: number, y: number): boolean => ((x - 300) / 100) ** 2 + ((y - 380) / 80) ** 2 <= 1;
-  function book(source: 'stored' | 'painted', images: readonly ImageDraw[]): { readonly cuts: CutOuts; readonly pageArt: Mock; readonly prepare: Mock; readonly pointed: Mock } {
+  function book(source: 'stored' | 'painted', images: readonly ImageDraw[]): { readonly cuts: CutOuts; readonly restart: () => void; readonly pageArt: Mock; readonly prepare: Mock; readonly pointed: Mock } {
     const pageArt = vi.fn((_page: number, area: Rect, _framed: Rect, scale: number): Promise<PageArt> => {
       const [width, height] = [Math.round((area[2] - area[0]) * scale), Math.round((area[3] - area[1]) * scale)];
       const draw = (ground: readonly number[]): RenderedImage => {
@@ -77,14 +74,23 @@ describe('the figures of a book\'s squares', () => {
     const prepare = vi.fn((_bare: RenderedImage, _framed: Rect, _print: unknown, found: Mask | null) => (
       { mask: () => Promise.reject(new Error('Looked for twice.')), steer: () => (found ? Promise.resolve(found) : Promise.reject(new Error('Looked for twice.'))) }
     ));
-    const host = new CutHost({
-      prepare, paper: () => null,
-      settle: (bare, likely) => ({ ...bare, rgba: bare.rgba.map((value, i) => (i % 4 === 3 ? likely.data[i >> 2]! : value)) }),
-      toBitmap: ({ width, height, rgba }) => Promise.resolve({ width, height, bitmap: null, rgba }),
-      encode: () => Promise.resolve(new ArrayBuffer(1)),
-    });
-    const points = new PointHost({ pointed, paper: () => null, know: host.know });
-    return { cuts: new CutOuts({ pageSize: () => ({ width: 600, height: 800 }), pageArt, imageDraws: () => Promise.resolve(images) }, asking(host, points)), pageArt, prepare, pointed };
+    const worker = (): [CutHost, PointHost] => {
+      const host = new CutHost({
+        prepare, paper: () => null,
+        settle: (bare, likely) => ({ ...bare, rgba: bare.rgba.map((value, i) => (i % 4 === 3 ? likely.data[i >> 2]! : value)) }),
+        toBitmap: ({ width, height, rgba }) => Promise.resolve({ width, height, bitmap: null, rgba }),
+        encode: () => Promise.resolve(new ArrayBuffer(1)),
+      });
+      return [host, new PointHost({ pointed, paper: () => null, know: host.know })];
+    };
+    let [host, points] = worker();
+    let life = 1;
+    const client: Pick<CutClient, 'ask' | 'point' | 'life'> = { ask: (request) => host.answer(request), point: (request) => points.answer(request), get life() { return life; } };
+    const restart = (): void => {
+      [host, points] = worker();
+      life++;
+    };
+    return { cuts: new CutOuts({ pageSize: () => ({ width: 600, height: 800 }), pageArt, imageDraws: () => Promise.resolve(images) }, client), restart, pageArt, prepare, pointed };
   }
   const picture = (rect: Rect): ImageDraw => ({ bbox: rect, visible: rect, kind: 'image' });
 
@@ -149,6 +155,24 @@ describe('the figures of a book\'s squares', () => {
     expect(one![2] - one![0]).toBeLessThan((group![2] - group![0]) * 0.9);
     const alpha = await alphaOf(cuts, { ...CROP, rect: one! });
     expect([alpha(250, 380), alpha(370, 380)].map((value) => value > 127)).toEqual([true, false]);
+  });
+
+  it('finds the creature pointed at again once the worker is another, also in a square moved a little, and then asks no more', async () => {
+    const { cuts, restart, pointed } = book('painted', []);
+    const at = { x: 250, y: 380 };
+    const [x0, y0, x1, y1] = (await cuts.frameAt(0, at, undefined, { turn: 1 }))!;
+    restart();
+    for (const by of [0, 10]) {
+      const alpha = await alphaOf(cuts, { page: 0, rect: [x0 + by, y0, x1 + by, y1], cut: { at: { ...at, turn: 1 } } });
+      expect([alpha(250, 380), alpha(370, 380)].map((value) => value > 127)).toEqual([true, false]);
+    }
+    expect(pointed).toHaveBeenCalledTimes(2);
+  });
+
+  it('forgets the place pointed at where the square was moved to something else', async () => {
+    const { cuts, prepare } = book('painted', []);
+    await cuts.figure({ page: 0, rect: [10, 560, 210, 760], cut: { at: { x: 300, y: 380 } } }).catch(() => null);
+    expect(prepare.mock.calls[0]![3]).toBeNull();
   });
 
   it('starts the user\'s strokes from the creature found', async () => {

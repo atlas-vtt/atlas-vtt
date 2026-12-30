@@ -35,7 +35,8 @@ export function useDrawn(tool: Tool, dispatch: React.Dispatch<ViewerAction>, wor
   const boxing = tool.kind === 'box';
   const partOf = tool.kind === 'box' ? tool.partOf : null;
   return useCallback((square: Crop): void => {
-    const crop: Crop = !boxing && session.figures && settings.getSnapshot().removeBackground ? { ...square, cut: CUT } : square;
+    const { page, rect } = square;
+    const crop: Crop = !boxing && session.figures && settings.getSnapshot().removeBackground ? { page, rect, cut: square.cut ?? CUT } : { page, rect };
     if (boxing) {
       const { frames } = work;
       if (partOf !== null) frames?.addPart(partOf, crop);

@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { figureArea } from '../../cutOut/work/squarePlace';
-import type { CutMark } from '../../cutOut/cutChoice';
+import { cutWith, type CutMark } from '../../cutOut/cutChoice';
 import type { Rect } from '../../geometry/rect';
 import type { Crop } from '../../scanJob/book/bookDraft';
 import { useBookSession } from '../panel/PanelContext';
@@ -51,6 +51,8 @@ export function useFigureSheet(crop: Crop, { width, height }: PageSize): FigureS
   const shown = useRef<readonly CutMark[]>(NO_MARKS);
   const marks = useRef<readonly CutMark[]>(NO_MARKS);
   marks.current = crop.cut?.marks ?? NO_MARKS;
+  const place = useRef(crop.cut?.at);
+  place.current = crop.cut?.at;
   const { page, rect } = crop;
   // A page may hand its size over as a new object at each render.
   const size = useMemo(() => ({ width, height }), [width, height]);
@@ -154,7 +156,7 @@ export function useFigureSheet(crop: Crop, { width, height }: PageSize): FigureS
       if (!live.current) return;
       live.current = null;
       ghost.current?.style.setProperty('--asi-cut-ghost', '0');
-      load({ page, rect, cut: marks.current.length > 0 ? { marks: marks.current } : {} }, new AbortController().signal);
+      load({ page, rect, cut: cutWith(place.current, marks.current) }, new AbortController().signal);
     },
   }), [area, light, load, draw, fade, page, rect]);
 }

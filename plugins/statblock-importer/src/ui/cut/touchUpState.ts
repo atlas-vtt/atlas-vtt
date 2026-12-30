@@ -1,4 +1,4 @@
-import type { CutChoice, CutMark } from '../../cutOut/cutChoice';
+import { cutWith, type CutChoice, type CutMark } from '../../cutOut/cutChoice';
 
 /**
  * The strokes of a square touched up, and the way back through what was done to them in this visit. The draft holds the
@@ -26,14 +26,13 @@ export interface TouchedUp {
   readonly steps: TouchUpSteps;
 }
 
-const choiceOf = (marks: Marks): CutChoice => (marks.length > 0 ? { marks } : {});
-
 /** The square's strokes and the way back after `action`; `null` where it changes nothing. */
 export function touchUp(cut: CutChoice | undefined, { past, future }: TouchUpSteps, action: TouchUpAction): TouchedUp | null {
   const marks = cut?.marks ?? [];
+  const choiceOf = (next: Marks): CutChoice => cutWith(cut?.at, next);
   switch (action.type) {
     case 'stroke':
-      return { cut: { marks: [...marks, action.mark] }, steps: { past: [...past, marks], future: [] } };
+      return { cut: choiceOf([...marks, action.mark]), steps: { past: [...past, marks], future: [] } };
     case 'undo': {
       // Strokes of an earlier visit are taken back one by one.
       const before = past.at(-1) ?? (marks.length > 0 ? marks.slice(0, -1) : null);
@@ -44,7 +43,7 @@ export function touchUp(cut: CutChoice | undefined, { past, future }: TouchUpSte
       return after ? { cut: choiceOf(after), steps: { past: [...past, marks], future: future.slice(0, -1) } } : null;
     }
     case 'startOver':
-      return marks.length > 0 ? { cut: {}, steps: { past: [...past, marks], future: [] } } : null;
+      return marks.length > 0 ? { cut: choiceOf([]), steps: { past: [...past, marks], future: [] } } : null;
   }
 }
 

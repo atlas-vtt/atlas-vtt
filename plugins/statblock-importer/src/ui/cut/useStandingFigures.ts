@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { CUT } from '../../cutOut/cutChoice';
+import type { CutChoice } from '../../cutOut/cutChoice';
 import { figureArea } from '../../cutOut/work/squarePlace';
 import { containsRect, rectArea, rectCentre, rectHeight, rectWidth, type Rect } from '../../geometry/rect';
 import { pagePictures } from '../../read/pagePictures';
@@ -59,15 +59,16 @@ export function useStandingFigures(drawing: boolean): void {
       for (const { rect: picture } of largest) {
         await pause(BREATH_MS, signal);
         const [x, y] = rectCentre(picture);
+        const cut: CutChoice = { at: { x, y, told: true } };
         const rect = await frames.frameAt(page, { x, y }, signal, { told: true });
         if (!rect) continue;
         // The figure a click cuts, where it holds the whole of the picture: it is there already then.
         const whole = containsRect(figureArea(rect, size), picture, 1) ? rect : wholeSquare(picture, size);
-        const crop: Crop = { page, rect: whole, cut: CUT };
+        const crop: Crop = { page, rect: whole, cut };
         const outline = await figures.use(crop, (figure) => figure?.outline() ?? '', signal);
         if (signal.aborted) return;
         if (outline === '') continue;
-        known.push({ rect, outline });
+        known.push({ rect, outline, cut });
         stage.setState(({ standing }) => ({ standing: new Map(standing).set(page, [...known]) }));
       }
       stage.learned.add(page);

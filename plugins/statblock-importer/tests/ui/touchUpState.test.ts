@@ -31,6 +31,14 @@ describe('a figure touched up', () => {
     expect(after({ marks: [mark(1), mark(2)] }, [{ type: 'undo' }, { type: 'undo' }, { type: 'redo' }])).toEqual([[1], [], [1]]);
   });
 
+  it('stays the creature pointed at, whatever is done', () => {
+    const at = { x: 3, y: 4 };
+    const stroked = touchUp({ at }, NO_STEPS, stroke(1))!;
+    const undone = touchUp(stroked.cut, stroked.steps, { type: 'undo' })!;
+    const cuts = [stroked, undone, touchUp(undone.cut, undone.steps, { type: 'redo' })!, touchUp(stroked.cut, NO_STEPS, { type: 'startOver' })!].map(({ cut }) => cut);
+    expect(cuts).toEqual([{ at, marks: [mark(1)] }, { at }, { at, marks: [mark(1)] }, { at }]);
+  });
+
   it('changes nothing where there is nothing to do', () => {
     expect((['undo', 'redo', 'startOver'] as const).map((type) => touchUp({}, NO_STEPS, { type }))).toEqual([null, null, null]);
   });

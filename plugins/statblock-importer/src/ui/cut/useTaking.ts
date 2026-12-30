@@ -64,7 +64,7 @@ export function useTaking(page: number): TakeAt {
       if (signal.aborted) return;
       const rect = found && within && alike(found, within) ? null : found;
       change(stage, key, rect ? { rect } : { nothing: true });
-      if (rect) draw.current({ page, rect });
+      if (rect) draw.current({ page, rect, cut: known?.cut ?? { at: { x: at.x, y: at.y } } });
       else if (!within) {
         stage.setState({ nothing: true });
         window.setTimeout(() => {

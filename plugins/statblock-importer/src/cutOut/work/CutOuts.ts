@@ -41,7 +41,7 @@ export class CutOuts implements FrameFinder {
 
   constructor(
     private readonly document: Pick<PdfDocument, 'pageArt' | 'pageSize' | 'renderRevision' | 'imageDraws'>,
-    private readonly client: Pick<CutClient, 'ask'> & Partial<Pick<CutClient, 'warm' | 'wake' | 'needsWake' | 'point'>>,
+    private readonly client: Pick<CutClient, 'ask'> & Partial<Pick<CutClient, 'warm' | 'wake' | 'needsWake' | 'point' | 'life'>>,
   ) {}
 
   /** Pre-warms the cut worker and its shaders when the token tool opens. */
@@ -109,13 +109,18 @@ export class CutOuts implements FrameFinder {
     const { client } = this;
     const key = this.pageKey(page);
     const square = await frameAt(this.document, { key, page, at, turn, told }, (request) => client.point?.(request) ?? Promise.resolve({ kind: 'nothing' }), signal);
-    if (square) this.pointed.keep(key, square);
+    if (square) this.pointed.keep(this.life(page), { ...at, turn, told }, square);
     return square;
   }
 
   private pageKey(page: number): string {
     // The page shows otherwise with other layers of its PDF on.
     return `${this.opening}|${this.document.renderRevision?.() ?? 0}|${page}`;
+  }
+
+  /** The page as this worker has seen it. */
+  private life(page: number): string {
+    return `${this.client.life ?? 0}|${this.pageKey(page)}`;
   }
 
   private place(crop: Crop): PagePlace {
@@ -131,10 +136,16 @@ export class CutOuts implements FrameFinder {
     };
   }
 
-  /** The square `crop` was moved from, where a creature was pointed at. */
+  /** The creature `crop` was made for by pointing at it is found once more, where the worker does not know it: its square alone may show another one better. */
+  private async found({ page, cut }: Crop): Promise<void> {
+    const { at } = cut ?? {};
+    if (at && this.client.point && !this.pointed.has(this.life(page), at)) await this.frameAt(page, at, undefined, at);
+  }
+
+  /** The square `crop` was made as, or moved from, where a creature was pointed at. */
   private like(crop: Crop, { area }: PagePlace): Pick<NonNullable<CutRequest['from']>, 'like'> {
     const key = this.pageKey(crop.page);
-    const near = this.pointed.near(key, crop.rect);
+    const near = this.pointed.meant(this.life(crop.page), crop.rect, crop.cut?.at);
     return near ? { like: { key: squareKey(key, near), area: within(area, placeOf(near, this.document.pageSize(crop.page))) } } : {};
   }
 
@@ -149,7 +160,7 @@ export class CutOuts implements FrameFinder {
     if (this.handing.has(request.key)) return this.asked(crop, place, wish, onlyArt);
     const { pageArt } = document;
     if (!pageArt) throw new Error('This book cuts nothing out.');
-    const answer = pageArt.call(document, crop.page, place.area, crop.rect, place.scale, onlyArt).then((art) => this.client.ask({ ...request, from: { art, framed: within(crop.rect, place), ...this.like(crop, place), ...(onlyArt ? { onlyArt: true } : {}) } }, pixelsOf(art)));
+    const answer = this.found(crop).then(() => pageArt.call(document, crop.page, place.area, crop.rect, place.scale, onlyArt)).then((art) => this.client.ask({ ...request, from: { art, framed: within(crop.rect, place), ...this.like(crop, place), ...(onlyArt ? { onlyArt: true } : {}) } }, pixelsOf(art)));
     this.handing.set(request.key, answer);
     return answer.finally(() => this.handing.delete(request.key));
   }

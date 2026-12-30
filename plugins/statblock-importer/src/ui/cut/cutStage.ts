@@ -28,6 +28,8 @@ export interface StandingFigure {
   readonly rect: Rect;
   /** Its outline in page points. */
   readonly outline: string;
+  /** How that square is cut. */
+  readonly cut: CutChoice;
 }
 
 /** A square whose figure can be cut out: a token's, or a statblock's art. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutChoiceOf, cutKey, type CutChoice } from '../../src/cutOut/cutChoice';
+import { cutChoiceOf, cutKey, cutOfKey, type CutChoice } from '../../src/cutOut/cutChoice';
 import { cropKey } from '../../src/scanJob/book/bookPlan';
 
 const MARKED: CutChoice = { marks: [{ keep: true, radius: 3, points: [10, 20, 11.5, 21] }, { keep: false, radius: 5, points: [1, 2] }] };
@@ -26,9 +26,24 @@ describe('how a square is cut, as a draft keeps it', () => {
     expect(cutChoiceOf({ marks: [long, long, long] })).toEqual({ marks: [long] });
   });
 
+  it('keeps the place a creature was pointed at, through a file and through the name of its picture', () => {
+    for (const at of [{ x: 12.5, y: 80 }, { x: 12.5, y: 80, turn: 2 }, { x: 12.5, y: 80, told: true }]) {
+      for (const choice of [{ at }, { at, ...MARKED }]) {
+        expect(cutChoiceOf(JSON.parse(JSON.stringify(choice)))).toEqual(choice);
+        expect(cutOfKey(`square${cutKey(choice)}`, 'square')).toEqual(choice);
+      }
+    }
+    expect(cutOfKey(`square${cutKey(MARKED)}`, 'square')).toEqual(MARKED);
+  });
+
+  it('is a cut of the square alone where the place is none of a page', () => {
+    for (const at of [null, [1, 2], { x: 1 }, { x: 1, y: 500_000 }]) expect(cutChoiceOf({ at })).toEqual({});
+    expect(cutChoiceOf({ at: { x: 1, y: 2, turn: -1, told: 'yes' } })).toEqual({ at: { x: 1, y: 2 } });
+  });
+
   it('makes another picture than the printed square, and another for each correction', () => {
     const crop = { page: 1, rect: [0, 0, 10, 10] as const };
-    const keys = [undefined, {}, MARKED, { marks: [MARKED.marks![0]!] }, { marks: [...MARKED.marks!].reverse() }].map((cut) => cropKey({ ...crop, rect: [0, 0, 10, 10], ...(cut ? { cut } : {}) }));
+    const keys = [undefined, {}, { at: { x: 1, y: 2 } }, { at: { x: 1, y: 2, turn: 1 } }, { at: { x: 1, y: 2 }, ...MARKED }, MARKED, { marks: [MARKED.marks![0]!] }, { marks: [...MARKED.marks!].reverse() }].map((cut) => cropKey({ ...crop, rect: [0, 0, 10, 10], ...(cut ? { cut } : {}) }));
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys[0]).toBe('1|0.00,0.00,10.00,10.00');
     expect(cutKey(cutChoiceOf(JSON.parse(JSON.stringify(MARKED)))!)).toBe(cutKey(MARKED));

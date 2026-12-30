@@ -6,8 +6,18 @@ import { isNumber, listOf } from '../store/fileParse';
  * cut is found again from the page and no picture of it is kept. A square without it is the page as printed.
  */
 export interface CutChoice {
+  /** Where the figure was pointed at, for a square made so. The square alone may show another one better. */
+  readonly at?: CutPlace;
   /** In the order they were made: a later one wins where two meet. */
   readonly marks?: readonly CutMark[];
+}
+
+/** What was asked when the figure was found (`FrameFinder.frameAt`): asked again, it finds the same. In page points. */
+export interface CutPlace {
+  readonly x: number;
+  readonly y: number;
+  readonly turn?: number;
+  readonly told?: boolean;
 }
 
 /** A stroke over the page: what lies under it belongs to the figure, or does not. */
@@ -35,29 +45,45 @@ function markOf(value: unknown): CutMark | null {
   return points && points.length >= 2 && points.length % 2 === 0 ? { keep: value.keep, radius: value.radius, points } : null;
 }
 
+/** Nobody asks for another reading of one place this often. */
+const MOST_TURNS = 1000;
+
+function placeOf(value: unknown): CutPlace | null {
+  if (!isPlainRecord(value)) return null;
+  const { x, y, turn, told } = value;
+  if (!onPage(x) || !onPage(y)) return null;
+  return { x, y, ...(isNumber(turn) && Number.isInteger(turn) && turn > 0 && turn <= MOST_TURNS ? { turn } : {}), ...(told === true ? { told } : {}) };
+}
+
+/** A choice of these strokes, and of the place pointed at where there is one. */
+export const cutWith = (at: CutPlace | null | undefined, marks: readonly CutMark[]): CutChoice => ({ ...(at ? { at } : {}), ...(marks.length > 0 ? { marks } : {}) });
+
 /** A choice read from a draft's file; marks that are none are left out, and what is no choice at all is the page as printed. */
 export function cutChoiceOf(value: unknown): CutChoice | null {
   if (!isPlainRecord(value)) return null;
   const marks = Array.isArray(value.marks) ? value.marks.flatMap((each) => markOf(each) ?? []) : [];
   let numbers = 0;
   const kept = marks.filter(({ points }) => (numbers += points.length) <= MOST_NUMBERS);
-  return kept.length > 0 ? { marks: kept } : {};
+  return cutWith(placeOf(value.at), kept);
 }
 
 /** What a cut is made from: the same choice cuts the same figure. */
 export function cutKey(cut: CutChoice | undefined): string {
   if (!cut) return '';
   const marks = (cut.marks ?? []).map(({ keep, radius, points }) => `${keep ? '+' : '-'}${radius.toFixed(1)}:${points.map((each) => each.toFixed(1)).join(',')}`);
-  return `|cut${marks.length > 0 ? `|${marks.join(';')}` : ''}`;
+  const at = cut.at ? `@${cut.at.x.toFixed(1)},${cut.at.y.toFixed(1)},${cut.at.turn ?? 0}${cut.at.told ? ',told' : ''}` : '';
+  return `|cut${at}${marks.length > 0 ? `|${marks.join(';')}` : ''}`;
 }
 
 /** The choice behind `key`, where it is that of the square `square` stands for, cut out (`square` and then `cutKey`); `null` for any other. */
 export function cutOfKey(key: string | undefined, square: string): CutChoice | null {
   const [head, written = ''] = key?.startsWith(square) ? key.slice(square.length + 1).split('|') : [];
-  if (head !== 'cut') return null;
+  const [kind, asked] = head?.split('@') ?? [];
+  if (kind !== 'cut') return null;
+  const [x, y, turn, told] = asked?.split(',') ?? [];
   const marks = written.split(';').flatMap((each) => {
     const [radius, points] = each.slice(1).split(':');
     return markOf({ keep: each.startsWith('+'), radius: Number(radius), points: points?.split(',').map(Number) }) ?? [];
   });
-  return marks.length > 0 ? { marks } : {};
+  return cutWith(asked ? placeOf({ x: Number(x), y: Number(y), turn: Number(turn), told: told !== undefined }) : null, marks);
 }

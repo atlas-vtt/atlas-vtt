@@ -20,7 +20,7 @@ afterEach(() => {
 const named = (root: ParentNode, name: string): HTMLButtonElement | null => [...root.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === name || button.textContent === name) ?? null;
 
 /** A book with the token tool on and one token drawn, whose figures `answer` cuts. */
-async function drawn(answer: (request: CutRequest) => CutAnswer): Promise<{ readonly panel: MountedPanel; readonly crop: () => unknown; readonly edit: (action: DraftAction) => void; readonly row: () => HTMLElement; readonly frames: (find: FrameFinder['frameAt']) => void }> {
+async function drawn(answer: (request: CutRequest) => CutAnswer): Promise<{ readonly panel: MountedPanel; readonly crop: (token?: number) => unknown; readonly edit: (action: DraftAction) => void; readonly row: () => HTMLElement; readonly frames: (find: FrameFinder['frameAt']) => void }> {
   // jsdom scrolls nothing and escapes no selector.
   vi.stubGlobal('CSS', { escape: (text: string) => text });
   const vault = memoryApp();
@@ -41,7 +41,7 @@ async function drawn(answer: (request: CutRequest) => CutAnswer): Promise<{ read
   };
   const { frames } = rig.job;
   if (!frames) throw new Error('nothing finds squares');
-  return { panel, row, frames: (find) => void vi.spyOn(frames, 'frameAt').mockImplementation(find), crop: () => work.store.getState().draft?.tokens[0]?.crop.cut, edit: (action) => act(() => work.book.edit(action)) };
+  return { panel, row, frames: (find) => void vi.spyOn(frames, 'frameAt').mockImplementation(find), crop: (token = 0) => work.store.getState().draft?.tokens[token]?.crop.cut, edit: (action) => act(() => work.book.edit(action)) };
 }
 
 const NONE = (): CutAnswer => ({ kind: 'figure', figure: null });
@@ -98,7 +98,7 @@ describe('a click on a page', () => {
   const line = (panel: MountedPanel): string[] => [...panel.host.querySelectorAll('.asi-book-status')].map((each) => each.textContent ?? '');
 
   it('takes the square its creature stands in, as if it had been drawn, with a ring of light under the pointer meanwhile', async () => {
-    const { panel, row, frames } = await drawn(NONE);
+    const { panel, row, frames, crop } = await drawn(NONE);
     const asked: unknown[] = [];
     let answer: (rect: readonly [number, number, number, number]) => void = () => undefined;
     frames((page, at) => {
@@ -112,6 +112,8 @@ describe('a click on a page', () => {
     await act(async () => answer([350, 450, 470, 570]));
     await panel.settle();
     expect([asked, waiting, panel.host.querySelectorAll('.asi-token-row').length, row().dataset.token]).toEqual([[[0, { x: 400, y: 500 }]], 1, 2, 't1']);
+    // Its place is kept with it, so the same creature is found after a restart.
+    expect([crop(0), crop(1)]).toEqual([{}, { at: { x: 400, y: 500 } }]);
   });
 
   it('in a token\'s square takes another creature that stands there, and the token\'s own no second time', async () => {
