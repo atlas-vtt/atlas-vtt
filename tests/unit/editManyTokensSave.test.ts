@@ -266,3 +266,39 @@ it('turns the ring of placed copies off too where the token was saved only at th
   const tokens = (JSON.parse(files.get(mapPath)!) as { state: { objects: { tokens: Record<string, { showRing: boolean }> } } }).state.objects.tokens;
   expect(Object.values(tokens).map((token) => token.showRing)).toEqual([false, false, false]);
 });
+
+it('keeps the whole picture the library gave a token while its card was open, where the card changed only the size', async () => {
+  const { assetService, cards, files, save, tokens } = await threeOpened();
+  const path = `atlas-vtt/assets/${lookPictureName('new', 'webp')}`;
+  files.set(path, 'new whole art');
+  const art = { picture: path, x: 0, y: 0, scale: 1.1 };
+  await assetService.updateAsset(cards[0]!.id, { look: { art }, name: 'Orc renamed' });
+  expect(await save(cards.map((card) => ({ ...card, size: 3 })))).toBe(3);
+  expect(files.has(path)).toBe(true);
+  expect((await tokens()).map(({ name, size, look }) => [name, size, look?.art])).toEqual([['Orc renamed', 3, art], ['Ogre', 3, undefined], ['Imp', 3, undefined]]);
+});
+
+it('stores what the card changed over the look the library gave meanwhile, and the card\'s word where both changed the same part', async () => {
+  const { assetService, cards, files, save, tokens } = await threeOpened();
+  const path = `atlas-vtt/assets/${lookPictureName('new', 'webp')}`;
+  files.set(path, 'new whole art');
+  const art = { picture: path, x: 0, y: 0, scale: 1.1 };
+  await assetService.updateAsset(cards[0]!.id, { look: { art, ring: 'atlas:iron' } });
+  expect(await save([{ ...cards[0]!, look: { ring: 'atlas:oak', colour: '#ff0000' } }])).toBe(1);
+  expect((await tokens())[0]!.look).toEqual({ art, ring: 'atlas:oak', colour: '#ff0000' });
+});
+
+it('keeps a picture the library gave a token between a save of it that failed and the next', async () => {
+  const { app, assetService, cards, files, save, tokens } = await threeOpened();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const sized = cards.map((card) => ({ ...card, size: 3 }));
+  const allow = refuseRecordOf(app, cards[1]!.id);
+  expect(await save(sized)).toBeLessThan(3);
+  allow();
+  const path = `atlas-vtt/assets/${lookPictureName('new', 'webp')}`;
+  files.set(path, 'new whole art');
+  await assetService.updateAsset(cards[1]!.id, { look: { art: { picture: path, x: 0, y: 0, scale: 1 } } });
+  expect(await save(sized)).toBe(3);
+  expect(files.has(path)).toBe(true);
+  expect((await tokens()).map(({ size, look }) => [size, look?.art?.picture])).toEqual([[3, undefined], [3, path], [3, undefined]]);
+});

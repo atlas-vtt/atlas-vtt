@@ -209,6 +209,26 @@ describe('an update whose record cannot be stored', () => {
     expect(stored()).toEqual(before.files);
   });
 
+  it('takes back only what still holds its own change: a picture the GM saved while the record was written stays with its whole art', async () => {
+    const vault = await atlas(withWhole(1));
+    const { api, app, id, token, markAt } = vault;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const write = vi.mocked(app.vault.process).getMockImplementation()!;
+    let saved: Promise<string | undefined> | null = null;
+    // The record's file is written once the index has the change; while it is, the GM's save enters the index and waits behind it.
+    vi.mocked(app.vault.process).mockImplementation(async (file, change) => {
+      if (saved || !file.path.includes(id)) return write(file, change);
+      saved = gmSavesPicture(vault, true);
+      await vi.waitFor(() => expect(token().look?.art?.picture).toContain('look-mine'));
+      throw Object.assign(new Error('Disk full'), { code: 'ENOSPC' });
+    });
+    await expect(api.libraryTokens.update(id, withWhole(2))).rejects.toThrow();
+    const picture = await saved!;
+    expect(await markAt(token().imagePath)).toBe(200);
+    expect(token().look?.art?.picture).toBe(picture);
+    expect(await markAt(picture!)).toBe(201);
+  });
+
   it('never puts the old picture over one stored since', async () => {
     const vault = await atlas(withWhole(1));
     const { api, app, id, token, markAt } = vault;

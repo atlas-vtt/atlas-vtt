@@ -112,6 +112,53 @@ describe('setting the overflow area of one of several tokens', () => {
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the card of a lower row on the stage and in view as the window changes size, and Escape ends the stage first', async () => {
+    await page.viewport(1800, 620);
+    const { closed } = await open(40);
+    pane().scrollTop = 1000;
+    await wait(400);
+    // The second card in view, on a lower row.
+    const name = shown().filter((each) => card(each).getBoundingClientRect().top >= pane().getBoundingClientRect().top).at(1)!;
+    const staged = card(name);
+    await press(handles(name));
+    // A stroke of the eraser, which undo takes back after the window changed size: the card was never mounted anew.
+    await press(staged.querySelector('.atlas-eraser-tools button')!);
+    const surface = staged.querySelector('.atlas-eraser__surface')!;
+    const side = surface.getBoundingClientRect().width;
+    await userEvent.click(surface, { position: { x: side * 0.6, y: side * 0.24 } });
+    const mask = (): string => staged.querySelector<HTMLElement>('.atlas-token-card__look')!.style.getPropertyValue('--atlas-look-over-mask');
+    const erased = mask();
+    expect(erased).toContain('data:image/svg+xml');
+    for (const [w, h] of [[1080, 620], [1800, 620]] as const) {
+      await page.viewport(w, h);
+      await wait(500);
+      const large = staged.getBoundingClientRect();
+      const room = pane().getBoundingClientRect();
+      expect([staged.isConnected, shown()]).toEqual([true, [name]]);
+      expect(large.top).toBeGreaterThanOrEqual(room.top);
+      expect(large.bottom).toBeLessThanOrEqual(room.bottom);
+    }
+    const history = (way: string): Element => staged.querySelector(`.atlas-eraser-tools svg[class*="${way}"]`)!.closest('button')!;
+    await press(history('undo'));
+    expect(mask()).not.toBe(erased);
+    await press(history('redo'));
+    expect(mask()).toBe(erased);
+    await page.viewport(1080, 620);
+    await wait(500);
+    act(() => { document.querySelector<HTMLElement>('.atlas-token-creator__window')!.focus(); });
+    await userEvent.keyboard('{Escape}');
+    await wait(450);
+    expect(closed).not.toHaveBeenCalled();
+    expect(shown()).toContain(name);
+    // Back in its place, which is in view.
+    const home = card(name).getBoundingClientRect();
+    const room = pane().getBoundingClientRect();
+    expect(home.top).toBeGreaterThanOrEqual(room.top - 1);
+    expect(home.top).toBeLessThan(room.bottom);
+    expect(card(name).classList.contains('atlas-token-card--staged')).toBe(false);
+    expect(document.querySelectorAll('.atlas-over-arc__handle')).toHaveLength(0);
+  });
+
   it('keeps the eraser\'s strokes as it shrinks and grows again, and shows the art as fine as the token keeps it', async () => {
     await page.viewport(1500, 940);
     await open(4);

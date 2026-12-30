@@ -1,10 +1,11 @@
 import type { App } from 'obsidian';
-import type { AssetService, TokenAsset } from '../../../../services/AssetService';
+import type { AssetService, AssetUpdates, TokenAsset } from '../../../../services/AssetService';
 import type { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
 import { replaceStoredArt, type StoredArt } from '../../../../services/storedArt';
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
 import { prebuildMosaicCanvasAt } from '../../../../pixi/mosaicCanvas/prebuildMosaicCanvas';
 import { cropReset } from './cropMath';
+import { editedFields, type TriedRecord } from './editedOverRecord';
 import { keptArtOf } from './creatorKeptArt';
 import { prepareSaveImage, type SaveImageContext } from './prepareSaveImages';
 import { storedImageFile } from './storedTokenImage';
@@ -39,6 +40,10 @@ export interface EditedPreviewSave extends SaveImageContext {
   ringSwitches: TokenRingSwitch[];
   /** An earlier try to write this token's record failed: the library may hold it as it was to be, its file and its copies on maps not. */
   again: boolean;
+  /** What the last try that failed gave the record, where it got that far. */
+  tried: TriedRecord | undefined;
+  /** Told of what this try gives the record, before it is stored. */
+  onTry: (updates: TriedRecord) => void;
   /** Told of every record that was changed. */
   onChanged: () => void;
   /** Stores the pictures the panel held for this save's looks. */
@@ -175,13 +180,21 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<boolea
   const record = async (replaced?: StoredArt): Promise<string | undefined> => {
     const before = await assetService.getAssetById(editToken.id);
     const beforeToken = before?.type === 'token' ? before : null;
-    const showRing = mode === 'token' ? ringSwitch(look, preview.showRing) : undefined;
-    await assetService.updateAsset(editToken.id, {
-      name: preview.name, size: preview.size, tags: preview.tags ?? tags,
+    const fields = editedFields(
+      { name: preview.name, size: preview.size, tags: preview.tags ?? tags, look, showRing: preview.showRing ?? true },
+      { name: editToken.name, size: editToken.size, tags: editToken.tags, look: editToken.look, showRing: editToken.showRing ?? true },
+      before && { name: before.name, size: beforeToken ? beforeToken.size : preview.size, tags: before.tags, look: beforeToken?.look, showRing: beforeToken?.showRing ?? true },
+      save.tried, replaced !== undefined,
+    );
+    const showRing = mode === 'token' ? ringSwitch(fields.look, fields.showRing) : undefined;
+    const updates: AssetUpdates = {
+      name: fields.name, size: fields.size, tags: fields.tags,
       // Left out where it stays: the file may have been renamed since the card was opened, and the record followed it.
       ...(replaced && { imagePath: replaced.imagePath, thumbnailPath: replaced.thumbnailPath }),
-      ...(mode === 'token' && { ...(look !== beforeToken?.look && { look }), showRing }),
-    });
+      ...(mode === 'token' && { ...(fields.look !== beforeToken?.look && { look: fields.look }), showRing }),
+    };
+    save.onTry(updates);
+    await assetService.updateAsset(editToken.id, updates);
     save.onChanged();
     if (mode === 'token' && showRing !== undefined) {
       if (save.again || (beforeToken?.showRing !== false) !== showRing) save.ringSwitches.push({ id: editToken.id, showRing });

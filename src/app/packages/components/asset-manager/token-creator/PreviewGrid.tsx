@@ -4,7 +4,7 @@ import { cn } from '../../../../../utils/cn';
 import { Skeleton, SkeletonGroup, skeletonTextWidth } from '../../primitives/Skeleton';
 import { useGridMetrics } from '../components/useGridMetrics';
 import { TokenPreviewCard } from './TokenPreviewCard';
-import { useOverflowStage } from './useOverflowStage';
+import { useOverflowStage, useStagedRow } from './useOverflowStage';
 import type { CreatorMode, TokenPreview, TokenPreviewPatch } from './types';
 import { t } from '../../../../i18n';
 
@@ -37,14 +37,25 @@ export function PreviewGrid({ previews, mode, scrollElement, onChange, onToggleS
   const gridRef = useRef<HTMLDivElement>(null);
   const { columns, gap } = useGridMetrics(gridRef, CARD_MIN_WIDTH);
   const { stage, setOpen } = useOverflowStage(gridRef, previews, !alone);
+  const staged = useStagedRow(alone ? null : stage, previews, columns);
   const virtualizer = useVirtualizer({
     count: Math.ceil(previews.length / columns),
+    rangeExtractor: staged.rangeExtractor,
+    getItemKey: staged.getItemKey,
     getScrollElement: () => scrollElement,
     estimateSize: () => ROW_ESTIMATE,
     overscan: OVERSCAN_ROWS,
     gap,
     scrollMargin: gridRef.current?.offsetTop ?? 0,
   });
+
+  // Where the window's size moved the staged card's row, the view follows it, so the card goes back to a place in view.
+  const lifted = useRef<{ id: string; row: number } | null>(null);
+  useLayoutEffect(() => {
+    const now = stage && !stage.leaving && staged.row !== null ? { id: stage.id, row: staged.row } : null;
+    if (now && lifted.current?.id === now.id && lifted.current.row !== now.row) virtualizer.scrollToIndex(now.row, { align: 'start' });
+    lifted.current = now;
+  }, [stage, staged.row, virtualizer]);
 
   const rows = virtualizer.getVirtualItems();
   // Each card's entrance is decided when it first mounts, so its props stay the same afterwards.
@@ -78,6 +89,7 @@ export function PreviewGrid({ previews, mode, scrollElement, onChange, onToggleS
           key={row.key}
           ref={virtualizer.measureElement}
           data-index={row.index}
+          data-row={row.key}
           className="atlas-token-creator__grid-row"
           style={{ transform: `translateY(${row.start - virtualizer.options.scrollMargin}px)`, '--atlas-stage-top': `${(virtualizer.scrollOffset ?? 0) - row.start}px` } as React.CSSProperties}
         >

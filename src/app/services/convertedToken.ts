@@ -5,6 +5,7 @@ import type { AssetService, AssetUpdates, TokenAsset } from './AssetService';
 import { AssetThumbnailService } from './AssetThumbnailService';
 import { GLOBAL_ASSETS_DIR } from './assetPaths';
 import { inFileTurn } from './fileTurns';
+import { sameJson } from './library/mergeShared';
 import { ArtBatch, replaceStoredArt, StoredArtChanged, type StoredArt } from './storedArt';
 
 /** A library token whose art is converted already (`convertTokenArt`); the art's paths come from writing it. */
@@ -76,9 +77,14 @@ export async function updateConvertedToken(app: App, assets: AssetService, token
     try {
       await assets.updateAsset(token.id, update);
     } catch (error) {
-      // The index in memory has the change by then, though its save failed.
-      const before = Object.fromEntries(Object.keys(update).map((key) => [key, token[key as keyof TokenAsset]]));
-      await assets.updateAsset(token.id, before).catch((undo: unknown) => console.error('[Atlas] Could not save a token as it was before a change that failed:', undo));
+      // The index in memory has the change by then, though its save failed; a field another changed since is theirs.
+      const now = await assets.getAssetById(token.id);
+      const ours = Object.keys(update).filter((key) => {
+        const value = update[key as keyof AssetUpdates];
+        return now && sameJson(now[key as keyof typeof now], value) && !sameJson(token[key as keyof TokenAsset], value);
+      });
+      const before = Object.fromEntries(ours.map((key) => [key, token[key as keyof TokenAsset]]));
+      if (ours.length > 0) await assets.updateAsset(token.id, before).catch((undo: unknown) => console.error('[Atlas] Could not save a token as it was before a change that failed:', undo));
       throw error;
     }
   };
