@@ -2,11 +2,20 @@ import { overlapArea, rectArea, rectCentre, rectHeight, rectWidth, type Rect } f
 import type { FigurePage } from './figurePrint';
 import type { Candidate } from './printedName';
 
+function background(page: FigurePage, rect: Rect): boolean {
+  return rectArea(rect) > page.width * page.height * 0.8;
+}
+
+/** A small crop can be just one subject in a scene. Only a local caption can identify it. */
+export function detailOfPicture(page: FigurePage, frame: Rect): boolean {
+  return page.pictures.some((rect) => !background(page, rect) && overlapArea(frame, rect) > rectArea(frame) / 2);
+}
+
 export function pictureOf(page: FigurePage, frame: Rect): Rect | null {
   let picture: Rect | null = null;
   let best = 0.2;
   for (const rect of page.pictures) {
-    if (rectArea(rect) > page.width * page.height * 0.8) continue;
+    if (background(page, rect)) continue;
     const overlap = overlapArea(frame, rect);
     const score = overlap / (rectArea(rect) + rectArea(frame) - overlap);
     if (score > best) {
