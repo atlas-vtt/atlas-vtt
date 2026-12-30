@@ -1,6 +1,7 @@
 import type { App, Editor, MarkdownView, TAbstractFile, TFile } from 'obsidian';
 import { holdsUnsavedText } from '../../utils/unsavedText';
 import type { WriteResult } from './applyWrites';
+import { applyFrontmatterPatches } from './frontmatterPatch';
 import { loadedMarkdownViews } from './openEditors';
 import type { NotePatch } from './patchTypes';
 
@@ -8,7 +9,7 @@ interface EditedNote {
   readonly view: MarkdownView;
   readonly file: TFile;
   readonly patches: NotePatch[];
-  /** What the file held after the last patches: read from it, since Obsidian takes a text for saved before its save went through. */
+  /** What the file held after the last patches: read from it, since Obsidian takes a text for saved before its save went through. Null once the file read otherwise. */
   saved: Promise<string | null>;
   /** The editor's text, whatever was typed around the patches. */
   text: string;
@@ -51,6 +52,18 @@ export class EditorSaves {
     for (const note of this.notes) if (note.view.editor === editor && note.view.file === note.file) note.text = editor.getValue();
   }
 
+  /**
+   * The file was written, by Obsidian's save or anyone else. Once it reads otherwise than the text
+   * the editor was typed over, that text stops counting, also where the file reads so again later:
+   * the editor's text would then go over a later word. A write of the same bytes changes nothing.
+   */
+  modified(file: TAbstractFile): void {
+    for (const note of this.notes) {
+      if (note.file.path !== file.path) continue;
+      note.saved = note.saved.then(async (base) => (base !== null && base === await this.app.vault.read(note.file).catch(() => null) ? base : null));
+    }
+  }
+
   /** A replacement at the same path must never receive the deleted note's edits. */
   deleted(file: TAbstractFile): void {
     for (const note of this.notes) if (note.file === file) this.notes.delete(note);
@@ -91,7 +104,7 @@ export class EditorSaves {
           await view.save();
           note.saved = Promise.resolve(text);
         // Obsidian saves as it closes, and tells nobody where that fails: the file does.
-        } else await this.recover(current, { saved: await note.saved, text: note.text, patches: note.failed ? patches.slice() : [] });
+        } else await this.recover(current, { saved: await note.saved, text: note.text, patches: note.failed ? heldIn(note.text, patches) : [] });
       }
     } catch (error) {
       if (this.notes.has(note) && this.app.vault.getFileByPath(file.path)) {
@@ -103,4 +116,9 @@ export class EditorSaves {
     patches.splice(0, count);
     if (!patches.length) this.notes.delete(note);
   }
+}
+
+/** The patches the editor's last text still holds: one that would change it again was undone there, and a later step of the same value conflicts with it. */
+function heldIn(text: string, patches: readonly NotePatch[]): NotePatch[] {
+  return patches.filter((patch) => applyFrontmatterPatches(text, [patch]).text === text);
 }

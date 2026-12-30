@@ -71,12 +71,13 @@ export class NoteFieldWriter {
     const { vault } = app;
     this.editors = new EditorSaves(app, (file, lost) => this.writeLost(file, lost));
     const typed = app.workspace.on('editor-change', (editor) => this.editors.typed(editor));
+    const modified = vault.on('modify', (file) => this.editors.modified(file));
     const renamed = vault.on('rename', (file, oldPath) => this.renamed(file, oldPath));
     const deleted = vault.on('delete', (file) => {
       this.editors.deleted(file);
       for (const path of this.queue.pathsWithin(file.path)) void this.queue.flush(path);
     });
-    this.detachers.push(() => app.workspace.offref(typed), () => vault.offref(renamed), () => vault.offref(deleted));
+    this.detachers.push(() => app.workspace.offref(typed), () => vault.offref(modified), () => vault.offref(renamed), () => vault.offref(deleted));
   }
 
   /**

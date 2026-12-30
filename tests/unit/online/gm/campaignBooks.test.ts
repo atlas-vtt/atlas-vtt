@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TFolder } from 'obsidian';
 import { CampaignFiles } from '../../../../src/app/campaigns/CampaignFiles';
 import { CAMPAIGNS_FOLDER } from '../../../../src/app/campaigns/campaignPaths';
 import { CampaignBooks } from '../../../../src/app/campaigns/players/CampaignBooks';
+import { withBook } from '../../../../src/app/campaigns/players/booksFile';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { BOOK_WRITE_MS, BoundBookSource, CampaignBookSource, campaignBookSource } from '../../../../src/app/online/gm/book/campaignBookSource.ts';
 import { PartyShare } from '../../../../src/app/online/gm/book/PartyShare.ts';
@@ -239,6 +241,40 @@ describe('the books of the campaign being played', () => {
     const old = { Cairn: { 'art/a.webp': bookWith(2) } };
     expect(await carryBooksOver(old, tokens, books, 'nowhere')).toBeNull();
     expect(await carryBooksOver({}, tokens, books, 'nowhere')).toEqual({});
+  });
+
+  it('follow their campaign\'s folder renamed while changes wait to be written', async () => {
+    const { vault, books } = await device({ [`${FOLDER}/campaign.json`]: campaignText, [PATH]: `${JSON.stringify({ format: 1, campaignId: 'c1', books: {} })}\n` });
+    const folder = `${CAMPAIGNS_FOLDER}/Witherwood`;
+    const reports: boolean[] = [];
+    books.change('c1', (stored) => withBook(stored, 'lib-a', bookWith(1)), (saved) => reports.push(saved));
+    books.change('c1', (stored) => withBook(stored, 'lib-a', bookWith(2)), (saved) => reports.push(saved));
+    for (const name of ['campaign.json', 'books.json']) {
+      vault.files.set(`${folder}/${name}`, vault.files.get(`${FOLDER}/${name}`)!);
+      vault.files.delete(`${FOLDER}/${name}`);
+    }
+    vault.emit('rename', new TFolder(folder), FOLDER);
+    await books.flush();
+
+    expect(reports).toEqual([true, true]);
+    const moved = JSON.parse(vault.files.get(`${folder}/books.json`)!) as { books: Record<string, StoredBook> };
+    expect(moved.books['lib-a']?.notes.map((note) => note.id)).toEqual([id(2)]);
+    expect(vault.files.has(PATH)).toBe(false);
+  });
+
+  it('are created in their campaign\'s folder renamed before the first write ran', async () => {
+    const { vault, books } = await device();
+    const folder = `${CAMPAIGNS_FOLDER}/Witherwood`;
+    const reports: boolean[] = [];
+    books.change('c1', (stored) => withBook(stored, 'lib-a', bookWith(1)), (saved) => reports.push(saved));
+    vault.files.set(`${folder}/campaign.json`, vault.files.get(`${FOLDER}/campaign.json`)!);
+    vault.files.delete(`${FOLDER}/campaign.json`);
+    vault.emit('rename', new TFolder(folder), FOLDER);
+    await books.flush();
+
+    expect(reports).toEqual([true]);
+    expect(Object.keys((JSON.parse(vault.files.get(`${folder}/books.json`)!) as { books: object }).books)).toEqual(['lib-a']);
+    expect(vault.files.has(PATH)).toBe(false);
   });
 
   it('keep everything when the write fails or the file is of a later format', async () => {
