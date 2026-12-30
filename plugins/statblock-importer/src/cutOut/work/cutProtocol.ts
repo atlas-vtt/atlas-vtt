@@ -35,6 +35,8 @@ export interface CutRequest {
     readonly finer?: { readonly key: string; readonly strokes: readonly Stroke[] };
     /** The square was moved from the one of this key: its figure is meant, of whose art this one shows the part `area`. */
     readonly like?: { readonly key: string; readonly area: Rect };
+    /** `art.bare` may alias `art.art` for uncorrected stored figures; do not retain in `held` for interactive brush strokes. */
+    readonly onlyArt?: boolean;
   };
   readonly strokes: readonly Stroke[];
   readonly wish: CutWish;

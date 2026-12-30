@@ -24,7 +24,7 @@ export interface PdfSource {
    */
   renderRegion(index: number, rect: Rect, scale: number, draws?: readonly number[]): RenderedImage;
   /** What the page itself says of the figure `framed` in `area` of it, for cutting it out. */
-  pageArt?(index: number, area: Rect, framed: Rect, scale: number): PageArt;
+  pageArt?(index: number, area: Rect, framed: Rect, scale: number, onlyArt?: boolean): PageArt;
   /** Several regions of one page on white, sharing one page parse when the engine supports it. */
   renderRegions?(index: number, regions: readonly { readonly rect: Rect; readonly scale: number }[]): RenderedImage[];
   /** The whole page on white as luminance, `width` pixels wide. */

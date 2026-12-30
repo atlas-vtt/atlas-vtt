@@ -24,7 +24,7 @@ function pixels(rect: Rect, area: Rect, scale: number, image: RenderedImage): Re
   ];
 }
 
-function extract(mupdf: Mupdf, list: DisplayList, bounds: Rect, area: Rect, framed: Rect, scale: number): PageDrawing {
+function extract(mupdf: Mupdf, list: DisplayList, bounds: Rect, area: Rect, framed: Rect, scale: number, onlyArt: boolean): PageDrawing {
   const details: DrawDetails[] = [];
   const images = pageImageDraws(mupdf, list, details);
   const selected = framedImages(images, details, bounds, framed);
@@ -37,22 +37,25 @@ function extract(mupdf: Mupdf, list: DisplayList, bounds: Rect, area: Rect, fram
     }
   }
   const paths = pagePaths(mupdf, list, area, framed, selected.rect);
-  const bare = renderFilteredPage(mupdf, list, area, scale, {
+  let bareRendered: RenderedImage | null = null;
+  const getBare = (): RenderedImage => (bareRendered ??= renderFilteredPage(mupdf, list, area, scale, {
     background: true,
     image: (i) => !selected.print.has(i),
     path: (i) => !paths.omit.has(i),
-  });
-  const box = pixels(selected.rect ?? bounds, area, scale, bare);
+  }));
   if (selected.masked || selected.multiply || paths.vectors.size) {
     const alone = renderFilteredPage(mupdf, list, area, scale, {
       image: (i) => selected.draws.has(i),
       path: (i) => paths.vectors.has(i),
     });
-    const exact = storedArt(alone, bare, box);
+    const box = pixels(selected.rect ?? bounds, area, scale, alone);
+    const exact = storedArt(alone, getBare, box, onlyArt);
     if (exact) return exact;
     // White in a Multiply image leaves the actual (possibly textured) paper unchanged.
-    if (selected.multiply) return ground(bare, alone, box, true);
+    if (selected.multiply) return ground(getBare(), alone, box, true);
   }
+  const bare = getBare();
+  const box = pixels(selected.rect ?? bounds, area, scale, bare);
   const result = ground(bare, bare, box, selected.rect !== null);
   if (!selected.masked && selected.underlay && result.source === 'painted') {
     const paper = renderFilteredPage(mupdf, list, area, scale, {
@@ -65,20 +68,22 @@ function extract(mupdf: Mupdf, list: DisplayList, bounds: Rect, area: Rect, fram
   return result;
 }
 
-/** Page coordinates follow the displayed crop and rotation. Parse the active layers only once. */
-export function pageArt(mupdf: Mupdf, page: Page, area: Rect, framed: Rect, scale: number): PageArt {
+/** Page coordinates follow the displayed crop and rotation. Parse the active layers only once.
+ * `onlyArt`: skips rendering `bare` and `printedLines` for colour stored art (used by fine-cut import). */
+export function pageArt(mupdf: Mupdf, page: Page, area: Rect, framed: Rect, scale: number, onlyArt = false): PageArt {
   if (!Number.isFinite(rectArea(area)) || !rectArea(area) || !(scale > 0)) throw new RangeError('Invalid page region');
   // Several buffers live together in the worker. Scale down the whole region instead of truncating a side.
   const fit = Math.min(scale, MAX_RENDER_SIDE / Math.max(rectWidth(area), rectHeight(area)), Math.sqrt(12_000_000 / rectArea(area)));
   const list = page.toDisplayList(false);
   try {
-    const print = printedLines(list, area, fit);
     try {
-      return { ...extract(mupdf, list, page.getBounds(), area, framed, fit), print };
+      const drawing = extract(mupdf, list, page.getBounds(), area, framed, fit, onlyArt);
+      const print = onlyArt && drawing.source === 'stored' ? [] : printedLines(list, area, fit);
+      return { ...drawing, print };
     } catch {
       // A native render can still handle content the JS device cannot replay (e.g. spot colour spaces).
       const bare = renderRegion(mupdf, page, area, fit);
-      return { source: 'painted', bare, art: null, known: { width: bare.width, height: bare.height, data: new Uint8Array(bare.width * bare.height).fill(128) }, print };
+      return { source: 'painted', bare, art: null, known: { width: bare.width, height: bare.height, data: new Uint8Array(bare.width * bare.height).fill(128) }, print: printedLines(list, area, fit) };
     }
   } finally {
     list.destroy();

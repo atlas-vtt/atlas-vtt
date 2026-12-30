@@ -12,7 +12,7 @@ const PAGE = { width: 600, height: 800 };
 const FIGURE: Rect = [220, 210, 270, 290];
 
 /** A page of one colour a size, so a picture tells at which size its art was drawn; the page gives the figure, or says nothing of it. */
-function pageOf(given: boolean): (page: number, area: Rect, framed: Rect, scale: number) => Promise<PageArt> {
+function pageOf(given: boolean): (page: number, area: Rect, framed: Rect, scale: number, onlyArt?: boolean) => Promise<PageArt> {
   return (_page, area, _framed, scale) => {
     const [width, height] = [Math.round((area[2] - area[0]) * scale), Math.round((area[3] - area[1]) * scale)];
     const picture = (inside: (x: number, y: number) => boolean): RenderedImage => {
@@ -69,5 +69,17 @@ describe('a figure handed to Atlas', () => {
     const { cuts, pageArt } = rig(false);
     pageArt.mockImplementationOnce(pageOf(false)).mockImplementationOnce(pageOf(true));
     expect(await cuts.fineToken(CROP, null, 500)).not.toBeNull();
+  });
+
+  it('reuses found size after eviction from held and requests onlyArt for uncorrected fine renders', async () => {
+    const { cuts, pageArt } = rig(true);
+    await cuts.figure(CROP);
+    // Evict CROP from the 4-entry `held` cache while keeping it in `found`.
+    for (let i = 1; i <= 5; i++) await cuts.figure({ page: 0, rect: [200 + i, 200, 300 + i, 300], cut: {} });
+    const callsBefore = pageArt.mock.calls.length;
+    expect(await cuts.fineToken(CROP, null, 500)).not.toBeNull();
+    // Only the single finer `pageArt` call runs (no redundant 1024 px re-find), with `onlyArt: true`.
+    expect(pageArt.mock.calls.length - callsBefore).toBe(1);
+    expect(pageArt.mock.calls.at(-1)?.[4]).toBe(true);
   });
 });

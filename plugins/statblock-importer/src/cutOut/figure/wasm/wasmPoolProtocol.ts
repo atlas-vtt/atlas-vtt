@@ -5,7 +5,7 @@ import type { Bend, Windows } from '../network/kernels';
 export type WasmPoolInit = {
   readonly kind: 'init';
   readonly modelBytes: ArrayBuffer;
-  readonly wasm: WebAssembly.Module;
+  readonly wasmBytes: ArrayBuffer;
 };
 
 export type WasmPoolOp =
@@ -55,5 +55,7 @@ export type WasmPoolOp =
 export type WasmPoolRequest = WasmPoolInit | WasmPoolOp;
 
 export type WasmPoolReply =
+  | { readonly kind: 'ready' }
+  | { readonly kind: 'init-error'; readonly error: string }
   | { readonly id: number; readonly data: ArrayBuffer }
   | { readonly id: number; readonly error: string };

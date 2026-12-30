@@ -23,8 +23,8 @@ const PARALLEL_MIN_PIXELS = 1024;
 /** How long the thread is held at a time. */
 const TURN_MS = 40;
 
-export async function createWasmKernels(model: FigureModel, pool: WasmPool | null = null): Promise<Kernels> {
-  const memory = new WasmMemory();
+export async function createWasmKernels(model: FigureModel, pool: WasmPool | null = null, maxPages?: number): Promise<Kernels> {
+  const memory = new WasmMemory(maxPages);
   const simd = await simdKernels(memory.memory);
   const layers = new PackedLayers(model, memory);
   const raised = new Map<string, number>();

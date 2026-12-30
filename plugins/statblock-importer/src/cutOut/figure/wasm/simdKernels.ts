@@ -241,17 +241,24 @@ const softmax = ((): KernelFunction => {
   };
 })();
 
+let assembledBytes: Uint8Array | null = null;
 let compiledModule: Promise<WebAssembly.Module> | null = null;
 
-/** Compiled WASM SIMD module shared across all instances and worker threads. */
+/** Assembled WASM SIMD module bytes (~2 KB), portable across workers without structured-cloning `WebAssembly.Module`. */
+export function simdBytes(): Uint8Array {
+  assembledBytes ??= assemble([multiply, filterRow, gatherRow, match4, gelu, relu, sum, softmax]);
+  return assembledBytes;
+}
+
+/** Compiled WASM SIMD module cached in this thread. */
 export function simdModule(): Promise<WebAssembly.Module> {
-  compiledModule ??= WebAssembly.compile(assemble([multiply, filterRow, gatherRow, match4, gelu, relu, sum, softmax]));
+  compiledModule ??= WebAssembly.compile(simdBytes().slice());
   return compiledModule;
 }
 
 /** The compiled kernels working on `memory`, or an error where the engine knows no SIMD. */
-export async function simdKernels(memory: WebAssembly.Memory, module?: WebAssembly.Module): Promise<SimdKernels> {
-  const mod = module ?? (await simdModule());
+export async function simdKernels(memory: WebAssembly.Memory, bytes?: ArrayBuffer): Promise<SimdKernels> {
+  const mod = bytes ? await WebAssembly.compile(bytes) : await simdModule();
   const instance = await WebAssembly.instantiate(mod, { env: { memory } });
   return instance.exports as unknown as SimdKernels;
 }

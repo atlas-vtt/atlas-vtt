@@ -1,3 +1,4 @@
+import { constrainedDevice } from './deviceBudget';
 import { openFigureModel, type FigureModel } from './network/figureModel';
 import { encodeImage, type ImageFeatures } from './network/imageEncoder';
 import { ContextLost, type Kernels, type Tensor } from './network/kernels';
@@ -47,7 +48,7 @@ export class FigureEngine {
     const { bytes, model } = await this.load();
     if (this.ended) return;
     if (!this.refused && this.losses < MOST_LOSSES) {
-      this.card ??= (this.options.onCard ?? createGlKernels)(model, { half: this.losses > 0 });
+      this.card ??= (this.options.onCard ?? createGlKernels)(model, { half: this.losses > 0 || constrainedDevice() });
       if (this.card) {
         this.card.warmWeights?.();
         return;
@@ -62,7 +63,7 @@ export class FigureEngine {
     if (this.ended) throw new Error('The figure finder was closed.');
     const { bytes, model } = await this.load();
     while (!this.refused && this.losses < MOST_LOSSES) {
-      this.card ??= (this.options.onCard ?? createGlKernels)(model, { half: this.losses > 0 });
+      this.card ??= (this.options.onCard ?? createGlKernels)(model, { half: this.losses > 0 || constrainedDevice() });
       const { card } = this;
       if (!card) break;
       try {
@@ -76,7 +77,16 @@ export class FigureEngine {
     }
     this.refused = this.card === null && this.losses < MOST_LOSSES;
     const pool = await this.wasmPool(bytes);
-    return onProcessor(model, pixels, pool);
+    if (pool) {
+      try {
+        return await onProcessor(model, pixels, pool);
+      } catch {
+        // A helper worker crashed or ran out of memory: drop the pool and retry single-threaded.
+        pool.dispose();
+        this.pool = Promise.resolve(null);
+      }
+    }
+    return onProcessor(model, pixels, null);
   }
 
   /** `decoder` failed. Says whether another may do better: what a card holds can vanish, what the processor holds cannot. */
@@ -124,11 +134,18 @@ export class FigureEngine {
 
 /** Encoding takes ten times the memory of answering, and a WebAssembly memory never shrinks: a second one answers. */
 async function onProcessor(model: FigureModel, pixels: Float32Array, pool: WasmPool | null): Promise<MaskDecoder> {
-  const large = await createWasmKernels(model, pool);
-  const { embedding, early } = await encodeImage(large, pixels);
-  const small = await createWasmKernels(model, pool);
-  const moved = async (x: Tensor): Promise<Tensor> => small.input(await large.read(x), x.width, x.height, x.channels);
-  const features: ImageFeatures = { embedding: await moved(embedding), early: await moved(early) };
-  large.dispose();
-  return createMaskDecoder(small, model, features);
+  const large = await createWasmKernels(model, pool, 6144);
+  let small: Kernels | null = null;
+  try {
+    const { embedding, early } = await encodeImage(large, pixels);
+    small = await createWasmKernels(model, pool, 3072);
+    const moved = async (x: Tensor): Promise<Tensor> => small!.input(await large.read(x), x.width, x.height, x.channels);
+    const features: ImageFeatures = { embedding: await moved(embedding), early: await moved(early) };
+    return createMaskDecoder(small, model, features);
+  } catch (error: unknown) {
+    small?.dispose();
+    throw error;
+  } finally {
+    large.dispose();
+  }
 }

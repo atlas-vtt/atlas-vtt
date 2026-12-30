@@ -30,6 +30,10 @@ export class CutClient {
   private nextId = 1;
   private timer: number | null = null;
   private disposed = false;
+  /** True once the worker has been stopped for being idle (`CUT_IDLE_MS`). */
+  private wentIdle = false;
+  /** True once `wake()` has already re-warmed the worker after an idle shutdown with no cut since. */
+  private rewarmed = false;
 
   constructor(private readonly makeWorker: () => CutWorkerLike) {}
 
@@ -45,6 +49,10 @@ export class CutClient {
   /** A request is answered in its kind. */
   private send(request: CutRequestMessage['request'], transfer: Transferable[]): Promise<CutAnswerMessage['answer']> {
     if (this.disposed) return Promise.reject(new Error('The figure cutter was closed.'));
+    if (!('wish' in request) || request.wish.kind !== 'warm') {
+      this.wentIdle = false;
+      this.rewarmed = false;
+    }
     return new Promise((resolve, reject) => {
       const id = this.nextId++;
       this.waiting.set(id, { resolve, reject });
@@ -55,7 +63,22 @@ export class CutClient {
 
   /** Starts the worker and pre-loads the model & shaders when the token tool opens; no-op once already running or closed. */
   warm(): void {
+    this.rewarmed = false;
+    this.wentIdle = false;
     if (this.disposed || this.worker) return;
+    void this.ask({ key: '', strokes: [], wish: { kind: 'warm' } }).catch(() => undefined);
+  }
+
+  /** True when the worker shut down for being idle and has not yet been re-warmed once for the next pointer return. */
+  needsWake(): boolean {
+    return !this.disposed && !this.worker && this.wentIdle && !this.rewarmed;
+  }
+
+  /** Re-warms the worker once after an idle shutdown (e.g. on first pointer move over a page) without thrashing if nothing is cut. */
+  wake(): void {
+    if (!this.needsWake()) return;
+    this.rewarmed = true;
+    this.wentIdle = false;
     void this.ask({ key: '', strokes: [], wish: { kind: 'warm' } }).catch(() => undefined);
   }
 
@@ -86,14 +109,15 @@ export class CutClient {
   private watch(): void {
     if (this.timer !== null) window.clearTimeout(this.timer);
     const busy = this.waiting.size > 0;
-    this.timer = window.setTimeout(() => this.stop(new Error('The figure cutter gave no answer.')), busy ? CUT_HANG_MS : CUT_IDLE_MS);
+    this.timer = window.setTimeout(() => this.stop(new Error('The figure cutter gave no answer.'), !busy), busy ? CUT_HANG_MS : CUT_IDLE_MS);
   }
 
-  private stop(reason: Error): void {
+  private stop(reason: Error, idle = false): void {
     if (this.timer !== null) window.clearTimeout(this.timer);
     this.timer = null;
     this.worker?.terminate();
     this.worker = null;
+    this.wentIdle = idle && !this.disposed;
     const left = [...this.waiting.values()];
     this.waiting.clear();
     for (const { reject } of left) reject(reason);

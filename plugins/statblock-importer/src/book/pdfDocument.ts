@@ -52,7 +52,7 @@ export interface PdfDocument {
   /** The name printed for the framed figure, where the book makes it clear and permits copying. */
   figureName?(page: number, rect: Rect, facing: number | null): Promise<string | null>;
   /** What the page itself says of the figure `framed` in `area` of it, at `scale` pixels per point (`PageArt`). */
-  pageArt?(page: number, area: Rect, framed: Rect, scale: number): Promise<PageArt>;
+  pageArt?(page: number, area: Rect, framed: Rect, scale: number, onlyArt?: boolean): Promise<PageArt>;
   /** The square `rect` of a page as a PNG at the scan's resolution (or `side` pixels for Atlas tokens), transparent beyond the page; not kept. */
   picture(page: number, rect: Rect, side?: number): Promise<ArrayBuffer>;
   /** Opens helper PDF workers while `use` renders a batch of token pictures across `pagesNeeded` distinct pages. */
@@ -177,8 +177,8 @@ class WorkerPdfDocument implements PdfDocument {
     return draws ? this.ask((client) => client.call({ method: 'render', page, rect, scale, draws }, { lane: 'render' })) : this.draw(page, rect, scale);
   }
 
-  pageArt(page: number, area: Rect, framed: Rect, scale: number): Promise<PageArt> {
-    return this.onPictureWorker(page, (client) => client.call({ method: 'page-art', page, area, framed, scale }, { lane: 'render' }));
+  pageArt(page: number, area: Rect, framed: Rect, scale: number, onlyArt?: boolean): Promise<PageArt> {
+    return this.onPictureWorker(page, (client) => client.call({ method: 'page-art', page, area, framed, scale, ...(onlyArt ? { onlyArt: true } : {}) }, { lane: 'render' }));
   }
 
   figureName(page: number, rect: Rect, facing: number | null): Promise<string | null> { return this.ask((client) => client.call({ method: 'figure-name', page, rect, facing }, { lane: 'text' })).then(({ name }) => name); }

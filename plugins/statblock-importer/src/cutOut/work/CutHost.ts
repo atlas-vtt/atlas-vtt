@@ -3,6 +3,7 @@ import type { RenderedImage } from '../../source/pdfTypes';
 import { outlineOfRgba } from '../../tokens/figureOutline';
 import type { PageBitmap } from '../../worker/protocol';
 import type { Mask, PageArt, SettleEdges } from '../cutOut';
+import { constrainedDevice, isAllocationError } from '../figure/deviceBudget';
 import type { PreparedFigure } from '../figure/figureFinder';
 import type { CutAnswer, CutRequest, CutWish, Stroke, TokenPictures } from './cutProtocol';
 import { resized, spread } from './compactMask';
@@ -23,10 +24,10 @@ export interface CutSteps {
   readonly warm?: () => Promise<void>;
 }
 
-/** Art kept for corrections: some 15 MB each at the size figures are looked for. */
-const KEPT = 4;
+/** Art kept for corrections: some 15 MB each at the size figures are looked for (1 on constrained mobile WebViews). */
+const keptLimit = (): number => (constrainedDevice() ? 1 : 4);
 /** What figures were found to be, kept for their import: some 15 KB each. */
-const KEPT_FOUND = 200;
+const keptFoundLimit = (): number => (constrainedDevice() ? 64 : 200);
 /** A figure that fills less than this share of the square framed is a speck in it, or a neighbour beside it. */
 const LEAST_SHARE = 0.01;
 
@@ -53,10 +54,16 @@ function keep<V>(map: Map<string, V>, key: string, value: V, most: number): void
 
 const foundKey = (key: string, strokes: readonly Stroke[]): string => `${key}|${JSON.stringify(strokes)}`;
 
+interface KeptFound {
+  readonly found: FoundFigure;
+  /** The figure's longer side; `null` where it is none, absent until it was cut. */
+  readonly side?: number | null;
+}
+
 /** Cuts figures out of page art handed to it, and keeps the last few for the user's corrections. */
 export class CutHost {
   private readonly held = new Map<string, Held>();
-  private readonly found = new Map<string, FoundFigure>();
+  private readonly found = new Map<string, KeptFound>();
 
   constructor(private readonly steps: CutSteps) {}
 
@@ -75,9 +82,13 @@ export class CutHost {
       const figure = this.finer(from.art, from.framed, foundKey(from.finer.key, from.finer.strokes), strokes);
       return figure ? { kind: 'cut', figure } : { kind: 'answered', answer: { kind: 'gone' } };
     }
+    if (wish.kind === 'find' && !from) {
+      const side = this.found.get(foundKey(key, strokes))?.side;
+      if (side !== undefined) return { kind: 'answered', answer: { kind: 'found', side } };
+    }
     const held = from ? this.taken(key, from) : this.held.get(key);
     if (!held) return { kind: 'answered', answer: { kind: 'gone' } };
-    keep(this.held, key, held, KEPT);
+    if (!from?.onlyArt) keep(this.held, key, held, keptLimit());
     const figure = await this.figure(key, held, strokes);
     if (wish.kind !== 'find') return { kind: 'cut', figure };
     const bounds = figure && boundsOf(figure);
@@ -93,13 +104,13 @@ export class CutHost {
   }
 
   /** The figure of the square of this key is known before it is cut. */
-  readonly know = (key: string, found: FoundFigure): void => keep(this.found, foundKey(key, []), found, KEPT_FOUND);
+  readonly know = (key: string, found: FoundFigure): void => keep(this.found, foundKey(key, []), { found }, keptFoundLimit());
 
   private taken(key: string, { art, framed, like }: NonNullable<CutRequest['from']>): Held {
     const { width, height } = art.bare;
-    const near = like && this.found.get(foundKey(like.key, []));
+    const near = like && this.found.get(foundKey(like.key, []))?.found;
     if (near && !this.found.has(foundKey(key, []))) this.know(key, movedTo(near, like.area, width, height));
-    const known = this.found.get(foundKey(key, []));
+    const known = this.found.get(foundKey(key, []))?.found;
     const mask = known?.is ? resized(spread(known.is), width, height) : null;
     return { art, framed, figure: this.steps.prepare(art.bare, framed, art.print, known?.given ? null : mask), given: this.given(art), start: known?.given ? mask : null, last: null };
   }
@@ -110,25 +121,41 @@ export class CutHost {
 
   /** The figure found under `of`, from finer art of its square; `null` where that is not known any more, or cannot be cut the same. */
   private finer(art: PageArt, framed: Rect, of: string, strokes: readonly Stroke[]): RenderedImage | null {
-    const found = this.found.get(of);
-    const figure = found && cutAgain(art, this.given(art), found, strokes, this.steps.settle);
-    return figure && shareFilled(figure, framed) >= LEAST_SHARE ? figure : null;
+    const kept = this.found.get(of);
+    if (!kept) return null;
+    try {
+      const figure = cutAgain(art, this.given(art), kept.found, strokes, this.steps.settle);
+      return figure && shareFilled(figure, framed) >= LEAST_SHARE ? figure : null;
+    } catch (error: unknown) {
+      if (!isAllocationError(error)) throw error;
+      return null;
+    }
   }
 
   private async figure(key: string, held: Held, strokes: readonly Stroke[]): Promise<RenderedImage | null> {
     const of = foundKey(key, strokes);
     if (held.last?.of === of) return held.last.figure;
-    const known = this.found.get(of);
-    const again = known && cutAgain(held.art, held.given, known, strokes, this.steps.settle);
-    const image = again ?? await this.cut(of, held, strokes);
-    const figure = shareFilled(image, held.framed) >= LEAST_SHARE ? image : null;
-    held.last = { of, figure };
-    return figure;
+    try {
+      const known = this.found.get(of);
+      const again = known && cutAgain(held.art, held.given, known.found, strokes, this.steps.settle);
+      const image = again ?? await this.cut(of, held, strokes);
+      const figure = shareFilled(image, held.framed) >= LEAST_SHARE ? image : null;
+      held.last = { of, figure };
+      return figure;
+    } catch (error: unknown) {
+      if (!isAllocationError(error)) throw error;
+      // Drop cached art and degrade to "No figure found" instead of crashing a constrained WebView.
+      this.held.clear();
+      console.warn('Atlas Books could not allocate memory to cut this figure.', error);
+      return null;
+    }
   }
 
-  private async cut(of: string, { art, given, start, figure }: Held, strokes: readonly Stroke[]): Promise<RenderedImage> {
+  private async cut(of: string, { art, framed, given, start, figure }: Held, strokes: readonly Stroke[]): Promise<RenderedImage> {
     const { image, found } = await cutFigure(art, given, start, figure, strokes, this.steps.settle);
-    keep(this.found, of, found, KEPT_FOUND);
+    const bounds = shareFilled(image, framed) >= LEAST_SHARE ? boundsOf(image) : null;
+    const side = bounds && Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]);
+    keep(this.found, of, { found, side }, keptFoundLimit());
     return image;
   }
 
