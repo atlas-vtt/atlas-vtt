@@ -5,6 +5,7 @@ import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { importList } from '../../src/scanJob/book/importList';
 import { undoPreview } from '../../src/scanJob/book/importUndo';
+import { libraryNow } from '../../src/scanJob/book/libraryTokens';
 import { withToken } from '../../src/scanJob/book/statblockTokens';
 import { ART, BAT, book, bytesOf, frontmatterOf, pictures, save, WITH_INITIALS } from './bookSaveSupport';
 import { bookOver } from './scanBookSupport';
@@ -19,6 +20,8 @@ beforeAll(() => {
 });
 
 const imported = (vault: MemoryVault, draft: BookDraft, library: TokenLibrary | null): ReturnType<typeof save> => save(vault, draft, pictures().draw, 'with', library);
+/** As a book imports it: with Atlas's tokens as they are now. */
+const saveWithLibrary = async (vault: MemoryVault, draft: BookDraft, library: LibraryStandIn): ReturnType<typeof save> => save(vault, draft, pictures().draw, 'with', library, undefined, await libraryNow(library));
 /** The tokens made, by name: several are made at once, in whatever order their pictures are drawn. */
 const made = (library: LibraryStandIn): unknown[] => library.made.map((token) => [token.name, token.image, token.statblockPath]).sort();
 const change = (draft: BookDraft, ...actions: DraftAction[]): BookDraft => actions.reduce(draftReducer, draft);
@@ -129,6 +132,45 @@ describe('a token of Atlas\'s library chosen as art', () => {
     expect(lastImport && draft && undoPreview(lastImport, draft)).toMatchObject({ notes: 3, tokens: 0, changedTokens: 0 });
     await over.book.undo();
     expect([library.made, library.removed, await library.list('c1'), over.store.getState().undone?.changed]).toEqual([[], [], [own], 0]);
+  });
+});
+
+describe('Undo import, of what the user changed in Atlas since', () => {
+  it('leaves a token it made that they changed, still the book\'s, and takes the others out', async () => {
+    const library = tokenLibrary();
+    const over = bookOver(book(IN_MONSTERS, CROPPED, { type: 'addToken', name: 'Rat', crop: BAT }), { atlas: () => atlasWith({ tokens: library }) });
+    await over.book.save();
+    const [aboleth] = (await library.list('c1')).filter(({ name }) => name === 'Aboleth');
+    await library.update(aboleth?.id ?? '', { name: 'Aboleth, wounded' });
+    await over.book.undo();
+    const { draft, undone } = over.store.getState();
+    expect([(await library.list('c1')).map(({ name }) => name), undone?.tokens, undone?.changed]).toEqual([['Aboleth, wounded'], 1, 1]);
+    expect(draft?.library.map(({ tokenId }) => tokenId)).toEqual([aboleth?.id]);
+  });
+
+  it('leaves their own token with the note they gave it since', async () => {
+    const library = tokenLibrary();
+    const id = library.hold({ collectionId: 'c1', name: 'Cleric' });
+    const over = bookOver(book(IN_MONSTERS, { type: 'setArt', id: 'statblock-1', art: { kind: 'vault', path: 'Atlas/tokens/Cleric old1.png' } }), { atlas: () => atlasWith({ tokens: library }) });
+    await over.book.save();
+    await library.update(id, { statblockPath: 'Campaign.md' });
+    await over.book.undo();
+    expect((await library.list('c1'))[0]?.statblockPath).toBe('Campaign.md');
+  });
+});
+
+describe('a token asked for again', () => {
+  it('has its picture again where the vault lost that and Atlas still has the token', async () => {
+    const vault = memoryVault();
+    const library = tokenLibrary();
+    const first = await imported(vault, book(IN_MONSTERS, CROPPED), library);
+    const again = change(first.draft, { type: 'again', kind: 'statblock', id: 'statblock-1' });
+    const own = { id: 't1', change: { image: 'png 1 300 80 400 180' } };
+    await saveWithLibrary(vault, again, library);
+    expect([library.made.length, library.updated]).toEqual([1, [own]]);
+    vault.pictures.set('Atlas/tokens/Aboleth 1.png', bytesOf('there again'));
+    await saveWithLibrary(vault, again, library);
+    expect(library.updated).toEqual([own]);
   });
 });
 

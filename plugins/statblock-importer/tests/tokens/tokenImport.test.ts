@@ -57,12 +57,12 @@ describe('a token imported in a build that extracts no statblocks', () => {
     await extraction.dispose();
   });
 
-  it('lists the collection once, before its first token, to tell the tokens it holds from those a cut off import made; none is matched against them', async () => {
+  it('lists the collection before its first token, to tell the tokens it holds from those a cut off import made, and once they are made, to know them again; none is matched against them', async () => {
     const books = shelf();
     const { work, sessions } = await books.open('a');
     draw(work, 'Token 1', 'Token 2');
     await importInto(work, 'c1');
-    expect([books.atlas.held.size, books.atlas.calls.filter((call) => !call.startsWith('create'))]).toEqual([2, ['list c1']]);
+    expect([books.atlas.held.size, books.atlas.calls.filter((call) => !call.startsWith('create'))]).toEqual([2, ['list c1', 'list c1']]);
     await sessions.dispose();
   });
 });

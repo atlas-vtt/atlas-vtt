@@ -16,7 +16,7 @@ export const tokens = {
   'tokens.saved.done': 'Done',
   'tokens.collectionHint': 'Every token goes into this collection of Atlas\'s library.',
   'tokens.folder': 'Folder for the token pictures',
-  'tokens.undo.hint': 'Removed pictures go to the trash; any you changed since stay.',
+  'tokens.undo.hint': 'Removed pictures go to the trash. What you changed since stays.',
   'tokens.undone': 'Import undone.',
   'tokens.importing.title': 'Importing tokens',
   'tokens.undonePictures': { one: 'Removed {count} picture.', other: 'Removed {count} pictures.' },

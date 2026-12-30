@@ -258,7 +258,8 @@ describe('fast and incremental token importing', () => {
     // 1 batched pending write + ceil(40 / 16) = 3 library batch flushes + 1 final savedAll flush.
     expect(draftWrites).toBeLessThanOrEqual(6);
     expect(catalogueWrites).toBeLessThanOrEqual(2);
-    expect(listCalls).toEqual(['c1']);
+    // Before the first token, and as it ends, to know them again for an undo.
+    expect(listCalls).toEqual(['c1', 'c1']);
     await work.dispose();
   });
 

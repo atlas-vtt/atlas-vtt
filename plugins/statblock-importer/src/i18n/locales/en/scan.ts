@@ -5,5 +5,5 @@ export const scan = {
   'scan.opening': 'Opening {file}…',
   'scan.page': 'Page {page} of {total}',
   'scan.fit.lackMore': { one: '{count} more', other: '{count} more' },
-  'scan.undo.hint': 'Removed files go to the trash. Files you changed since stay, and so does the template.',
+  'scan.undo.hint': 'Removed files go to the trash. What you changed since stays, and so does the template.',
 } satisfies Record<string, Message>;

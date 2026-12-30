@@ -192,8 +192,12 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     for (const token of planned) {
       const before = library.get(fileKey(token.of));
       const now = before && recovered.has(before.tokenId) ? null : input.libraryNow ?? null;
-      const classified = classifyPlannedToken(tokens, token, before, now, input.tag ?? null);
+      const classified = classifyPlannedToken(tokens, token, before, now, input.tag ?? null, (path) => vault.exists(path));
       if (classified.kind === 'unchanged') {
+        if (classified.token !== before) {
+          library.set(fileKey(token.of), classified.token);
+          marked = true;
+        }
         images.set(fileKey(token.of), classified.token.imagePath);
         made.add(fileKey(token.of));
         unchangedTokens++;

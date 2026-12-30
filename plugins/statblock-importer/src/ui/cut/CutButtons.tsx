@@ -5,7 +5,8 @@ import type { Crop } from '../../scanJob/book/bookDraft';
 import { usePageCount } from '../panel/PanelContext';
 import { useBookView } from '../scan/book/BookContext';
 import { WhyButton } from '../scan/book/WhyButton';
-import { touch, type CutOwner } from './cutStage';
+import { shownPages } from '../read/pageView';
+import { doneTouching, touch, type CutOwner } from './cutStage';
 import { useBackground } from './useCut';
 
 interface CutButtonProps {
@@ -22,7 +23,7 @@ const own = (event: React.PointerEvent): void => event.stopPropagation();
 
 /** Takes the square's figure up to touch it up over its page, which the view turns to. */
 export function TouchUpButton({ owner, crop, className, named = false }: CutButtonProps): React.JSX.Element {
-  const { stage, dispatch } = useBookView();
+  const { stage, viewer, dispatch } = useBookView();
   const pageCount = usePageCount();
   const why = crop === null ? t('cut.artFromPage') : crop.cut ? null : t('cut.backgroundFirst');
   return (
@@ -35,6 +36,8 @@ export function TouchUpButton({ owner, crop, className, named = false }: CutButt
       onPointerDown={own}
       onClick={() => {
         if (!crop) return;
+        // The way back from a close-up on other pages is none here.
+        if (!shownPages(viewer, pageCount).includes(crop.page)) doneTouching(stage, true);
         dispatch({ type: 'goto', page: crop.page, pageCount });
         touch(stage, owner);
       }}

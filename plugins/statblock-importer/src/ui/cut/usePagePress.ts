@@ -5,6 +5,9 @@ import type { PagePoint } from '../../read/spreads';
 /** A press that moves this many CSS pixels is a drag; a finger is less steady. */
 const DRAG_PX = 5;
 const DRAG_TOUCH_PX = 12;
+
+/** Whether the pointer of a press that began at `from` has moved so far that it is a drag. */
+export const isDrag = (event: React.PointerEvent, from: { readonly x: number; readonly y: number }): boolean => Math.hypot(event.clientX - from.x, event.clientY - from.y) >= (event.pointerType === 'touch' ? DRAG_TOUCH_PX : DRAG_PX);
 /** A finger that rests this long means no click. */
 const LONG_PRESS_MS = 500;
 
@@ -35,7 +38,7 @@ export function usePagePress(drawing: boolean, onClick: (at: PagePoint) => void,
       },
       move: (event) => {
         if (!held) return false;
-        if (Math.hypot(event.clientX - held.x, event.clientY - held.y) < (event.pointerType === 'touch' ? DRAG_TOUCH_PX : DRAG_PX)) return true;
+        if (!isDrag(event, held)) return true;
         const { at } = held;
         held = null;
         from = at;

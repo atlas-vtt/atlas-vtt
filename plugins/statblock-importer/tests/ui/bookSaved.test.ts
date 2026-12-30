@@ -14,7 +14,7 @@ import { renderInBook, type BookHarness } from './bookViewHarness';
 
 const DRAFT = draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [fiveE(1, 'Owlbear')], { templateId: null, createMode: 'with', folder: 'Deep Dwellers' });
 const NOTHING: SaveSummary = { statblocks: 0, notes: [], pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: null, leftOut: [], patched: 0, conflicts: 0, keptPictures: 0 };
-const IMPORTED: ImportUndo = { files: [], made: [], changed: new Map(), removed: [], before: { saved: [], library: [], imported: {} } };
+const IMPORTED: ImportUndo = { files: [], made: [], changed: new Map(), removed: [], stamps: new Map(), before: { saved: [], library: [], imported: {} } };
 
 let harness: BookHarness | null = null;
 afterEach(() => harness?.unmount());

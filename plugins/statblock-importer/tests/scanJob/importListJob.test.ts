@@ -99,6 +99,22 @@ describe('the import list of a book at work', () => {
     expect(vault.files.get(path)).toContain('My own notes');
   });
 
+  it('leaves that note too where the next try changed a value in it', async () => {
+    const library = tokenLibrary();
+    const { extraction, vault, draft, edit } = await opened(library);
+    library.refuse.add('Rat');
+    edit({ type: 'toggle', id: 'statblock-1' });
+    edit({ type: 'addToken', name: 'Rat', crop: BAT });
+    await extraction.book.save();
+    const path = draft().saved.find((file) => file.of.kind === 'note')?.path ?? '';
+    vault.change(path, `${vault.files.get(path) ?? ''}My own notes`);
+    edit({ type: 'setField', id: 'statblock-1', key: 'hp', value: 7 });
+    await extraction.book.save();
+    expect(vault.files.get(path)).toContain('hp: 7');
+    await extraction.book.undo();
+    expect([vault.files.get(path)?.includes('My own notes'), vault.files.get(path)?.includes('hp: 7')]).toEqual([true, false]);
+  });
+
   it('gives a token drawn later no id of one that is gone, which a step back may bring again', async () => {
     const library = tokenLibrary();
     const { extraction, edit } = await opened(library);

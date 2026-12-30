@@ -67,7 +67,9 @@ export type TakeAt = (at: PagePoint, within?: Rect) => void;
 export function useTaking(page: number): TakeAt {
   const { frames } = useBookSession();
   const work = useBookWork();
-  const { stage, drawn } = useBookView();
+  const { stage, drawn, viewer } = useBookView();
+  // Art for a statblock is a square of its own, whatever tokens the page has.
+  const art = viewer.tool.kind === 'crop' && viewer.tool.for.kind === 'art';
   const rereading = useRereading(frames);
   const draw = useRef(drawn);
   draw.current = drawn;
@@ -94,7 +96,7 @@ export function useTaking(page: number): TakeAt {
       if (!signal.aborted) console.error('[Atlas Books] What was clicked could not be found', error);
       return null;
     };
-    const taken = rereading.of(page, at);
+    const taken = art ? null : rereading.of(page, at);
     const standing = stage.getState().standing.get(page) ?? [];
     // Another one may stand before it.
     const known = figureUnder(standing.filter(({ rect }) => !(within && alike(rect, within)) && !taken?.rects.some((each) => alike(rect, each))), at);
@@ -109,11 +111,11 @@ export function useTaking(page: number): TakeAt {
     const answer = known ? painted().then(() => known.rect) : frames.frameAt(page, at, signal);
     work.book.coming.add(answer.catch(failed).then((found) => {
       if (signal.aborted) return;
-      const own = found && work.store.getState().draft?.tokens.some(({ crop }) => crop.page === page && alike(found, crop.rect));
+      const own = !art && found && work.store.getState().draft?.tokens.some(({ crop }) => crop.page === page && alike(found, crop.rect));
       const rect = own ? null : found;
       click.answered(rect);
       if (rect) draw.current({ page, rect, cut: known?.cut ?? { at: { x: at.x, y: at.y } } });
       else if (!within && !own) click.told('here');
     }));
-  }, [frames, work, stage, page, rereading]);
+  }, [frames, work, stage, page, rereading, art]);
 }

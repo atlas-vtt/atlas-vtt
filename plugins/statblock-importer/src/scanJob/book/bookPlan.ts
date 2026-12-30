@@ -1,6 +1,6 @@
 import { freeName, MAX_NAME_LENGTH, nameKey, pathIn, safeNoteName } from '../noteNames';
 import { statblockName, type StatblockFields } from '../scanJobTypes';
-import { fileKey, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type FileOf, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
+import { fileKey, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type DraftToken, type FileOf, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
 import type { ChosenToken } from './chosenTokens';
 import { cropKey, vaultKey } from './cropKey';
 import { waitingFor, wornToken } from './importList';
@@ -46,6 +46,8 @@ export interface PlannedToken {
   readonly made: TokenMade;
   /** Imported before and asked for by nothing but the note it is to be linked to: gone from Atlas, it stays gone. */
   readonly linkOnly?: true;
+  /** The user asked for it again: it is made whole where Atlas has it without its picture. */
+  readonly again?: true;
 }
 
 /** A picture of the vault a note names as its art, where it is. */
@@ -171,13 +173,15 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
   const planning = new Set([...waiting, ...written.flatMap((statblock) => wornToken(draft, statblock) ?? [])]);
   // One drawn beside a statblock's own art is only linked to its note, where Atlas still has it.
   const linking = new Set(written.flatMap(({ id }) => { const token = drawn.get(id); return token && !planning.has(token) ? [token] : []; }));
-  const tokens = new Map(draft.tokens.filter((token) => planning.has(token) || (collectionId !== null && linking.has(token))).map((token) => {
+  const tokens = new Map<DraftToken, PlannedArt>(draft.tokens.filter((token) => planning.has(token) || (collectionId !== null && linking.has(token))).map((token) => {
     const statblock = statblockOf(token, draft);
     const notePath = statblock && (notePaths.get(statblock.id) ?? saved.get(fileKey({ kind: 'note', id: statblock.id }))?.path);
     // One drawn for a statblock goes by its name, corrected since or not.
     const name = (token.statblock !== undefined && statblock && statblockName(statblock)) || token.name.trim() || names.token;
     const made = art({ kind: 'token', id: token.id }, { kind: 'crop', crop: token.crop }, name, notePath ?? null, tokenFolder, tokensTaken);
-    return [token, made.place === 'library' && linking.has(token) ? { ...made, linkOnly: true as const } : made] as const;
+    if (made.place !== 'library') return [token, made] as const;
+    const again = token.again === true || (statblock?.again === true && drawn.get(statblock.id) === token);
+    return [token, { ...made, ...(linking.has(token) ? { linkOnly: true as const } : {}), ...(again ? { again: true as const } : {}) }] as const;
   }));
   const notes = written.map((statblock): PlannedNote => {
     planned.add(fileKey({ kind: 'note', id: statblock.id }));
@@ -185,7 +189,8 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
     const path = notePaths.get(statblock.id) ?? '';
     const token = drawn.get(statblock.id);
     // A picture is named after its note, a token after its statblock.
-    const picture = statblock.art ? art({ kind: 'art', id: statblock.id }, statblock.art, collectionId === null ? baseName(path) : name, path, artFolder, artTaken) : (token && tokens.get(token)) ?? null;
+    const own = statblock.art && art({ kind: 'art', id: statblock.id }, statblock.art, collectionId === null ? baseName(path) : name, path, artFolder, artTaken);
+    const picture = own ? (statblock.again && own.place === 'library' ? { ...own, again: true as const } : own) : (token && tokens.get(token)) ?? null;
     return { id: statblock.id, path, name, fields: statblock.fields, templateId: statblock.templateId, art: picture };
   });
   const initials = collectionId === null || !makesInitials(draft) ? [] : written.flatMap((statblock): PlannedToken[] => {
@@ -194,7 +199,8 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
     const drawnBefore = before?.made.art.startsWith(INITIALS_KEY) === true;
     // The token its art made before stays as it is, since maps may have placed it; one an earlier import made keeps its picture.
     if (statblock.art || drawn.has(statblock.id) || (before && !drawnBefore && !before.linked)) return [];
-    return [libraryToken(of, initialsOf(statblock, nameOf(statblock)), nameOf(statblock), notePaths.get(statblock.id) ?? null, collectionId, before && !drawnBefore ? before.made.art : undefined)];
+    const made = libraryToken(of, initialsOf(statblock, nameOf(statblock)), nameOf(statblock), notePaths.get(statblock.id) ?? null, collectionId, before && !drawnBefore ? before.made.art : undefined);
+    return [statblock.again ? { ...made, again: true } : made];
   });
   const library = new Set([...notes.map((note) => note.art), ...tokens.values()].flatMap((each) => (each?.place === 'library' ? [fileKey(each.of)] : [])));
   // The art of a statblock this save writes is this save's to settle; any other's stays as it is.

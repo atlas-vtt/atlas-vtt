@@ -125,7 +125,7 @@ export const book = {
   'book.undoneRestored': { one: 'Put {count} file back as it was.', other: 'Put {count} files back as they were.' },
   'book.undoneTokens': { one: '{count} token left the library.', other: '{count} tokens left the library.' },
   'book.undone': { one: 'Removed {count} file. The book is open again.', other: 'Removed {count} files. The book is open again.' },
-  'book.undoneKeptTokens': { one: '{count} token it changed stays as it is.', other: '{count} tokens it changed stay as they are.' },
+  'book.undoneKeptTokens': { one: '{count} changed token stays as it is.', other: '{count} changed tokens stay as they are.' },
   'book.undoneFailed': { one: '{count} file could not be put back and stays as the import left it: {files}', other: '{count} files could not be put back and stay as the import left them: {files}' },
   'book.undoKept': { one: '{count} file was changed since and stays: {files}', other: '{count} files were changed since and stay: {files}' },
   'book.cheatSheet.title': 'Cheat sheet',

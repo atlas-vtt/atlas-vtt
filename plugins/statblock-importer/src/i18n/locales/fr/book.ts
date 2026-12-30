@@ -124,7 +124,7 @@ export const book = {
   'book.undoneRestored': { one: '{count} fichier rétabli dans son état d\'origine.', other: '{count} fichiers rétablis dans leur état d\'origine.' },
   'book.undoneTokens': { one: '{count} jeton a quitté la bibliothèque.', other: '{count} jetons ont quitté la bibliothèque.' },
   'book.undone': { one: '{count} fichier retiré. Le livre est de nouveau ouvert.', other: '{count} fichiers retirés. Le livre est de nouveau ouvert.' },
-  'book.undoneKeptTokens': { one: '{count} jeton modifié par l\'import reste tel quel.', other: '{count} jetons modifiés par l\'import restent tels quels.' },
+  'book.undoneKeptTokens': { one: '{count} jeton modifié reste tel quel.', other: '{count} jetons modifiés restent tels quels.' },
   'book.undoneFailed': { one: '{count} fichier n\'a pas pu être rétabli et reste tel que l\'import l\'a laissé : {files}', other: '{count} fichiers n\'ont pas pu être rétablis et restent tels que l\'import les a laissés : {files}' },
   'book.undoKept': { one: '{count} fichier a été modifié depuis et reste en place : {files}', other: '{count} fichiers ont été modifiés depuis et restent en place : {files}' },
   'book.cheatSheet.title': 'Aide-mémoire',

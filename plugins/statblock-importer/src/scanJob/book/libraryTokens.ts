@@ -126,18 +126,20 @@ export type PlannedTokenWork =
   }
   | { readonly kind: 'create'; readonly planned: PlannedToken; readonly targetMade: TokenMade };
 
-/** Pure classification of what a save must do for `planned` given the draft's record and Atlas's current tokens. */
+/** Pure classification of what a save must do for `planned` given the draft's record and Atlas's current tokens; `holds`: whether the vault has the file at a path. */
 export function classifyPlannedToken(
   tokens: TokenLibrary,
   planned: PlannedToken,
   tied: LibraryToken | undefined,
   now: LibraryNow | null,
   tag: string | null = null,
+  holds: (path: string) => boolean = () => true,
 ): PlannedTokenWork {
   const madeNow = madeWithRing(planned, tokens.ring());
-  const before = tied && (now === null || now.has(tied.tokenId)) ? tied : undefined;
+  const listed = tied && now?.get(tied.tokenId);
+  // Its picture may lie elsewhere by now, moved with it or by itself.
+  const before = tied && (now === null || listed) ? (listed && listed.imagePath !== tied.imagePath ? { ...tied, imagePath: listed.imagePath } : tied) : undefined;
   if (!before) return { kind: 'create', planned, targetMade: madeNow };
-  const listed = now?.get(before.tokenId);
   const tagging = tag !== null && !before.tagged && Boolean(listed?.tags);
   const tags = tagging ? withBookTag(listed, tag) : undefined;
   // Atlas takes no link away: a token whose statblock has no note keeps the one it has.
@@ -146,7 +148,7 @@ export function classifyPlannedToken(
   const statblockPath = planned.statblockPath !== null && planned.statblockPath !== before.made.statblockPath ? planned.statblockPath : null;
   // Legacy records written before `ring` was kept leave `before.made.ring` undefined and stay unchanged until edited.
   const ringChanged = before.made.ring !== undefined && before.made.ring !== targetMade.ring;
-  const artChanged = targetMade.art !== before.made.art || ringChanged;
+  const artChanged = targetMade.art !== before.made.art || ringChanged || (planned.again === true && !holds(before.imagePath));
   if (!nameChanged && statblockPath === null && !artChanged && !tags) {
     if (!tagging) return { kind: 'unchanged', planned, token: before };
     return {

@@ -126,6 +126,8 @@ export interface MemoryApp {
 
 /** As much of an `App` as a scan job touches: files in memory, folders, the trash, and word of a changed file. */
 /** A vault in memory of `files`; two over one map are one vault. */
+const LIBRARY_PICTURE = /^(?:Atlas|atlas-vtt)\/.+\.\w+$/;
+
 export function memoryApp(files: Readonly<Record<string, string>> | Map<string, string> = {}): MemoryApp {
   const held = files instanceof Map ? files : new Map(Object.entries(files));
   const folders = new Set<string>();
@@ -146,7 +148,8 @@ export function memoryApp(files: Readonly<Record<string, string>> | Map<string, 
       getFiles: (): TFile[] => [...held.keys()].map(fileAt),
       getRoot: (): TFolder => folderAt(''),
       // A folder that holds a file is there, as in a vault.
-      getAbstractFileByPath: (path: string): TAbstractFile | null => (held.has(path) ? fileAt(path) : folders.has(path) || [...held.keys()].some((file) => file.startsWith(`${path}/`)) ? folderAt(path) : null),
+      // Atlas keeps its tokens' pictures in the vault: the stand-ins of its library say so without writing them.
+      getAbstractFileByPath: (path: string): TAbstractFile | null => (held.has(path) || LIBRARY_PICTURE.test(path) ? fileAt(path) : folders.has(path) || [...held.keys()].some((file) => file.startsWith(`${path}/`)) ? folderAt(path) : null),
       createFolder: async (path: string): Promise<void> => {
         folders.add(path);
       },
