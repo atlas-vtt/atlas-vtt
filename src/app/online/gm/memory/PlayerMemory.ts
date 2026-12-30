@@ -2,6 +2,7 @@ import type { SceneLighting } from '../../../types/lightingTypes';
 import { exploredShapes, type ExploredShapes } from '../../../vision/exploredShapes';
 import type { AmbientLight, LightReach, SightRegion } from '../../../vision/sight';
 import { toBase64 } from '../../../utils/base64';
+import { sameBytes } from '../../../utils/sameBytes';
 import type { PartyLighting } from '../../../perception/playersPerception';
 import type { MemoryPng, MemoryRaster } from './memoryPorts.ts';
 
@@ -28,12 +29,6 @@ export const recordedShapes: ShapesOf = ({ sight, ambient, reaches }, lighting) 
 
 const sameInputs = (a: StampInputs, b: StampInputs): boolean => a.all === b.all && a.memoryOn === b.memoryOn && sameAmbient(a.ambient, b.ambient)
   && sameItems(a.regions, b.regions) && sameItems(a.reaches, b.reaches);
-
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let index = 0; index < a.length; index += 1) if (a[index] !== b[index]) return false;
-  return true;
-}
 
 /**
  * One player's explored memory of one floor, as Foundry keeps a fog exploration per user and scene: only
