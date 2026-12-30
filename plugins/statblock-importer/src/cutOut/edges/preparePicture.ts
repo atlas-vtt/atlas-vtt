@@ -5,69 +5,39 @@ import type { EdgeScratch, ForegroundLevelScratch, PreparedEdgePicture, RgbPyram
 // same `bare` without leaking memory once the caller drops the image.
 const preparedByRgba = new WeakMap<Uint8ClampedArray, PreparedEdgePicture>();
 
-function buildHalfLevel(rgba: Uint8ClampedArray, width: number, height: number): RgbPyramidLevel {
-  const w1 = (width + 1) >> 1;
-  const h1 = (height + 1) >> 1;
-  const n1 = w1 * h1;
-  const r = new Float32Array(n1);
-  const g = new Float32Array(n1);
-  const b = new Float32Array(n1);
-
-  for (let y = 0; y < h1; y++) {
-    const sy0 = y << 1;
-    const sy1 = sy0 + 1 < height ? sy0 + 1 : sy0;
-    const row0 = sy0 * width;
-    const row1 = sy1 * width;
-    const drow = y * w1;
-    for (let x = 0; x < w1; x++) {
-      const sx0 = x << 1;
-      const sx1 = sx0 + 1 < width ? sx0 + 1 : sx0;
-      const p00 = (row0 + sx0) << 2;
-      const p01 = (row0 + sx1) << 2;
-      const p10 = (row1 + sx0) << 2;
-      const p11 = (row1 + sx1) << 2;
-      const di = drow + x;
-      r[di] = 0.25 * (rgba[p00]! + rgba[p01]! + rgba[p10]! + rgba[p11]!);
-      g[di] = 0.25 * (rgba[p00 + 1]! + rgba[p01 + 1]! + rgba[p10 + 1]! + rgba[p11 + 1]!);
-      b[di] = 0.25 * (rgba[p00 + 2]! + rgba[p01 + 2]! + rgba[p10 + 2]! + rgba[p11 + 2]!);
+// Replicate the last sample on odd dimensions so every level stays aligned to the same pixel centres.
+export function halve(
+  src: Uint8ClampedArray | Float32Array, width: number, height: number,
+  dst: Float32Array, stride = 1, channel = 0,
+): void {
+  let i = 0;
+  for (let y = 0; y < height; y += 2) {
+    const next = y + 1 < height ? width * stride : 0;
+    for (let x = 0; x < width; x += 2) {
+      const left = (y * width + x) * stride + channel;
+      const right = x + 1 < width ? left + stride : left;
+      dst[i++] = 0.25 * (src[left]! + src[right]! + src[left + next]! + src[right + next]!);
     }
   }
-  return { width: w1, height: h1, r, g, b };
 }
 
-function downsampleLevel(prev: RgbPyramidLevel): RgbPyramidLevel {
-  const pw = prev.width;
-  const ph = prev.height;
-  const nw = (pw + 1) >> 1;
-  const nh = (ph + 1) >> 1;
-  const nn = nw * nh;
-  const r = new Float32Array(nn);
-  const g = new Float32Array(nn);
-  const b = new Float32Array(nn);
-  const pr = prev.r;
-  const pg = prev.g;
-  const pb = prev.b;
-
-  for (let y = 0; y < nh; y++) {
-    const y0 = y << 1;
-    const y1 = y0 + 1 < ph ? y0 + 1 : y0;
-    const r0 = y0 * pw;
-    const r1 = y1 * pw;
-    const dr = y * nw;
-    for (let x = 0; x < nw; x++) {
-      const x0 = x << 1;
-      const x1 = x0 + 1 < pw ? x0 + 1 : x0;
-      const i00 = r0 + x0;
-      const i01 = r0 + x1;
-      const i10 = r1 + x0;
-      const i11 = r1 + x1;
-      const di = dr + x;
-      r[di] = 0.25 * (pr[i00]! + pr[i01]! + pr[i10]! + pr[i11]!);
-      g[di] = 0.25 * (pg[i00]! + pg[i01]! + pg[i10]! + pg[i11]!);
-      b[di] = 0.25 * (pb[i00]! + pb[i01]! + pb[i10]! + pb[i11]!);
-    }
+function halfLevel(source: RenderedImage | RgbPyramidLevel): RgbPyramidLevel {
+  const { width, height } = source;
+  const w = (width + 1) >> 1;
+  const h = (height + 1) >> 1;
+  const r = new Float32Array(w * h);
+  const g = new Float32Array(w * h);
+  const b = new Float32Array(w * h);
+  if ('rgba' in source) {
+    halve(source.rgba, width, height, r, 4, 0);
+    halve(source.rgba, width, height, g, 4, 1);
+    halve(source.rgba, width, height, b, 4, 2);
+  } else {
+    halve(source.r, width, height, r);
+    halve(source.g, width, height, g);
+    halve(source.b, width, height, b);
   }
-  return { width: nw, height: nh, r, g, b };
+  return { width: w, height: h, r, g, b };
 }
 
 function createScratch(width: number, height: number, halfWidth: number, halfHeight: number): EdgeScratch {
@@ -85,7 +55,6 @@ function createScratch(width: number, height: number, halfWidth: number, halfHei
     bgHalfG: new Float32Array(hn),
     bgHalfB: new Float32Array(hn),
     distHalf: new Uint8Array(hn),
-    halfQ: new Int32Array(hn),
   };
 }
 
@@ -100,9 +69,9 @@ export function prepareEdgePicture(bare: RenderedImage): PreparedEdgePicture {
 
   const pyramid: RgbPyramidLevel[] = [];
   if (width > 0 && height > 0) {
-    pyramid.push(buildHalfLevel(rgba, width, height));
+    pyramid.push(halfLevel(bare));
     while (pyramid[pyramid.length - 1]!.width > 16 && pyramid[pyramid.length - 1]!.height > 16) {
-      pyramid.push(downsampleLevel(pyramid[pyramid.length - 1]!));
+      pyramid.push(halfLevel(pyramid[pyramid.length - 1]!));
     }
   }
   const half = pyramid[0];

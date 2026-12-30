@@ -32,14 +32,10 @@ export function solveComplexMatte(
   const pHalf = new Uint8Array(sn);
   const kHalf = new Uint8Array(sn);
   for (let y = 0; y < sh; y++) {
-    const sy = (y << 1) < h ? y << 1 : h - 1;
-    const row = sy * w;
-    const drow = y * sw;
     for (let x = 0; x < sw; x++) {
-      const sx = (x << 1) < w ? x << 1 : w - 1;
-      const si = row + sx;
-      pHalf[drow + x] = cleanP[si]!;
-      kHalf[drow + x] = known[si]!;
+      const i = 2 * (y * w + x);
+      pHalf[y * sw + x] = cleanP[i]!;
+      kHalf[y * sw + x] = known[i]!;
     }
   }
 
@@ -78,26 +74,21 @@ export function solveComplexMatte(
     }
   }
 
-  const fr0 = new Float32Array(sn);
-  const fg0 = new Float32Array(sn);
-  const fb0 = new Float32Array(sn);
-  const fw0 = new Float32Array(sn);
-  const br0 = new Float32Array(sn);
-  const bg0 = new Float32Array(sn);
-  const bb0 = new Float32Array(sn);
-  const bw0 = new Float32Array(sn);
+  // These temporary fields expire before the foreground solver rebuilds its pyramid.
+  const { fr, fg, fb, br, bg, bb, a: fw } = prep.fgScratch[0]!;
+  const bw = new Float32Array(sn);
+  fw.fill(0);
   for (let i = 0; i < sn; i++) {
     if (unkHalf[i]) continue;
-    const kh = kHalf[i]!;
-    if (kh === 255 || (kh !== 0 && pHalf[i]! >= 128)) {
-      fr0[i] = l0.r[i]!; fg0[i] = l0.g[i]!; fb0[i] = l0.b[i]!; fw0[i] = 1;
+    if (pHalf[i]! >= 128) {
+      fr[i] = l0.r[i]!; fg[i] = l0.g[i]!; fb[i] = l0.b[i]!; fw[i] = 1;
     } else {
-      br0[i] = l0.r[i]!; bg0[i] = l0.g[i]!; bb0[i] = l0.b[i]!; bw0[i] = 1;
+      br[i] = l0.r[i]!; bg[i] = l0.g[i]!; bb[i] = l0.b[i]!; bw[i] = 1;
     }
   }
 
-  const fField = pullPushHalf(fr0, fg0, fb0, fw0, sw, sh);
-  const bField = pullPushHalf(br0, bg0, bb0, bw0, sw, sh);
+  const fField = pullPushHalf(fr, fg, fb, fw, sw, sh);
+  const bField = pullPushHalf(br, bg, bb, bw, sw, sh);
 
   alpha.fill(0);
   let uCount = 0;
@@ -107,7 +98,7 @@ export function solveComplexMatte(
 
   for (let y = 0; y < h; y++) {
     const row = y * w;
-    const hy = (y >> 1) < sh ? y >> 1 : sh - 1;
+    const hy = y >> 1;
     const hrow = hy * sw;
     const hyU = hy >= probeStep ? hy - probeStep : 0;
     const hyD = hy + probeStep < sh ? hy + probeStep : sh - 1;
@@ -116,7 +107,7 @@ export function solveComplexMatte(
       const k = known[i]!;
       if (k === 255) { alpha[i] = 1; continue; }
       if (k === 0) continue;
-      const hx = (x >> 1) < sw ? x >> 1 : sw - 1;
+      const hx = x >> 1;
       const hi = hrow + hx;
       const p8 = cleanP[i]!;
       if (!unkHalf[hi] && (p8 >= 240 || p8 <= 15)) {
@@ -139,7 +130,8 @@ export function solveComplexMatte(
 
       let bestCost = 1e18;
       let bestA = p;
-      let bestConf = 0;
+      let bestSep = 0;
+      let bestError = 0;
       for (let s = 0; s < 5; s++) {
         const si = s === 0 ? idx0 : s === 1 ? idx1 : s === 2 ? idx2 : s === 3 ? idx3 : idx4;
         const fR = fField.r[si]!;
@@ -164,19 +156,21 @@ export function solveComplexMatte(
         if (cost < bestCost) {
           bestCost = cost;
           bestA = aEst;
-          const sepConf = denom >= 3200 ? 1 : denom / 3200;
-          const fitConf = Math.exp(-err2 / (0.28 * denom + 700));
-          bestConf = sepConf * fitConf;
+          bestSep = denom;
+          bestError = err2;
+          // All four off-centre samples pay at least the displacement cost.
+          if (bestCost <= 120) break;
         }
       }
 
+      const bestConf = Math.min(1, bestSep / 3200) * Math.exp(-bestError / (0.28 * bestSep + 700));
       alpha[i] = bestConf * bestA + (1 - bestConf) * p;
       unknownIdx[uCount++] = i;
       confSum += bestConf;
     }
   }
 
-  // Precompute bilateral weights ONCE for unknown pixels only, then run 6 ultra-fast Gauss-Seidel sweeps.
+  // Bilateral weights are constant through the Gauss-Seidel iterations.
   const dataL = 0.25;
   const wL = new Float32Array(uCount);
   const wR = new Float32Array(uCount);

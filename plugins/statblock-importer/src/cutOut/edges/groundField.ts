@@ -1,13 +1,9 @@
-import type { GroundKind } from './edgeTypes';
+import { expand } from './expand';
+import type { GroundKind, PreparedEdgePicture, RgbPyramidLevel } from './edgeTypes';
 
 /** Smooth coarse model of the page ground behind the figure, plus noise and classification. */
-export interface GroundModel {
+export interface GroundModel extends RgbPyramidLevel {
   readonly kind: GroundKind;
-  readonly gw: number;
-  readonly gh: number;
-  readonly r: Float32Array;
-  readonly g: Float32Array;
-  readonly b: Float32Array;
   readonly noise: number;
   readonly knownBgShare: number;
   readonly isInkArt: boolean;
@@ -147,7 +143,7 @@ export function estimateGround(
   diffuseCoarseGrid(gr, gg, gb, fixed, gw, gh);
 
   if (bgTotal < 24) {
-    return { kind: 'complex', gw, gh, r: gr, g: gg, b: gb, noise: 40, knownBgShare, isInkArt: false };
+    return { kind: 'complex', width: gw, height: gh, r: gr, g: gg, b: gb, noise: 40, knownBgShare, isInkArt: false };
   }
 
   const hist = new Uint32Array(256);
@@ -170,7 +166,7 @@ export function estimateGround(
       const dr = Math.abs(r - gr[gi]!);
       const dg = Math.abs(g - gg[gi]!);
       const db = Math.abs(b - gb[gi]!);
-      const d = dr > dg ? (dr > db ? dr : db) : (dg > db ? dg : db);
+      const d = Math.max(dr, dg, db);
 
       if (k !== 255 && (k === 0 || likely[i]! <= 24)) {
         const di = d >= 255 ? 255 : d | 0;
@@ -178,9 +174,7 @@ export function estimateGround(
         samples++;
       } else if (k !== 0 && d > 36) {
         fgNonBg++;
-        const hi = r > g ? (r > b ? r : b) : (g > b ? g : b);
-        const lo = r < g ? (r < b ? r : b) : (g < b ? g : b);
-        if (hi - lo <= 22) fgLowChroma++;
+        if (Math.max(r, g, b) - Math.min(r, g, b) <= 22) fgLowChroma++;
       }
     }
   }
@@ -206,86 +200,23 @@ export function estimateGround(
     noise = Math.max(7, q75 * 1.35);
   }
   const isInkArt = kind !== 'complex' && fgNonBg >= 16 && fgLowChroma >= fgNonBg * 0.88;
-  return { kind, gw, gh, r: gr, g: gg, b: gb, noise, knownBgShare, isInkArt };
+  return { kind, width: gw, height: gh, r: gr, g: gg, b: gb, noise, knownBgShare, isInkArt };
 }
 
-/**
- * Upsamples the coarse ground field to half-resolution and fills the full-resolution `bgDiff`
- * byte buffer by processing 2x2 full-res blocks per half-res ground sample.
- */
-export function fillGroundFieldAndDiff(
-  gm: GroundModel,
-  rgba: Uint8ClampedArray,
-  width: number,
-  height: number,
-  halfWidth: number,
-  halfHeight: number,
-  bgHalfR: Float32Array,
-  bgHalfG: Float32Array,
-  bgHalfB: Float32Array,
-  bgDiff: Uint8Array,
-): void {
-  const { gw, gh, r: gr, g: gg, b: gb } = gm;
-  const sx = gw / halfWidth;
-  const sy = gh / halfHeight;
-
-  for (let hy = 0; hy < halfHeight; hy++) {
-    const fy = (hy + 0.5) * sy - 0.5;
-    const y0 = fy <= 0 ? 0 : fy >= gh - 1 ? gh - 1 : fy | 0;
-    const y1 = y0 + 1 < gh ? y0 + 1 : gh - 1;
-    const wy = fy <= 0 ? 0 : fy >= gh - 1 ? 0 : fy - y0;
-    const wy0 = 1 - wy;
-    const r0 = y0 * gw;
-    const r1 = y1 * gw;
-    const hrow = hy * halfWidth;
-    const sy0 = hy << 1;
-    const sy1 = sy0 + 1;
-    const hasY1 = sy1 < height;
-    const frow0 = sy0 * width;
-    const frow1 = sy1 * width;
-
-    for (let hx = 0; hx < halfWidth; hx++) {
-      const fx = (hx + 0.5) * sx - 0.5;
-      const x0 = fx <= 0 ? 0 : fx >= gw - 1 ? gw - 1 : fx | 0;
-      const x1 = x0 + 1 < gw ? x0 + 1 : gw - 1;
-      const wx = fx <= 0 ? 0 : fx >= gw - 1 ? 0 : fx - x0;
-      const wx0 = 1 - wx;
-      const i00 = r0 + x0;
-      const i01 = r0 + x1;
-      const i10 = r1 + x0;
-      const i11 = r1 + x1;
-      const w00 = wy0 * wx0;
-      const w01 = wy0 * wx;
-      const w10 = wy * wx0;
-      const w11 = wy * wx;
-      const br = w00 * gr[i00]! + w01 * gr[i01]! + w10 * gr[i10]! + w11 * gr[i11]!;
-      const bg = w00 * gg[i00]! + w01 * gg[i01]! + w10 * gg[i10]! + w11 * gg[i11]!;
-      const bb = w00 * gb[i00]! + w01 * gb[i01]! + w10 * gb[i10]! + w11 * gb[i11]!;
-      const hi = hrow + hx;
-      bgHalfR[hi] = br; bgHalfG[hi] = bg; bgHalfB[hi] = bb;
-
-      const br8 = (br + 0.5) | 0;
-      const bg8 = (bg + 0.5) | 0;
-      const bb8 = (bb + 0.5) | 0;
-      const sx0 = hx << 1;
-      const sx1 = sx0 + 1;
-      const hasX1 = sx1 < width;
-
-      const writeDiff = (di: number): void => {
-        const q = di << 2;
-        const dr = rgba[q]! >= br8 ? rgba[q]! - br8 : br8 - rgba[q]!;
-        const dg = rgba[q + 1]! >= bg8 ? rgba[q + 1]! - bg8 : bg8 - rgba[q + 1]!;
-        const db = rgba[q + 2]! >= bb8 ? rgba[q + 2]! - bb8 : bb8 - rgba[q + 2]!;
-        const linf = dr > dg ? (dr > db ? dr : db) : (dg > db ? dg : db);
-        const d = (linf * 166 + (dr + dg + db) * 30) >> 8;
-        bgDiff[di] = d > 255 ? 255 : d;
-      };
-      writeDiff(frow0 + sx0);
-      if (hasX1) writeDiff(frow0 + sx1);
-      if (hasY1) {
-        writeDiff(frow1 + sx0);
-        if (hasX1) writeDiff(frow1 + sx1);
-      }
+export function fillGroundFieldAndDiff(gm: GroundModel, prep: PreparedEdgePicture): void {
+  const { width, height, rgba, scratch, pyramid } = prep;
+  const { bgHalfR: r, bgHalfG: g, bgHalfB: b, bgDiff } = scratch;
+  const half = pyramid[0]!;
+  expand(gm, { width: half.width, height: half.height, r, g, b });
+  for (let y = 0; y < height; y++) {
+    const row = (y >> 1) * half.width;
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      const j = row + (x >> 1);
+      const dr = Math.abs(rgba[4 * i]! - ((r[j]! + 0.5) | 0));
+      const dg = Math.abs(rgba[4 * i + 1]! - ((g[j]! + 0.5) | 0));
+      const db = Math.abs(rgba[4 * i + 2]! - ((b[j]! + 0.5) | 0));
+      bgDiff[i] = (Math.max(dr, dg, db) * 166 + (dr + dg + db) * 30) >> 8;
     }
   }
 }
