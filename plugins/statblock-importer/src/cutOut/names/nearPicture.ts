@@ -1,4 +1,4 @@
-import { overlapArea, rectArea, rectCentre, rectWidth, type Rect } from '../../geometry/rect';
+import { overlapArea, rectArea, rectCentre, rectHeight, rectWidth, type Rect } from '../../geometry/rect';
 import type { FigurePage } from './figurePrint';
 import type { Candidate } from './printedName';
 
@@ -39,7 +39,7 @@ function sameColumn(line: Candidate, art: Rect): boolean {
 }
 
 /** Repeated entry headings generally belong to the art in their own column. Across columns, compare the rows. */
-export function entry(list: readonly Candidate[], art: Rect, page: FigurePage): string | null {
+export function entry(list: readonly Candidate[], art: Rect, page: FigurePage, frame: Rect): string | null {
   const mid = rectCentre(art)[1];
   const beside = list.filter((line) => line.rect[1] >= art[1] - page.height * 0.1 && line.rect[1] <= mid);
   const aligned = list.filter((line) => sameColumn(line, art));
@@ -48,10 +48,12 @@ export function entry(list: readonly Candidate[], art: Rect, page: FigurePage): 
   const across = beside.filter((line) => !sameColumn(line, art));
   // A pair of headings level across the gutter usually starts the next row of entries.
   const follows = below.some((line) => !list.some((peer) => !sameColumn(peer, art) && Math.abs(peer.rect[1] - line.rect[1]) < line.size));
+  if (follows && above.length) return null;
   const options = follows ? below : [above, beside, aligned].find((group) => group.length) ?? list;
   if (rectWidth(art) > page.width * 0.8 && new Set(options.map((line) => line.key)).size > 1) return null;
   const pick = closest(options, art, page.height * 0.04);
-  if (!pick || distance(pick.rect, art) > page.height * 0.46) return null;
+  // An illustration can contain several subjects. A heading far above the framed one may describe the whole scene.
+  if (!pick || frame[1] - pick.rect[3] > rectHeight(frame) || distance(pick.rect, art) > page.height * 0.46) return null;
   if (!follows && across.some((line) => distance(line.rect, art) < distance(pick.rect, art) * 0.6)) return null;
   return pick.name;
 }

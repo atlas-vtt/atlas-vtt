@@ -57,6 +57,22 @@ describe('the name a book prints for a figure', () => {
     expect(figureName(beside, left)).toBe('Red Hart');
   });
 
+  it('leaves a figure between entries or far from the title of a shared picture unnamed', () => {
+    const between = page([heading('Golden Hart', 35, 75), prose, heading('Winter Fox', 35, 450)], [left]);
+    expect(figureName(between, left)).toBeNull();
+    const scene = page([heading('Golden Hart', 35, 75), heading('Winter Fox', 325, 75), prose], [left]);
+    expect(figureName(scene, [75, 300, 225, 450])).toBeNull();
+  });
+
+  it('uses the prose of a scan to confirm a broken word or a name set in body-sized capitals', () => {
+    const body = line('The moonwalker often hides on bright nights.', 40, 510);
+    const broken = page([heading('MOON WALKER', 35, 75), prose, body], [left]);
+    const small = page([prose, line('MOONWALKER', 35, 460, 10, 'Display'), body], [left]);
+    expect(figureName({ ...broken, scanned: true }, left)).toBe('Moonwalker');
+    expect(figureName({ ...small, scanned: true }, left)).toBe('Moonwalker');
+    expect(figureName({ ...small, scanned: true, lines: small.lines.slice(0, 2) }, left)).toBeNull();
+  });
+
   it('reads an entry across the gutter only with a text layer and a single supported title', () => {
     const portrait = page([line('“You will not see me coming.”', 40, 700)], [left]);
     const facing = page([heading('Moon Fox', 40, 75), line('The moon fox is almost invisible on a winter night.', 40, 110)]);

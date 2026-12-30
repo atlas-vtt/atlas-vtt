@@ -24,7 +24,7 @@ function repeatedHeadings(list: Candidate[], page: FigurePage, body: number): Ca
 
 function echoed(line: Candidate, page: FigurePage): boolean {
   return page.lines.some((other) => {
-    if (other.size >= line.size * 0.95 || other.text.length <= line.name.length) return false;
+    if (other.size > line.size || other.text.length <= line.name.length) return false;
     const prose = keyOf(other.text);
     const pos = prose.indexOf(line.key);
     if (pos < 0) return false;
@@ -66,7 +66,7 @@ function heading(page: FigurePage, list: Candidate[], body: number, art: Rect, f
   if (first && peers.length <= 6 && peers.every((line) => sameStyle(line, first))
     && (first.size === largest || (first.size > largest / 2 && first.font !== title.font))
     && (peers.length <= 3 || peers.some((line) => Math.abs(line.rect[1] - first.rect[1]) > first.size))) {
-    return entry(peers, art, page);
+    return entry(peers, art, page, frame);
   }
 
   if (tops.some((line) => line !== title && line.font === title.font)) return null;
@@ -74,10 +74,12 @@ function heading(page: FigurePage, list: Candidate[], body: number, art: Rect, f
   if (sub) return sub.name;
   const singular = list.find((line) => title.key === line.key + 's');
   if (singular) return singular.name;
-  // A scan can read a fleck between letters as a hyphen. Only use the joined spelling if the body supplies it.
-  if (page.scanned && title.key.includes('-') && !echoed(title, page)) {
-    const joined = { ...title, name: title.name.replaceAll('-', ''), key: title.key.replaceAll('-', '') };
-    return echoed(joined, page) ? printedName(joined.name.toUpperCase()) : null;
+  // A scan may insert a gap or a hyphen. Only repair it if the prose supplies the joined word.
+  if (page.scanned && /[- ]/.test(title.key) && !echoed(title, page)) {
+    const gap = title.key.includes('-') ? '-' : ' ';
+    const joined = { ...title, name: title.name.replaceAll(gap, ''), key: title.key.replaceAll(gap, '') };
+    if (echoed(joined, page)) return printedName(joined.name.toUpperCase());
+    if (gap === '-') return null;
   }
   const named = tops.filter((line) => echoed(line, page));
   if (named.length === 1) return named[0]!.name;
@@ -105,7 +107,7 @@ export function figureName(page: FigurePage, frame: Rect, facing: FigurePage | n
   const repeated = repeatedHeadings(list, page, body);
   if (repeated.length) {
     if (new Set(repeated.map((line) => line.key)).size === 1) return repeated[0]!.name;
-    return entry(repeated, art, page);
+    return entry(repeated, art, page, frame);
   }
   if (picture || page.pictures.length === 0) {
     const name = label(page, list, body, art);
@@ -116,5 +118,9 @@ export function figureName(page: FigurePage, frame: Rect, facing: FigurePage | n
     const titles = other.filter((line) => line.size > facingBody * 1.35 && echoed(line, facing));
     if (titles.length === 1) return titles[0]!.name;
   }
-  return heading(page, list, body, art, frame);
+  const name = heading(page, list, body, art, frame);
+  if (name || !page.scanned) return name;
+  // OCR sizes can miss the distinction between capitals and body text.
+  const capitals = list.filter((line) => line.size >= body && line.size < body * 1.3 && line.text === line.text.toUpperCase() && echoed(line, page));
+  return capitals.length === 1 ? capitals[0]!.name : null;
 }
