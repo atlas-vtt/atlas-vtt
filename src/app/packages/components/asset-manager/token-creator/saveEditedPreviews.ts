@@ -18,8 +18,8 @@ import type { EditTokenInput, TokenPreview } from './types';
 export interface EditedPreviewsSave extends Omit<EditedPreviewSave, 'editToken' | 'preview' | 'framed' | 'held' | 'inTurn' | 'written' | 'replaced' | 'ringSwitches' | 'onChanged' | 'again'> {
   editTokens: readonly EditTokenInput[];
   previews: readonly TokenPreview[];
-  /** The collection the edited assets belong to afterwards. */
-  collectionId: string;
+  /** The collection the edited assets belong to afterwards; null leaves each in its own. */
+  collectionId: string | null;
   framed: (preview: TokenPreview) => boolean;
   /** Called with the previews that were saved where others were not, so only those stay to be tried again. */
   onSaved?: ((ids: string[]) => void) | undefined;
@@ -115,6 +115,7 @@ async function settlePictures({ app, assetService, previews, editTokens }: Edite
 
 /** Moves the saved assets to the collection chosen, together, since a move reads every scene. Their edits are stored by then, so a move that fails is told and undoes none. */
 async function moveToCollection({ app, assetService, collectionId }: EditedPreviewsSave, saved: readonly TokenPreview[]): Promise<boolean> {
+  if (collectionId === null) return false;
   const stored = await Promise.all(saved.map((preview) => assetService.getAssetById(preview.id)));
   const assetIds = stored.flatMap((asset) => (asset && asset.collection !== collectionId ? [asset.id] : []));
   if (assetIds.length === 0) return false;

@@ -41,6 +41,8 @@ const NONE: readonly TokenPreview[] = [];
 interface TokenCreatorProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Called with every save that stored at least one asset, before the creator closes. */
+  onStored?: (() => void) | undefined;
   mode?: CreatorMode;
   selectedCollection?: string;
   /** The library's tokens to edit, a card each; left out or null, the creator makes new ones. */
@@ -54,7 +56,7 @@ interface TokenCreatorProps {
   initialFiles?: readonly File[];
 }
 
-export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollection = AssetService.defaultCollectionId(), editTokens = null, initialSource = 'images', onImportMaps, initialFiles, playerCharacters = false }: TokenCreatorProps): React.JSX.Element | null {
+export function TokenCreator({ isOpen, onClose, onStored, mode = 'token', selectedCollection = AssetService.defaultCollectionId(), editTokens = null, initialSource = 'images', onImportMaps, initialFiles, playerCharacters = false }: TokenCreatorProps): React.JSX.Element | null {
   const { app } = useAtlasUI();
   const { assetService, failed: libraryFailed, collections } = useAssetCatalog(app, isOpen);
   // Creating keeps its work when the creator closes (decision #11); editing a token keeps nothing.
@@ -91,7 +93,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
 
   const loadingArt = previews.previews.some(awaitsWholeArt);
   const save = useCreatorSave({
-    app, assetService, libraryFailed, mode, collection, editTokens, playerCharacters, previews, statblockRow,
+    app, assetService, libraryFailed, mode, collection, staysInCollection: !creating && collection === selectedCollection, editTokens, playerCharacters, previews, statblockRow, onStored,
     signal: importController.signal, allowed: !choosingImages && !isCreatingTag && !loadingArt, onSaved: onClose,
   });
   const { isSubmitting } = save;
