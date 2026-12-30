@@ -12,8 +12,11 @@ export interface Stroke {
   readonly points: readonly number[];
 }
 
-/** A figure as its page shows it, or as a token's pictures: `square` of it `side` pixels wide, and the whole. */
-export type CutWish = { readonly kind: 'figure' } | { readonly kind: 'token'; readonly square: Rect; readonly side: number };
+/** A figure as its page shows it, a token's pictures (`square` `side` px wide + whole), or an engine warm-up. */
+export type CutWish =
+  | { readonly kind: 'figure'; readonly area?: Rect }
+  | { readonly kind: 'token'; readonly square: Rect; readonly side: number }
+  | { readonly kind: 'warm' };
 
 export interface CutRequest {
   /** What names the art in the worker, which keeps the last few to answer corrections of them at once. */
@@ -33,10 +36,11 @@ export interface TokenPictures {
 }
 
 export type CutAnswer =
-  /** On a clear ground, as large as the art; `null` where no figure was found. */
-  | { readonly kind: 'figure'; readonly figure: PageBitmap | null }
+  /** On a clear ground, as large as the art; `null` where no figure was found. `outline` is traced in the worker when `area` was given. */
+  | { readonly kind: 'figure'; readonly figure: PageBitmap | null; readonly outline?: string }
   /** `null` where no figure was found. */
   | { readonly kind: 'token'; readonly pictures: TokenPictures | null }
+  | { readonly kind: 'warmed' }
   | { readonly kind: 'gone' }
   | { readonly kind: 'failed'; readonly message: string };
 

@@ -1,9 +1,10 @@
 import type { Rect } from '../../geometry/rect';
 import type { RenderedImage } from '../../source/pdfTypes';
+import { outlineOfRgba } from '../../tokens/figureOutline';
 import type { PageBitmap } from '../../worker/protocol';
 import type { Mask, PageArt, SettleEdges } from '../cutOut';
 import type { PreparedFigure } from '../figure/figureFinder';
-import type { CutAnswer, CutRequest, Stroke, TokenPictures } from './cutProtocol';
+import type { CutAnswer, CutRequest, CutWish, Stroke, TokenPictures } from './cutProtocol';
 import { boundsOf, corrected, maskOf } from './figurePixels';
 
 /** The steps a cut takes, and how its pixels leave the worker. */
@@ -16,10 +17,14 @@ export interface CutSteps {
   readonly toBitmap: (image: RenderedImage) => Promise<PageBitmap>;
   /** `square` of the image, `side` pixels wide, or the whole of it as it is, as a picture's bytes; clear where the image ends. */
   readonly encode: (image: RenderedImage, square: Rect, side: number) => Promise<ArrayBuffer>;
+  /** Pre-loads model weights and GPU shaders ahead of the first cut. */
+  readonly warm?: () => Promise<void>;
 }
 
 /** Art kept for corrections: some 15 MB each at the size tokens are cut at. */
 const KEPT = 4;
+/** Compact RLE-compressed neural masks kept for import reuse (~15 KB each, ~3 MB for 200 tokens). */
+const KEPT_MASKS = 200;
 /** A figure of less than this share of the square framed is a speck, not what the user framed. */
 const LEAST_SHARE = 0.01;
 /** How far around a stroke that keeps, by its radius, the page's word is open again: the figure is wider than the stroke. */
@@ -36,20 +41,70 @@ interface Held {
   last: { readonly of: string; readonly figure: RenderedImage | null } | null;
 }
 
+interface CompactMask {
+  readonly width: number;
+  readonly height: number;
+  readonly rle: Uint8Array;
+}
+
+function encodeRle(data: Uint8Array): Uint8Array {
+  const out: number[] = [];
+  let i = 0;
+  while (i < data.length) {
+    const val = data[i]!;
+    let run = 1;
+    while (run < 255 && i + run < data.length && data[i + run] === val) run++;
+    out.push(run, val);
+    i += run;
+  }
+  return new Uint8Array(out);
+}
+
+function decodeRle({ width, height, rle }: CompactMask): Mask {
+  const data = new Uint8Array(width * height);
+  let at = 0;
+  for (let i = 0; i + 1 < rle.length; i += 2) {
+    const run = rle[i]!;
+    data.fill(rle[i + 1]!, at, at + run);
+    at += run;
+  }
+  return { width, height, data };
+}
+
 /** Cuts figures out of page art handed to it, and keeps the last few for the user's corrections. */
 export class CutHost {
   private readonly held = new Map<string, Held>();
+  private readonly savedMasks = new Map<string, CompactMask>();
 
   constructor(private readonly steps: CutSteps) {}
 
   async answer(request: CutRequest): Promise<CutAnswer> {
+    const resolved = await this.resolve(request);
+    if (resolved.kind !== 'ready') return resolved.answer;
+    return this.finish(resolved.figure, request.wish);
+  }
+
+  /** Serial phase (GPU/WASM + edge settling): resolves the cut figure or an immediate answer (`warmed`/`gone`). */
+  async resolve(request: CutRequest): Promise<{ readonly kind: 'done'; readonly answer: CutAnswer } | { readonly kind: 'ready'; readonly figure: RenderedImage | null }> {
     const { key, from, strokes, wish } = request;
+    if (wish.kind === 'warm') {
+      await this.steps.warm?.();
+      return { kind: 'done', answer: { kind: 'warmed' } };
+    }
     const held: Held | undefined = from ? this.taken(from) : this.held.get(key);
-    if (!held) return { kind: 'gone' };
+    if (!held) return { kind: 'done', answer: { kind: 'gone' } };
     this.hold(key, held);
-    const figure = await this.figure(held, strokes);
+    return { kind: 'ready', figure: await this.figure(key, held, strokes) };
+  }
+
+  /** Encoding/bitmap phase: safe to run concurrently while the next cut uses GPU/WASM. */
+  async finish(figure: RenderedImage | null, wish: CutWish): Promise<CutAnswer> {
+    if (wish.kind === 'warm') return { kind: 'warmed' };
     if (wish.kind === 'token') return { kind: 'token', pictures: figure && (await this.pictures(figure, wish.square, wish.side)) };
-    return { kind: 'figure', figure: figure && (await this.steps.toBitmap(figure)) };
+    if (!figure) return { kind: 'figure', figure: null };
+    const outline = wish.area ? outlineOfRgba(figure.rgba, figure.width, figure.height, wish.area) : undefined;
+    const bitmap = await this.steps.toBitmap(figure);
+    return outline !== undefined ? { kind: 'figure', figure: bitmap, outline } : { kind: 'figure', figure: bitmap };
   }
 
   private taken({ art, framed }: NonNullable<CutRequest['from']>): Held {
@@ -65,10 +120,19 @@ export class CutHost {
     if (this.held.size > KEPT && oldest !== undefined) this.held.delete(oldest);
   }
 
-  private async figure(held: Held, strokes: readonly Stroke[]): Promise<RenderedImage | null> {
+  private keepMask(maskKey: string, mask: Mask): void {
+    this.savedMasks.delete(maskKey);
+    this.savedMasks.set(maskKey, { width: mask.width, height: mask.height, rle: encodeRle(mask.data) });
+    if (this.savedMasks.size > KEPT_MASKS) {
+      const oldest = this.savedMasks.keys().next().value;
+      if (oldest !== undefined) this.savedMasks.delete(oldest);
+    }
+  }
+
+  private async figure(key: string, held: Held, strokes: readonly Stroke[]): Promise<RenderedImage | null> {
     const of = JSON.stringify(strokes);
     if (held.last?.of === of) return held.last.figure;
-    const cut = await this.cut(held, strokes);
+    const cut = await this.cut(key, of, held, strokes);
     const [x0, y0, x1, y1] = held.framed;
     const bounds = boundsOf(cut);
     const figure = bounds && bounds.filled >= LEAST_SHARE * Math.max(1, (x1 - x0) * (y1 - y0)) ? cut : null;
@@ -76,7 +140,7 @@ export class CutHost {
     return figure;
   }
 
-  private async cut({ art: { bare, known, source }, figure, given }: Held, strokes: readonly Stroke[]): Promise<RenderedImage> {
+  private async cut(key: string, strokesKey: string, { art: { bare, known, source }, figure, given }: Held, strokes: readonly Stroke[]): Promise<RenderedImage> {
     const { settle } = this.steps;
     if (given) {
       if (strokes.length === 0) return given.image;
@@ -84,9 +148,18 @@ export class CutHost {
       return corrected(given.image, given.outline, steered, settle(bare, steered, unsaid(bare), true));
     }
     const painted = source === 'painted';
-    if (strokes.length === 0) return settle(bare, await figure.mask(), known, painted);
+    const maskKey = `${key}|${strokesKey}`;
+    const cached = this.savedMasks.get(maskKey);
+    let likely: Mask;
+    if (cached && cached.width === bare.width && cached.height === bare.height) {
+      likely = decodeRle(cached);
+    } else {
+      likely = strokes.length === 0 ? await figure.mask() : await figure.steer(strokes);
+      this.keepMask(maskKey, likely);
+    }
+    if (strokes.length === 0) return settle(bare, likely, known, painted);
     // What the page says for certain is a guess about what the user meant: their strokes come over it.
-    return settle(bare, await figure.steer(strokes), overKnown(known, strokes), painted);
+    return settle(bare, likely, overKnown(known, strokes), painted);
   }
 
   private async pictures(figure: RenderedImage, square: Rect, side: number): Promise<TokenPictures | null> {

@@ -15,6 +15,8 @@ export interface PageFigure {
   readonly bitmap: PageBitmap;
   /** The part of the page it covers, in page points. */
   readonly area: Rect;
+  /** Its SVG outline in page points when pre-traced in the cut worker. */
+  readonly outline?: string;
 }
 
 /** How far around the square a figure is followed, by the square's side: past it a token shows nothing (`WholeArt.frame`). */
@@ -46,13 +48,19 @@ export class CutOuts {
   /** Pages under way to the worker, by the name of their art: a figure asked for twice at once is read once. */
   private readonly handing = new Map<string, Promise<unknown>>();
 
-  constructor(private readonly document: Pick<PdfDocument, 'info' | 'pageArt' | 'pageSize' | 'renderRevision'>, private readonly client: Pick<CutClient, 'ask'>) {}
+  constructor(private readonly document: Pick<PdfDocument, 'info' | 'pageArt' | 'pageSize' | 'renderRevision'>, private readonly client: Pick<CutClient, 'ask'> & Partial<Pick<CutClient, 'warm'>>) {}
+
+  /** Pre-warms the cut worker and its shaders when the token tool opens. */
+  warm(): void {
+    this.client.warm?.();
+  }
 
   /** The figure of `crop`; `null` where none was found, and the square stays as printed. */
   async figure(crop: Crop): Promise<PageFigure | null> {
     const place = this.place(crop);
-    const answer = await this.asked(crop, place, { kind: 'figure' });
-    return answer.kind === 'figure' && answer.figure ? { bitmap: answer.figure, area: place.area } : null;
+    const answer = await this.asked(crop, place, { kind: 'figure', area: place.area });
+    if (answer.kind !== 'figure' || !answer.figure) return null;
+    return answer.outline !== undefined ? { bitmap: answer.figure, area: place.area, outline: answer.outline } : { bitmap: answer.figure, area: place.area };
   }
 
   /** The pictures Atlas makes a token of `crop` from, its square `side` pixels wide; `null` where no figure was found. */
