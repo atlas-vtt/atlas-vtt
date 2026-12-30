@@ -33,7 +33,7 @@ const VAULT_PICTURES = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'we
 const isMovingExtension = (extension: string): boolean => extension === 'webm';
 
 /** Refuses `data` for the slot `field` of `call`: one that moves where it takes a still (`kind`), or more bytes than `PICTURE_LIMITS`. */
-function checkPicture(call: string, field: string, data: ArrayBuffer, extension: string, kind: PictureKind): void {
+export function checkPicture(call: string, field: string, data: ArrayBuffer, extension: string, kind: PictureKind): void {
   const moving = isMovingExtension(extension) || isAnimatedImage(data);
   if (moving && kind === 'still') throw apiError(call, `${field} is a moving picture; it takes a still one.`);
   checkSize(call, field, data.byteLength, moving);

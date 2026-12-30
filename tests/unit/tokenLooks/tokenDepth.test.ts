@@ -42,6 +42,12 @@ describe('a token\'s depth', () => {
     expect(read(true)).toEqual({ '0123456789ab': { ring: null, depth: true } });
     expect(read('much')).toEqual({});
   });
+
+  it('and in a token\'s own art where its whole art is longer than a page draws, which would lie elsewhere held to that range', () => {
+    const at = (scale: number): unknown => lookParts(resolveShownLook({ look: { art: { picture: 'orc.webp', scale, x: 0, y: 2 }, over: 'top', depth: true } }, null, null, () => null), () => ({ id: 'orc' } as never));
+    expect(at(3)).toMatchObject({ rest: { art: { scale: 3, y: 2 }, over: { at: 0, width: 180 } } });
+    expect(at(3.1)).toEqual({ ring: null, rest: { depth: true } });
+  });
 });
 
 /** A picture of `side` cells whose alpha and grey `at` gives. */

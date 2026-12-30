@@ -28,12 +28,40 @@ export interface CollectionSummary {
   readonly statblockRoles: readonly StatblockRoleSummary[];
 }
 
+/**
+ * A square over a picture, all three in fractions of the picture's width: its left edge, its top edge (also by the width,
+ * so 1 is the middle of a picture twice as tall as wide) and its side. It may reach past the picture's edges.
+ */
+export interface PictureSquare {
+  readonly x: number;
+  readonly y: number;
+  readonly side: number;
+}
+
+/**
+ * Since API 0.5. The whole art behind a token's square `image`, as Create tokens keeps it: Atlas draws this picture in
+ * place of the square one, so in Edit token the GM can move and zoom all of it and let it come over the ring (Overflow).
+ * Until then the ring cuts it.
+ */
+export interface WholeArt {
+  /** The art's bytes, of any proportions: a still PNG, JPEG, WebP, GIF or BMP of at most `PICTURE_LIMITS.still` bytes. See-through art gets vellum behind it. */
+  readonly image: ArrayBuffer;
+  /**
+   * The square of this picture that the token's `image` shows. Atlas lays the art so that it lies in the ring as `image`
+   * alone would, by `libraryTokens.ring()`. Of a picture more than some five times as long as that square, what lies
+   * farthest from it is left out.
+   */
+  readonly frame: PictureSquare;
+}
+
 /** A library token to make. */
 export interface NewToken {
   readonly collectionId: string;
   readonly name: string;
   /** The art's bytes: a PNG, JPEG, WebP, GIF or BMP. */
   readonly image: ArrayBuffer;
+  /** Since API 0.5: the art `image` is a square of, for a still `image`. An older Atlas ignores it and makes the token from `image`. */
+  readonly whole?: WholeArt;
   /** The statblock note the token links; the note need not exist yet, and nothing is written into it. */
   readonly statblockPath?: string;
   /**
@@ -50,6 +78,11 @@ export interface TokenChange {
   readonly name?: string;
   /** New art's bytes (PNG, JPEG, WebP, GIF, BMP), converted and cropped into the ring as `create` does. */
   readonly image?: ArrayBuffer;
+  /**
+   * Since API 0.5: the art the new `image` is a square of; refused without `image`. It takes the place of the whole art the
+   * token had. New art without it leaves the token no whole art.
+   */
+  readonly whole?: WholeArt;
   /** The statblock note the token links. */
   readonly statblockPath?: string;
   /** Tags that replace the token's own, taken as `create` takes them; left out, the token keeps its tags. */

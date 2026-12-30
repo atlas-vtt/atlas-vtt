@@ -1,7 +1,7 @@
 import type { FramePlacement } from '../../../../imageProcessing/imageProcessing';
 import { frameImageRect } from '../../../../imageProcessing/imageLayout';
 import type { LookArt } from '../../../../tokenLooks/lookTypes';
-import type { ImagePosition, TokenPreview, TokenPreviewPatch } from './types';
+import { ZOOM_MAX, ZOOM_MIN, type ImagePosition, type TokenPreview, type TokenPreviewPatch } from './types';
 
 /** Diameter of the circular token crop as a fraction of the well. Mirrors the 10% mask inset in _card.scss. */
 export const TOKEN_CROP_FRACTION = 0.8;
@@ -33,6 +33,21 @@ export function cropReset(preview: Pick<TokenPreview, 'file' | 'storedRing' | 's
   if (!preview.file && preview.storedArt?.size) return cropOfArt(preview.storedArt.art, preview.storedArt.size, framed);
   const storedCrop = framed && !preview.file && preview.storedRing !== false;
   return { imageScale: storedCrop ? STORED_IMAGE_SCALE : 1, imagePosition: { x: 0, y: 0 } };
+}
+
+/** How far a card zooms: an edited token's whole art from all of it in the ring to at least as close as it was opened. */
+export function zoomRange(preview: Pick<TokenPreview, 'file' | 'storedRing' | 'storedArt'>, framed: boolean): { readonly min: number; readonly max: number } {
+  const size = preview.file ? undefined : preview.storedArt?.size;
+  if (!size) return { min: ZOOM_MIN, max: ZOOM_MAX };
+  return { min: framed ? ZOOM_MIN * Math.min(1, size.width / size.height) : ZOOM_MIN, max: Math.max(ZOOM_MAX, cropReset(preview, framed).imageScale) };
+}
+
+/** A card zoomed to `scale`, within its range: what lies in the middle of the ring stays there. */
+export function zoomedTo(preview: Pick<TokenPreview, 'file' | 'storedRing' | 'storedArt' | 'imageScale' | 'imagePosition'>, framed: boolean, scale: number): Crop {
+  const { min, max } = zoomRange(preview, framed);
+  const imageScale = Math.min(max, Math.max(min, scale));
+  const by = imageScale / preview.imageScale;
+  return { imageScale, imagePosition: { x: preview.imagePosition.x * by, y: preview.imagePosition.y * by } };
 }
 
 export interface ImageAspect {

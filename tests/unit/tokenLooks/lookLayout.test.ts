@@ -142,6 +142,6 @@ describe('a token laid out', () => {
   it('keeps the art within reach wherever a look puts it', () => {
     const layout = layOutLook(lookOf({ look: { ring: null, art: { picture: 'a.webp', scale: 1, x: 1e308, y: -1e308 } } }), { diameter: 62, inset: 4 }, { width: 400, height: 400 });
     expect(Object.values(layout.bounds).every(Number.isFinite)).toBe(true);
-    expect(Math.abs(layout.bounds.x)).toBeLessThanOrEqual(4 * 70);
+    expect(Math.abs(layout.bounds.x)).toBeLessThanOrEqual(6 * 70);
   });
 });

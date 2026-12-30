@@ -16,11 +16,11 @@ export function nonEmpty(value: unknown): string | null {
 }
 
 /** Art another plugin handed in, its bytes copied; throws for bytes of no image Atlas reads. */
-export function readArt(call: string, image: unknown, name: string): File {
-  if (!isArrayBuffer(image)) throw apiError(call, 'image is no ArrayBuffer.');
+export function readArt(call: string, image: unknown, name: string, field = 'image'): File {
+  if (!isArrayBuffer(image)) throw apiError(call, `${field} is no ArrayBuffer.`);
   const bytes = image.slice(0);
   const format = headerOf(new DataView(bytes))?.format;
-  if (!format) throw apiError(call, 'image is no PNG, JPEG, WebP, GIF or BMP.');
+  if (!format) throw apiError(call, `${field} is no PNG, JPEG, WebP, GIF or BMP.`);
   return new File([bytes], `${name}.${format}`, { type: `image/${format}` });
 }
 

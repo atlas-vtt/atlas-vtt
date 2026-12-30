@@ -13,10 +13,10 @@ import { Button } from '../../primitives/button';
 import { Slider } from '../../primitives/slider';
 import { LabelTooltip } from '../../primitives/tooltip';
 import { Skeleton } from '../../primitives/Skeleton';
-import { clampImagePosition, cropReset, renderedImageRect } from './cropMath';
+import { clampImagePosition, cropReset, renderedImageRect, zoomedTo, zoomRange } from './cropMath';
 import type { ImageAspect } from './cropMath';
 import type { ScaleDown } from '../../../../imageProcessing/imageJob';
-import { clampZoom, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './types';
+import { ZOOM_STEP } from './types';
 import type { CreatorMode, ImagePosition, TokenPreview, TokenPreviewPatch } from './types';
 import { t } from '../../../../i18n';
 
@@ -125,18 +125,19 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       e.preventDefault();
       if (artElement.querySelector('.atlas-eraser')) return;
       const next = previewRef.current.imageScale * Math.exp(-e.deltaY * WHEEL_ZOOM_SENSITIVITY);
-      onChangeRef.current({ imageScale: clampZoom(next) });
+      onChangeRef.current(zoomedTo(previewRef.current, framed, next));
     };
     artElement.addEventListener('wheel', handleWheel, { passive: false });
     return () => artElement.removeEventListener('wheel', handleWheel);
-  }, [artElement, isCropEditable]);
+  }, [artElement, isCropEditable, framed]);
 
   const over = framed && app && aspect ? arcOf(preview.look?.over) : null;
   // Which part comes over the ring is chosen with the handles out, and the token seen as it will be with them away.
   const [arcAsked, setArcOpen] = useState(false);
   const arcOpen = arcAsked && over !== null;
   if (arcAsked && !over) setArcOpen(false);
-  const setScale = (scale: number): void => onChange({ imageScale: clampZoom(scale) });
+  const setScale = (scale: number): void => onChange(zoomedTo(preview, framed, scale));
+  const zoom = zoomRange(preview, framed);
   const initialCrop = cropReset(preview, framed);
   const resetCrop = (): void => onChange(initialCrop);
 
@@ -251,21 +252,21 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       {isCropEditable && (
         <div className="atlas-token-card__zoom">
           <LabelTooltip label={t('creator.zoomOut')}>
-            <Button variant="ghost" size="icon" className="atlas-token-card__zoom-btn" onClick={() => setScale(preview.imageScale - ZOOM_STEP)} disabled={preview.imageScale <= ZOOM_MIN}>
+            <Button variant="ghost" size="icon" className="atlas-token-card__zoom-btn" onClick={() => setScale(preview.imageScale - ZOOM_STEP)} disabled={preview.imageScale <= zoom.min}>
               <ZoomOut />
             </Button>
           </LabelTooltip>
           <LabelTooltip label={t('creator.zoom')}>
             <Slider
               value={[preview.imageScale]}
-              min={ZOOM_MIN}
-              max={ZOOM_MAX}
+              min={zoom.min}
+              max={zoom.max}
               step={0.01}
               onValueChange={(v) => setScale(v[0] ?? preview.imageScale)}
             />
           </LabelTooltip>
           <LabelTooltip label={t('creator.zoomIn')}>
-            <Button variant="ghost" size="icon" className="atlas-token-card__zoom-btn" onClick={() => setScale(preview.imageScale + ZOOM_STEP)} disabled={preview.imageScale >= ZOOM_MAX}>
+            <Button variant="ghost" size="icon" className="atlas-token-card__zoom-btn" onClick={() => setScale(preview.imageScale + ZOOM_STEP)} disabled={preview.imageScale >= zoom.max}>
               <ZoomIn />
             </Button>
           </LabelTooltip>

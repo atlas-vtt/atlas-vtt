@@ -11,8 +11,10 @@ import { apiError } from './apiError';
 import { assetsChanged, NO_COLLECTION, nonEmpty, readArt, readTags, registeredTags, requireCollection } from './apiLibraryShared';
 import { checkLookRing, lookSummary, lookWithInput, readLookInput } from './apiLooks';
 import type { LookInput } from './apiLookTypes';
-import { changeTokenLook } from './apiTokenLook';
-import { apiLookWithVellum, WrittenVellums } from './apiVellum';
+import { changeTokenLook, givenLook } from './apiTokenLook';
+import { apiLookWithVellum } from './apiVellum';
+import { convertWhole, readWholeArt, writeWhole, type WholeInput } from './apiWholeArt';
+import { WrittenPictures } from './apiWrittenPictures';
 import { ringSwitch } from '../ringPanel/ringPanelModel';
 import { NEW_TOKEN_LOOK } from '../tokenLooks/newTokenLook';
 import { trashReplacedLookPictures } from '../services/tokenLooks/replacedLookPictures';
@@ -25,6 +27,7 @@ interface TokenInput {
   collectionId: string;
   name: string;
   art: File;
+  whole?: WholeInput;
   statblockPath?: string;
   tags?: readonly string[];
   look?: LookInput;
@@ -46,17 +49,19 @@ function readTokenInput(app: App, value: unknown): TokenInput {
   const statblock: unknown = Reflect.get(value, 'statblockPath');
   if (!collectionId) throw apiError(CREATE, NO_COLLECTION);
   if (!name) throw apiError(CREATE, 'the token has no name.');
-  const art = readArt(CREATE, Reflect.get(value, 'image'), name);
+  const image: unknown = Reflect.get(value, 'image');
+  const art = readArt(CREATE, image, name);
+  const whole = readWholeArt(CREATE, Reflect.get(value, 'whole'), image, name);
   const tags = readTags(CREATE, Reflect.get(value, 'tags'));
   const look: unknown = Reflect.get(value, 'look');
   return {
-    collectionId, name, art, ...(tags && { tags }), ...(statblock !== undefined && { statblockPath: readStatblockPath(CREATE, statblock) }),
+    collectionId, name, art, ...(whole && { whole }), ...(tags && { tags }), ...(statblock !== undefined && { statblockPath: readStatblockPath(CREATE, statblock) }),
     ...(look !== undefined && { look: readLookInput(app, CREATE, look) }),
   };
 }
 
 /** A change of `libraryTokens.update` as Atlas uses it: what it changes, at least one thing; throws for input that is no change. */
-function readTokenChange(app: App, value: unknown): { record: TokenRecordChange; art: File | null; tags: readonly string[] | undefined; look: LookInput | null | undefined } {
+function readTokenChange(app: App, value: unknown): { record: TokenRecordChange; art: File | null; whole: WholeInput | undefined; tags: readonly string[] | undefined; look: LookInput | null | undefined } {
   if (!isRecord(value)) throw apiError(UPDATE, 'the change is no object.');
   const name: unknown = Reflect.get(value, 'name');
   const image: unknown = Reflect.get(value, 'image');
@@ -69,11 +74,12 @@ function readTokenChange(app: App, value: unknown): { record: TokenRecordChange;
   }
   if (statblock !== undefined) record.statblockPath = readStatblockPath(UPDATE, statblock);
   const art = image === undefined ? null : readArt(UPDATE, image, record.name ?? 'token');
+  const whole = readWholeArt(UPDATE, Reflect.get(value, 'whole'), image, record.name ?? 'token');
   const tags = readTags(UPDATE, Reflect.get(value, 'tags'));
   const lookValue: unknown = Reflect.get(value, 'look');
   const look = lookValue === undefined || lookValue === null ? lookValue : readLookInput(app, UPDATE, lookValue);
   if (!art && !tags && look === undefined && Object.keys(record).length === 0) throw apiError(UPDATE, 'the change names no name, image, statblockPath, tags or look.');
-  return { record, art, tags, look };
+  return { record, art, whole, tags, look };
 }
 
 /** `libraryTokens.list`: the library tokens of a collection, so a plugin can find the ones it made earlier. */
@@ -95,20 +101,25 @@ export async function listTokens(app: App, running: Running, collectionId: unkno
 }
 
 /**
- * `libraryTokens.create`: a library token as the token creator makes one by default, its art cropped into
- * the ring. A token made from a statblock links it by `statblockPath`, as the statblock import links
- * one; the note is not read or written, so it may come after the token.
+ * `libraryTokens.create`: a library token as the token creator makes one by default, its art cropped into the ring, the
+ * whole of it beside that where it is given. A token made from a statblock links it by `statblockPath`, as the statblock
+ * import links one; the note is not read or written, so it may come after the token.
  */
 export async function createToken(app: App, running: Running, value: unknown): Promise<CreatedToken> {
   const token = readTokenInput(app, value);
   await stillRunning(running, checkLookRing(app, CREATE, token.look));
   const assets = AssetService.getInstance(app);
   await stillRunning(running, requireCollection('libraryTokens.create', assets, token.collectionId));
-  const converted = await stillRunning(running, convertTokenArt(token.art, true));
-  const vellums = new WrittenVellums(app);
+  const chosen = token.look && lookWithInput(undefined, token.look);
+  const showRing = ringSwitch(chosen, true);
+  const [converted, whole] = await stillRunning(running, Promise.all([
+    convertTokenArt(token.art, true),
+    token.whole && convertWhole(app, token.whole, { look: chosen, showRing }),
+  ]));
+  const pictures = new WrittenPictures(app);
   try {
-    const given = token.look && lookWithInput(undefined, token.look);
-    const look = await stillRunning(running, apiLookWithVellum(app, { name: token.name, before: null, look: given, showRing: ringSwitch(given, true), picture: converted.image, artChanged: true }, vellums, running));
+    const given = whole ? { ...chosen, art: await stillRunning(running, writeWhole(pictures, token.name, whole)) } : chosen;
+    const look = await stillRunning(running, apiLookWithVellum(app, { name: token.name, before: null, look: given, showRing, picture: converted.image, artChanged: true }, pictures, running));
     // Written under the index lock, which a delete holds too: a collection deleted while the art converted is not made again.
     const asset = await stillRunning(running, assets.runExclusive(async () => {
       await stillRunning(running, requireCollection('libraryTokens.create', assets, token.collectionId));
@@ -121,7 +132,7 @@ export async function createToken(app: App, running: Running, value: unknown): P
     return Object.freeze({ id: asset.id, imagePath: asset.imagePath });
   } catch (error) {
     // What may have been registered is never taken back.
-    if (!(error instanceof AssetRegistrationUncertainError)) await vellums.discard();
+    if (!(error instanceof AssetRegistrationUncertainError)) await pictures.discard();
     throw error;
   }
 }
@@ -154,28 +165,31 @@ export async function updateToken(app: App, running: Running, id: unknown, value
   const assets = AssetService.getInstance(app);
   const before = await stillRunning(running, assets.getAssetById(id));
   if (before?.type !== 'token') return null;
-  const converted = change.art && await stillRunning(running, convertTokenArt(change.art, true));
-  const vellums = new WrittenVellums(app);
+  const [converted, whole] = await stillRunning(running, Promise.all([
+    change.art && convertTokenArt(change.art, true),
+    change.whole && convertWhole(app, change.whole, givenLook(before, change.look)),
+  ]));
+  // Apart: a vellum the GM's own change outdates is dropped while the whole art still waits for its token.
+  const [pictures, vellums] = [new WrittenPictures(app), new WrittenPictures(app)];
   try {
     // Read again under the index lock, which a delete and every other change of the API hold too: the token as it is now.
     const updated = await stillRunning(running, assets.runExclusive(async () => {
       const token = await stillRunning(running, assets.getAssetById(id));
       if (token?.type !== 'token') return null;
       const tags = change.tags && await stillRunning(running, registeredTags(assets, token.collection, 'tokens', change.tags));
+      const stored = whole ? await stillRunning(running, writeWhole(pictures, change.record.name ?? token.name, whole)) : null;
       const changed = await updateConvertedToken(app, assets, token, { ...change.record, ...(tags && { tags }) }, converted);
-      const { before, look } = await changeTokenLook(app, running, changed, change.look, converted !== null, vellums);
+      const { before, look } = await changeTokenLook(app, running, changed, change.look, converted && { whole: stored }, vellums);
       return { changed, before, look };
     }));
-    if (!updated) {
-      await vellums.discard();
-      return null;
-    }
+    if (!updated) return null;
     // Read against the library as the change left it, once the lock is let go.
     await trashReplacedLookPictures(app, assets, updated.before, updated.look);
     assetsChanged(app);
     return Object.freeze({ id: updated.changed.id, imagePath: updated.changed.imagePath });
-  } catch (error) {
+  } finally {
+    // Only what no token names: all of a call that failed, and whole art where the GM gave the token other art meanwhile.
+    await pictures.discard();
     await vellums.discard();
-    throw error;
   }
 }

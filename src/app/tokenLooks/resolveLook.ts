@@ -1,7 +1,7 @@
 import { isHexColor } from '../utils/hexColor';
 import { clamp } from '../utils/math';
 import { IRON_RING_ID } from './builtInRings';
-import { LOOK_SCALE, MAX_EFFECTS, type LookBackground, type LookHolder, type LookOver, type TokenLook } from './lookTypes';
+import { ART_SCALE, LOOK_SCALE, MAX_EFFECTS, type LookBackground, type LookHolder, type LookOver, type TokenLook } from './lookTypes';
 import { arcOf } from './overArc';
 import { isAutoVellum, takesAutoVellum } from './lookVellum';
 import type { PictureRef, ShownArt, ShownBackground, ShownEffect, ShownLook, ShownOver, ShownRing } from './shownLook';
@@ -20,8 +20,8 @@ const colourOf = (value: string | undefined): string | null => (isHexColor(value
 
 const inScale = (value: number): number => Math.min(LOOK_SCALE.max, Math.max(LOOK_SCALE.min, value));
 
-/** An offset in token diameters, no farther than anything of a token may reach. */
-const inReach = (value: number): number => clamp(value, -LOOK_SCALE.max, LOOK_SCALE.max);
+/** An offset of the art in token diameters. */
+const inReach = (value: number): number => clamp(value, -ART_SCALE.max, ART_SCALE.max);
 
 const vault = (path: string): PictureRef => ({ kind: 'vault', path });
 
@@ -104,7 +104,7 @@ export function resolveShownLook(placed: LookedToken, library: LookHolder | null
     ring,
     colour: colourOf(placed.ringColor) ?? colourOf(field(placed, library, 'colour')),
     background: shownBackground(field(placed, library, 'background'), ring),
-    art: art ? { picture: vault(art.picture), scale: inScale(art.scale), x: inReach(art.x), y: inReach(art.y) } : OWN_ART,
+    art: art ? { picture: vault(art.picture), scale: clamp(art.scale, ART_SCALE.min, ART_SCALE.max), x: inReach(art.x), y: inReach(art.y) } : OWN_ART,
     over: shownOver(over),
     depth: field(placed, library, 'depth') === true,
     effects: [...effects.filter(({ at }) => at === 'behind'), ...effects.filter(({ at }) => at === 'front')],
