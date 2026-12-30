@@ -77,6 +77,8 @@ export interface SaveSummary {
   readonly leftOut: readonly LeftOut[];
   /** Ticked statblocks left out as only those with art were imported. */
   readonly withoutArt: number;
+  /** Ticked statblocks never imported, left out as only tokens were imported; none where absent. */
+  readonly notYet?: number;
   /** Pictures of statblocks and tokens written beside the notes. */
   readonly pictures: number;
   readonly tokens: number;

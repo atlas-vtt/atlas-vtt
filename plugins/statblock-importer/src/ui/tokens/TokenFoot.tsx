@@ -16,7 +16,7 @@ export const TokenFoot = React.memo(function TokenFoot({ tokensOnly, onOptions, 
   return (
     <div className="asi-token-foot">
       <span className="asi-token-count">{t('tokens.count', { count })}</span>
-      <ImportButton tokensOnly={tokensOnly} onOptions={onOptions} onUndo={onUndo} />
+      <ImportButton scope="tokens" tokensOnly={tokensOnly} onOptions={onOptions} onUndo={onUndo} />
     </div>
   );
 });

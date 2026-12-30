@@ -33,6 +33,8 @@ describe('the saved screen', () => {
   it('names the statblocks an import wrote and where, and says when an import changed nothing', () => {
     expect(lines({ ...NOTHING, statblocks: 2, library: { tokens: 1, collection: 'Monsters' } })).toEqual(['2 statblocks imported', 'In Deep Dwellers', '1 token in Monsters']);
     expect(lines(NOTHING)).toEqual(['Nothing changed since the last import']);
+    // Ticked statblocks still wait: tokens alone were imported.
+    expect(lines({ ...NOTHING, notYet: 12 })).toEqual(['Nothing was written', '12 ticked statblocks are not imported yet.']);
   });
 
   it('says of each note whether it was written, added to or left, and of every statblock left out why', () => {

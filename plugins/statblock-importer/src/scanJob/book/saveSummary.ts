@@ -40,6 +40,13 @@ function leftOutOf({ statblocks, saveScope }: BookDraft, skipped: Matches): Left
   });
 }
 
+/** The ticked statblocks an import of tokens alone passed over that no import has written yet. */
+function notYetOf({ statblocks, saveScope, saved }: BookDraft): number {
+  if (saveScope !== 'tokens') return 0;
+  const imported = new Set(saved.flatMap(({ of }) => (of.kind === 'note' ? [of.id] : [])));
+  return statblocks.filter((statblock) => inSaveScope(statblock, 'ticked') && !imported.has(statblock.id)).length;
+}
+
 /** The records of `after` that `before` did not hold as they are now. */
 function madeNow<T extends { readonly of: Parameters<typeof fileKey>[0] }>(before: readonly T[], after: readonly T[], stateOf: (each: T) => string): T[] {
   const was = new Map(before.map((each) => [fileKey(each.of), stateOf(each)]));
@@ -67,11 +74,13 @@ export function saveSummary(before: SavedRecord, after: BookDraft, tokens: Token
     if (file.of.kind !== 'note' || how === null) return [];
     return [{ name: withoutExtension(file.path.slice(file.path.lastIndexOf('/') + 1)), path: file.path, token: linked.has(file.of.id), ...(how === 'written' ? {} : { how }) }];
   });
+  const notYet = notYetOf(after);
   return {
     statblocks: notes.filter((note) => note.how === undefined).length,
     notes,
     leftOut: leftOutOf(after, skipped),
     withoutArt: after.saveScope === 'art' ? after.statblocks.filter((statblock) => inSaveScope(statblock, 'ticked') && !inSaveScope(statblock, 'art')).length : 0,
+    ...(notYet > 0 ? { notYet } : {}),
     pictures: count('art'),
     tokens: count('token'),
     folder: after.folder,

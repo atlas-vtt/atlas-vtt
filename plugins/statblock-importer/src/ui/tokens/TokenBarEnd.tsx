@@ -54,7 +54,7 @@ export const TokenBarEnd = React.memo(function TokenBarEnd({ tokensOnly, open, o
       )}
       {/* Its menu, the options and Undo import, is at the sheet's foot: the bar has room for the press alone. After an
           import the way on stands in its place, at the sheet's foot while the sheet is open. */}
-      {summary === null && <ImportButton tokensOnly={tokensOnly} bare onOptions={onOptions} onUndo={onUndo} />}
+      {summary === null && <ImportButton scope="tokens" tokensOnly={tokensOnly} bare onOptions={onOptions} onUndo={onUndo} />}
       {told && <Button type="button" variant="default" size="sm" onClick={reopen}>{t('tokens.saved.done')}</Button>}
     </>
   );

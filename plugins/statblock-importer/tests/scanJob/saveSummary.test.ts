@@ -18,6 +18,13 @@ describe('what the saved screen counts', () => {
     expect(summary(before, before)).toMatchObject({ statblocks: 0, library: null });
   });
 
+  it('says after an import of tokens alone how many ticked statblocks no import has written yet', () => {
+    const draft = book({ type: 'chooseScope', scope: 'tokens' });
+    const ticked = draft.statblocks.filter(({ included }) => included).map(({ id }) => id);
+    const after = (saved: readonly WrittenFile[], scope = draft.saveScope): number | undefined => saveSummary({ saved, library: [] }, { ...draft, saved, saveScope: scope }, null, NONE).notYet;
+    expect([ticked.length > 1, after([]), after([note(ticked[0] ?? '')]), after(ticked.map((id) => note(id))), after([], 'ticked')]).toEqual([true, ticked.length, ticked.length - 1, undefined, undefined]);
+  });
+
   it('counts a token once though a statblock\'s art and a token drawn on its page are both that token', () => {
     const before = { saved: [], library: [token('token', 'drawn', 't9')] };
     const after = { saved: [], library: [token('token', 'drawn', 't9'), token('art', 'pegasus', 't9'), token('art', 'owlbear', 't3')] };

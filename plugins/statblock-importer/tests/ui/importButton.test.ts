@@ -72,6 +72,27 @@ describe('the book\'s Import choices', () => {
     expect([view.save.mock.calls.length, onOptions.mock.calls.length, view.draft().saveScope]).toEqual([1, 0, 'art']);
   });
 
+  it('leave Import itself as it is: every ticked statblock whatever an earlier import took, and in the token tool the tokens alone', () => {
+    const squared: DraftAction = { type: 'addToken', name: 'Bat', crop: { page: 1, rect: [10, 10, 60, 60] } };
+    const into: DraftAction = { type: 'chooseCollection', collectionId: 'monsters' };
+    const pressed = (scope: 'ticked' | 'tokens' | undefined, ...actions: DraftAction[]): readonly [string, number] => {
+      const shown = renderInBook(React.createElement(ImportButton, { onOptions: () => undefined, onUndo: NO_UNDO, ...(scope && { scope }) }), book(into, squared, ...actions), WITH_TOKENS);
+      shown.click(shown.host.querySelector('.asi-book-bar__import > .btn'));
+      const { saveScope } = shown.draft();
+      shown.unmount();
+      return [saveScope, shown.save.mock.calls.length];
+    };
+    expect(pressed(undefined, { type: 'chooseScope', scope: 'tokens' })).toEqual(['ticked', 1]);
+    expect(pressed(undefined, ART, { type: 'chooseScope', scope: 'art' })).toEqual(['ticked', 1]);
+    expect(pressed('tokens', { type: 'chooseScope', scope: 'ticked' })).toEqual(['tokens', 1]);
+    // Nothing ticked: only the tokens are left to import.
+    expect(pressed(undefined, { type: 'tickAll', included: false })).toEqual(['tokens', 1]);
+    // The options open on what Import does, not on what an earlier import took.
+    view = renderInBook(React.createElement(ImportButton, { onOptions: () => undefined, onUndo: NO_UNDO }), book({ type: 'chooseScope', scope: 'tokens' }), WITH_TOKENS);
+    openMenu(view).find((item) => item.title === 'Import options')?.handler?.(new MouseEvent('click'));
+    expect(view.draft().saveScope).toBe('ticked');
+  });
+
   it('ask for the folder and collection first for a book never imported into a chosen collection, preset to the scope', () => {
     const onOptions = vi.fn();
     view = renderInBook(React.createElement(ImportButton, { onOptions, onUndo: NO_UNDO }), book(ART), WITH_TOKENS);

@@ -7,8 +7,8 @@ import { useAtlas, usePanel } from '../../panel/PanelContext';
 import { useBookWork, useExtractionState } from '../useExtraction';
 import { useShowTokens } from '../../tokens/useShowTokens';
 
-/** The done screen's title: the statblocks this import wrote or added to, else the notes it only added to, else the tokens it made, else those it only changed, else that it wrote nothing, and where there was nothing to write either, that nothing changed. */
-export function savedTitle(summary: SaveSummary): string {
+/** The done screen's title: the statblocks this import wrote or added to, else the notes it only added to, else the tokens it made, else those it only changed, else that it wrote nothing, and where there was nothing to write either (`waiting`: ticked statblocks still not imported), that nothing changed. */
+export function savedTitle(summary: SaveSummary, waiting = 0): string {
   const merged = summary.notes.filter(({ how }) => how === 'merged').length;
   if (summary.statblocks > 0) return t('book.saved.title', { count: summary.statblocks + merged });
   if (merged > 0) return t('book.saved.mergedTitle', { count: merged });
@@ -16,7 +16,7 @@ export function savedTitle(summary: SaveSummary): string {
   const made = (summary.library?.tokens ?? 0) - updated + summary.tokens;
   if (made > 0) return t('book.saved.tokensTitle', { count: made });
   if (updated > 0) return t('book.saved.updatedTitle', { count: updated });
-  return t(summary.notes.length + summary.leftOut.length + summary.withoutArt > 0 ? 'book.saved.noneTitle' : 'book.saved.nothing');
+  return t(summary.notes.length + summary.leftOut.length + summary.withoutArt + waiting > 0 ? 'book.saved.noneTitle' : 'book.saved.nothing');
 }
 
 /** Tokens made in a collection, named where Atlas says it. */
@@ -126,14 +126,16 @@ export function BookSaved({ onUndo, tokensOnly = false }: { onUndo: () => void; 
   const hasLibrary = (useAtlas()?.tokens ?? null) !== null;
   const titleId = useId();
   if (!summary) return <section className="asi-step" />;
+  const { notYet = 0 } = summary;
   return (
     <section className="asi-step asi-scan-fit" aria-labelledby={titleId}>
       <section className="asi-scan-card">
         <div className="asi-scan-card__says">
-          <h2 className="asi-step__title" id={titleId}>{savedTitle(summary)}</h2>
+          <h2 className="asi-step__title" id={titleId}>{savedTitle(summary, notYet)}</h2>
           {summary.notes.length > 0 && <SavedNotes notes={summary.notes} />}
           {summary.leftOut.length > 0 && <LeftOutList leftOut={summary.leftOut} />}
           {savedLines(summary, tokensOnly).map((line) => <p key={line.text} className={line.muted ? 'asi-muted' : undefined}>{line.text}</p>)}
+          {notYet > 0 && <p>{t('book.saved.notYet', { count: notYet })}</p>}
           {mapLines(summary.notes, hasLibrary).map((line) => <p key={line} className="asi-muted">{line}</p>)}
         </div>
         <div className="asi-scan-card__actions">
