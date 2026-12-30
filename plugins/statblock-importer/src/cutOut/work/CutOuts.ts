@@ -88,14 +88,15 @@ export class CutOuts {
     // On constrained mobile WebViews (~300–400 MB page limit), skip 2x upsampling to avoid 4x transient RGBA/matte spikes.
     if (constrainedDevice()) return this.token(crop, ring, side);
     const place = this.place(crop);
-    const found = await this.asked(crop, place, { kind: 'find' });
+    const uncorrected = (crop.cut?.marks?.length ?? 0) === 0;
+    const found = await this.asked(crop, place, { kind: 'find' }, uncorrected);
     if (found.kind !== 'found' || found.side === null) return null;
     const finer = Math.min(MOST_FINER, SIDE / found.side);
     const { pageArt } = this.document;
     if (finer >= WORTH_FINER && pageArt) {
       const fine: PagePlace = { area: place.area, scale: place.scale * finer };
       try {
-        const art = await pageArt.call(this.document, crop.page, fine.area, crop.rect, fine.scale);
+        const art = await pageArt.call(this.document, crop.page, fine.area, crop.rect, fine.scale, uncorrected);
         const { key, strokes } = this.request(crop, place);
         const square = within(ring ? ringCrop(crop.rect, ring) : crop.rect, fine);
         const answer = await this.client.ask({ ...this.request(crop, fine), wish: { kind: 'token', square, side }, from: { art, framed: within(crop.rect, fine), finer: { key, strokes } } }, pixelsOf(art));
@@ -122,17 +123,17 @@ export class CutOuts {
   }
 
   /** The answer for `crop`, whose page is read only where the worker does not have its art any more. */
-  private async asked(crop: Crop, place: PagePlace, wish: CutWish): Promise<CutAnswer> {
+  private async asked(crop: Crop, place: PagePlace, wish: CutWish, onlyArt = false): Promise<CutAnswer> {
     const { document } = this;
     const request = { ...this.request(crop, place), wish };
     // A page that could not be read is told to whoever asked for it; another tries for itself.
     await this.handing.get(request.key)?.catch(() => undefined);
     const kept = await this.client.ask(request);
     if (kept.kind !== 'gone') return kept;
-    if (this.handing.has(request.key)) return this.asked(crop, place, wish);
+    if (this.handing.has(request.key)) return this.asked(crop, place, wish, onlyArt);
     const { pageArt } = document;
     if (!pageArt) throw new Error('This book cuts nothing out.');
-    const answer = pageArt.call(document, crop.page, place.area, crop.rect, place.scale).then((art) => this.client.ask({ ...request, from: { art, framed: within(crop.rect, place) } }, pixelsOf(art)));
+    const answer = pageArt.call(document, crop.page, place.area, crop.rect, place.scale, onlyArt).then((art) => this.client.ask({ ...request, from: { art, framed: within(crop.rect, place), ...(onlyArt ? { onlyArt: true } : {}) } }, pixelsOf(art)));
     this.handing.set(request.key, answer);
     return answer.finally(() => this.handing.delete(request.key));
   }

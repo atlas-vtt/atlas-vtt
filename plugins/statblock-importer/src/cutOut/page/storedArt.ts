@@ -21,8 +21,9 @@ function fillInk(art: RenderedImage, bare: RenderedImage): void {
 }
 
 /** Ignore empty margins outside the placement. Many mask streams are solid rectangles, or
- * taper only at the four sides of a painting, and give no evidence of a figure's silhouette. */
-export function storedArt(art: RenderedImage, bare: RenderedImage, box: Rect): PageDrawing | null {
+ * taper only at the four sides of a painting, and give no evidence of a figure's silhouette.
+ * `bare` may be supplied lazily so fine-cut imports skip rendering the page background when unnecessary. */
+export function storedArt(art: RenderedImage, bare: RenderedImage | (() => RenderedImage), box: Rect, skipBare = false): PageDrawing | null {
   const { width, height, rgba } = art;
   let clear = 0;
   let seen = 0;
@@ -46,7 +47,9 @@ export function storedArt(art: RenderedImage, bare: RenderedImage, box: Rect): P
     }
   }
   if (!seen || (!solid && !partial) || (clear < seen * 0.02 && partial < seen * 0.02)) return null;
-  if (grey > solid * 0.98 && dark > solid * 0.5 && clear > seen * 0.2) fillInk(art, bare);
+  const needsInk = grey > solid * 0.98 && dark > solid * 0.5 && clear > seen * 0.2;
+  const resolvedBare = !needsInk && skipBare ? art : typeof bare === 'function' ? bare() : bare;
+  if (needsInk) fillInk(art, resolvedBare);
   // A loose white clipping path around a drawing still needs the white removed.
   if (light > solid * 0.85 && clear < seen * 0.1) return null;
   const data = new Uint8Array(width * height);
@@ -54,5 +57,5 @@ export function storedArt(art: RenderedImage, bare: RenderedImage, box: Rect): P
     const alpha = rgba[4 * i + 3]!;
     data[i] = alpha === 255 || alpha === 0 ? alpha : 128;
   }
-  return { source: 'stored', art, bare, known: { width, height, data } };
+  return { source: 'stored', art, bare: resolvedBare, known: { width, height, data } };
 }

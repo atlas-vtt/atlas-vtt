@@ -41,7 +41,7 @@ export type WorkerRequest =
   | { readonly method: 'render-pictures'; readonly page: number; readonly pictures: readonly PictureSpec[] }
   | { readonly method: 'figure-name'; readonly page: number; readonly rect: Rect; readonly facing: number | null }
   /** What the page itself says of the figure framed in a part of it, for cutting it out: its pixels are transferred. */
-  | { readonly method: 'page-art'; readonly page: number; readonly area: Rect; readonly framed: Rect; readonly scale: number }
+  | { readonly method: 'page-art'; readonly page: number; readonly area: Rect; readonly framed: Rect; readonly scale: number; readonly onlyArt?: boolean }
   /** The book read by its text in one go; it reports each step (`TextStep`) as it comes to it. */
   | ({ readonly method: 'read-text' } & TextBookRequest)
   /**

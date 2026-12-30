@@ -45,6 +45,25 @@ export function halve(
   }
 }
 
+function halveRgb(rgba: Uint8ClampedArray, width: number, height: number, r: Float32Array, g: Float32Array, b: Float32Array): void {
+  const rowStride = width * 4;
+  let i = 0;
+  for (let y = 0; y < height; y += 2) {
+    const next = y + 1 < height ? rowStride : 0;
+    const row = y * rowStride;
+    for (let x = 0; x < width; x += 2) {
+      const left = row + x * 4;
+      const right = x + 1 < width ? left + 4 : left;
+      const bl = left + next;
+      const br = right + next;
+      r[i] = 0.25 * (rgba[left]! + rgba[right]! + rgba[bl]! + rgba[br]!);
+      g[i] = 0.25 * (rgba[left + 1]! + rgba[right + 1]! + rgba[bl + 1]! + rgba[br + 1]!);
+      b[i] = 0.25 * (rgba[left + 2]! + rgba[right + 2]! + rgba[bl + 2]! + rgba[br + 2]!);
+      i++;
+    }
+  }
+}
+
 function halfLevel(source: RenderedImage | RgbPyramidLevel): RgbPyramidLevel {
   const { width, height } = source;
   const w = (width + 1) >> 1;
@@ -53,9 +72,7 @@ function halfLevel(source: RenderedImage | RgbPyramidLevel): RgbPyramidLevel {
   const g = new Float32Array(w * h);
   const b = new Float32Array(w * h);
   if ('rgba' in source) {
-    halve(source.rgba, width, height, r, 4, 0);
-    halve(source.rgba, width, height, g, 4, 1);
-    halve(source.rgba, width, height, b, 4, 2);
+    halveRgb(source.rgba, width, height, r, g, b);
   } else {
     halve(source.r, width, height, r);
     halve(source.g, width, height, g);
