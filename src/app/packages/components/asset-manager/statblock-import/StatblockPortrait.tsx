@@ -49,6 +49,6 @@ export function StatblockPortrait({ app, imagePath, imported, rank, paused, thum
   if (file && url === undefined) return <Skeleton className="atlas-statblock-import__pending-portrait" live />;
   if (!file || !url) return <ImageOff size={20} />;
   return imported
-    ? <TokenLookPortrait src={url} alt="" token={token} reveal fallback={<ImageOff size={20} />} />
+    ? <TokenLookPortrait src={url} alt="" token={token} fit="card" reveal fallback={<ImageOff size={20} />} />
     : <RevealImage src={url} alt="" className="atlas-statblock-import__portrait-img" fallback={<ImageOff size={20} />} />;
 }

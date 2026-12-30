@@ -120,6 +120,7 @@ export function TokenChoiceGrid({ tokens, linkedIds, loaded, busy, onChoose, que
                 src={token.thumbnailUrl || token.imageUrl}
                 alt=""
                 token={libraryTokenSubject(token)}
+                fit="card"
                 reveal
                 pending={token.thumbnailPending}
               />
