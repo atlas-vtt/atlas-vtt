@@ -2,6 +2,7 @@
 import React, { act, Profiler } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ComingEdits } from '../../src/scanJob/book/comingEdits';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { ScanKeys } from '../../src/ui/read/scanKeys';
@@ -37,7 +38,7 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
     const { session } = sessionStandIn({
       document: { info: { pageCount: 4 }, pageSize: () => ({ width: 600, height: 800 }), cachedPageImage: () => null, pageImage: () => new Promise(() => undefined) },
       atlas: { subscribe: () => () => undefined, getSnapshot: () => null },
-    }, { state: { draft } });
+    }, { state: { draft }, extraction: { book: { busy: false, coming: new ComingEdits() } } });
 
     const actions: ViewerAction[] = [];
     const committed: { page: number; rect: readonly number[] }[] = [];
@@ -132,7 +133,7 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
     const { session, state: workStore } = sessionStandIn({
       document: { info: { pageCount: 4 }, pageSize: () => ({ width: 600, height: 800 }), cachedPageImage: () => null, pageImage: () => new Promise(() => undefined) },
       atlas: { subscribe: () => () => undefined, getSnapshot: () => null },
-    }, { state: { draft } });
+    }, { state: { draft }, extraction: { book: { busy: false, coming: new ComingEdits() } } });
 
     const viewer = viewerReducer(initialViewer(0), { type: 'mode', mode: 'tokens' });
     const value = {
@@ -191,7 +192,7 @@ describe('TokenLayer drag smoothness and TokenSide render isolation', () => {
     const { session } = sessionStandIn({
       document: { info: { pageCount: 4 }, pageSize: () => ({ width: 600, height: 800 }), cachedPageImage: () => null, pageImage: () => new Promise(() => undefined) },
       atlas: { subscribe: () => () => undefined, getSnapshot: () => null },
-    }, { state: { draft } });
+    }, { state: { draft }, extraction: { book: { busy: false, coming: new ComingEdits() } } });
 
     const actions: ViewerAction[] = [];
     const committed: { page: number; rect: readonly number[] }[] = [];

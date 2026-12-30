@@ -2,6 +2,12 @@ import type { Bend, Windows } from '../network/kernels';
 
 /** Messages between `WasmPool` (in `cutWorker`) and its helper workers for multi-core CPU inference without SharedArrayBuffer. */
 
+/**
+ * 128 MiB virtual ceiling per helper: with 1 helper (`lanes = 2`), `layers.0.blocks.0.conv2` needs 75.8 MiB;
+ * physical pages are only committed as grown (~38 MiB/helper at 3 helpers, ~76 MiB at 1 helper).
+ */
+export const HELPER_MAX_PAGES = 2048;
+
 export type WasmPoolInit = {
   readonly kind: 'init';
   readonly modelBytes: ArrayBuffer;

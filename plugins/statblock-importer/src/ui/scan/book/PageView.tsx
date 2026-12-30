@@ -83,6 +83,7 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
   });
   const finish = (event: React.PointerEvent): void => {
     const from = drag?.origin ?? (taking ? press.dragged() : null);
+    press.cancel();
     if (!from) return;
     const rect = shape(from, pointAt(event), size);
     if (tool.kind === 'mark') {

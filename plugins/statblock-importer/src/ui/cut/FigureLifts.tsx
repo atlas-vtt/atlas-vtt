@@ -138,18 +138,18 @@ export function FigureLifts(): React.JSX.Element {
   return (
     <>
       <span ref={(element) => { if (element) setShell(element.closest<HTMLElement>('.asi-scan')); }} hidden />
-      {shell && shown.map(({ plan, aside }) => createPortal(
+      {/* One element of the shell for all of them: one that came into the shell itself has the browser style all of the shell anew. */}
+      {shell && createPortal(<div className="asi-cut-lifts">{shown.map(({ plan, aside }) => (
         <Lift
+          key={plan.id}
           plan={plan}
           aside={aside}
           target={(id) => targetIn(shell, id)}
           onLeave={() => change(plan.id, { lit: false })}
           onLand={() => arrived(stage, plan.id)}
           onDone={() => setShown((before) => before.filter((each) => each.plan !== plan))}
-        />,
-        shell,
-        `lift-${plan.id}`,
-      ))}
+        />
+      ))}</div>, shell)}
     </>
   );
 }

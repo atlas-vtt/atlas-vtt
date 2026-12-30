@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { createFigureFinder, type PreparedFigure } from '../../../src/cutOut/figure/figureFinder';
 import type { Mask } from '../../../src/cutOut/cutOut';
 import type { Stroke } from '../../../src/cutOut/work/cutProtocol';
@@ -7,7 +7,12 @@ import { drawnBeast, drawnScene, likeness, SCENE_FRAMED, SCENE_WIDTH } from './d
 
 /** The whole way from a square to a corrected mask, on the processor, with the network that ships. */
 
-const loadModel = vi.fn(() => Promise.resolve(readFigureModel()));
+// No mock: Vitest forgets a mock's calls before each test, and the model is loaded in the first.
+let loads = 0;
+const loadModel = (): Promise<Uint8Array> => {
+  loads++;
+  return Promise.resolve(readFigureModel());
+};
 const finder = createFigureFinder({ loadModel, onCard: () => null });
 afterAll(() => finder.dispose());
 
@@ -69,6 +74,14 @@ describe('finding the figure framed', () => {
     expect(await prepared.steer([])).toBe(await prepared.mask());
   });
 
+  it('comes to the same after many strokes taken back as where they were never made', async () => {
+    const other = [stroke(false, 180, 300, 180, 305)];
+    const fresh = await finder.prepare(scene, SCENE_FRAMED).steer(other);
+    const used = finder.prepare(scene, SCENE_FRAMED);
+    await used.steer([stroke(false, ...HEAD), stroke(true, ...SKY), stroke(true, ...HEAD), stroke(false, ...SKY)]);
+    expect((await used.steer(other)).data).toEqual(fresh.data);
+  });
+
   it('follows a stroke past what it looked at first', async () => {
     const corner = [12, 390] as const;
     const after = await prepared.steer([stroke(true, ...corner)]);
@@ -91,6 +104,6 @@ describe('finding the figure framed', () => {
   });
 
   it('asks for the model once', () => {
-    expect(loadModel).toHaveBeenCalledTimes(1);
+    expect(loads).toBe(1);
   });
 });

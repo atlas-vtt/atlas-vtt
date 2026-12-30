@@ -11,10 +11,20 @@ import { useShowTokens } from './useShowTokens';
 const SHOWN = 12;
 const NO_TOKENS: readonly DraftToken[] = [];
 
-/** The book's tokens, in the order of its pages, as pictures: those that do not fit counted in the last place. */
+/** The tokens the import made or changed, else all of the book's that were ever imported, in the order of its pages, as pictures: those that do not fit counted in the last place. */
 const TokenPictures = React.memo(function TokenPictures(): React.JSX.Element | null {
   const tokens = useExtractionState((state) => state.draft?.tokens ?? NO_TOKENS);
-  const sorted = useMemo(() => tokens.toSorted((a, b) => a.crop.page - b.crop.page), [tokens]);
+  const library = useExtractionState((state) => state.draft?.library);
+  const files = useExtractionState((state) => state.draft?.saved);
+  const last = useExtractionState((state) => state.lastImport);
+  const sorted = useMemo(() => {
+    const now = new Set([...(last?.made ?? []), ...(last?.changed.keys() ?? [])]);
+    const inAtlas = library?.filter(({ of }) => of.kind === 'token') ?? [];
+    const made = inAtlas.filter(({ tokenId }) => now.has(tokenId));
+    // Without Atlas's library a token is a picture in the book's folder.
+    const ids = new Set((made.length > 0 ? made : [...inAtlas, ...files ?? []]).flatMap(({ of }) => (of.kind === 'token' ? [of.id] : [])));
+    return tokens.filter(({ id }) => ids.has(id)).toSorted((a, b) => a.crop.page - b.crop.page);
+  }, [tokens, library, files, last]);
   if (sorted.length === 0) return null;
   const shown = sorted.length > SHOWN ? sorted.slice(0, SHOWN - 1) : sorted;
   const rest = sorted.length - shown.length;

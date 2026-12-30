@@ -69,7 +69,7 @@ export const book = {
   'book.zoomIn': 'Zoom avant',
   'book.zoomOut': 'Zoom arrière',
   'book.zoomFit': 'Ajuster les pages',
-  'book.cropHint': 'Tracez un carré sur la page pour l\'illustration de {name}. Esc pour annuler.',
+  'book.cropHint': 'Cliquez sur l\'illustration pour {name} ou tracez un carré autour. Esc pour annuler.',
   'book.tokenHint': 'Cliquez sur une créature ou tracez un carré autour d\'elle.',
   'book.boxHint': 'Tracez un cadre autour d\'une fiche sur la page. Esc pour annuler.',
   'book.strip.tokensLabel': 'Jetons sur ces pages',

@@ -14,6 +14,8 @@ function capitalise(word: string): string {
 export function printedName(text: string): string | null {
   const clean = text.normalize('NFKC').replace(/\s+/gu, ' ').trim();
   if (clean.length > MAX_NAME || !/^\p{L}[\p{L}\p{M} ’'‐‑–—-]*\p{L}$/u.test(clean) || FURNITURE.test(clean)) return null;
+  // Parts between several dashes are a creature's kind, mind and leanings, printed under its name.
+  if ((clean.match(/[–—]/gu) ?? []).length > 1) return null;
   const words = clean.split(' ');
   if (words.length > 6 || !/\p{L}{3}/u.test(clean) || SMALL.test(words.at(-1)!) || /^\p{Ll}/u.test(clean)) return null;
   if (words.some((word) => !SMALL.test(word) && (/^\p{Ll}/u.test(word) || word.length < 2))) return null;

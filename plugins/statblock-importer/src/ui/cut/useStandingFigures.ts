@@ -7,6 +7,7 @@ import type { Crop } from '../../scanJob/book/bookDraft';
 import { useBookSession, usePageCount } from '../panel/PanelContext';
 import { shownPages } from '../read/pageView';
 import type { PageSize } from '../read/placed';
+import { useRenderRevision } from '../read/useScanRender';
 import { useBookView } from '../scan/book/BookContext';
 import type { StandingFigure } from './cutStage';
 import { useCutStage } from './useCut';
@@ -44,6 +45,12 @@ export function useStandingFigures(drawing: boolean): void {
   const { figures, frames, document } = useBookSession();
   const { stage, viewer } = useBookView();
   const on = useCutStage((state) => state.pointing) && drawing;
+  const revision = useRenderRevision(document);
+  // Other layers of the PDF show: what stands on its pages is learned anew.
+  useEffect(() => () => {
+    stage.learned.clear();
+    stage.setState({ standing: new Map() });
+  }, [stage, revision]);
   const pages = shownPages(viewer, usePageCount()).join(',');
   useEffect(() => {
     if (!on || !figures || !frames || !document.imageDraws) return undefined;
@@ -81,5 +88,5 @@ export function useStandingFigures(drawing: boolean): void {
       if (!signal.aborted) console.warn('[Atlas Books] The figures of a page could not be told', error);
     });
     return () => controller.abort();
-  }, [on, pages, figures, frames, document, stage]);
+  }, [on, pages, figures, frames, document, stage, revision]);
 }

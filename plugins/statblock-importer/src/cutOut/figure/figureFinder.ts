@@ -1,6 +1,7 @@
 import type { Rect } from '../../geometry/rect';
 import type { RenderedImage } from '../../source/pdfTypes';
 import type { Framed, Mask } from '../cutOut';
+import { compact, spread, type CompactMask } from '../work/compactMask';
 import type { Stroke } from '../work/cutProtocol';
 import { FigureEngine, type EngineOptions } from './figureEngine';
 import { logitsOfMask, maskOfLogits, pixelsOfView, viewAround, viewOfAll, type FigureView } from './figureView';
@@ -35,6 +36,8 @@ export interface PreparedFigure {
 
 /** Pictures the network keeps in mind: more would fill a small card, and one forgotten is only looked at again. */
 const REMEMBERED = 2;
+/** Only the most recent brush steps keep raw masks and logits; older steps keep only compact masks and expand on undo. */
+const KEPT_RECENT = 3;
 
 export function createFigureFinder(options: EngineOptions): FigureFinder {
   const engine = new FigureEngine(options);
@@ -85,15 +88,19 @@ class Sights {
 }
 
 interface Step {
-  readonly mask: Mask;
+  readonly mask: CompactMask;
+  /** Unpacked mask kept for the last `KEPT_RECENT` steps (preserving identity on short undo) and expanded from `mask` otherwise. */
+  raw: Mask | null;
   readonly view: FigureView;
-  /** `mask` as the network sees it in `view`. */
-  readonly logits: Float32Array;
+  /** `mask` as the network sees it in `view`, kept for the first and the last `KEPT_RECENT` steps and recomputed otherwise. */
+  logits: Float32Array | null;
   /** Whether the outline is the book's own, not the network's. */
   readonly exact: boolean;
   /** The stroke that led here, written out; the first step has none. */
   readonly stroke: string;
 }
+
+const rawOf = (step: Step): Mask => (step.raw ??= spread(step.mask));
 
 class Prepared implements PreparedFigure {
   /** The square and a little around it, and all of the image. */
@@ -101,7 +108,7 @@ class Prepared implements PreparedFigure {
   private readonly all: FigureView;
   private found: Promise<Step> | null = null;
   /** The mask the user's strokes were last made on, where it is not the network's. */
-  private given: Step | null = null;
+  private given: { readonly raw: Mask; readonly step: Step } | null = null;
   private steps: readonly Step[] = [];
   private turn: Promise<unknown> = Promise.resolve();
 
@@ -114,7 +121,7 @@ class Prepared implements PreparedFigure {
   }
 
   async mask(): Promise<Mask> {
-    return (await this.first()).mask;
+    return rawOf(await this.first());
   }
 
   steer(strokes: readonly Stroke[], from?: Mask): Promise<Mask> {
@@ -134,23 +141,27 @@ class Prepared implements PreparedFigure {
   private async look(): Promise<Step> {
     const { image, sights, near, all } = this;
     const logits = await sights.ask(image, near, (network) => firstMask(network, near));
-    if (!runsOut(logits, near, near.area, image)) return { mask: maskOfLogits(image, near, logits), view: near, logits, exact: false, stroke: '' };
+    const initial = maskOfLogits(image, near, logits);
+    if (!runsOut(logits, near, near.area, image)) return { mask: compact(initial), raw: initial, view: near, logits, exact: false, stroke: '' };
     // The figure goes on where the network did not look: it looks at all there is, and is told what it has.
-    const part = logitsOfMask(all, maskOfLogits(image, near, logits));
+    const part = logitsOfMask(all, initial);
     const whole = await sights.ask(image, all, (network) => seenAgain(network, part, all));
-    return { mask: maskOfLogits(image, all, whole), view: all, logits: whole, exact: false, stroke: '' };
+    const wholeMask = maskOfLogits(image, all, whole);
+    return { mask: compact(wholeMask), raw: wholeMask, view: all, logits: whole, exact: false, stroke: '' };
   }
 
   /** A figure found before, in the view that holds all of it. */
   private known(mask: Mask): Step {
     const near = logitsOfMask(this.near, mask);
     const view = runsOut(near, this.near, this.near.area, this.image) ? this.all : this.near;
-    return { mask, view, logits: view === this.near ? near : logitsOfMask(view, mask), exact: false, stroke: '' };
+    return { mask: compact(mask), raw: mask, view, logits: view === this.near ? near : logitsOfMask(view, mask), exact: false, stroke: '' };
   }
 
   private start(from: Mask): Step {
-    if (this.given?.mask !== from) this.given = { mask: from, view: this.near, logits: logitsOfMask(this.near, from), exact: true, stroke: '' };
-    return this.given;
+    if (this.given?.raw !== from) {
+      this.given = { raw: from, step: { mask: compact(from), raw: from, view: this.near, logits: logitsOfMask(this.near, from), exact: true, stroke: '' } };
+    }
+    return this.given.step;
   }
 
   private async follow(strokes: readonly Stroke[], from?: Mask): Promise<Mask> {
@@ -163,8 +174,14 @@ class Prepared implements PreparedFigure {
     for (let count = this.steps.length; count <= strokes.length; count++) {
       last = { ...await this.step(last, strokes.slice(0, count)), stroke: written[count - 1] ?? '' };
       this.steps = [...this.steps, last];
+      if (this.steps.length > KEPT_RECENT) {
+        const old = this.steps[this.steps.length - KEPT_RECENT - 1]!;
+        old.raw = null;
+        // What the network said itself is more than its mask tells: strokes made on that would come to another figure.
+        if (old !== start) old.logits = null;
+      }
     }
-    return last.mask;
+    return rawOf(last);
   }
 
   /** The last of `strokes`, made on what the ones before it left. */
@@ -172,11 +189,12 @@ class Prepared implements PreparedFigure {
     const { image } = this;
     const stroke = strokes[strokes.length - 1];
     if (!stroke) return before;
+    const beforeMask = rawOf(before);
     const past = before.view !== this.all && reachesPast(stroke, before.view);
     const view = past ? this.all : before.view;
-    const was = past ? logitsOfMask(view, before.mask) : before.logits;
+    const was = past || before.logits === null ? logitsOfMask(view, beforeMask) : before.logits;
     const is = await this.sights.ask(image, view, (network) => correctedMask(network, was, strokes, view));
-    const mask = drawStrokes(changedMask(before.mask, maskOfLogits(image, view, is), stroke, was, is, view, before.exact), strokes);
-    return { mask, view, logits: logitsOfMask(view, mask), exact: before.exact };
+    const mask = drawStrokes(changedMask(beforeMask, maskOfLogits(image, view, is), stroke, was, is, view, before.exact), strokes);
+    return { mask: compact(mask), raw: mask, view, logits: logitsOfMask(view, mask), exact: before.exact };
   }
 }

@@ -26,7 +26,7 @@ const wholeArtOf = (token: LookHolder): string => JSON.stringify(token.look?.art
  * the plugin asked for, and gone for good once replaced, where the plugin can call again: so it stays.
  */
 export class ArtAtCall {
-  private constructor(private readonly app: App, private readonly whole: string, private readonly picture: ArrayBuffer | null) {}
+  private constructor(private readonly app: App, private readonly whole: string, /** The square picture's bytes; null where its file was gone. */ readonly picture: ArrayBuffer | null) {}
 
   static async of(app: App, token: TokenAsset): Promise<ArtAtCall> {
     // Before the first wait: the record as the call found it.
@@ -106,7 +106,7 @@ export async function changeToken(app: App, running: Running, id: string, { reco
     if (isCurrent() && (!art || await stillRunning(running, art.replaces.isOf(before)))) {
       const showRing = ringSwitch(look, switchBefore(before, read));
       const change: TokenRecordChange = { ...record, ...(look !== before.look && { look }), ...((read !== undefined || look !== before.look) && { showRing }) };
-      const after = await updateConvertedToken(app, assets, before, change, art && art.converted, isCurrent);
+      const after = await updateConvertedToken(app, assets, before, change, art && { converted: art.converted, replaces: art.replaces.picture }, isCurrent);
       if (after) {
         // Older versions read a copy of the switch on every placed token.
         if ((before.showRing !== false) !== (after.showRing !== false)) await syncPlacedRingSwitches(app, assets, [{ id, showRing: after.showRing !== false }]);

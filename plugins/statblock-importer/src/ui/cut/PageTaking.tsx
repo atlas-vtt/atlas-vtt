@@ -44,11 +44,31 @@ function TakenRing({ take, page }: { readonly take: Take; readonly page: PageSiz
     <span className="asi-cut-taking" style={{ left: `${(at.x / page.width) * 100}%`, top: `${(at.y / page.height) * 100}%` }} data-found={rect ? '' : undefined} data-nothing={nothing || undefined} aria-hidden="true">
       <span ref={ring} className="asi-cut-taking__ring" />
       <span className="asi-cut-taking__wave" />
+      <span className="asi-cut-taking__wave" />
     </span>
   );
 }
 
+/** How far from a click the page is as dark as it gets, of its width. */
+const LOOKED_AT = 0.95;
+
+/**
+ * The rings of the clicks on a page. While one is looked into, the pages darken away from it: both pages of a spread as
+ * one, so the place is told as this page would name it, also where it lies on the other.
+ */
 export function TakenRings({ page, size }: { readonly page: number; readonly size: PageSize }): React.JSX.Element {
   const takes = useCutStage((state) => state.takes);
-  return <>{takes.filter((take) => take.page === page).map((take) => <TakenRing key={take.key} take={take} page={size} />)}</>;
+  const looking = takes.find((take) => !take.rect && !take.nothing);
+  const place = useRef<Take['at']>({ x: 0, y: 0 });
+  // It stays where it was while it goes.
+  if (looking) place.current = { x: looking.at.x + (looking.page - page) * size.width, y: looking.at.y };
+  const { x, y } = place.current;
+  const percent = (share: number): string => `${share * 100}%`;
+  const looked = { '--asi-look-x': percent(x / size.width), '--asi-look-y': percent(y / size.height), '--asi-look-across': percent(LOOKED_AT), '--asi-look-down': percent((LOOKED_AT * size.width) / size.height) } as React.CSSProperties;
+  return (
+    <>
+      <span className="asi-cut-looking" data-active={looking ? '' : undefined} style={looked} aria-hidden="true" />
+      {takes.filter((take) => take.page === page).map((take) => <TakenRing key={take.key} take={take} page={size} />)}
+    </>
+  );
 }

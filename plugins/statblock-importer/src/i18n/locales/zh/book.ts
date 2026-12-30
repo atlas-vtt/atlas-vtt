@@ -69,7 +69,7 @@ export const book: Translation = {
   'book.zoomIn': '放大',
   'book.zoomOut': '缩小',
   'book.zoomFit': '适应窗口',
-  'book.cropHint': '在页面上拖出一个正方形，作为 {name} 的图片。按 Esc 取消。',
+  'book.cropHint': '点击要作为 {name} 图片的画面，或在它周围拖出一个正方形。按 Esc 取消。',
   'book.tokenHint': '点击一个生物，或在它周围拖出一个正方形。',
   'book.boxHint': '在页面上框选一张数据卡。按 Esc 取消。',
   'book.strip.tokensLabel': '当前页上的指示物',

@@ -25,6 +25,7 @@ async function book(locked = false): Promise<PdfDocument> {
   entry!.drawText('R', { x: 42, y: 710, size: 24, font: title });
   entry!.drawText('EED FOX', { x: 42 + title.widthOfTextAtSize('R', 24), y: 710, size: 17, font: title });
   entry!.drawText('The reed fox crosses the river on moonlit nights.', { x: 44, y: 670, size: 10 });
+  entry!.drawText('Guard 14 | Vigor 3d6 | Pace 8', { x: 44, y: 650, size: 10 });
   const bytes = await pdf.save();
   const file = new Blob([locked ? withoutCopying(bytes) : bytes]);
   const result = await openPdfDocument({
@@ -34,14 +35,17 @@ async function book(locked = false): Promise<PdfDocument> {
   return result.document;
 }
 
+/** A square below the entry's text. */
+const ENTRY = [60, 200, 260, 400] as const;
+
 describe('figure names through the document worker', () => {
-  it('uses the printed spread, including small capitals and a caption split across two lines', async () => {
+  it('reads small capitals and a caption split across two lines, and names no figure after the page across the gutter', async () => {
     const document = await book();
     const names = figureNames(document);
     try {
       expect(await names.nameFor(0, rect)).toBe('The Marshwalker');
-      expect(await names.nameFor(1, rect)).toBe('Reed Fox');
-      expect(await figureNames(document, true).nameFor(1, rect)).toBeNull();
+      expect(await names.nameFor(1, rect)).toBeNull();
+      expect(await names.nameFor(2, ENTRY)).toBe('Reed Fox');
       expect(await names.nameFor(3, rect)).toBeNull();
     } finally {
       document.close();

@@ -70,7 +70,7 @@ export const book = {
   'book.zoomIn': 'Zoom in',
   'book.zoomOut': 'Zoom out',
   'book.zoomFit': 'Fit the pages',
-  'book.cropHint': 'Drag a square on the page for the art of {name}. Escape cancels.',
+  'book.cropHint': 'Click the art for {name}, or drag a square around it. Escape cancels.',
   'book.tokenHint': 'Click a creature, or drag a square around it.',
   'book.boxHint': 'Drag a box around a statblock on the page. Escape cancels.',
   'book.strip.tokensLabel': 'Tokens on these pages',
