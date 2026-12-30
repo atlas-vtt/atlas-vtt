@@ -175,19 +175,24 @@ class WorkerPdfDocument implements PdfDocument {
     return draws ? this.ask((client) => client.call({ method: 'render', page, rect, scale, draws }, { lane: 'render' })) : this.draw(page, rect, scale);
   }
 
-  pageArt(page: number, area: Rect, framed: Rect, scale: number): Promise<PageArt> { return this.ask((client) => client.call({ method: 'page-art', page, area, framed, scale }, { lane: 'render' })); }
+  pageArt(page: number, area: Rect, framed: Rect, scale: number): Promise<PageArt> {
+    return this.onPictureWorker(page, (client) => client.call({ method: 'page-art', page, area, framed, scale }, { lane: 'render' }));
+  }
 
   async picture(page: number, rect: Rect, side?: number): Promise<ArrayBuffer> {
     if (side === undefined || typeof OffscreenCanvas === 'undefined') {
       return renderPicture(this.draw, { page, rect }, this.pageSize(page), side);
     }
     const spec = pictureSpec({ page, rect }, this.pageSize(page), side);
-    const pool = this.pictureWorkers;
-    const worker = pool && pool.length > 0 ? pool[page % pool.length]! : null;
-    const call = (client: PdfWorkerClient): Promise<ArrayBuffer[]> => client.call({ method: 'render-pictures', page, pictures: [spec] }, { lane: 'render' });
-    const [bytes] = await (worker ? (worker === pool![0] ? this.held.answer(worker, call(worker)) : call(worker)) : this.ask(call));
+    const [bytes] = await this.onPictureWorker(page, (client) => client.call({ method: 'render-pictures', page, pictures: [spec] }, { lane: 'render' }));
     if (!bytes) throw new Error('The PDF worker returned no picture.');
     return bytes;
+  }
+
+  private onPictureWorker<T>(page: number, call: (client: PdfWorkerClient) => Promise<T>): Promise<T> {
+    const pool = this.pictureWorkers;
+    const worker = pool && pool.length > 0 ? pool[page % pool.length]! : null;
+    return worker ? (worker === pool![0] ? this.held.answer(worker, call(worker)) : call(worker)) : this.ask(call);
   }
 
   async withPictureHelpers<T>(pagesNeeded: number, use: () => Promise<T>): Promise<T> {

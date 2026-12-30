@@ -35,7 +35,10 @@ function Picture({ of, className }: { readonly of: ImageBitmap; readonly classNa
     if (!element || of.width === 0) return undefined;
     element.width = of.width;
     element.height = of.height;
-    element.getContext('2d')?.drawImage(of, 0, 0);
+    // Zero-copy GPU transfer avoids a second full-frame 2D draw on the main thread right before the lift begins.
+    const renderer = element.getContext('bitmaprenderer');
+    if (renderer) renderer.transferFromImageBitmap(of);
+    else element.getContext('2d')?.drawImage(of, 0, 0);
     return () => {
       element.width = 0;
     };
