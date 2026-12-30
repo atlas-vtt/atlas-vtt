@@ -1,11 +1,13 @@
 import React, { useRef } from 'react';
 import { t } from '../../../i18n';
 import { editBox, LEAST_SIDE } from '../../../read/boxEdit';
-import { pointIn, rectFrom, squareFrom, type PagePoint } from '../../../read/spreads';
+import { drawnSquare, squareLetGo } from '../../../read/drawnSquare';
+import { pointIn, rectFrom, type PagePoint } from '../../../read/spreads';
 import { BitmapCanvas } from '../../common/BitmapCanvas';
 import { CutLayer } from '../../cut/TouchUpLayer';
 import { StandingShown } from '../../cut/PageTaking';
 import { useCutStage } from '../../cut/useCut';
+import { useFromCorner } from '../../cut/useFromCorner';
 import { usePagePress } from '../../cut/usePagePress';
 import { useStandingPointer } from '../../cut/useStandingPointer';
 import { useTaking } from '../../cut/useTaking';
@@ -57,8 +59,6 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
   const { tool } = viewer;
   const drawing = tool.kind !== 'browse';
   const drag = tool.kind !== 'browse' && tool.drag?.page === page ? tool.drag : null;
-  // A statblock's box and a pointing are as the user draws them; art and tokens are square.
-  const shape = tool.kind === 'crop' ? squareFrom : rectFrom;
   const own = useOwnPrint() && viewer.mode === 'statblocks';
   const words = usePageWords(wordCache, page, own || tool.kind === 'point' || tool.kind === 'box');
   const marks = useMarking({ page, size, words, at: (event) => pointAt(event) });
@@ -72,9 +72,10 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
   };
   // A square may be drawn, or taken by a click.
   const taking = tool.kind === 'crop';
+  const corner = useFromCorner(box, taking && drag !== null);
   const standing = useStandingPointer(page);
   const take = useTaking(page);
-  const press = usePagePress((at) => {
+  const press = usePagePress(taking && drag !== null, (at) => {
     standing.leave();
     take(at);
   }, (from) => {
@@ -85,7 +86,18 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
     const from = drag?.origin ?? (taking ? press.dragged() : null);
     press.cancel();
     if (!from) return;
-    const rect = shape(from, pointAt(event), size);
+    if (taking) {
+      const square = squareLetGo(from, pointAt(event), size, event.altKey);
+      if (square) {
+        drawn({ page, rect: square });
+        return;
+      }
+      dispatch({ type: 'cancel' });
+      take(from);
+      return;
+    }
+    // A statblock's box and a pointing are as the user draws them; art and tokens are square.
+    const rect = rectFrom(from, pointAt(event), size);
     if (tool.kind === 'mark') {
       marks.end(rect);
       return;
@@ -96,7 +108,6 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
     }
     if (rect[2] - rect[0] < LEAST_SIDE || rect[3] - rect[1] < LEAST_SIDE) {
       dispatch({ type: 'cancel' });
-      if (taking) take(from);
       return;
     }
     drawn({ page, rect });
@@ -119,7 +130,7 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
   // The smaller of two frames lies over the larger, so both can be pressed.
   const parts = viewer.mode === 'statblocks' ? partsOn(draft.statblocks, page).sort((a, b) => rectArea(b.rect) - rectArea(a.rect)) : [];
   const edit = viewer.edit?.of.kind === 'frame' ? null : viewer.edit;
-  const cropping = drag && tool.kind === 'crop' ? squareFrom(drag.origin, drag.to, size) : null;
+  const cropping = drag && tool.kind === 'crop' ? drawnSquare(drag.origin, drag.to, size, corner.held) : null;
   const squareDrawn = (tool.kind === 'crop' && tool.drag !== null) || edit !== null;
   const framed = useCutStage((state) => state.framed);
   const square = cropping ?? (edit?.page === page ? editBox(edit.rect, edit.grip, edit.from, edit.to, size) : !squareDrawn && framed?.page === page ? framed.rect : null);
@@ -149,7 +160,10 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
       onPointerMove={(event) => {
         if (press.move(event)) return;
         if (taking && !drag) standing.move(event, () => pointAt(event));
-        else if (drag) dispatch({ type: 'dragMove', at: pointAt(event) });
+        else if (drag) {
+          if (taking) corner.follow(event);
+          dispatch({ type: 'dragMove', at: pointAt(event) });
+        }
         else marks.move(event);
       }}
       onPointerUp={(event) => {

@@ -115,6 +115,7 @@ export const BOOK_KEYS: readonly BookKeyEntry[] = [
   { id: 'handout', kind: 'handout', group: 'tools', label: 'book.keys.handout', chords: [chord('h')] },
   { id: 'showHandout', kind: 'context', context: 'handout', group: 'tools', label: 'book.keys.showHandout', chords: [chord('Enter')], gesture: 'book.keys.gesture.clickOrDrag' },
   { id: 'rollDice', kind: 'gesture', group: 'tools', label: 'book.keys.rollDice', chords: [], gesture: 'book.keys.gesture.clickDice' },
+  { id: 'squareCorner', kind: 'gesture', group: 'tools', label: 'book.keys.squareCorner', chords: [chord('', 'Alt')], gesture: 'book.keys.gesture.drag' },
   ...EXTRACT_KEYS,
 
   // A figure touched up (`TouchUpBar`)

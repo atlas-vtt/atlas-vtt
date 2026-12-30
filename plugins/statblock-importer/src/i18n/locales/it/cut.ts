@@ -17,7 +17,7 @@ export const cut: Translation = {
   'cut.startOver': 'Ricomincia',
   'cut.done': 'Fatto',
   'cut.none': 'Nessuna figura trovata',
-  'cut.nothing': 'Qui non è stato trovato nulla. Trascina un quadrato attorno.',
+  'cut.nothing': 'Qui non è stato trovato nulla. Trascina dal centro per tracciare un quadrato.',
   'cut.again': 'Non è proprio questo? Fai clic di nuovo.',
   'cut.noOther': 'Qui non è stata trovata nessun\'altra figura.',
   'cut.finding': 'Ricerca della figura…',

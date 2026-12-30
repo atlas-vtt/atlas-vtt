@@ -17,7 +17,7 @@ export const cut: Translation = {
   'cut.startOver': '重新开始',
   'cut.done': '完成',
   'cut.none': '未找到图像主体',
-  'cut.nothing': '这里没有找到任何东西。请在它周围拖出一个正方形。',
+  'cut.nothing': '这里没有找到任何东西。请从中心向外拖出一个正方形。',
   'cut.again': '不太对？再点击一次。',
   'cut.noOther': '这里没有找到其他图像主体。',
   'cut.finding': '正在查找图像主体…',

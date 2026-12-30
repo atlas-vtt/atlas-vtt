@@ -30,7 +30,7 @@ async function drawn(answer: (request: CutRequest) => CutAnswer): Promise<{ read
   await panel.settle();
   panel.click(panel.host.querySelector(`.asi-reader-tools [aria-label="${t('reader.tool.tokens')}"]`));
   await panel.settle();
-  panel.drag(panel.host.querySelector('.asi-token-layer'), [30, 30], [110, 110]);
+  panel.drag(panel.host.querySelector('.asi-token-layer'), [70, 70], [70, 110]);
   await panel.settle();
   await panel.settle();
   const work = rig.job.tokens;

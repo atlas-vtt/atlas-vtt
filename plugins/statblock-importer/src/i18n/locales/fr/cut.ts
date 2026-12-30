@@ -17,7 +17,7 @@ export const cut: Translation = {
   'cut.startOver': 'Recommencer',
   'cut.done': 'Terminé',
   'cut.none': 'Aucune figure trouvée',
-  'cut.nothing': 'Rien trouvé ici. Tracez un carré autour.',
+  'cut.nothing': 'Rien trouvé ici. Faites glisser depuis le centre pour tracer un carré.',
   'cut.again': 'Pas tout à fait ? Cliquez à nouveau dessus.',
   'cut.noOther': 'Aucune autre figure trouvée ici.',
   'cut.finding': 'Recherche de la figure…',
