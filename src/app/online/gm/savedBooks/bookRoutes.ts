@@ -1,5 +1,5 @@
 import { field, type Http, type HttpResponse } from '../../../account/http.ts';
-import type { SaveBookRequest } from '../../protocol/index.ts';
+import type { DeleteCharacterRequest, SaveBookRequest } from '../../protocol/index.ts';
 
 /**
  * What became of a saved book sent: the server took it, it is to be tried again later (not reached, busy,
@@ -30,7 +30,7 @@ export class BookRoutes {
 
   /** Saves a player's book at the table of `code`, for the running table the request names. */
   async save(code: string, player: string, request: SaveBookRequest): Promise<BookAnswer> {
-    const answer = await this.call('PUT', `/api/tables/${code}/books/${player}`, { table: request.table, book: request.book });
+    const answer = await this.call('PUT', `/api/tables/${code}/books/${player}`, { ...request });
     return answer === null ? 'later' : answerOf(answer);
   }
 
@@ -39,8 +39,10 @@ export class BookRoutes {
    * left to ask: the server did it (also where nothing was), or keeps no books (404, 405). The server says
    * whose a code is: one of another account's (409) waits for that account.
    */
-  async remove(code: string, player?: string): Promise<boolean> {
-    const answer = await this.call('DELETE', `/api/tables/${code}/books${player === undefined ? '' : `/${player}`}`);
+  async remove(code: string, player?: string, characterTag?: string): Promise<boolean> {
+    const path = `/api/tables/${code}/books${player === undefined ? '' : `/${player}`}`;
+    const answer = characterTag === undefined ? await this.call('DELETE', path)
+      : await this.call('POST', `${path}/character`, { characterTag } satisfies DeleteCharacterRequest);
     return answer !== null && (isTaken(answer.status) || answer.status === 404 || answer.status === 405);
   }
 

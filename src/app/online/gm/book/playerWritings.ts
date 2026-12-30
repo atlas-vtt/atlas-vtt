@@ -1,4 +1,4 @@
-import { isFilingType, MAX_BOOK_NOTES, MAX_BOOK_PINS, type FilingMessage, type PlayerBookMessage } from '../../protocol/index.ts';
+import { isCharacterEdit, isFilingType, MAX_BOOK_NOTES, MAX_BOOK_PINS, type FilingMessage, type PlayerBookMessage } from '../../protocol/index.ts';
 import type { BookShelf } from './BookShelf.ts';
 import { applyBookMessage, type ShelfMessage, type StoredBook } from './bookStore.ts';
 
@@ -13,8 +13,7 @@ type TextMessage = Extract<ShelfMessage, { readonly t: 'book-note' | 'book-note-
 /** All a player may write without a character: a note or pin, and how they are filed, ordered and shared. */
 export type WritingMessage = TextMessage | FilingMessage;
 
-const TEXTS: readonly string[] = ['book-note', 'book-note-delete', 'book-pin', 'book-pin-delete'];
-export const isWriting = (message: PlayerBookMessage): message is WritingMessage => TEXTS.includes(message.t) || isFilingType(message.t);
+export const isWriting = (message: PlayerBookMessage): message is WritingMessage => !isCharacterEdit(message);
 const isFiling = (message: WritingMessage): message is FilingMessage => isFilingType(message.t);
 
 /** What became of a writing: taken, or taken and the page now holds all it takes though the own book has room, so it needs its book again. */

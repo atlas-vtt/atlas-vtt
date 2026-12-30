@@ -1,3 +1,4 @@
+import { characterPartsOf, type CharacterParts } from './characterSheet.ts';
 import { isAssetId } from './asset.ts';
 import { parseGmMessage, type GmMessage } from './game.ts';
 import { PLAYER_ID_PATTERN, playerName } from './identity.ts';
@@ -26,10 +27,11 @@ export type SavedMessage = Extract<GmMessage, { readonly t: (typeof SAVED_TYPES)
  * A player's whole book as the GM's Atlas saves it for the time no table is open: the messages their
  * page would be sent as it joins, in that order (the book first), a `linked-note` for every note its
  * links lead to, and the log's entries of the notes found at the world map's readable pins. It holds
- * nothing its player could not read at the table. The relay keeps it unread.
+ * nothing its player could not read at the table.
  */
 export interface SavedBook {
   readonly v: 1;
+  readonly characterParts?: CharacterParts;
   /** What the GM's Atlas serves (`GM_LEVEL`), which the page goes by until it hears otherwise. */
   readonly gmLevel: number;
   readonly messages: readonly SavedMessage[];
@@ -42,6 +44,7 @@ export interface SavedBook {
  * with a table's end, so one still on its way then must not write over the next table's book.
  */
 export interface SaveBookRequest {
+  readonly characterTag?: string;
   readonly table: string;
   readonly book: SavedBook;
 }
@@ -81,7 +84,8 @@ export function parseSavedBook(value: unknown): SavedBook | null {
   const messages = value.messages.map(parseGmMessage).filter(isSaved);
   if (messages[0]?.t !== 'book') return null;
   const found = (Array.isArray(value.found) ? value.found : []).map(parseLogEntry).filter((entry): entry is FoundEntry => entry?.kind === 'found');
-  return { v: 1, gmLevel: readLevel(value.gmLevel), messages, found };
+  const characterParts = characterPartsOf(value.characterParts);
+  return { v: 1, gmLevel: readLevel(value.gmLevel), messages, found, ...(characterParts && { characterParts }) };
 }
 
 const isTime = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);

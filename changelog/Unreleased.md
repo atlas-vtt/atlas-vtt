@@ -14,6 +14,7 @@
 
 ## Fixed
 
+- **Character sheets** — When the GM deletes a character or gives it to someone else between sessions, the former player loses the sheet and its pending changes but keeps their notes and pins.
 - **Overflow in lists and statblocks** — Tokens whose art reaches far over the ring no longer look tiny in lists, and a statblock shows its token as it stands on the map.
 - **Campaigns** — A crash while Atlas saves no longer makes a campaign disappear from your list.
 - **Maps** — A crash while Atlas saves no longer leaves a map empty.
