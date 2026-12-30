@@ -116,7 +116,7 @@ export function estimateForeground(
 
   for (let y = 0; y < h; y++) {
     const row = y * w;
-    const hy = (y >> 1) < sh ? y >> 1 : sh - 1;
+    const hy = y >> 1;
     const yNb = (y & 1) === 0 ? (hy > 0 ? hy - 1 : 0) : (hy + 1 < sh ? hy + 1 : sh - 1);
     const rMain = hy * sw;
     const rNb = yNb * sw;
@@ -131,7 +131,7 @@ export function estimateForeground(
       const a8 = (a * 255 + 0.5) | 0;
       if (a8 <= 0) continue;
 
-      const hx = (x >> 1) < sw ? x >> 1 : sw - 1;
+      const hx = x >> 1;
       const xNb = (x & 1) === 0 ? (hx > 0 ? hx - 1 : 0) : (hx + 1 < sw ? hx + 1 : sw - 1);
       const i00 = rMain + hx;
       const i01 = rMain + xNb;

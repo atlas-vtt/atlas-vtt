@@ -109,24 +109,19 @@ export function solveGroundMatte(
   }
   chamferFromMask(distHalf, fsw, fsh);
 
-  // Local sure-FG color field seeded strictly from opaque non-background pixels:
-  // either deep high-confidence interior, or strong non-background cores (e.g. recovered spears)
-  // that are not touching extBg, keeping soft feathers and white bellies out of F.
-  const fsn = fsw * fsh;
-  const fr0 = new Float32Array(fsn);
-  const fg0 = new Float32Array(fsn);
-  const fb0 = new Float32Array(fsn);
-  const fw0 = new Float32Array(fsn);
+  // Reuse the finest buffers until the foreground solver needs them.
+  const { fr: fr0, fg: fg0, fb: fb0, a: fw0 } = prep.fgScratch[0]!;
+  fw0.fill(0);
   const tauStrong = isPlain ? 85 : Math.min(115, Math.max(80, Math.round(gm.noise * 4)));
   const seedFg = (strict: boolean, minDiff: number): number => {
     let count = 0;
     const w2 = w << 1;
     for (let y = 0; y < fsh; y++) {
-      const sy = (y << 1) < h - 1 ? y << 1 : h - 2;
+      const sy = Math.min(y * 2, Math.max(h - 2, 0));
       const row = sy * w;
       const drow = y * fsw;
       for (let x = 0; x < fsw; x++) {
-        const sx = (x << 1) < w - 1 ? x << 1 : w - 2;
+        const sx = Math.min(x * 2, Math.max(w - 2, 0));
         const si = row + sx;
         const di = drow + x;
         if (fw0[di]! > 0 || !reachable[si]) continue;
@@ -163,14 +158,14 @@ export function solveGroundMatte(
 
   for (let y = 0; y < h; y++) {
     const row = y * w;
-    const frow = ((y >> 1) < fsh ? y >> 1 : fsh - 1) * fsw;
+    const frow = (y >> 1) * fsw;
     for (let x = 0; x < w; x++) {
       const i = row + x;
       const k = known[i]!;
       if (k === 255) { alpha[i] = 1; continue; }
       if (k === 0 || extBg[i] || !reachable[i]) continue;
 
-      const fi = frow + ((x >> 1) < fsw ? x >> 1 : fsw - 1);
+      const fi = frow + (x >> 1);
       const db = distHalf[fi]! << 1;
       const p8 = cleanP[i]!;
       if (bgDiff[i]! <= tauBg && (p8 >= 90 || keepEnclosedInk)) { alpha[i] = 1; continue; }

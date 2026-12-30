@@ -16,6 +16,10 @@ export function pullPushHalf(
 ): RgbPyramidLevel {
   const levels: WeightedLevel[] = [{ width, height, r: r0, g: g0, b: b0, wt: w0 }];
 
+  // With no coarser level to push from, unseeded pixels must not inherit a previous brush pass.
+  if (width <= 8 || height <= 8) {
+    for (let i = 0; i < w0.length; i++) if (!w0[i]) r0[i] = g0[i] = b0[i] = 0;
+  }
   while (levels[levels.length - 1]!.width > 8 && levels[levels.length - 1]!.height > 8) {
     const prev = levels[levels.length - 1]!;
     const { width: pw, height: ph, r: pr, g: pg, b: pb, wt: pwt } = prev;
