@@ -19,8 +19,7 @@ import { canCopyItems } from '../platform/clipboardWrites';
 import { desktopOnly, isDesktopApp } from '../platform/desktopOnly';
 import { vaultBasePath } from '../platform/vaultBasePath';
 import { mimeTypeIn, takesExtension } from '../utils/assetFormats';
-import {AssetService} from "src/app/services/AssetService.ts";
-import {WORLD_MAP} from "../../../tests/gpu/dashboardHarness.ts";
+import {AssetService, NewAsset} from "src/app/services/AssetService.ts";
 import { GlobalAssetManagerService } from 'src/app/services/GlobalAssetManagerService';
 
 /** An image overlay in the player window. */
@@ -96,17 +95,25 @@ export class ImageDisplayService {
     const fileMenuRef = this.app.workspace.on('file-menu', (menu, file) => {
       if (file instanceof TFile && this.isImageFile(file)) {
         this.addImageDisplayMenuItem(menu, file);
-        this.addCreateMapMenuItem(menu, file);
+        this.addCreateMapMenuItem(menu, [file]);
       }
     });
     this.contextMenuEventRefs.push(fileMenuRef);
+
+    const filesMenuRef = this.app.workspace.on('files-menu', (menu, files) => {
+      const imageFiles = files.filter((f => f instanceof TFile && this.isImageFile(f))) as TFile[];
+      if (imageFiles.length > 0) {
+        this.addCreateMapMenuItem(menu, imageFiles);
+      }
+    });
+    this.contextMenuEventRefs.push(filesMenuRef);
 
     // Register for link context menu (unofficial Obsidian event)
     const linkMenuRef = this.app.workspace.on('link-menu', (menu, linktext, sourcePath) => {
       const file = this.app.metadataCache.getFirstLinkpathDest(linktext, sourcePath);
       if (file instanceof TFile && this.isImageFile(file)) {
         this.addImageDisplayMenuItem(menu, file);
-        this.addCreateMapMenuItem(menu, file);
+        this.addCreateMapMenuItem(menu, [file]);
       }
     });
     this.contextMenuEventRefs.push(linkMenuRef);
@@ -351,25 +358,28 @@ export class ImageDisplayService {
     });
   }
 
-  private addCreateMapMenuItem(menu: Menu, file: TFile): void {
+  private addCreateMapMenuItem(menu: Menu, files: TFile[]): void {
     if (!isDesktopApp()) return;
     menu.addItem((item) => {
       item
-          .setTitle("Create Atlas map from image")
+          .setTitle(t('image.importMap'))
           .setIcon('map')
           .onClick(async () => {
             if (!this.app) return;
             const service = AssetService.getInstance(this.app);
 
-            const result = await service.addAsset({ 
-              type: 'map', 
+            const collection = service.getDefaultCollectionId();
+            const assets: NewAsset[] = files.map(file => ({
+              type: 'map',
               name: file.name,
-              mapFilePath: file.path, 
-              tags: [], 
-              collection: service.getDefaultCollectionId()
-            });
+              mapFilePath: file.path,
+              tags: [],
+              collection
+            }));
+            
+            const result = await service.addAssets(assets);
 
-            this.globalAssetManager.open("maps", {ids: [result?.id ?? '']});
+            this.globalAssetManager.open("maps", {ids: result.map(r => r.id) } );
           });
     });
   }

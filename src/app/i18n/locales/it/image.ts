@@ -5,6 +5,7 @@ export const image = {
   "image.openDefault": "Apri nell’app predefinita",
   "image.openDefaultMenu": "Apri nell’app predefinita",
   "image.display": "Mostra nella vista giocatori",
+  "image.importMap": "Crea mappa Atlas dall’immagine",
   "image.copied": "Immagine copiata negli appunti",
   "image.copyFailed": "Impossibile copiare l’immagine",
   "image.windowClosed": "La finestra giocatori non è aperta. Aprila prima.",
