@@ -5,6 +5,7 @@ export const image: Translation = {
   'image.openDefault': '用默认应用打开',
   'image.openDefaultMenu': '用默认应用打开',
   'image.display': '在玩家视图中显示',
+  'image.importMap': '从图片创建 Atlas 地图',
   'image.copied': '图片已复制到剪贴板',
   'image.copyFailed': '复制图片失败',
   'image.windowClosed': '玩家窗口未打开。请先打开它。',

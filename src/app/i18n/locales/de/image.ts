@@ -5,6 +5,7 @@ export const image: Translation = {
   'image.openDefault': 'In Standard-App öffnen',
   'image.openDefaultMenu': 'In Standard-App öffnen',
   'image.display': 'In der Spieleransicht zeigen',
+  'image.importMap': 'Atlas-Karte aus Bild erstellen',
   'image.copied': 'Bild in die Zwischenablage kopiert',
   'image.copyFailed': 'Das Bild konnte nicht kopiert werden',
   'image.windowClosed': 'Das Spielerfenster ist nicht geöffnet. Öffne es zuerst.',

@@ -19,6 +19,8 @@ import { canCopyItems } from '../platform/clipboardWrites';
 import { desktopOnly, isDesktopApp } from '../platform/desktopOnly';
 import { vaultBasePath } from '../platform/vaultBasePath';
 import { mimeTypeIn, takesExtension } from '../utils/assetFormats';
+import {AssetService, NewAsset} from "src/app/services/AssetService.ts";
+import { GlobalAssetManagerService } from 'src/app/services/GlobalAssetManagerService';
 
 /** An image overlay in the player window. */
 interface ImageDisplay {
@@ -45,6 +47,7 @@ function inAtlasUi(target: Element): boolean {
 
 export class ImageDisplayService {
   private app: App;
+  private globalAssetManager: GlobalAssetManagerService;
   private static instance: ImageDisplayService | null = null;
   private imageContainer: HTMLDivElement | null = null;
   private currentImage: HTMLImageElement | null = null;
@@ -61,8 +64,9 @@ export class ImageDisplayService {
   private stopFollowingDocuments: (() => void) | null = null;
   private readonly stopFollowingWindow: () => void;
 
-  constructor(app: App) {
+  constructor(app: App, globalAssetManager: GlobalAssetManagerService) {
     this.app = app;
+    this.globalAssetManager = globalAssetManager;
     ImageDisplayService.instance = this;
     this.boundHandleContextMenu = this.handleContextMenu.bind(this);
     this.boundStoreContextMenuTarget = (e: MouseEvent): void => { this.lastContextMenuTarget = e.target as HTMLElement; };
@@ -91,15 +95,25 @@ export class ImageDisplayService {
     const fileMenuRef = this.app.workspace.on('file-menu', (menu, file) => {
       if (file instanceof TFile && this.isImageFile(file)) {
         this.addImageDisplayMenuItem(menu, file);
+        this.addCreateMapMenuItem(menu, [file]);
       }
     });
     this.contextMenuEventRefs.push(fileMenuRef);
+
+    const filesMenuRef = this.app.workspace.on('files-menu', (menu, files) => {
+      const imageFiles = files.filter((f => f instanceof TFile && this.isImageFile(f))) as TFile[];
+      if (imageFiles.length > 0) {
+        this.addCreateMapMenuItem(menu, imageFiles);
+      }
+    });
+    this.contextMenuEventRefs.push(filesMenuRef);
 
     // Register for link context menu (unofficial Obsidian event)
     const linkMenuRef = this.app.workspace.on('link-menu', (menu, linktext, sourcePath) => {
       const file = this.app.metadataCache.getFirstLinkpathDest(linktext, sourcePath);
       if (file instanceof TFile && this.isImageFile(file)) {
         this.addImageDisplayMenuItem(menu, file);
+        this.addCreateMapMenuItem(menu, [file]);
       }
     });
     this.contextMenuEventRefs.push(linkMenuRef);
@@ -190,6 +204,7 @@ export class ImageDisplayService {
   /** Atlas' entries in Obsidian's menu for an image in a note: show it to the players, copy it, open it outside Obsidian. */
   private addImageMenuItems(menu: Menu, file: TFile, imgElement: HTMLImageElement): void {
     this.addImageDisplayMenuItem(menu, file);
+    this.addCreateMapMenuItem(menu, file);
     if (canCopyItems()) {
       menu.addItem((item) => {
         item.setTitle(t('image.copy')).setIcon('copy').onClick(() => this.copyImageToClipboard(imgElement));
@@ -343,6 +358,32 @@ export class ImageDisplayService {
     });
   }
 
+  private addCreateMapMenuItem(menu: Menu, files: TFile[]): void {
+    if (!isDesktopApp()) return;
+    menu.addItem((item) => {
+      item
+          .setTitle(t('image.importMap'))
+          .setIcon('map')
+          .onClick(async () => {
+            if (!this.app) return;
+            const service = AssetService.getInstance(this.app);
+
+            const collection = service.getDefaultCollectionId();
+            const assets: NewAsset[] = files.map(file => ({
+              type: 'map',
+              name: file.name,
+              mapFilePath: file.path,
+              tags: [],
+              collection
+            }));
+            
+            const result = await service.addAssets(assets);
+
+            this.globalAssetManager.open("maps", {ids: result.map(r => r.id) } );
+          });
+    });
+  }
+  
   /**
    * Display image on the player view window
    */

@@ -301,7 +301,7 @@ export default class AtlasVTTPlugin extends Plugin {
     this.updates = updates;
     this.addCommand({ id: 'view-changelog', name: t('command.viewChangelog'), callback: () => updates.service.open() });
 
-    this.imageDisplayService = new ImageDisplayService(this.app);
+    this.imageDisplayService = new ImageDisplayService(this.app, this.globalAssetManager);
 
     const account = registerAtlasAccount(this);
     const onlinePlay = registerOnlinePlay(this, account);
