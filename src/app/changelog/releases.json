@@ -1,6 +1,12 @@
 {
-  "version": "0.25.1-beta.0",
+  "version": "0.26.0",
   "releases": [
+    {
+      "version": "0.26.0",
+      "date": "2026-12-31",
+      "title": "3D tokens and bulk editing",
+      "markdown": "## New\n\n**3D tokens**\n- Token art stands out of its ring and throws shadows that move with the lights on the map\n- New tokens start in 3D, the ones you have stay flat until you change them\n- **Graphics Settings**: turn 3D tokens on or off and sets the quality of their shadows\n\n**General**\n- **Atlas VTT - Books:** Cut creatures out of PDF pages as tokens, without background or text (comes with Books update)\n- **Edit token:** Select several tokens and edit them all at once\n- **Plugin API:** Plugins can open the token creator and editor, and make tokens player characters ([docs](https://atlas-vtt.dev/docs/api)). Partly contributed by young-george\n\n## Atlas Online\n\n- **3D tokens:** Players see tokens in 3D too\n- **Between sessions:** Changes players make to their sheet are kept on the server until the next session, on all their devices\n\n## Improved\n\n- **Starter tokens:** All 155 now have a 3D effect\n- **Maps from images:** Create maps from images in the file explorer. Contributed by young-george\n- **DM screen:** Hide the note or book to give the statblocks the whole screen. Contributed by young-george\n- **Statblock rolls:** A value can set a die's size, such as `1d@dex`. Contributed by jorgegomzar\n- **Dynamic lighting:** Faster on maps with torches, most of all on weaker graphics\n- **Create tokens:** Multiple refinements to zooming and to the overflow area\n\n## Fixed\n\n- **Saving:** A crash while Atlas saves can no longer empty a map or remove a campaign\n- **Tokens:** Editing a token keeps its picture and crop\n- **Token lists:** Tokens with a lot of overflow no longer look tiny in lists and statblocks\n- **Maps:** Pictures saved with a rotation no longer open as shuffled pieces\n- **Lights:** Dragging a light is smooth on maps with many walls\n- **Health bars:** Saving collection settings no longer hides them on new scenes\n- **Initiative and dice:** Players no longer see \"Unknown Creature\" for creatures without a nameplate or where it's hidden\n\n## Atlas Online Fixes\n\n- **Character sheets:** Deleting or reassigning a character removes its sheet from the previous player\n- **Music:** Plays through in Firefox instead of stopping after two seconds\n- **Animated tokens:** Players see a token's picture even when its video cannot play\n- **Graphics:** The table comes back by itself when a browser loses its graphics, without showing what fog hides"
+    },
     {
       "version": "0.25.0",
       "date": "2026-12-28",
