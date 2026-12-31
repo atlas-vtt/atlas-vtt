@@ -42,7 +42,7 @@ body.theme-light {
   --atlas-scroll-shadow: rgb(0 0 0 / 0.14);
 }
 
-/*! Fonts bundled below, unmodified:
+/*! Fonts bundled below, compressed as WOFF2 and otherwise unmodified:
  *  Fantaisie Artistique by George Williams, released under the SIL Open Font License by its author
  *  (https://fontforge.org/archive/sfds/toyfonts.html).
  *  Oxanium, Copyright 2019 The Oxanium Project Authors (https://github.com/sevmeyer/oxanium),
@@ -60,7 +60,7 @@ body.theme-light {
 // and the Draw tool's medieval text. At-rules stay at the root, like @property above.
 @font-face {
   font-family: 'Atlas Fantaisie Artistique';
-  src: url('../src/app/assets/fonts/fantaisie-artistique.ttf') format('truetype');
+  src: url('../src/app/assets/fonts/fantaisie-artistique.woff2') format('woff2');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -69,7 +69,7 @@ body.theme-light {
 // The sci-fi face of the dice, chosen in Dice settings, and of the Draw tool's text; a variable font from 200 to 800.
 @font-face {
   font-family: 'Atlas Oxanium';
-  src: url('../src/app/assets/fonts/oxanium.ttf') format('truetype');
+  src: url('../src/app/assets/fonts/oxanium.woff2') format('woff2');
   font-weight: 200 800;
   font-style: normal;
   font-display: swap;
@@ -78,7 +78,7 @@ body.theme-light {
 // The Draw tool's monospace text. One weight: bold and italic are the browser's own.
 @font-face {
   font-family: 'Atlas Courier Prime';
-  src: url('../src/app/assets/fonts/courier-prime.ttf') format('truetype');
+  src: url('../src/app/assets/fonts/courier-prime.woff2') format('woff2');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
