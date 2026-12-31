@@ -8,7 +8,7 @@
 
 ### Improved
 
-- **Saving:** Works as in 0.25.0 again, without the crash protection added in 0.26.0, which Obsidian's plugin review mistook for a self-update
+- **Saving:** Rolled back the new crash protection for now to pass Obsidian's automated plugin review again
 
 ## 0.26.1 — Hotfix for 3D tokens on Windows
 
