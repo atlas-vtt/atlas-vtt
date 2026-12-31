@@ -12,10 +12,10 @@ const OUTLINES = ['live', 'mapped', 'combined'] as const;
  */
 it.each(OUTLINES)('asks for the ring in one way only, with %s outlines', (outlines) => {
   for (const fragment of [depthFragment(outlines, true), depthFragment(outlines, false), mapShadowFragment(outlines)]) {
-    expect(code(fragment).match(/uHas\.x[^;]*;/g)).toEqual(['uHas.x > 0.5;']);
+    expect(code(fragment).match(/uHas(?:\.[xr]|\[0\])[^;]*;/g)).toEqual(['uHas.x > 0.5;']);
   }
 });
 
 it.each(OUTLINES)('draws the ring at one place, as Windows compiles it anew for each, with %s outlines', (outlines) => {
-  expect(code(depthFragment(outlines, true)).match(/(?<!vec4 )drawnRing\(\)/g)).toHaveLength(1);
+  for (const whole of [true, false]) expect(code(depthFragment(outlines, whole)).match(/(?<!vec4 )drawnRing\(\)/g)).toHaveLength(1);
 });
