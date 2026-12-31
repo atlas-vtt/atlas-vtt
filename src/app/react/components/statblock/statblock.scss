@@ -254,10 +254,13 @@ $portrait-size: 72px;
 // The token, floated top right so the heading and intro text wrap around it.
 .atlas-sb-portrait {
   float: right;
-  // Art reaches past its ring as far as on the map: under the words beside it, never over them.
-  z-index: -1;
   width: $portrait-size;
   margin: 0 0 $spacing-m $spacing-m;
+
+  // Art reaches past its ring as far as on the map: under the words beside it, never over them.
+  > .atlas-token-portrait {
+    z-index: -1;
+  }
 }
 
 // The image doubles as the control for assigning a token to the statblock.
