@@ -1,3 +1,5 @@
+import { rendererName } from '../utils/rendererName';
+
 /**
  * How well a device keeps up with the grid scan, learned from the frames it draws. The scan's
  * shader works on every pixel of the map on screen, which a graphics card of ten years ago or a
@@ -21,9 +23,7 @@ const TOO_SLOW_MS: Record<Exclude<ScanQuality, 'none'>, number> = { full: 28, ha
 const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render/i;
 
 export function isSoftwareRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
-  const info = gl.getExtension('WEBGL_debug_renderer_info');
-  const name: unknown = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null;
-  return typeof name === 'string' && SOFTWARE_RENDERER.test(name);
+  return SOFTWARE_RENDERER.test(rendererName(gl));
 }
 
 /** Watches the frames of scans and says at what quality the next frame is drawn. */

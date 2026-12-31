@@ -55,11 +55,13 @@ export class TokenLookDrawing {
   private shownRing: ShownRing | null = null;
   private drawnLayout: LookLayout | null = null;
   private drawnFlat = false;
+  /** Whether the art or the ring as last drawn moves. */
+  private moves = false;
   private waitsForForm = false;
   private destroyed = false;
   private readonly artMotion = new ArtMotion(() => this.again());
   private composedArt: Texture | null = null;
-  private readonly flatWatch = watchFlatShadows(this.behind, () => { if (!this.destroyed && this.last?.look.depth && drawsFlat(this.behind) !== this.drawnFlat) this.again(); });
+  private readonly flatWatch = watchFlatShadows(this.behind, () => { if (!this.destroyed && this.last?.look.depth && drawsFlat(this.behind, this.moves) !== this.drawnFlat) this.again(); });
   /** What of its look moves: a view that plays it hands in its player and says whether the token is seen. */
   readonly motion = new LookMotion(() => this.again());
 
@@ -169,7 +171,11 @@ export class TokenLookDrawing {
 
   private build(input: LookDraw, hold: Hold, holdLoaded: Hold, holdOwn: (url: string) => PictureHold | null): void {
     let look = input.look;
-    const flat = (this.drawnFlat = look.depth && drawsFlat(this.behind));
+    const wholeArt = look.art.picture ? hold(look.art.picture)?.texture ?? null : null;
+    if (look.art.picture && !wholeArt) look = { ...look, art: OWN_ART };
+    const art = wholeArt ?? input.art;
+    this.moves = (look.ring?.animation ?? null) !== null || (art !== null && movesOnItsOwn(art));
+    const flat = (this.drawnFlat = look.depth && drawsFlat(this.behind, this.moves));
     const useDepth = look.depth && !flat;
     const reliefOf: PartInputs['reliefOf'] = (ring, picture) => {
       const relief = useDepth ? ringReliefOf(ring, picture, holdOwn, this.formed) : null;
@@ -186,9 +192,6 @@ export class TokenLookDrawing {
     }
     const shape = look.ring?.shape ? hold(look.ring.shape)?.texture ?? null : null;
     if (look.ring?.shape && !shape) look = { ...look, ring: { ...look.ring, shape: null } };
-    const wholeArt = look.art.picture ? hold(look.art.picture)?.texture ?? null : null;
-    if (look.art.picture && !wholeArt) look = { ...look, art: OWN_ART };
-    const art = wholeArt ?? input.art;
     const artKey = art ? `art:${art.source.uid}` : '';
     const layout = layOutLook(look, { diameter: input.diameter, inset: input.inset }, { width: art?.width ?? 1, height: art?.height ?? 1 });
     const tint = look.ring?.recolours === false ? UNTINTED_RING : tokenRingTint(input.colour);

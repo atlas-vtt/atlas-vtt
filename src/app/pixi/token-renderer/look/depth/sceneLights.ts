@@ -3,6 +3,7 @@ import { sameLights } from '../../../lighting/engine/SceneMaps';
 import type { FlickerSample } from '../../../lighting/lightFlicker';
 import type { LightingQualitySource, TokenShadows } from '../../../../lighting/lightingQuality';
 import type { SceneLights } from './lamps';
+import { onProgramsReady, programsReady } from './programsReady';
 
 /** What draws a scene's light, as far as its tokens ask it. */
 export interface LightPicture {
@@ -68,13 +69,18 @@ const shadows = new WeakMap<Container, TokenShadows>();
 const shadowWatchers = new Set<() => void>();
 /** What a scene was shaded by last: the setting is the device's, so a token in no scene, or not yet, goes by the same. */
 let latest: TokenShadows = 'fine';
+const tellWatchers = (): void => { for (const watcher of shadowWatchers) watcher(); };
+onProgramsReady(tellWatchers);
+
+/** Whether all lights throw one shadow together at `level`. */
+export const throwsOne = (level: TokenShadows | null): boolean => level === 'medium' || level === 'coarse';
 
 /** The shadows the tokens drawn anywhere under `scene` throw, by day and in its light. */
 export function shadeTokens(scene: Container, level: TokenShadows): void {
   latest = level;
   if (shadows.get(scene) === level) return;
   shadows.set(scene, level);
-  for (const watcher of shadowWatchers) watcher();
+  tellWatchers();
 }
 
 /** The same as `quality` says, now and whenever it changes, until what it returns is called. */
@@ -100,12 +106,17 @@ export function hasShadowsOver(container: Container): boolean {
   return false;
 }
 
-/** Whether what lies in `container` is drawn flat, whatever its look says: as its scene has it, and where none is above it yet as the device has it. */
-export const drawsFlat = (container: Container): boolean => (hasShadowsOver(container) ? shadowsOver(container) : latest) === 'off';
+/**
+ * Whether a token in `container`, whose pictures move or not, is drawn flat, whatever its look says: as its scene has it,
+ * and where none is above it yet as the device has it, and until the programs that draw it with depth are there.
+ */
+export function drawsFlat(container: Container, moves: boolean): boolean {
+  const level = hasShadowsOver(container) ? shadowsOver(container) : latest;
+  return level === 'off' || !programsReady(moves ? 'live' : throwsOne(level) ? 'combined' : 'mapped');
+}
 
 /**
- * Watches whether `view` lies in a scene whose token shadows are `off`, calling `onChange` when
- * `shadeTokens` changes, when `view`'s parent is added to a scene, or on its first render while still unattached.
+ * Watches whether `view` is drawn flat (`drawsFlat`), calling `onChange` when `shadeTokens` changes, when more programs are ready, when `view`'s parent is added to a scene, or on its first render while still unattached.
  */
 export function watchFlatShadows(view: Container, onChange: () => void): { sync(detached: boolean): void; stop(): void } {
   let unwatchAdded: (() => void) | null = null;
