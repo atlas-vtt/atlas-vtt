@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Updated the token eraser to meet Obsidian’s community plugin rules.
+
 ## 0.2.0
 
 - **Token creator:** Click a creature to cut it out of its page, without background or text

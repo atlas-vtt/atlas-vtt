@@ -134,7 +134,7 @@ export function useFigureSheet(crop: Crop, { width, height }: PageSize): FigureS
         erased.current = shownOn(sheet.current);
         for (const each of ghost.current.getAnimations?.() ?? []) each.cancel();
         paintFigure(ghostSheet.current, null);
-        ghost.current.style.setProperty('--asi-cut-ghost', String(ERASED));
+        ghost.current.setCssProps({ '--asi-cut-ghost': String(ERASED) });
       }
       draw(0);
     },
@@ -149,13 +149,13 @@ export function useFigureSheet(crop: Crop, { width, height }: PageSize): FigureS
       const stroke = live.current;
       live.current = null;
       if (stroke && !stroke.keep) fade(ERASED);
-      ghost.current?.style.setProperty('--asi-cut-ghost', '0');
+      ghost.current?.setCssProps({ '--asi-cut-ghost': '0' });
       return stroke && keptStroke(stroke);
     },
     drop: () => {
       if (!live.current) return;
       live.current = null;
-      ghost.current?.style.setProperty('--asi-cut-ghost', '0');
+      ghost.current?.setCssProps({ '--asi-cut-ghost': '0' });
       load({ page, rect, cut: cutWith(place.current, marks.current) }, new AbortController().signal);
     },
   }), [area, light, load, draw, fade, page, rect]);

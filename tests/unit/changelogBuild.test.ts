@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
-const { readReleases, readPendingNotes, pendingRelease, generateChangelog, validateBuild, stampBuild, formatRelease, formatPrerelease, RECENT_FEATURE_RELEASES } = createRequire(import.meta.url)('../../scripts/changelog.js');
+const { readReleases, readPendingNotes, pendingRelease, generateChangelog, validateBuild, stampBuild, formatRelease, formatPublished, formatPrerelease, RECENT_FEATURE_RELEASES } = createRequire(import.meta.url)('../../scripts/changelog.js');
 const roots: string[] = [];
 function fixture(): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-changelog-'));
@@ -36,6 +36,17 @@ describe('bundled changelog', () => {
     expect(versions(readReleases(root, '0.1.11-beta.1'))).toEqual(['0.1.10', '0.1.9']);
     expect(versions(readReleases(root, '0.2.0-beta.2'))).toEqual(['0.2.0', '0.1.10', '0.1.9']);
     expect(() => readReleases(root, '0.2.0-rc.1')).toThrow(/invalid version/i);
+  });
+  it('publishes a hotfix with the notes of its feature release below its own, and of no other', () => {
+    const root = fixture();
+    note(root, '0.1.9', '2026-09-20', '## New\n\n- Weather.'); note(root, '0.2.0', '2026-09-21', '## New\n\n- Tokens in 3D.');
+    note(root, '0.2.1', '2026-09-22', '## Fixed\n\n- No more crash.');
+    const hotfix: string = formatPublished(readReleases(root, '0.2.1'));
+    expect(hotfix.startsWith('# Atlas VTT 0.2.1')).toBe(true);
+    expect(hotfix.indexOf('- Tokens in 3D.')).toBeGreaterThan(hotfix.indexOf('- No more crash.'));
+    expect(hotfix).not.toContain('- Weather.');
+    const feature = readReleases(root, '0.2.0');
+    expect(formatPublished(feature)).toBe(formatRelease(feature[0]));
   });
   it('turns pending notes into beta release notes and validates their headings', () => {
     const root = fixture();

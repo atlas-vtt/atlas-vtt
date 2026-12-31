@@ -5,6 +5,7 @@ import { TokenCollectionSync } from '../plugin/TokenCollectionSync';
 import type { ResourceDefsProvider } from '../resources/resourceTypes';
 import { fitTokenArtwork, wearTokenArt } from './token-renderer/tokenArtwork';
 import { followTokenLooks, lookInputsChanged, releaseTokenLooks } from './token-renderer/tokenLookFollower';
+import { warmSceneDepth } from './token-renderer/look/depth/sceneLights';
 import { SettingsService, type AtlasSettings } from '../services/SettingsService';
 import { HIDDEN_TOKEN_ALPHA, gmTokenLayers, type HideableLayer, type LayerVisibility } from './playerSafeFrame';
 import type { TokenPerception } from '../vision/tokenPerception';
@@ -885,11 +886,9 @@ export class TokenRenderer {
     tokensRecord: Record<string, TokenEntity>,
     prevTokensRecord: Record<string, TokenEntity>
   ): Promise<void> => {
-
     // Syncs queued before destroy() may still run afterwards
-    if (this.isDestroyed) {
-      return;
-    }
+    if (this.isDestroyed) return;
+    warmSceneDepth(this.viewport, Object.values(tokensRecord));
 
     const container = this.tokenContainer;
     const newIds = new Set(Object.keys(tokensRecord));
@@ -1529,6 +1528,7 @@ export class TokenRenderer {
    * hand (`TokenPlacer`). It holds its art until released.
    */
   public async previewToken(token: TokenInput): Promise<TokenPreview> {
+    warmSceneDepth(this.viewport, [token]);
     const art = this.textureCache.hold(token.imagePath);
     const group = await this.spriteFactory.createTokenSprite({ ...token, id: 'placement-preview', kind: token.kind ?? 'token' } as TokenEntity, await art.texture, art);
     group.zIndex = 0;

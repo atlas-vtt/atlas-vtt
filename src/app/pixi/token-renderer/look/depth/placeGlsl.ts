@@ -93,6 +93,13 @@ uniform vec4 uTakes[${MAX_THROWN}];
 /** How the token is tinted and faded: by its own render group, and by all around that. */
 uniform vec4 uColor, uWorldColorAlpha;
 
+/**
+ * Whether the token has a ring. Asked as every switch here, by \`> 0.5\` and its \`!\` alone: Windows translates shaders by
+ * Microsoft's compiler, which runs out of stack and takes the whole graphics process with it where \`x < 0.5\` is asked
+ * under \`x > 0.5\`.
+ */
+bool hasRing() { return uHas.x > 0.5; }
+
 const float LOW = ${glsl(RELIEF.low)}, HIGH = ${glsl(RELIEF.high)}, FLOOR = ${glsl(FLOOR)}, WALL = ${glsl(WALL)};
 /** Without a ring the figure stands on the map: its heights begin a little over it. */
 const float STAND = 0.26, BODY = ${glsl(RELIEF.body)}, GROUND = ${glsl(GROUND)};
@@ -124,7 +131,7 @@ float bodyAt(vec2 p) { return textureLod(uBody, clamp(within(uArtBox, p), 0.0, 1
 
 float heightAt(vec2 p) {
   float body = bodyAt(p);
-  if (uHas.x < 0.5) return STAND * (0.35 + body);
+  if (!hasRing()) return STAND * (0.35 + body);
   // Art that stays within its ring rises freely in the middle, and no higher than the ring's top where the ring cuts it.
   if (uArc.y == 0.0) return mix(LOW, min(1.0, uRim.z / ${glsl(WITHIN.wide)}) * mix(${glsl(WITHIN.high)}, ${glsl(WITHIN.rim)}, smoothstep(${glsl(WITHIN.from)}, 1.0, length(p - uRim.xy) / uRim.z)), body);
   float d2 = dot(p, p);
@@ -137,24 +144,39 @@ float heightAt(vec2 p) {
   return mix(LOW, HIGH, (1.0 - BODY) * lean + BODY * body);
 }
 
+/** The picture of the slice at p, where it has one. */
+float sliceAt(vec2 p) { return textureGrad(uSlice, clamp(within(uArtBox, p), 0.0, 1.0), dx / uArtBox.zw, dy / uArtBox.zw).a; }
+
 /** Whether the art at p comes over the ring where it meets it. */
 float freed(vec2 p) {
-  if (uHas.x < 0.5) return 1.0;
+  if (!hasRing()) return 1.0;
   if (uArc.y == 0.0) return 0.0;
-  if (uArc.z > 0.5) return textureGrad(uSlice, clamp(within(uArtBox, p), 0.0, 1.0), dx / uArtBox.zw, dy / uArtBox.zw).a;
+  if (uArc.z > 0.5) return sliceAt(p);
   return 1.0 - past(p, -3.0, 0.0);
 }
 
 /** The places a blur reads around a point, turned off the axes so the texels of the copy it reads never line up with them. */
 const vec2 AROUND[4] = vec2[4](vec2(0.62, 0.26), vec2(-0.26, 0.62), vec2(-0.62, -0.26), vec2(0.26, -0.62));
 
-/** How far p lies in what cuts the art and the background, 0 to 1 over \`soft\` radii either side of its edge. */
-float openAt(vec2 p, float soft) {
-  if (uOpening.z > 0.0) return 1.0 - smoothstep(-soft, soft, length(p - uOpening.xy) - uOpening.z);
+/** How far p lies in what cuts the art and the background at this pixel. */
+float openExact(vec2 p) {
+  if (uOpening.z > 0.0) return 1.0 - smoothstep(-pixel, pixel, length(p - uOpening.xy) - uOpening.z);
   vec2 uv = within(uShapeBox, p);
-  if (soft <= pixel) return textureGrad(uShape, uv, dx / uShapeBox.zw, dy / uShapeBox.zw).a * inside(uv, pixel / uShapeBox.zw);
+  return textureGrad(uShape, uv, dx / uShapeBox.zw, dy / uShapeBox.zw).a * inside(uv, pixel / uShapeBox.zw);
+}
+
+/** How far p lies in what cuts the art and the background, softened over \`soft\` radii either side of its edge. */
+float openSoft(vec2 p, float soft) {
+  if (uOpening.z > 0.0) return 1.0 - smoothstep(-soft, soft, length(p - uOpening.xy) - uOpening.z);
+  vec2 inv = 1.0 / uShapeBox.zw;
+  vec2 uv = (p - uShapeBox.xy) * inv;
+  vec2 edge = pixel * inv;
+  vec2 step = soft * inv;
   float sum = 0.0;
-  for (int i = 0; i < 4; i++) sum += textureLod(uShape, uv + AROUND[i] * soft / uShapeBox.zw, 0.0).a * inside(uv + AROUND[i] * soft / uShapeBox.zw, pixel / uShapeBox.zw);
+  for (int i = 0; i < 4; i++) {
+    vec2 at = uv + AROUND[i] * step;
+    sum += textureLod(uShape, at, 0.0).a * inside(at, edge);
+  }
   return 0.25 * sum;
 }
 

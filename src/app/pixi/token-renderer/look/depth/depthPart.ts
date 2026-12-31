@@ -10,6 +10,7 @@ import { annulusOf, tightHullOf } from './hull';
 import { LAMP_REACH } from './lamps';
 import { LampUniforms } from './lampUniforms';
 import type { Outlines } from './placeGlsl';
+import { wholeProgramReady } from './programsReady';
 import { paintedShade, type PaintedAt } from './paintedShade';
 import { FLOOR, FULL_WIDTH, RELIEF, ROUND } from './relief';
 import type { RingRelief } from './ringRelief';
@@ -159,7 +160,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
     const eye = eyeOver(root);
     eye.look(renderer);
     light.follow(view);
-    const split = shadow !== null && alpha >= OPAQUE;
+    const split = shadow !== null && (alpha >= OPAQUE || !wholeProgramReady(outlines()));
     if (shadow) {
       if (apart.uniforms.uApart !== +split) apart.uniforms.uApart = +split;
       shadow.glProgram = depthProgram('shadow', outlines());

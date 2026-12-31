@@ -113,21 +113,41 @@ describe('a highlight\'s shape', () => {
     expect(shapes.map((shape) => [shape.bounds, shape.corners.map((corner) => corner.radius)])).toEqual([[[10, 100, 22, 200], [3, 3, 3, 3]], [[40, 100, 200, 112], [3, 3, 3, 3]]]);
   });
 
-  it('builds the shapes of a page of 60 highlights of 10 lines each, with room beside one another, in under 2 ms', () => {
-    // Six columns of small print, ten highlights in each, one under another, each of ten lines, its last short.
-    const page = (): Highlight[] => Array.from({ length: 60 }, (_, at) => {
-      const [left, top] = [20 + (at % 6) * 98, 20 + Math.floor(at / 6) * 76];
-      return { id: `h${at}`, page: 0, text: '', color: 'yellow', createdAt: at, rects: Array.from({ length: 10 }, (__, line): Rect => [left, top + line * 7.5, line === 9 ? left + 40 : left + 90, top + line * 7.5 + 7]) };
-    });
-    const runs: number[] = [];
-    // The fastest of fifteen pages built, each from boxes of its own: what the building costs, without the runs other
-    // work on the machine held up.
-    for (let run = 0; run < 15; run++) {
-      const highlights = page();
-      const start = performance.now();
-      pageHighlightShapes(highlights);
-      runs.push(performance.now() - start);
-    }
-    expect(Math.min(...runs)).toBeLessThan(2);
+  it('checks only nearby highlights on a page of 60 of 10 lines each, scales linearly, and reuses unchanged shapes', () => {
+    // Six columns of small print, `rows` highlights in each, one under another, each of ten lines, its last short.
+    const countedPage = (rows: number): { highlights: Highlight[]; reads: () => number } => {
+      let reads = 0;
+      const highlights = Array.from({ length: 6 * rows }, (_, at): Highlight => {
+        const [left, top] = [20 + (at % 6) * 98, 20 + Math.floor(at / 6) * 76];
+        const rects: Rect[] = Array.from({ length: 10 }, (__, line): Rect => [left, top + line * 7.5, line === 9 ? left + 40 : left + 90, top + line * 7.5 + 7]);
+        return {
+          id: `h${at}`,
+          page: 0,
+          text: '',
+          color: 'yellow',
+          createdAt: at,
+          get rects(): readonly Rect[] {
+            reads += 1;
+            return rects;
+          },
+        };
+      });
+      return { highlights, reads: () => reads };
+    };
+    const small = countedPage(10);
+    const first = pageHighlightShapes(small.highlights);
+    const smallReads = small.reads();
+    expect(first).toHaveLength(60);
+    expect(first.every((drawn) => drawn.shapes.length === 1 && drawn.shapes[0]?.corners.length === 6)).toBe(true);
+    // Each highlight reads its own boxes for reach and shape plus at most its eight surrounding neighbours (3 + 8 = 11),
+    // never all 59 others on the page.
+    expect(smallReads).toBeLessThan(60 * 11);
+
+    const large = countedPage(40);
+    pageHighlightShapes(large.highlights);
+    expect(large.reads()).toBeLessThan(240 * 11);
+
+    const again = pageHighlightShapes(small.highlights);
+    expect(again.every((drawn, at) => drawn.shapes === first[at]?.shapes)).toBe(true);
   });
 });

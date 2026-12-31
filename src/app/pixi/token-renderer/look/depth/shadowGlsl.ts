@@ -18,10 +18,11 @@ const float DEEPENS = 0.55;
 
 /** Whether the art about \`wide\` radii around p comes over the ring, so the end of its slice throws a soft shadow as its outline does. */
 float freedAbout(vec2 p, float wide) {
-  if (uHas.x < 0.5 || uArc.y == 0.0) return freed(p);
-  if (uArc.z < 0.5) { float soft = degrees(wide / max(length(p), 0.25)); return 1.0 - past(p, -3.0 - soft, soft); }
+  if (!hasRing()) return 1.0;
+  if (uArc.y == 0.0) return 0.0;
+  if (!(uArc.z > 0.5)) { float soft = degrees(wide / max(length(p), 0.25)); return 1.0 - past(p, -3.0 - soft, soft); }
   float sum = 0.0;
-  for (int i = 0; i < 4; i++) sum += freed(p + AROUND[i] * wide);
+  for (int i = 0; i < 4; i++) sum += sliceAt(p + AROUND[i] * wide);
   return 0.25 * sum;
 }
 
@@ -31,12 +32,12 @@ float artCast(vec2 g, float ground, vec3 lamp) {
   float invH = 1.0 / (lamp.z - ground);
   vec2 far = g + ray * clamp((HIGH - ground) * invH, 0.0, 0.8);
   // On the ring's top only art freed over the ring casts a shadow; skip rays whose whole segment lies past the arc.
-  if (uHas.x > 0.5 && ground > -0.005 && uArc.z < 0.5 && uArc.y < 359.0 && segmentPastArc(g, far, vArcCos.y)) return 0.0;
+  if (hasRing() && ground > -0.005 && !(uArc.z > 0.5) && uArc.y < 359.0 && segmentPastArc(g, far, vArcCos.y)) return 0.0;
   if (uMapped.x > 0.5) {
     vec2 muv = 0.5 * (g + far) * uArtMap.z + uArtMap.xy;
     if (muv.x <= 0.0 || muv.x >= 1.0 || muv.y <= 0.0 || muv.y >= 1.0 || textureLod(uArtShade, muv, 0.0).a < 0.001) return 0.0;
   }
-  float z = uHas.x < 0.5 ? STAND * 0.8 : 0.5 * (LOW + HIGH);
+  float z = !hasRing() ? STAND * 0.8 : 0.5 * (LOW + HIGH);
   float rise = 0.0;
   vec2 q = g;
   // Each step goes only a part of the way: on the steep side of a round body the whole of it would swing from side to side.
@@ -51,13 +52,14 @@ float artCast(vec2 g, float ground, vec3 lamp) {
   float there = artAlpha(q, wide);
   if (there < 0.003) return 0.0;
   // Art the ring cuts off is not there to cast anything, and art within it lies too deep to shade its top.
-  float kept = uHas.x < 0.5 ? 1.0 : ground > -0.005 ? freedAbout(q, wide) : max(freedAbout(q, wide), uOpening.z > 0.0 ? 1.0 - smoothstep(0.94, 1.06, length(q - uRim.xy) / uRim.z) : openAt(q, 0.05));
+  float kept = freedAbout(q, wide);
+  if (hasRing() && ground <= -0.005) kept = max(kept, uOpening.z > 0.0 ? 1.0 - smoothstep(0.94, 1.06, length(q - uRim.xy) / uRim.z) : openSoft(q, 0.05));
   return there * kept * smoothstep(0.0, 0.07, rise);
 }
 
 /** The same of the ring, whose wall stands on the map: slices of it up to its top throw one shadow, each as wide as leaves no gap to the next. */
 float ringCast(vec2 g, float ground, vec3 lamp) {
-  if (uHas.x < 0.5 || ground > -0.005) return 0.0;
+  if (!hasRing() || ground > -0.005) return 0.0;
   vec2 way = (lamp.xy - g) * (-ground / (lamp.z - ground));
   float wayLen = length(way);
   if (uClear > 0.0) {

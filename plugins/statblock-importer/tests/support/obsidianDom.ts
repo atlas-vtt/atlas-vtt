@@ -1,4 +1,4 @@
-/** The Obsidian DOM helpers the companion's DOM tests drive (`createDiv`, `createEl`, `createFragment`, `empty`, `instanceOf`), on jsdom's or the browser's elements. */
+/** The Obsidian DOM helpers the companion's DOM tests drive (`createDiv`, `createEl`, `createFragment`, `empty`, `setCssProps`, `instanceOf`), on jsdom's or the browser's elements. */
 interface ElementOptions {
   cls?: string;
   text?: string;
@@ -57,6 +57,15 @@ if (typeof HTMLElement !== 'undefined' && !('addClass' in HTMLElement.prototype)
     configurable: true,
     value(this: HTMLElement, ...classes: string[]): void {
       this.classList.add(...classes);
+    },
+  });
+}
+
+if (typeof HTMLElement !== 'undefined' && !('setCssProps' in HTMLElement.prototype)) {
+  Object.defineProperty(HTMLElement.prototype, 'setCssProps', {
+    configurable: true,
+    value(this: HTMLElement, props: Record<string, string>): void {
+      for (const [name, value] of Object.entries(props)) this.style.setProperty(name, value);
     },
   });
 }

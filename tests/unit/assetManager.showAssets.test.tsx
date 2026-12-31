@@ -57,11 +57,15 @@ const shownNames = (list: HTMLElement): string[] => [...list.querySelectorAll('l
 
 beforeEach(() => { manager = null; });
 afterEach(async () => {
-  // The manager unmounts once its closing animation ends: its work is let run before the next test.
-  await act(async () => {
-    manager?.close();
-    await new Promise((resolve) => setTimeout(resolve, 400));
-  });
+  if (manager) {
+    // Commit `isOpen = false` in its own act so Framer Motion starts its exit animation before we wait for unmount.
+    act(() => { manager?.close(); });
+    await waitFor(() => expect(document.querySelector('.atlas-global-asset-manager-container')).toBeNull(), { timeout: 5000 });
+    // Drain passive unmount effects queued on React's scheduler before jsdom tears down `window`.
+    await act(async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+  }
   cleanup();
   document.body.replaceChildren();
 });
@@ -69,7 +73,7 @@ afterEach(async () => {
 describe('assetManager.open with assets to show', { timeout: 20_000 }, () => {
   it('opens on the tab in the collection that holds them, with them selected, and ignores ids it does not know', async () => {
     const { api, book, ids } = await library();
-    api.assetManager.open('tokens', { ids: [ids.warden, 'no such token', ids.hag] });
+    act(() => { api.assetManager.open('tokens', { ids: [ids.warden, 'no such token', ids.hag] }); });
 
     // A whole manager switching collection: slow on a busy machine.
     const list = await screen.findByRole('list', { name: `Shown tokens of ${book}` }, { timeout: 8000 });
@@ -79,7 +83,7 @@ describe('assetManager.open with assets to show', { timeout: 20_000 }, () => {
 
   it('opens with the text in its search field', async () => {
     const { api, book } = await library();
-    api.assetManager.open('tokens', { search: 'Hag' });
+    act(() => { api.assetManager.open('tokens', { search: 'Hag' }); });
 
     await waitFor(() => expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Hag'), { timeout: 8000 });
     void book;
@@ -87,7 +91,7 @@ describe('assetManager.open with assets to show', { timeout: 20_000 }, () => {
 
   it('opens the tab as before when it knows none of the ids', async () => {
     const { api } = await library();
-    api.assetManager.open('tokens', { ids: ['no such token'] });
+    act(() => { api.assetManager.open('tokens', { ids: ['no such token'] }); });
 
     const list = await screen.findByRole('list', { name: /^Shown tokens of / }, { timeout: 8000 });
     expect(list.getAttribute('aria-label')).not.toContain('wardens-guide');
