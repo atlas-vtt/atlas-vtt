@@ -26,7 +26,8 @@
  *
  * A roll joined to a `@` reference by operators, brackets and spaces alone (`2d6 + @int`,
  * `@level d6`) is part of one that cannot be made: text is read once its references that name a
- * number are filled in, so one left names none, and the roll beside it rolls nothing. An `@` inside
+ * number are filled in, so one left names none, and the roll beside it rolls nothing. So does one
+ * joined to a die whose size is such a reference (`1d8 + 1d@int`). An `@` inside
  * a word (an address) is none.
  */
 import { parseFormula } from './parseFormula';
@@ -64,8 +65,12 @@ const ROLLS = new RegExp(
   'giu',
 );
 
-const REFERENCE_AFTER = /^[\s()+\-−–*/×]*(?<![\w.])@[A-Za-z_]/;
-const REFERENCE_BEFORE = /(?<![\w.])@[A-Za-z_][\w.-]*[\s()+\-−–*/×]*$/;
+/** A reference still written, alone or as a die's size (`1d@dex`), in no word. */
+const REFERENCE = String.raw`(?<![\p{L}\p{M}\p{N}_.])(?:\d*d)?@[a-z_]`;
+const JOINS = String.raw`[\s()+\-−–*/×]*`;
+const REFERENCE_AFTER = new RegExp(`^${JOINS}${REFERENCE}`, 'iu');
+/** With its label, and the numbers that stand between it and the roll: `1d@dex[DEX] + 2 + 1d8`. */
+const REFERENCE_BEFORE = new RegExp(String.raw`${REFERENCE}[\w.-]*${LABEL}(?:${OPERATOR}\d+${LABEL}${ENDS})*${JOINS}$`, 'iu');
 
 /** A roll as written, spelled as the parser reads it: no label, a plain minus and times, `+ -` as `-`. */
 function spelled(written: string): string {

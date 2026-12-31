@@ -52,6 +52,7 @@ describe('the DM screen beside open sidebars', () => {
 
   afterEach(() => {
     leaf.remove();
+    document.body.removeAttribute('data-atlas-pointer');
     style.remove();
   });
 
@@ -78,6 +79,27 @@ describe('the DM screen beside open sidebars', () => {
     expect(view.right - notes.right).toBeCloseTo(inset, 0);
     expect(view.bottom - statblocks.bottom).toBeCloseTo(inset, 0);
     expect(statblocks.top - control.bottom).toBeCloseTo(16, 0);
+  });
+
+  it.each([[320, 'Statblocks'], [320, 'Bloques de estadísticas'], [390, 'Bloques de estadísticas'], [640, 'Statblocks']])('under a finger, keeps the pages clear of the buttons that show the note and close the screen, in a view %i px wide (%s)', async (width, label) => {
+    document.body.setAttribute('data-atlas-pointer', 'coarse');
+    await openIn({ width, height: 800 }, { left: 0, width });
+    const screen = document.querySelector<HTMLElement>('.atlas-dm-screen')!;
+    screen.classList.add('atlas-dm-screen--pages');
+    const header = document.createElement('div');
+    header.className = 'atlas-dm-screen-header';
+    header.innerHTML = `
+      <kbd class="atlas-dm-screen-key"></kbd>
+      <div class="atlas-segmented atlas-dm-screen-pages"><button class="btn atlas-segmented__option atlas-active">${label}</button><button class="btn atlas-segmented__option">Sound</button></div>
+      <kbd class="atlas-dm-screen-key"></kbd>
+      <button class="btn btn--secondary btn--icon atlas-dm-screen-show-note"></button>
+      <button class="atlas-close-btn atlas-dm-screen-close"></button>`;
+    screen.prepend(header);
+    const [pages, show, close] = ['.atlas-dm-screen-pages', '.atlas-dm-screen-show-note', '.atlas-dm-screen-close'].map(boxOf) as [DOMRect, DOMRect, DOMRect];
+    expect(pages.left).toBeGreaterThanOrEqual(0);
+    expect(pages.right).toBeLessThanOrEqual(show.left);
+    expect(show.right).toBeLessThanOrEqual(close.left);
+    expect(close.right).toBeLessThanOrEqual(width);
   });
 
   it('keeps the panes side by side within a pane narrowed by sidebars', async () => {

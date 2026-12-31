@@ -85,9 +85,9 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
   ), [holdsBook, app]);
   const [isNoteFocused, setIsNoteFocused] = useNoteFocus(isOpen, screenRef, leavesPane);
   const [noteHidden, setNoteHidden] = useState(false);
-  const hideNote = (): void => {
-    setNoteHidden(true);
-    // The keys go back to the screen: the button pressed goes with the note.
+  /** Puts the note away or brings it back. The button pressed goes with it, so the screen takes the keys. */
+  const putNoteAway = (away: boolean): void => {
+    setNoteHidden(away);
     setIsNoteFocused(false);
     screenRef.current?.focus();
   };
@@ -218,7 +218,7 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
           <kbd className="atlas-dm-screen-key" aria-hidden="true"><ArrowRight /></kbd>
           {noteHidden && page === 'statblocks' && (
             <LabelTooltip label={holdsBook ? t('dashboard.showBook') : t('dashboard.showNote')}>
-              <Button type="button" variant="secondary" size="icon" className="atlas-dm-screen-show-note" onClick={() => setNoteHidden(false)}>
+              <Button type="button" variant="secondary" size="icon" className="atlas-dm-screen-show-note" onClick={() => putNoteAway(false)}>
                 {holdsBook ? <BookOpen /> : <FileText />}
               </Button>
             </LabelTooltip>
@@ -230,7 +230,7 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
           {/* Stays mounted while hidden: the note's editor needs its own cleanup, and statblocks are not loaded twice. */}
           <div className="atlas-dm-screen-content atlas-dm-page" {...pageProps('statblocks')}>
             <DMStatblocksPane app={app} shown={shown} scopeSwitch={scopeSwitch} loading={loading} onClose={handleClose} />
-            <DMNotePane app={app} shown={statblocksOpened} hidden={noteHidden} onHide={hideNote} onNoteFocus={() => setIsNoteFocused(true)} onCloseThen={closeThen} />
+            <DMNotePane app={app} shown={statblocksOpened} hidden={noteHidden} onHide={() => putNoteAway(true)} onNoteFocus={() => setIsNoteFocused(true)} onCloseThen={closeThen} />
           </div>
           {soundOpened && (
             <div className="atlas-dm-sound-page atlas-dm-page" {...pageProps('sound')}>

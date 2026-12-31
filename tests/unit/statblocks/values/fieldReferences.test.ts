@@ -68,8 +68,9 @@ describe('a statblock\'s values as its card shows them', () => {
   it('writes a reference after a die\'s d as the die\'s size, its label kept', () => {
     expect(fill('1d@prof[PROF] + d@level + 1')).toMatchObject({ text: '1d3[PROF] + d5 + 1', unresolved: [] });
     expect(fill('2D@level').text).toBe('2D5');
+    expect(fill('2d6-d@level').text).toBe('2d6-d5');
     expect(fill('1d@luck')).toMatchObject({ text: '1d@luck', unresolved: ['luck'] });
-    expect(fill('ask mid@level').text).toBe('ask mid@level');
+    for (const word of ['ask mid@level', 'bob2d@level', 'mail1d@level', 'e\u0301d@level', 'x_d@level', '1.5d@level', 'j.d@level', 'jo-d@level', 'r2d@level']) expect(fill(word)).toMatchObject({ text: word, unresolved: [] });
   });
 
   it('merges a negative number into the sign before it, a typeset minus too, and brackets it after * and /', () => {
@@ -127,7 +128,7 @@ describe('values written with references', () => {
   it('are kept as typed in a Dice or Number field when they read as one', () => {
     expect(coerce('dice', '2d6 + @str.mod')).toEqual({ ok: true, value: '2d6 + @str.mod' });
     expect(coerce('dice', '@level d6')).toEqual({ ok: true, value: '@level d6' });
-    expect(coerce('dice', '1d@level + 1')).toEqual({ ok: true, value: '1d@level + 1' });
+    for (const value of ['1d@level + 1', '@level d@dex', '@leveld@dex', '99d6 + @level d6']) expect(coerce('dice', value)).toEqual({ ok: true, value });
     expect(coerce('number', '10 + @dex.mod')).toEqual({ ok: true, value: '10 + @dex.mod' });
     expect(coerce('number', 'fast @dex').ok).toBe(false);
   });
@@ -138,6 +139,7 @@ describe('values written with references', () => {
     expect(referenceMisfit({ type: 'markdown' }, 'Hit: 1d4 + @luck')).not.toBeNull();
     expect(referenceMisfit({ type: 'markdown' }, 'Ask @DM before the fight')).toBeNull();
     expect(referenceMisfit({ type: 'markdown' }, 'Hit: 1d@luck')).not.toBeNull();
+    expect(referenceMisfit({ type: 'markdown' }, 'Write mid@example.org, ask @DM')).toBeNull();
   });
 
   it('roll nothing that an unfilled reference is added to', () => {

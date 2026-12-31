@@ -112,7 +112,10 @@ export interface TokenChange {
    * them on every map, but for what was changed on a placed token itself.
    */
   readonly look?: LookInput | null;
-  /** Since API 0.5: `true` makes the token a player character, `false` no longer one. Tokens already on a map keep the sight they have. An older Atlas ignores it. */
+  /**
+   * Since API 0.5: `true` makes the token a player character, `false` no longer one. Tokens already on a map keep the
+   * sight they have. An older Atlas ignores it beside other changes and refuses it alone: ask for API 0.5 first.
+   */
   readonly playerCharacter?: boolean;
 }
 

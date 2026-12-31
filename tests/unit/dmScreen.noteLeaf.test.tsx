@@ -102,8 +102,11 @@ describe('DM screen note', () => {
     // The button pressed is gone: the screen itself holds the keys, so Escape still closes it.
     expect(document.activeElement).toBe(container.querySelector('.atlas-dm-screen-wrapper'));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show note' }));
+    const show = screen.getByRole('button', { name: 'Show note' });
+    show.focus();
+    fireEvent.click(show);
     expect(container.querySelector('.atlas-dm-notes-section')).toBe(pane);
+    expect(document.activeElement).toBe(container.querySelector('.atlas-dm-screen-wrapper'));
     expect([pane.hidden, screen.queryByRole('button', { name: 'Show note' })]).toEqual([false, null]);
   });
 });

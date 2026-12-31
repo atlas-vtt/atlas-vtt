@@ -210,6 +210,19 @@ describe('an update whose record cannot be stored', () => {
     expect(stored()).toEqual(before.files);
   });
 
+  it.each([[true, false], [false, true]])('leaves a token a player character or none as it was (%s) where the save of the other fails', async (was, asked) => {
+    const { api, app, id, token } = await atlas(withWhole(1));
+    await api.libraryTokens.update(id, { playerCharacter: was });
+    const assets = AssetService.getInstance(app);
+    const update = assets.updateAsset.bind(assets);
+    vi.spyOn(assets, 'updateAsset').mockImplementationOnce(async (each, changes) => {
+      await update(each, changes);
+      throw new Error('Disk full');
+    });
+    await expect(api.libraryTokens.update(id, { playerCharacter: asked })).rejects.toThrow('Disk full');
+    expect(token().playerCharacter === true).toBe(was);
+  });
+
   it('takes back only what still holds its own change: a picture the GM saved while the record was written stays with its whole art', async () => {
     const vault = await atlas(withWhole(1));
     const { api, app, id, token, markAt } = vault;

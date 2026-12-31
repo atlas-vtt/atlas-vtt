@@ -8,6 +8,7 @@ export const image = {
   "image.createMap": "Crea mappa Atlas dall’immagine",
   "image.createMaps": { one: "Crea {count} mappa Atlas dalle immagini", other: "Crea {count} mappe Atlas dalle immagini" },
   "image.createMapFailed": "Non è stato possibile creare alcune mappe.",
+  "image.createMapUnread": "Impossibile leggere {name}.",
   "image.copied": "Immagine copiata negli appunti",
   "image.copyFailed": "Impossibile copiare l’immagine",
   "image.windowClosed": "La finestra giocatori non è aperta. Aprila prima.",

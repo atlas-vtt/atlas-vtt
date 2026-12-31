@@ -311,3 +311,10 @@ it('allows saving a statblock token into another collection even when one exists
   expect(await saveTokenPreviews({ ...options, collection: 'Campaign' })).toBe(0);
   expect((await assetService.getTokenAssets()).map(t => t.collection)).toEqual(['Default', 'Campaign']);
 });
+
+it('makes the cards a plugin marked player characters, and no other', async () => {
+  const { assetService, preview, options } = setup();
+  const plain = { ...preview, statblockPath: undefined };
+  await saveTokenPreviews({ ...options, onCreated: vi.fn(), previews: [{ ...plain, id: 'hero', name: 'Hero', playerCharacter: true as const }, { ...plain, id: 'rat', name: 'Rat' }] as TokenPreview[] });
+  expect((await assetService.getTokenAssets()).map((token) => [token.name, token.playerCharacter]).sort()).toEqual([['Hero', true], ['Rat', undefined]]);
+});

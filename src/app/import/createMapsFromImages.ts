@@ -2,7 +2,7 @@ import type { App, Menu, TAbstractFile } from 'obsidian';
 import { TFile } from 'obsidian';
 import { t } from '../i18n';
 import { previewFromFile } from '../packages/components/asset-manager/token-creator/previewItems';
-import { SAVE_CONCURRENCY } from '../packages/components/asset-manager/token-creator/saveLimits';
+import { SAVE_BYTES, SAVE_CONCURRENCY } from '../packages/components/asset-manager/token-creator/saveLimits';
 import { saveTokenPreviews } from '../packages/components/asset-manager/token-creator/saveTokenPreviews';
 import { vaultImageFile } from '../packages/components/asset-manager/token-creator/vaultImageFile';
 import { AssetService } from '../services/AssetService';
@@ -10,6 +10,34 @@ import type { GlobalAssetManagerService } from '../services/GlobalAssetManagerSe
 import { showNotice } from '../ui/notice';
 import { runInBackground } from '../utils/backgroundTask';
 import { isVaultImage } from '../utils/vaultImage';
+
+/** `images` in turns, in order: as many as are saved side by side, within the bytes held at one time; a larger one alone. */
+function turnsOf(images: readonly TFile[]): TFile[][] {
+  const turns: TFile[][] = [];
+  let bytes = 0;
+  for (const image of images) {
+    const turn = turns[turns.length - 1];
+    if (turn && turn.length < SAVE_CONCURRENCY && bytes + image.stat.size <= SAVE_BYTES) {
+      turn.push(image);
+      bytes += image.stat.size;
+    } else {
+      turns.push([image]);
+      bytes = image.stat.size;
+    }
+  }
+  return turns;
+}
+
+/** The image's file, or null, once the GM was told, where it cannot be read. */
+async function readImage(app: App, image: TFile): Promise<File | null> {
+  try {
+    return await vaultImageFile(app, image);
+  } catch (error) {
+    console.error(`[Atlas] Could not read ${image.path}:`, error);
+    showNotice(t('image.createMapUnread', { name: image.name }));
+    return null;
+  }
+}
 
 /** The part of the asset manager that shows the maps made. */
 type ShowsMaps = Pick<GlobalAssetManagerService, 'open'>;
@@ -25,9 +53,8 @@ export async function createMapsFromImages(app: App, assetManager: ShowsMaps, im
   try {
     await assetService.getCollections();
     const collection = assetService.getDefaultCollectionId();
-    // A few at a time: their files are held in memory until they are stored.
-    for (let offset = 0; offset < images.length; offset += SAVE_CONCURRENCY) {
-      const files = await Promise.all(images.slice(offset, offset + SAVE_CONCURRENCY).map((image) => vaultImageFile(app, image)));
+    for (const turn of turnsOf(images)) {
+      const files = (await Promise.all(turn.map((image) => readImage(app, image)))).filter((file) => file !== null);
       await saveTokenPreviews({
         app, assetService, mode: 'map', previews: files.map(previewFromFile), collection, tags: [],
         waitForOptimized: async () => undefined,

@@ -8,6 +8,7 @@ export const image: Translation = {
   'image.createMap': 'Crear mapa de Atlas desde la imagen',
   'image.createMaps': { one: 'Crear {count} mapa de Atlas desde las imágenes', other: 'Crear {count} mapas de Atlas desde las imágenes' },
   'image.createMapFailed': 'No se pudieron crear algunos mapas.',
+  'image.createMapUnread': 'No se pudo leer {name}.',
   'image.copied': 'Imagen copiada al portapapeles',
   'image.copyFailed': 'No se pudo copiar la imagen',
   'image.windowClosed': 'La ventana de jugadores no está abierta. Ábrela primero.',
