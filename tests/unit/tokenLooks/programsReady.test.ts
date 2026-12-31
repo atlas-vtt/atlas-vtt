@@ -170,4 +170,22 @@ describe('a browser that compiles the shaders of 3D tokens slowly', () => {
     off.shade('off');
     expect(off.deep()).toBe(false);
   });
+
+  it('requests a render through shadeTokensBy when programs finish so demand-rendered views (like the players page) show 3D tokens', async () => {
+    const { TokenLookDrawing } = await import('../../../src/app/pixi/token-renderer/look/TokenLookDrawing');
+    const { shadeTokensBy } = await import('../../../src/app/pixi/token-renderer/look/depth/sceneLights');
+    const { LIGHTING_QUALITY } = await import('../../../src/app/lighting/lightingQuality');
+    const scene = new Container();
+    const redraw = vi.fn();
+    const stop = shadeTokensBy(scene, { current: () => LIGHTING_QUALITY.high, onChange: () => () => undefined }, redraw);
+    const drawing = new TokenLookDrawing(() => undefined);
+    drawings.push(drawing);
+    scene.addChild(drawing.behind, drawing.front);
+    drawing.draw({ look: LOOK, diameter: 100, inset: 0, ringScale: 1, colour: null, art: Texture.WHITE, rotation: 0 });
+    await vi.waitFor(() => expect(browser.asked).toHaveLength(1));
+    expect(redraw).not.toHaveBeenCalled();
+    await answer(true);
+    expect(redraw).toHaveBeenCalled();
+    stop();
+  });
 });

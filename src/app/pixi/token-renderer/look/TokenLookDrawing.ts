@@ -12,7 +12,7 @@ import { cutPart, cutsLive } from './cutMesh';
 import { holdLoadedPicture, holdPicture, type PictureHold } from './lookPictures';
 import { depthOfLook } from './depth/depthOfLook';
 import { ringReliefOf } from './depth/ringRelief';
-import { drawsFlat, hasShadowsOver, watchFlatShadows } from './depth/sceneLights';
+import { drawsFlat, hasShadowsOver, shadowsOff, watchFlatShadows } from './depth/sceneLights';
 import { backgroundFill, overFill, ringFill, type PartInputs } from './partFills';
 import { ArtMotion, movesOnItsOwn } from './ArtMotion';
 import { LookMotion } from './LookMotion';
@@ -178,7 +178,9 @@ export class TokenLookDrawing {
     const flat = (this.drawnFlat = look.depth && drawsFlat(this.behind, this.moves));
     const useDepth = look.depth && !flat;
     const reliefOf: PartInputs['reliefOf'] = (ring, picture) => {
-      const relief = useDepth ? ringReliefOf(ring, picture, holdOwn, this.formed) : null;
+      // Start loading/reading the ring's relief while shaders link in the background so flipping to 3D can pace smoothly.
+      const relief = look.depth && !shadowsOff(this.behind) ? ringReliefOf(ring, picture, holdOwn, this.formed) : null;
+      if (!useDepth) return null;
       this.waitsForForm = relief === undefined;
       return relief;
     };

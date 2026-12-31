@@ -3,7 +3,7 @@ import { sameLights } from '../../../lighting/engine/SceneMaps';
 import type { FlickerSample } from '../../../lighting/lightFlicker';
 import type { LightingQualitySource, TokenShadows } from '../../../../lighting/lightingQuality';
 import type { SceneLights } from './lamps';
-import { onProgramsReady, programsReady } from './programsReady';
+import { onProgramsReady, programsReady, warmDepthPrograms } from './programsReady';
 
 /** What draws a scene's light, as far as its tokens ask it. */
 export interface LightPicture {
@@ -70,10 +70,62 @@ const shadowWatchers = new Set<() => void>();
 /** What a scene was shaded by last: the setting is the device's, so a token in no scene, or not yet, goes by the same. */
 let latest: TokenShadows = 'fine';
 const tellWatchers = (): void => { for (const watcher of shadowWatchers) watcher(); };
-onProgramsReady(tellWatchers);
+
+/** How long turning waiting tokens 3D may take in one frame before yielding to the next frame. */
+const SLICE_MS = 6;
+const readyPending = new Set<() => void>();
+const readyRedraws = new Set<() => void>();
+let drainingReady = false;
+/** Yields until the next painted frame (or 50 ms if the window is hidden and rAF is paused) so timers and input never starve. */
+const nextFrame = (): Promise<void> => new Promise((done) => {
+  let settled = false;
+  const finish = (): void => {
+    if (settled) return;
+    settled = true;
+    window.clearTimeout(timer);
+    if (frame !== null) window.cancelAnimationFrame(frame);
+    done();
+  };
+  const timer = window.setTimeout(finish, 50);
+  const frame = typeof window.requestAnimationFrame === 'function' ? window.requestAnimationFrame(finish) : null;
+});
+const tellRedraws = (): void => { for (const redraw of readyRedraws) redraw(); };
+
+async function drainReadyWatchers(): Promise<void> {
+  if (drainingReady) return;
+  drainingReady = true;
+  try {
+    let began = performance.now();
+    while (readyPending.size > 0) {
+      const [watcher] = readyPending;
+      readyPending.delete(watcher!);
+      if (!shadowWatchers.has(watcher!)) continue;
+      watcher!();
+      if (readyPending.size > 0 && performance.now() - began >= SLICE_MS) {
+        tellRedraws();
+        await nextFrame();
+        began = performance.now();
+      }
+    }
+    tellRedraws();
+  } finally {
+    drainingReady = false;
+  }
+}
+
+onProgramsReady(() => {
+  for (const watcher of shadowWatchers) readyPending.add(watcher);
+  void drainReadyWatchers();
+});
 
 /** Whether all lights throw one shadow together at `level`. */
 export const throwsOne = (level: TokenShadows | null): boolean => level === 'medium' || level === 'coarse';
+
+/** Starts compiling the 3D token programs for `container`'s shadow quality in the background before its tokens finish loading. */
+export function warmSceneTokens(container: Container): void {
+  const level = hasShadowsOver(container) ? shadowsOver(container) : latest;
+  if (level !== 'off') warmDepthPrograms(throwsOne(level) ? 'combined' : 'mapped');
+}
 
 /** The shadows the tokens drawn anywhere under `scene` throw, by day and in its light. */
 export function shadeTokens(scene: Container, level: TokenShadows): void {
@@ -88,7 +140,13 @@ export function shadeTokensBy(scene: Container, quality: LightingQualitySource |
   if (!quality) return () => undefined;
   const follow = (): void => shadeTokens(scene, quality.current().tokenShadows);
   follow();
-  return quality.onChange(() => { follow(); redraw(); });
+  const redrawIfOn = (): void => { if (shadows.get(scene) !== 'off') redraw(); };
+  readyRedraws.add(redrawIfOn);
+  const stopQuality = quality.onChange(() => { follow(); redraw(); });
+  return () => {
+    stopQuality();
+    readyRedraws.delete(redrawIfOn);
+  };
 }
 
 /** The shadows a token under `container` throws: its scene's, all where no scene says. */
@@ -104,6 +162,11 @@ export function shadowsOver(container: Container): TokenShadows {
 export function hasShadowsOver(container: Container): boolean {
   for (let at: Container | null = container; at; at = at.parent) if (shadows.has(at)) return true;
   return false;
+}
+
+/** Whether 3D token shadows are switched off for `container` (as opposed to waiting on background shader compilation). */
+export function shadowsOff(container: Container): boolean {
+  return (hasShadowsOver(container) ? shadowsOver(container) : latest) === 'off';
 }
 
 /**
@@ -150,6 +213,7 @@ export function watchFlatShadows(view: Container, onChange: () => void): { sync(
     stop(): void {
       stopped = true;
       shadowWatchers.delete(onChange);
+      readyPending.delete(onChange);
       clearAdded();
       view.onRender = null;
     },
