@@ -100,6 +100,8 @@ export interface NewToken {
   readonly statblockPath?: string;
   /** Its tags, which Atlas registers in the collection; an Atlas older than tags makes the token without them. */
   readonly tags?: readonly string[];
+  /** What the importer knows it by, kept with it whatever the user makes of it; an Atlas older than that ignores it. */
+  readonly key?: string;
 }
 
 export interface CreatedToken {
@@ -123,6 +125,10 @@ export interface LibraryTokenSummary {
   readonly statblockPath: string | null;
   /** Its tags by the names the asset manager shows; `null` from an Atlas older than tags, which takes none. */
   readonly tags: readonly string[] | null;
+  /** When it was last changed, by whomever; absent from an Atlas that does not say. */
+  readonly modifiedAt?: number;
+  /** The key it was made with (`NewToken.key`). */
+  readonly key?: string;
 }
 
 /** What changes of a library token; a part left out stays as it is. */
@@ -255,7 +261,7 @@ function tokenSummaryOf(value: unknown): LibraryTokenSummary | null {
   if (statblockPath !== undefined && !isString(statblockPath)) return null;
   const { tags } = value;
   const listed = Array.isArray(tags) && tags.every(isString) ? (tags as readonly string[]) : null;
-  return { id: value.id, name: value.name, imagePath: value.imagePath, statblockPath: statblockPath ?? null, tags: listed };
+  return { id: value.id, name: value.name, imagePath: value.imagePath, statblockPath: statblockPath ?? null, tags: listed, ...(typeof value.modifiedAt === 'number' ? { modifiedAt: value.modifiedAt } : {}), ...(isString(value.key) ? { key: value.key } : {}) };
 }
 
 export function tokenLibraryOf(api: Record<string, unknown>): TokenLibrary | null {

@@ -12,7 +12,7 @@ export const tokens = {
   'tokens.saved.done': 'Terminé',
   'tokens.collectionHint': 'Chaque jeton rejoint cette collection de la bibliothèque d\'Atlas.',
   'tokens.folder': 'Dossier des images de jetons',
-  'tokens.undo.hint': 'Les images retirées partent à la corbeille ; celles que vous avez modifiées depuis restent en place.',
+  'tokens.undo.hint': 'Les images retirées partent à la corbeille. Ce que vous avez modifié depuis reste en place.',
   'tokens.undone': 'Import annulé.',
   'tokens.importing.title': 'Import des jetons',
   'tokens.undonePictures': { one: '{count} image retirée.', other: '{count} images retirées.' },

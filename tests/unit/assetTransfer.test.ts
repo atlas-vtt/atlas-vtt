@@ -52,7 +52,7 @@ async function seededVault(): Promise<Vault> {
   }
   await assets.createTag('source', 'tokens', 'Goblinoid');
   await assets.updateCollectionSettings('target', { conditions: [{ id: 'poisoned', name: 'Poisoned', color: '#0f0' }], defaultWidgets: { hpBar: true } });
-  await assets.addTokenAsset({ name: 'Goblin', imagePath: TOKEN_IMAGE, thumbnailPath: TOKEN_THUMB, statblockPath: STATBLOCK, collection: 'source', tags: ['goblinoid'] });
+  await assets.addTokenAsset({ name: 'Goblin', imagePath: TOKEN_IMAGE, thumbnailPath: TOKEN_THUMB, statblockPath: STATBLOCK, key: 'made-by-a-plugin', collection: 'source', tags: ['goblinoid'] });
   const scene = await assets.addAsset({ type: 'scene', name: 'Cave', collection: 'source', tags: [], data: { mapPath: MAP_PATH } });
   const snapshot = createSnapshot(JSON.parse(mapFile(goblinOnMap)) as never, 'snap1', 'Start', 1000);
   await vault.app.vault.create(`${sceneSnapshotFolder('source', scene.id)}/snap1.json`, JSON.stringify(snapshot));
@@ -84,7 +84,7 @@ describe('moving assets to another collection', () => {
     await move(vault, [token.id]);
 
     const moved = await only(vault.assets, 'target', 'token');
-    expect(moved).toMatchObject({ id: token.id, imagePath: TOKEN_IMAGE, thumbnailPath: TOKEN_THUMB, statblockPath: STATBLOCK });
+    expect(moved).toMatchObject({ id: token.id, imagePath: TOKEN_IMAGE, thumbnailPath: TOKEN_THUMB, statblockPath: STATBLOCK, key: 'made-by-a-plugin' });
     expect(await vault.assets.getAssets('source', 'token')).toHaveLength(0);
     expect((await vault.assets.getCollectionTags('target', 'tokens')).map((tag) => tag.name)).toEqual(['Goblinoid']);
   });
@@ -253,6 +253,8 @@ describe('copying assets to another collection', () => {
     expect(copied.thumbnailPath).not.toBe(TOKEN_THUMB);
     // A statblock may be linked by many tokens: the copy shares the original's.
     expect(copied.statblockPath).toBe(STATBLOCK);
+    // The plugin that had the original made finds that one by its key.
+    expect([original.key, 'key' in copied]).toEqual(['made-by-a-plugin', false]);
 
     // Deleting the copy must not take the original's artwork with it.
     await vault.assets.deleteAsset(copied.id);

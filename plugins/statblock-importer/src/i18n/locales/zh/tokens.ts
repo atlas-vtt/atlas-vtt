@@ -12,7 +12,7 @@ export const tokens: Translation = {
   'tokens.saved.done': '完成',
   'tokens.collectionHint': '每个指示物都会加入 Atlas 素材库中的此合集。',
   'tokens.folder': '指示物图片存放文件夹',
-  'tokens.undo.hint': '移除的图片会移到回收站；此后你修改过的图片会保留。',
+  'tokens.undo.hint': '移除的图片会移到回收站。此后你修改过的内容会保留。',
   'tokens.undone': '已撤销导入。',
   'tokens.importing.title': '正在导入指示物',
   'tokens.undonePictures': { other: '已移除 {count} 张图片。' },

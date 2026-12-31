@@ -16,7 +16,7 @@ export function savedTitle(summary: SaveSummary): string {
   const made = (summary.library?.tokens ?? 0) - updated + summary.tokens;
   if (made > 0) return t('book.saved.tokensTitle', { count: made });
   if (updated > 0) return t('book.saved.updatedTitle', { count: updated });
-  return t(summary.notes.length + summary.leftOut.length > 0 ? 'book.saved.noneTitle' : 'book.saved.nothing');
+  return t(summary.notes.length + summary.leftOut.length + (summary.keptFiles ?? 0) > 0 ? 'book.saved.noneTitle' : 'book.saved.nothing');
 }
 
 /** Tokens made in a collection, named where Atlas says it. */
@@ -58,6 +58,7 @@ export function savedLines(summary: SaveSummary, tokensOnly: boolean): SavedLine
     ...(summary.patched > 0 ? [{ text: t('book.saved.patched') }] : []),
     ...(summary.conflicts > 0 ? [{ text: t('book.saved.conflicts', { count: summary.conflicts }) }] : []),
     ...(summary.keptPictures > 0 ? [{ text: t('book.saved.keptPictures', { count: summary.keptPictures }) }] : []),
+    ...(summary.keptFiles ? [{ text: t('book.saved.keptFiles', { count: summary.keptFiles }) }] : []),
   ];
 }
 

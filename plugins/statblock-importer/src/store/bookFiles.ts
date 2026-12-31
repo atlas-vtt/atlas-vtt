@@ -11,12 +11,18 @@ export { FIRST_RETRY_MS, readWhole, removeWhole, setAsideUnreadable, WRITE_TRIES
 /** What a folder of JSON files is: how each is read back, which book a value is of, and what it is called in a log. */
 export interface PartSpec<T> {
   readonly kind: string;
-  readonly parse: (text: string, sha256: string) => T | null;
+  /** `apart`: what the file of `PartSpec.apart` holds, `null` where the book has none. */
+  readonly parse: (text: string, sha256: string, apart: string | null) => T | null;
   readonly hashOf: (value: T) => string;
   /** The value as its file holds it, where that is not the value itself. */
   readonly file?: (value: T) => unknown;
   /** Names the file kept beside the book's own (`<sha256>.<beside>.json`), for a value that must never be written over that file. */
   readonly beside?: string;
+  /**
+   * What of a value is kept a second time in a file of its own, in the folder `dir`, where a version of the plugin that
+   * writes the value without it leaves it alone; `null` where there is nothing to keep. It is written before the value.
+   */
+  readonly apart?: { readonly dir: string; readonly of: (value: T) => string | null };
   /** The file holds the user's work: one that cannot be read is set aside as its book opens (`open`), and this is told. */
   readonly setAside?: (pdf: DraftPdf) => void;
   /** Told of the book whose file could not be written, however often it was tried. */
@@ -27,6 +33,8 @@ export interface PartSpec<T> {
 export class BookFiles<T> {
   private readonly listeners = new Set<(value: T) => void>();
   private readonly removedListeners = new Set<(sha256: string) => void>();
+  /** What each book's file apart holds, as last written here. */
+  private readonly keptApart = new Map<string, string | null>();
 
   constructor(
     private readonly disk: Disk,
@@ -42,7 +50,7 @@ export class BookFiles<T> {
 
   /** The book's file, once the writes asked for before are done; `null` where it has none or the file is not one. */
   read(sha256: string): Promise<T | null> {
-    return this.readWith(sha256, (text) => this.spec.parse(text, sha256));
+    return this.disk.queue.run(sha256, async () => this.readNow(sha256, await this.parser(sha256)));
   }
 
   /**
@@ -51,9 +59,9 @@ export class BookFiles<T> {
    */
   async open(pdf: DraftPdf): Promise<T | null> {
     const { sha256 } = pdf;
-    const parse = (text: string): T | null => this.spec.parse(text, sha256);
     const { value, setAside } = await this.disk.queue.run(sha256, async () => {
-      const read = await readWhole(this.disk.adapter, this.path(sha256), parse, this.spec.kind);
+      const parse = await this.parser(sha256);
+      const read = await this.readNow(sha256, parse);
       return { value: read, setAside: read === null && (await setAsideUnreadable(this.disk.adapter, this.path(sha256), parse)) };
     });
     if (setAside) this.spec.setAside?.(pdf);
@@ -62,13 +70,42 @@ export class BookFiles<T> {
 
   /** The book's file as `parse` takes it, in the book's queue. */
   readWith<U>(sha256: string, parse: (text: string) => U | null): Promise<U | null> {
-    return this.disk.queue.run(sha256, () => readWhole(this.disk.adapter, this.path(sha256), parse, this.spec.kind));
+    return this.disk.queue.run(sha256, () => this.readNow(sha256, parse));
+  }
+
+  private readNow<U>(sha256: string, parse: (text: string) => U | null): Promise<U | null> {
+    return readWhole(this.disk.adapter, this.path(sha256), parse, this.spec.kind);
+  }
+
+  /** `PartSpec.parse` for the book, with what its file apart holds; inside the book's queue. */
+  private async parser(sha256: string): Promise<(text: string) => T | null> {
+    const apart = this.spec.apart ? await readWhole(this.disk.adapter, this.apartPath(sha256), (text) => text, this.spec.kind) : null;
+    return (text) => this.spec.parse(text, sha256, apart);
+  }
+
+  private apartPath(sha256: string): string {
+    return `${this.spec.apart?.dir ?? this.dir}/${sha256}.json`;
+  }
+
+  /** Writes the value, and first what of it is kept apart where that changed; inside the book's queue. */
+  private async put(sha256: string, value: T): Promise<void> {
+    const { adapter, ensuredDirs } = this.disk;
+    if (this.spec.apart) {
+      const apart = this.spec.apart.of(value);
+      if (this.keptApart.get(sha256) !== apart) {
+        this.keptApart.delete(sha256);
+        if (apart === null) await removeWhole(adapter, this.apartPath(sha256));
+        else await writeWhole(adapter, this.spec.apart.dir, this.apartPath(sha256), apart, ensuredDirs);
+        this.keptApart.set(sha256, apart);
+      }
+    }
+    await writeWhole(adapter, this.dir, this.path(sha256), this.text(value), ensuredDirs);
   }
 
   async write(value: T): Promise<void> {
     const sha256 = this.spec.hashOf(value);
     try {
-      await this.disk.queue.run(sha256, () => writeWhole(this.disk.adapter, this.dir, this.path(sha256), this.text(value), this.disk.ensuredDirs));
+      await this.disk.queue.run(sha256, () => this.put(sha256, value));
     } catch (error: unknown) {
       this.spec.unwritten?.(sha256);
       throw error;
@@ -100,10 +137,10 @@ export class BookFiles<T> {
    */
   async update(sha256: string, change: (value: T) => T): Promise<T | null> {
     const changed = await this.disk.queue.run(sha256, async () => {
-      const value = await readWhole(this.disk.adapter, this.path(sha256), (text) => this.spec.parse(text, sha256), this.spec.kind);
+      const value = await this.readNow(sha256, await this.parser(sha256));
       if (value === null) return null;
       const next = change(value);
-      if (next !== value) await writeWhole(this.disk.adapter, this.dir, this.path(sha256), this.text(next), this.disk.ensuredDirs);
+      if (next !== value) await this.put(sha256, next);
       return { next, written: next !== value };
     });
     if (changed?.written) {
@@ -123,7 +160,7 @@ export class BookFiles<T> {
   }
 
   readBeside(sha256: string): Promise<T | null> {
-    return this.disk.queue.run(sha256, () => readWhole(this.disk.adapter, this.besidePath(sha256), (text) => this.spec.parse(text, sha256), this.spec.kind));
+    return this.disk.queue.run(sha256, () => readWhole(this.disk.adapter, this.besidePath(sha256), (text) => this.spec.parse(text, sha256, null), this.spec.kind));
   }
 
   writeBeside(value: T): Promise<void> {
@@ -138,8 +175,10 @@ export class BookFiles<T> {
 
   /** Unqueued removal for callers already inside `sha256`'s queue turn (such as `BookStore.forget`). */
   async removeNow(sha256: string): Promise<void> {
+    this.keptApart.delete(sha256);
     await Promise.all([
       removeWhole(this.disk.adapter, this.path(sha256)),
+      this.spec.apart ? removeWhole(this.disk.adapter, this.apartPath(sha256)) : Promise.resolve(),
       this.spec.beside ? removeWhole(this.disk.adapter, this.besidePath(sha256)) : Promise.resolve(),
       this.removeAside(sha256),
     ]);

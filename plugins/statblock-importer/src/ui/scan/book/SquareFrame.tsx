@@ -55,7 +55,6 @@ export function SquareFrame({ of, crop, size, className, hovered, onHover, onCom
       onHold={(grip, at) => dispatch({ type: 'editStart', of, page, grip, rect, at })}
       onMove={(at) => dispatch({ type: 'editMove', at })}
       onLetGo={(next) => {
-        if (!next && edit?.grip === 'move' && edit.from.x === edit.to.x && edit.from.y === edit.to.y) onClick?.(edit.from);
         if (next) {
           seek(stage, of);
           onCommit(next);
@@ -63,6 +62,7 @@ export function SquareFrame({ of, crop, size, className, hovered, onHover, onCom
         dispatch({ type: 'editEnd' });
       }}
       onCancel={() => dispatch({ type: 'cancel' })}
+      {...(onClick && { onClick })}
     >
       <RingPreview />
       <SquareFigure owner={of} crop={crop} held={edit !== null} />

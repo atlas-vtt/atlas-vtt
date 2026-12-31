@@ -26,6 +26,7 @@ function createWork(id: string, page: number, name = id, x = 20): ActiveTokenWor
       made: { art, name, statblockPath: null },
     },
     targetMade: { art, name, statblockPath: null },
+    key: `key-${id}`,
   };
 }
 

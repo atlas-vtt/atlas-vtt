@@ -30,7 +30,7 @@ describe('Undo import with the token tool', () => {
     panel.click(undoButton(dialog()));
     await panel.settle();
     const alert = document.body.querySelector('.asi-scan-undo [role="alert"]')?.textContent ?? '';
-    expect([alert, books.atlas.calls.slice(sent), book.work.store.getState().lastImport !== null, books.atlas.held.has(id ?? '')]).toEqual([t('undo.failed', { message: 'Atlas could not take the tokens out.' }), [`remove ${id}`], true, true]);
+    expect([alert, books.atlas.calls.slice(sent).filter((call) => !call.startsWith('list')), book.work.store.getState().lastImport !== null, books.atlas.held.has(id ?? '')]).toEqual([t('undo.failed', { message: 'Atlas could not take the tokens out.' }), [`remove ${id}`], true, true]);
 
     // Put away and opened again, the dialog asks anew, without the error of the try before.
     panel.click([...dialog().querySelectorAll('button')].find((button) => button.textContent === t('undo.cancel')));

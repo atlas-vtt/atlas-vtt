@@ -49,6 +49,17 @@ describe('the statblock the strip shows', () => {
     expect(viewerReducer(back, { type: 'wentBack', id: 'goblin' }).shown).toBeNull();
     expect(viewerReducer(after({ type: 'open', id: 'ogre' }), { type: 'wentBack', id: 'goblin' }).shown).toBe('goblin');
   });
+
+  it('takes a tool taken up for it along as it goes, and for another as that one opens', () => {
+    const picking = after({ type: 'open', id: 'goblin' }, { type: 'pickArt', statblockId: 'goblin' });
+    const adding = after({ type: 'open', id: 'goblin' }, { type: 'addBox', partOf: 'goblin' });
+    expect([picking, adding].map((state) => viewerReducer(state, { type: 'back' }).tool.kind)).toEqual(['browse', 'browse']);
+    expect([picking, adding].map((state) => viewerReducer(state, { type: 'select', id: 'ogre' }).tool.kind)).toEqual(['browse', 'browse']);
+    // Art asked for from the list, with no statblock open.
+    expect(viewerReducer(after({ type: 'pickArt', statblockId: 'goblin' }), { type: 'back' }).tool.kind).toBe('browse');
+    // A box for a new statblock is about none.
+    expect(viewerReducer(after({ type: 'open', id: 'goblin' }, { type: 'addBox' }), { type: 'select', id: 'ogre' }).tool.kind).toBe('box');
+  });
 });
 
 describe('the token open in the strip', () => {
@@ -58,5 +69,12 @@ describe('the token open in the strip', () => {
     expect([viewerReducer(open, { type: 'back' }).token, viewerReducer(open, { type: 'cancel' }).token, viewerReducer(open, { type: 'mode', mode: 'statblocks' }).token]).toEqual([null, null, null]);
     const statblock = viewerReducer(open, { type: 'open', id: 'goblin' });
     expect([statblock.mode, statblock.shown, statblock.tool.kind]).toEqual(['statblocks', 'goblin', 'browse']);
+    const turned = viewerReducer(open, { type: 'goto', page: 6, pageCount: 8, show: 'ogre' });
+    expect([turned.mode, turned.shown, turned.token, turned.page]).toEqual(['statblocks', 'ogre', null, 6]);
+  });
+
+  it('gives the grid back to one drawn on a page', () => {
+    const drawn = after({ type: 'mode', mode: 'tokens' }, { type: 'openToken', key: 'token:t1' }, { type: 'dragEnd' });
+    expect([drawn.token, drawn.tool.kind]).toEqual([null, 'crop']);
   });
 });

@@ -62,6 +62,7 @@ export interface TokenAsset extends BaseAsset {
   /** Small preview written by AssetThumbnailService; regenerated when missing. */
   thumbnailPath?: string;
   statblockPath?: string; // Optional link to statblock note
+  key?: string; // What the plugin that had it made finds it by (`NewToken.key`)
   /** Set (only ever to true) on the tokens that are the players' characters; see `characters/playerCharacters.ts`. */
   playerCharacter?: true;
 }

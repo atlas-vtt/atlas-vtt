@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { focusPages } from '../../read/pagesFocus';
 import { playTurn } from './sideMotion';
 
 interface SideStageProps {
@@ -35,7 +36,10 @@ export function SideStage({ open, list, one }: SideStageProps): React.JSX.Elemen
     // Who works by keys goes on where the turn leads.
     const focused = from.ownerDocument.activeElement;
     if (opens ? from.contains(focused) : to.contains(focused)) {
-      (opens ? to.querySelector<HTMLElement>('button') : small()?.closest('[data-item]')?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
+      const next = opens ? to.querySelector<HTMLElement>('button') : small()?.closest('[data-item]')?.querySelector<HTMLElement>('button');
+      // Its row may be gone, with it or out of the list's view.
+      if (next) next.focus({ preventScroll: true });
+      else focusPages(from);
     }
     return playTurn({ list: from, one: to, opens, small, large: () => to.querySelector<HTMLElement>(PICTURE) }, () => {
       if (!opens) setKept(null);

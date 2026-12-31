@@ -51,22 +51,23 @@ export function TokenList({ art = false }: { readonly art?: boolean }): React.JS
     const [from, to] = naming?.done ? [grid.waiting, grid.done] : [grid.done, grid.waiting];
     const moved = from.find(held);
     if (!moved) return grid;
-    const [without, withIt] = [from.filter((each) => each !== moved), [...to, moved].sort((a, b) => a.crop.page - b.crop.page)];
+    // In its place among them, where it stood before the typing began.
+    const place = new Map(grid.order.map((key, at) => [key, at]));
+    const [without, withIt] = [from.filter((each) => each !== moved), [...to, moved].sort((a, b) => (place.get(a.key) ?? 0) - (place.get(b.key) ?? 0))];
     return naming?.done ? { waiting: without, done: withIt } : { waiting: withIt, done: without };
   }, [grid, naming]);
   const list = useMemo(() => sections(waiting, done, columns), [waiting, done, columns]);
   const isDone = useMemo(() => new Set(done), [done]);
   const missing = useMissing();
   const rows = useListRows(list, scroller);
-  useKeptScroll(scroller, 'tokens');
-  // A token drawn is scrolled into view, where its figure lands, whatever was open over the grid.
+  useKeptScroll(scroller, 'tokens', columns);
+  // A token drawn is scrolled into view, where its figure lands.
   const drawn = useRef(draft.tokens.length);
   const newest = draft.tokens.at(-1)?.id;
   useEffect(() => {
     const added = draft.tokens.length > drawn.current;
     drawn.current = draft.tokens.length;
     if (!added) return;
-    dispatch({ type: 'back' });
     const at = list.findIndex((row) => row.kind === 'item' && row.item.some((each) => each.kind === 'token' && each.token.id === newest));
     if (at >= 0) rows.scrollToIndex(at);
   });

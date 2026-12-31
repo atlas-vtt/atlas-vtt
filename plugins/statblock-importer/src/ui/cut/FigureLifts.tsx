@@ -10,9 +10,10 @@ import { Lift, type LiftPlan, type LiftTarget } from './Lift';
 import { letGo, liftPictures } from './liftPictures';
 import { useCutStage } from './useCut';
 
-/** Where a figure lands: its picture in the token list, else the button of a closed list. */
+/** Where a figure lands: its picture in the token list, else the button of a closed list; nowhere while a token is open in the list's place. */
 function targetIn(shell: HTMLElement, id: string): LiftTarget | null {
   const ring = shell.querySelector<HTMLElement>(`[data-token="${CSS.escape(id)}"] .asi-book-token-art`);
+  if (ring?.closest('[data-away]')) return null;
   const row = ring?.querySelector('.asi-book-token-art__picture')?.getBoundingClientRect();
   const list = shell.querySelector('.asi-token-list')?.getBoundingClientRect();
   if (row && list && row.top < list.bottom && row.bottom > list.top) return { box: row, ring };

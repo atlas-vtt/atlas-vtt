@@ -120,7 +120,7 @@ export function movePaths(draft: BookDraft, from: string, to: string): BookDraft
     const { art } = statblock;
     if (art?.kind !== 'vault') return statblock;
     const path = move(art.path);
-    return path === art.path ? statblock : { ...statblock, art: { kind: 'vault', path } as const };
+    return path === art.path ? statblock : { ...statblock, art: { ...art, path } };
   });
   const folder = move(draft.folder);
   return changed ? { ...draft, saved, library, statblocks, folder } : draft;

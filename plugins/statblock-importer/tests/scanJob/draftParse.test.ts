@@ -40,6 +40,8 @@ describe('a draft read back', () => {
   });
 
   it('reads art chosen from the vault, and art of a draft written before that as a square of its page', () => {
+    const token = draftReducer(draft(), { type: 'setArt', id: 'statblock-3', art: { kind: 'vault', path: 'Art/Goblin.png', token: 'old1' } });
+    expect(parseDraft(JSON.stringify(draftFile(token)), 'f00d')?.statblocks).toEqual(token.statblocks);
     const written = draftReducer(draft(), { type: 'setArt', id: 'statblock-3', art: { kind: 'vault', path: 'Art/Goblin.png' } });
     expect(parseDraft(JSON.stringify(draftFile(written)), 'f00d')?.statblocks.map((statblock) => statblock.art)).toEqual([{ kind: 'crop', crop: { page: 1, rect: [20, 30, 120, 130] } }, { kind: 'vault', path: 'Art/Goblin.png' }]);
     const older = JSON.parse(JSON.stringify(draftFile(written))) as { statblocks: Record<string, unknown>[] };
@@ -84,6 +86,8 @@ describe('a draft read back', () => {
     expect(parseDraft(text.replace('"included":true', '"included":"yes"'), 'f00d')).toBeNull();
     expect(parseDraft(text.replace('"createMode":"new"', '"createMode":"maybe"'), 'f00d')).toBeNull();
     expect(parseDraft(text.slice(0, -10), 'f00d')).toBeNull();
+    // The book's own template as a newer version keeps it: read without it, the draft would be written over that.
+    expect(parseDraft(JSON.stringify({ ...JSON.parse(text) as object, schema: { version: 99 } }), 'f00d')).toBeNull();
   });
 });
 

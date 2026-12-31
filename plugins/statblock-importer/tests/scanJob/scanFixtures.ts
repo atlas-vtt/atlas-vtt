@@ -126,6 +126,8 @@ export interface MemoryApp {
 
 /** As much of an `App` as a scan job touches: files in memory, folders, the trash, and word of a changed file. */
 /** A vault in memory of `files`; two over one map are one vault. */
+const LIBRARY_PICTURE = /^(?:Atlas|atlas-vtt)\/.+\.\w+$/;
+
 export function memoryApp(files: Readonly<Record<string, string>> | Map<string, string> = {}): MemoryApp {
   const held = files instanceof Map ? files : new Map(Object.entries(files));
   const folders = new Set<string>();
@@ -146,7 +148,8 @@ export function memoryApp(files: Readonly<Record<string, string>> | Map<string, 
       getFiles: (): TFile[] => [...held.keys()].map(fileAt),
       getRoot: (): TFolder => folderAt(''),
       // A folder that holds a file is there, as in a vault.
-      getAbstractFileByPath: (path: string): TAbstractFile | null => (held.has(path) ? fileAt(path) : folders.has(path) || [...held.keys()].some((file) => file.startsWith(`${path}/`)) ? folderAt(path) : null),
+      // Atlas keeps its tokens' pictures in the vault: the stand-ins of its library say so without writing them.
+      getAbstractFileByPath: (path: string): TAbstractFile | null => (held.has(path) || LIBRARY_PICTURE.test(path) ? fileAt(path) : folders.has(path) || [...held.keys()].some((file) => file.startsWith(`${path}/`)) ? folderAt(path) : null),
       createFolder: async (path: string): Promise<void> => {
         folders.add(path);
       },
@@ -263,7 +266,7 @@ export function tokenLibrary(named: readonly (Pick<CollectionSummary, 'id' | 'na
   const removed: (readonly string[])[] = [];
   const refuse = new Set<string>();
   const gone = new Set<string>();
-  const held = new Map<string, { collectionId: string; name: string; imagePath: string; statblockPath: string | null; tags: readonly string[] }>();
+  const held = new Map<string, { collectionId: string; name: string; imagePath: string; statblockPath: string | null; tags: readonly string[]; key?: string }>();
   const text = (image: ArrayBuffer): string => new TextDecoder().decode(image);
   let earlier = 0;
   return {
@@ -282,14 +285,14 @@ export function tokenLibrary(named: readonly (Pick<CollectionSummary, 'id' | 'na
     },
     list: async (collectionId) => {
       if (!collections.some((collection) => collection.id === collectionId)) throw new Error('Atlas has no such collection.');
-      return [...held].flatMap(([id, token]) => (token.collectionId === collectionId && !gone.has(id) ? [{ id, name: token.name, imagePath: token.imagePath, statblockPath: token.statblockPath, tags: token.tags }] : []));
+      return [...held].flatMap(([id, token]) => (token.collectionId === collectionId && !gone.has(id) ? [{ id, name: token.name, imagePath: token.imagePath, statblockPath: token.statblockPath, tags: token.tags, ...(token.key !== undefined ? { key: token.key } : {}) }] : []));
     },
     create: async (token) => {
       if (refuse.delete(token.name)) throw new Error('Atlas could not make the token.');
       made.push({ ...token, image: text(token.image) });
       const id = `t${made.length}`;
       const imagePath = `Atlas/tokens/${token.name} ${made.length}.png`;
-      held.set(id, { collectionId: token.collectionId, name: token.name, imagePath, statblockPath: token.statblockPath ?? null, tags: token.tags ?? [] });
+      held.set(id, { collectionId: token.collectionId, name: token.name, imagePath, statblockPath: token.statblockPath ?? null, tags: token.tags ?? [], ...(token.key !== undefined ? { key: token.key } : {}) });
       return { id, imagePath };
     },
     update: async (id, change) => {

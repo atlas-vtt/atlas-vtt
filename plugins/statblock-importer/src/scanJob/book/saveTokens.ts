@@ -80,7 +80,7 @@ async function recordPendingCreates(
   for (const item of work) {
     if (item.kind !== 'create') continue;
     const list = byCollection.get(item.planned.collectionId) ?? [];
-    list.push({ of: item.planned.of, made: item.targetMade });
+    list.push({ of: item.planned.of, made: item.targetMade, key: item.key });
     byCollection.set(item.planned.collectionId, list);
   }
   for (const [collectionId, pending] of byCollection) {

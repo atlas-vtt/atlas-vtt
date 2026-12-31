@@ -46,6 +46,8 @@ export interface PreviewImage {
   size?: number | undefined;
   name?: string;
   statblockPath?: string;
+  /** What the plugin that handed it knows it by (`TokenAsset.key`). */
+  key?: string;
   /** The vault image the preview was read from. */
   vaultPath?: string;
 }
@@ -73,6 +75,8 @@ export type CreatorSource = 'images' | 'statblocks' | 'vault';
 export interface TokenPreview {
   tags?: string[];
   statblockPath?: string;
+  /** What the plugin that handed it knows it by (`TokenAsset.key`). */
+  key?: string;
   /** The vault image the preview was read from. */
   vaultPath?: string;
   showRing?: boolean;

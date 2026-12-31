@@ -37,6 +37,8 @@ export interface BookHarness {
   readonly edits: DraftAction[];
   /** The user opens statblock `id` in the strip. */
   readonly open: (id: string) => void;
+  /** What the pointer or a key beside what is shown has the view do. */
+  readonly dispatch: (action: ViewerAction) => void;
   /** An edit made beside what is shown, as a square drawn on a page is. */
   readonly edit: (action: DraftAction) => void;
   readonly click: (element: Element | null | undefined) => void;
@@ -93,6 +95,7 @@ export function renderInBook(element: React.ReactElement, draft: BookDraft, atla
     save,
     edits,
     open: (id) => act(() => turn({ type: 'open', id })),
+    dispatch: (action) => act(() => turn(action)),
     edit: (action) => act(() => edit(action)),
     click: (target) => act(() => (target as HTMLElement | null)?.click()),
     set: (state) => act(() => store.setState(state)),

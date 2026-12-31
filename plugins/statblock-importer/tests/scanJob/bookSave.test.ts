@@ -186,7 +186,7 @@ describe('saving art chosen from the vault', () => {
     const library = tokenLibrary();
     const first = await save(vault, book({ type: 'chooseCollection', collectionId: 'c1' }, OGRE), pictures().draw, 'with', library);
     expect(first.failed).toBe(0);
-    expect(library.made).toEqual([{ collectionId: 'c1', name: 'Ogre', image: 'webp ogre', statblockPath: 'Bestiary/Ogre.md' }]);
+    expect(library.made).toEqual([{ collectionId: 'c1', key: expect.any(String), name: 'Ogre', image: 'webp ogre', statblockPath: 'Bestiary/Ogre.md' }]);
     expect(frontmatterOf(vault.files.get('Bestiary/Ogre.md'))).toMatchObject({ image: 'Atlas/tokens/Ogre 1.png' });
     await save(vault, first.draft, pictures().draw, 'with', library);
     expect(library.made).toHaveLength(1);
@@ -214,9 +214,9 @@ describe('saving a book into Atlas\'s library', () => {
     const saved = await save(vault, draft, pictures().draw, 'with', library);
     expect(saved.failed).toBe(0);
     expect(library.made).toEqual([
-      { collectionId: 'c1', name: 'Aboleth', image: 'png 1 300 80 400 180', statblockPath: 'Bestiary/Aboleth.md' },
-      { collectionId: 'c1', name: 'Cave bat', image: 'png 4 10 10 74 74' },
-      { collectionId: 'c1', name: 'Token', image: 'png 4 10 10 74 74' },
+      { collectionId: 'c1', key: expect.any(String), name: 'Aboleth', image: 'png 1 300 80 400 180', statblockPath: 'Bestiary/Aboleth.md' },
+      { collectionId: 'c1', key: expect.any(String), name: 'Cave bat', image: 'png 4 10 10 74 74' },
+      { collectionId: 'c1', key: expect.any(String), name: 'Token', image: 'png 4 10 10 74 74' },
     ]);
     expect(frontmatterOf(vault.files.get('Bestiary/Aboleth.md'))).toMatchObject({ image: 'Atlas/tokens/Aboleth 1.png' });
     expect(vault.pictures.size).toBe(0);

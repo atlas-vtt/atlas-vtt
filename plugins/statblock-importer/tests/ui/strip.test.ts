@@ -81,6 +81,18 @@ describe('the strip beside a book', () => {
     expect(['statblock-1', 'statblock-2', 'statblock-3'].map(offered)).toEqual([true, true, false]);
   });
 
+  it('offers no Approve for what it cannot confirm: a line no value took, a value the sheet has no field for, and before the sheet stands', () => {
+    const draft = draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [fiveE(1, 'Aboleth', {}, ['stray:Lair (Swamp)']), fiveE(2, 'Goblin', {}, ['field-check:wingspan']), fiveE(3, 'Ogre', {}, ['CHA:doubtful'])], CHOICE);
+    const approve = (id: string, scan: Parameters<BookHarness['set']>[0] = {}): boolean => {
+      view?.open(id);
+      view?.set(scan);
+      return [...(view?.host.querySelectorAll('.asi-back-bar button') ?? [])].some((button) => button.textContent === 'Approve');
+    };
+    view = renderInBook(React.createElement(Strip, NO_UNDO), draft, atlasSheet().library, { template: bookTemplate(draft) }, 1);
+    expect(['statblock-1', 'statblock-2', 'statblock-3'].map((id) => approve(id))).toEqual([false, false, true]);
+    expect(approve('statblock-3', { template: null })).toBe(false);
+  });
+
   it('shows the statblock whose box was pressed, and keeps it while the pointer passes over others', () => {
     const atlas = atlasSheet();
     view = render(book(), atlas, true);
@@ -100,7 +112,7 @@ describe('the strip beside a book', () => {
     expect(atlas.last()?.art).toMatchObject({ src: null });
     expect(atlas.last()?.art).not.toHaveProperty('collectionId');
     act(() => atlas.last()?.art?.onChoose({ kind: 'token', tokenId: 'old1', imagePath: 'atlas-vtt/assets/ooze.png', name: 'Grey ooze', linkedNote: null }));
-    expect(view.draft().statblocks[0]?.art).toEqual({ kind: 'vault', path: 'atlas-vtt/assets/ooze.png' });
+    expect(view.draft().statblocks[0]?.art).toEqual({ kind: 'vault', path: 'atlas-vtt/assets/ooze.png', token: 'old1' });
     expect(atlas.last()?.art?.src).toBe('vault:atlas-vtt/assets/ooze.png');
     act(() => atlas.last()?.art?.onChoose({ kind: 'image', path: 'Art/aboleth.png' }));
     expect([view.draft().statblocks[0]?.art, atlas.last()?.art?.src]).toEqual([{ kind: 'vault', path: 'Art/aboleth.png' }, 'vault:Art/aboleth.png']);

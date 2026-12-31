@@ -19,19 +19,30 @@ export function statblockOf(token: Pick<DraftToken, 'name' | 'statblock'>, draft
   return name === '' ? null : draft.statblocks.find((statblock) => plain(statblockName(statblock)) === name) ?? null;
 }
 
-/** The first token drawn for each statblock, by the statblock's id: as `statblockOf` tells each token's, in one pass over the statblocks. */
-export function drawnTokens(draft: Pick<BookDraft, 'statblocks' | 'tokens'>): Map<string, DraftToken> {
-  const drawn = new Map<string, DraftToken>();
-  if (draft.tokens.length === 0) return drawn;
-  const ids = new Set(draft.statblocks.map(({ id }) => id));
-  const named = new Map<string, string>();
+/** The statblock each token drawn on the pages is for, by the token's id: as `statblockOf` tells each one's, in one pass over the statblocks. */
+export function statblocksOfTokens(draft: Pick<BookDraft, 'statblocks' | 'tokens'>): Map<string, DraftStatblock> {
+  const found = new Map<string, DraftStatblock>();
+  if (draft.tokens.length === 0) return found;
+  const byId = new Map(draft.statblocks.map((statblock) => [statblock.id, statblock]));
+  const named = new Map<string, DraftStatblock>();
   for (const statblock of draft.statblocks) {
     const name = plain(statblockName(statblock));
-    if (!named.has(name)) named.set(name, statblock.id);
+    if (!named.has(name)) named.set(name, statblock);
   }
   for (const token of draft.tokens) {
     const name = plain(token.name);
-    const id = token.statblock !== undefined && ids.has(token.statblock) ? token.statblock : name === '' ? undefined : named.get(name);
+    const statblock = (token.statblock === undefined ? undefined : byId.get(token.statblock)) ?? (name === '' ? undefined : named.get(name));
+    if (statblock) found.set(token.id, statblock);
+  }
+  return found;
+}
+
+/** The first token drawn for each statblock, by the statblock's id: the one whose picture its note names. */
+export function drawnTokens(draft: Pick<BookDraft, 'statblocks' | 'tokens'>): Map<string, DraftToken> {
+  const statblocks = statblocksOfTokens(draft);
+  const drawn = new Map<string, DraftToken>();
+  for (const token of draft.tokens) {
+    const id = statblocks.get(token.id)?.id;
     if (id !== undefined && !drawn.has(id)) drawn.set(id, token);
   }
   return drawn;
