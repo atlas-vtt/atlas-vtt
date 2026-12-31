@@ -2,6 +2,11 @@
   "version": "0.25.1-beta.0",
   "releases": [
     {
+      "version": "0.25.1-beta.0",
+      "title": "Coming in 0.25.1",
+      "markdown": "## Fixed\n\n- A scene opened from a tab to the left of the map shows, instead of the scene that was open before, and the open scene tabs stay\n- A scene opened while the map's tab has not loaded since Obsidian started shows, instead of the scene that tab had"
+    },
+    {
       "version": "0.25.0",
       "date": "2026-12-28",
       "title": "Token rings, inventories and the Atlas Update Hub",
