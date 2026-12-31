@@ -20,7 +20,7 @@ const float DEEPENS = 0.55;
 float freedAbout(vec2 p, float wide) {
   if (!hasRing()) return 1.0;
   if (uArc.y == 0.0) return 0.0;
-  if (uArc.z < 0.5) { float soft = degrees(wide / max(length(p), 0.25)); return 1.0 - past(p, -3.0 - soft, soft); }
+  if (!(uArc.z > 0.5)) { float soft = degrees(wide / max(length(p), 0.25)); return 1.0 - past(p, -3.0 - soft, soft); }
   float sum = 0.0;
   for (int i = 0; i < 4; i++) sum += sliceAt(p + AROUND[i] * wide);
   return 0.25 * sum;
@@ -32,7 +32,7 @@ float artCast(vec2 g, float ground, vec3 lamp) {
   float invH = 1.0 / (lamp.z - ground);
   vec2 far = g + ray * clamp((HIGH - ground) * invH, 0.0, 0.8);
   // On the ring's top only art freed over the ring casts a shadow; skip rays whose whole segment lies past the arc.
-  if (hasRing() && ground > -0.005 && uArc.z < 0.5 && uArc.y < 359.0 && segmentPastArc(g, far, vArcCos.y)) return 0.0;
+  if (hasRing() && ground > -0.005 && !(uArc.z > 0.5) && uArc.y < 359.0 && segmentPastArc(g, far, vArcCos.y)) return 0.0;
   if (uMapped.x > 0.5) {
     vec2 muv = 0.5 * (g + far) * uArtMap.z + uArtMap.xy;
     if (muv.x <= 0.0 || muv.x >= 1.0 || muv.y <= 0.0 || muv.y >= 1.0 || textureLod(uArtShade, muv, 0.0).a < 0.001) return 0.0;

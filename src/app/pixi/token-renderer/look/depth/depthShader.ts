@@ -40,7 +40,7 @@ void main() {
   for (int i = 0; i < ${MAX_LAMPS}; i++) vLamps[i] = vec4(uLamps[i].xy * turn, uLamps[i].zw);
   // The hull grows on each side only as far as what is drawn there reaches.
   vec2 side = aUV * 2.0 - 1.0;
-  vec2 artLean = (uHas.x < 0.5 || uArc.y > 0.0) ? max(max(${glsl(RELIEF.high)} * vLean * side, ${glsl(RELIEF.low)} * vLean * side), 0.0) + 0.02 : vec2(0.0);
+  vec2 artLean = (!(uHas.x > 0.5) || uArc.y > 0.0) ? max(max(${glsl(RELIEF.high)} * vLean * side, ${glsl(RELIEF.low)} * vLean * side), 0.0) + 0.02 : vec2(0.0);
   setAt(aPosition + uRadius * max(artLean, ${whole ? 'shadowGrowth(side)' : 'wallGrowth(side) + 0.03'}) * side);
 }`;
 

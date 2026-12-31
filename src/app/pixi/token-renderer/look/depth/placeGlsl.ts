@@ -94,8 +94,9 @@ uniform vec4 uTakes[${MAX_THROWN}];
 uniform vec4 uColor, uWorldColorAlpha;
 
 /**
- * Whether the token has a ring. Always asked by this: Windows translates shaders by Microsoft's compiler, which runs out
- * of stack and takes the whole graphics process with it where \`uHas.x < 0.5\` is asked under \`uHas.x > 0.5\`.
+ * Whether the token has a ring. Asked as every switch here, by \`> 0.5\` and its \`!\` alone: Windows translates shaders by
+ * Microsoft's compiler, which runs out of stack and takes the whole graphics process with it where \`x < 0.5\` is asked
+ * under \`x > 0.5\`.
  */
 bool hasRing() { return uHas.x > 0.5; }
 
