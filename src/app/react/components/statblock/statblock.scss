@@ -15,8 +15,6 @@
 $portrait-size: 72px;
 
 .atlas-statblock {
-  // Holds the token art that lies behind the text (`.atlas-sb-portrait`).
-  isolation: isolate;
   @include atlas-elevated-surface;
   // A card that sits in its pane or feed barely lifts; the floating preview keeps the elevated shadow.
   box-shadow: $shadow-sm;
@@ -30,6 +28,8 @@ $portrait-size: 72px;
 }
 
 .atlas-statblock-body {
+  // Holds the token art that lies behind the text (`.atlas-sb-portrait`, `.atlas-sb-token-image`): over the ground a preview paints here.
+  isolation: isolate;
   // Contains the floated token portrait.
   display: flow-root;
   padding: $spacing-l;
