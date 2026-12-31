@@ -55,7 +55,7 @@ export class TokenLookDrawing {
   private shownRing: ShownRing | null = null;
   private drawnLayout: LookLayout | null = null;
   private drawnFlat = false;
-  /** Whether the art or the ring as last drawn moves. */
+  /** Whether the art or the ring as last drawn needs live outline sampling (moving or unreadable pixels). */
   private moves = false;
   private waitsForForm = false;
   private destroyed = false;
@@ -204,7 +204,10 @@ export class TokenLookDrawing {
       look, art, artKey, shape, ringPicture, ringScale: input.ringScale, tint, colourTint, motion: this.motion, hold, reliefOf,
       compose: (composition) => this.compose(composition).texture,
     };
-    const depth = useDepth ? depthOfLook(layout, at, art !== null && movesOnItsOwn(art)) : null;
+    const depth = useDepth ? depthOfLook(layout, at, art !== null && movesOnItsOwn(art), () => {
+      this.moves = true;
+      this.drawnFlat = true;
+    }) : null;
     if (depth && art) this.composedArt = art;
     for (const laid of layout.parts) {
       // One mesh is all of them, where the art lies in the order.
