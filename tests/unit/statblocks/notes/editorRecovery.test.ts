@@ -110,6 +110,21 @@ describe('a closed editor’s text once its file has moved on', () => {
   });
 });
 
+describe('two tabs of one note, neither saved as it closed', () => {
+  it('leave the text of the one written to last', async () => {
+    const [first, second] = [harness.open(NOTE), harness.open(NOTE)];
+    await writer.write(NOTE, [hp(14, 15)]);
+    second.editor.text = first.editor.getValue();
+    harness.close(first);
+    await writer.write(NOTE, [hp(15, 16)]);
+    harness.close(second);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT.replace('hp: 14', 'hp: 16'));
+  });
+});
+
 describe('a saved and closed note whose file cannot be read for a moment', () => {
   it('keeps what was written to it since', async () => {
     const view = harness.open(NOTE);
@@ -225,6 +240,36 @@ describe('a failed save tried again after its editor closed', () => {
       view.editor.undo();
       view.editor.undo();
     })).toBe(synced);
+  });
+
+  const ac = (base: number, next: number): NotePatch => ({ op: 'set', path: ['ac'], base, next });
+  it.each<[string, NotePatch[], string]>([
+    ['a value set back', [hp(14, 15), hp(15, 14)], NOTE_TEXT.replace('hp: 14', 'hp: 15')],
+    ['a second value set back', [hp(14, 15), ac(12, 13), ac(13, 12)], NOTE_TEXT.replace('hp: 14', 'hp: 15').replace('ac: 12', 'ac: 13')],
+  ])('brings back what %s was before that was undone', async (_, steps, expected) => {
+    expect(await retried(NOTE_TEXT, steps, NOTE_TEXT + PARAGRAPH, (view) => {
+      view.editor.undo();
+      expect(view.editor.getValue()).toBe(expected);
+    })).toBe(expected + PARAGRAPH);
+  });
+
+  it('knows the step an undo leads to where the note read alike more than once', async () => {
+    const view = harness.open(NOTE);
+    for (const step of [ac(12, 13), hp(14, 15), hp(15, 14), hp(14, 15)]) await writer.write(NOTE, [step]);
+    view.editor.undo();
+    await writer.write(NOTE, [ac(13, 14)]);
+    view.editor.undo();
+    view.editor.undo();
+    const expected = NOTE_TEXT.replace('hp: 14', 'hp: 15').replace('ac: 12', 'ac: 13');
+    expect(view.editor.getValue()).toBe(expected);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    harness.close(view);
+    deliver(NOTE_TEXT + PARAGRAPH);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(expected + PARAGRAPH);
   });
 
   it('brings back a step undone and done again', async () => {

@@ -36,8 +36,20 @@ export interface LostText {
 /** A view can close or move on to another note while its save is still in flight. */
 export class EditorSaves {
   private readonly notes = new Set<EditedNote>();
+  /** Atlas's own write is changing an editor: no typing and no undo, though it may give the text of an earlier step. */
+  private writing = false;
 
   constructor(private readonly app: App, private readonly recover: (file: TFile, lost: LostText) => Promise<void>) {}
+
+  /** Runs a write into an editor. */
+  duringWrite(write: () => void): void {
+    this.writing = true;
+    try {
+      write();
+    } finally {
+      this.writing = false;
+    }
+  }
 
   /** `before`: the editor's text before the write. */
   remember(view: MarkdownView, wasSaved: boolean, before: string, results: readonly WriteResult[]): void {
@@ -45,6 +57,14 @@ export class EditorSaves {
     let note = [...this.notes].find((item) => item.view === view && item.file === view.file);
     if (!note) {
       note = { view, file: view.file, steps: [], held: 0, saved: Promise.resolve(null), text: '', failed: false, saving: null };
+      // Another tab of the note, which goes on from this one's text: saved on its own it would only write the older text.
+      const older = [...this.notes].find((item) => item.file === view.file && item.text === before);
+      if (older) {
+        note.steps = older.steps.slice(0, older.held);
+        note.held = note.steps.length;
+        note.failed = older.failed;
+        this.notes.delete(older);
+      }
       this.notes.add(note);
     } else if (wasSaved && !note.failed && !note.saving) {
       // Obsidian saved the preceding edits between two transactions of ours.
@@ -59,13 +79,12 @@ export class EditorSaves {
 
   /** Someone typed, or undid, in an editor: a note written to goes by what it holds now, which nobody can read once it is closed. */
   typed(editor: Editor): void {
+    if (this.writing) return;
     for (const note of this.notes) {
       if (note.view.editor !== editor || note.view.file !== note.file) continue;
       const text = editor.getValue();
       note.text = text;
-      // Undo and redo give the editor the very text it had around a step.
-      const at = note.steps.findIndex(({ before, after }) => before === text || after === text);
-      if (at !== -1) note.held = note.steps[at]!.before === text ? at : at + 1;
+      note.held = heldAt(note, text);
     }
   }
 
@@ -143,4 +162,14 @@ export class EditorSaves {
     note.steps = note.steps.filter(isLeft);
     if (!note.steps.length) this.notes.delete(note);
   }
+}
+
+/** How many steps an editor holds that reads `text`: undo and redo give it the very text it had around a step, the nearest one where several read alike. */
+function heldAt({ steps, held }: EditedNote, text: string): number {
+  let nearest: number | null = null;
+  for (let count = 0; count <= steps.length; count++) {
+    if (steps[count - 1]?.after !== text && steps[count]?.before !== text) continue;
+    if (nearest === null || Math.abs(count - held) < Math.abs(nearest - held)) nearest = count;
+  }
+  return nearest ?? held;
 }

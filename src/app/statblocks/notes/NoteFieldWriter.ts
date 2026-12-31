@@ -213,7 +213,7 @@ export class NoteFieldWriter {
       const wasSaved = !holdsUnsavedText(view);
       // Remembered first: the editor reports the change before `transaction` returns.
       this.echoes.remember(path, text);
-      writeToEditor(view.editor, before, text);
+      this.editors.duringWrite(() => writeToEditor(view.editor, before, text));
       this.editors.remember(view, wasSaved, before, results);
     }
     return results;
