@@ -168,10 +168,10 @@ describe('writing a name on the map', () => {
 });
 
 describe('the name players read for a token', () => {
-  it('is none without names, the name where the GM\'s map shows the nameplate, else a placeholder', () => {
+  it('is the name where the GM\'s map shows the nameplate and players see names, else none', () => {
     expect(nameShownToPlayers('Grum', {}, true, false)).toBeNull();
     expect(nameShownToPlayers('Grum', {}, true, true)).toBe('Grum');
     expect(nameShownToPlayers('Grum', { showNameplate: true }, false, true)).toBe('Grum');
-    expect(nameShownToPlayers('Grum', {}, false, true)).toBe('Unknown Creature');
+    expect(nameShownToPlayers('Grum', {}, false, true)).toBeNull();
   });
 });

@@ -24,6 +24,7 @@
 - **Edit token** — A token keeps its picture and its crop when you edit it.
 - **Health bars** — Saving Collection settings no longer hides them on new scenes.
 - **Shortcuts** — Ctrl+Z and the other map keys no longer stop working beside notes or plugins that contain a menu.
+- **Initiative and dice rolls** — A creature whose nameplate is off shows players its picture alone, no longer "Unknown Creature".
 - **Lights** — Dragging a light with the lighting tool is smooth on maps with many walls.
 - **Sounds** — A sound plays again as soon as its missing file is back.
 - **Universal VTT** — When Atlas cannot read a map you dropped, it now points you to the file picker.
