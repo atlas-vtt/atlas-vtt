@@ -494,6 +494,25 @@ describe('updating', () => {
     expect(fan.vault.files.get(`${result.backupFolder}/${MAP_PATH}`)).toBe('PLAYED');
   });
 
+  it('leaves the keys plugins gave tokens in the vault they are of: none travels, none counts as a change, and an update keeps those here', async () => {
+    const keysIn = async ({ assets }: Vault): Promise<(string | undefined)[]> => (await assets.getTokenAssets()).map((token) => token.key);
+    const creator = await creatorVault();
+    const [theirs] = await creator.assets.getAssets('source', 'token');
+    await creator.assets.updateAsset(theirs!.id, { key: 'a-plugin|theirs' });
+    const fan = await emptyVault();
+    const v1 = await exportFrom(creator);
+    expect(JSON.stringify(await manifestOf(v1))).not.toContain('a-plugin');
+    await importInto(fan, v1);
+    expect(await keysIn(fan)).toEqual([undefined]);
+
+    const [mine] = await fan.assets.getTokenAssets();
+    await fan.assets.updateAsset(mine!.id, { key: 'a-plugin|mine' });
+    expect((await reviewImport(fan, v1)).review).toMatchObject({ upToDate: true, canRestore: false, conflicts: [] });
+    await creator.assets.updateAsset(theirs!.id, { name: 'Goblin boss' });
+    const { conflicts } = await importInto(fan, await exportFrom(creator));
+    expect([conflicts, (await fan.assets.getTokenAssets()).map(({ name, key }) => [name, key])]).toEqual([[], [['Goblin boss', 'a-plugin|mine']]]);
+  });
+
   it('applies a newer release: new, changed and removed assets, with backups of what it replaced', async () => {
     const { creator, fan } = await installedV1();
     const [encounter] = await creator.assets.getAssets('source', 'encounter');
