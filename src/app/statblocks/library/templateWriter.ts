@@ -5,7 +5,6 @@
  */
 
 import type { App } from 'obsidian';
-import { createKept, processKept } from '../../plugin/cutWrites';
 import { ensureFolder } from '../../plugin/vaultFolders';
 import { serializeTemplate } from '../format/templateFormat';
 import { newTemplateId } from '../model/templateIds';
@@ -42,7 +41,7 @@ export async function writeTemplateText(app: App, library: TemplateLibrary, writ
     const disk = await app.vault.read(file);
     if (disk !== write.baseText) return { kind: 'changed', text: disk };
     let found = disk;
-    await processKept(app, file, (current) => {
+    await app.vault.process(file, (current) => {
       found = current;
       return current === write.baseText ? write.text : current;
     });
@@ -72,7 +71,7 @@ export async function writeNewTemplateFile(
   if (folder) await ensureFolder(app, folder);
   const path = freeTemplatePath(app, folder, name);
   const text = serializeTemplate(template);
-  await createKept(app, path, text);
+  await app.vault.create(path, text);
   library.recordWrite(path, text);
   return { path, text };
 }

@@ -1,5 +1,4 @@
 import { TAbstractFile, TFile, type App, type EventRef } from 'obsidian';
-import { createKept, processKept } from '../../plugin/cutWrites';
 import { ensureFolder, isPathTaken } from '../../plugin/vaultFolders';
 import { isWithin, type RecordLayout, type StoredRecord } from './recordLayout';
 import { SecondLooks } from './SecondLooks';
@@ -210,7 +209,7 @@ export class RecordFiles<Stored extends StoredRecord> {
       this.files.set(path, entry);
     }
     await ensureFolder(this.app, parentPath(path));
-    await createKept(this.app, path, entry.text);
+    await this.app.vault.create(path, entry.text);
   }
 
   /** Writes where the record is when its turn comes: a rename of its folder moved it meanwhile. */
@@ -219,7 +218,7 @@ export class RecordFiles<Stored extends StoredRecord> {
     if (path === null || this.app.vault.getFileByPath(path)) return this.writeChange(id, change);
     await ensureFolder(this.app, parentPath(path));
     const entry = this.pathOf(id) === path ? this.files.get(path) : undefined;
-    return entry ? createKept(this.app, path, entry.text).then(() => true) : this.writeAt(id, change);
+    return entry ? this.app.vault.create(path, entry.text).then(() => true) : this.writeAt(id, change);
   }
 
   private async writeChange(id: string, change: (stored: Stored) => Stored): Promise<boolean> {
@@ -229,7 +228,7 @@ export class RecordFiles<Stored extends StoredRecord> {
     let applied = false;
     let written = '';
     let isReadable = true;
-    await processKept(this.app, file, (text) => {
+    await this.app.vault.process(file, (text) => {
       const onDisk = this.layout.read(text);
       isReadable = onDisk !== null;
       // A file that no longer holds the record is left as it is.

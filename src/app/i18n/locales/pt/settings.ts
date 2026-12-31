@@ -72,7 +72,7 @@ export const settings: Translation = {
   'settings.updates.notes': 'Notas de lançamento',
   'settings.updates.notesDesc': 'Atlas {version} e seus complementos.',
   'settings.updates.view': 'Ver',
-  'settings.updates.partUpdate': 'O Atlas está atualizado só em parte neste dispositivo: ele roda a versão {running}, e o resto é da {installed}. Uma ferramenta de sincronização deixou de fora o main.js dele, um arquivo grande; copie esse arquivo do seu outro dispositivo, ou da versão {installed} do Atlas no GitHub, para a pasta do plugin neste cofre.',
+  'settings.updates.partUpdate': 'O Atlas está atualizado só em parte neste dispositivo: ele roda a versão {running}, e o resto é da {installed}. Uma ferramenta de sincronização deixou de fora o maior arquivo dele; copie esse arquivo do seu outro dispositivo, ou da versão {installed} do Atlas no GitHub, para a pasta do plugin neste cofre.',
   'settings.updates.showAfterUpdates': 'Mostrar após atualizar',
   'settings.updates.showAfterUpdatesDesc': 'Abre as notas de lançamento uma vez depois de uma atualização.',
   'settings.optionalTabs.heading': 'Abas opcionais',
