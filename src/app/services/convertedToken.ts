@@ -1,5 +1,6 @@
 import type { App } from 'obsidian';
 import type { ProcessedImage } from '../imageProcessing/imageProcessing';
+import { isRecord } from '../utils/guards';
 import { sameBytes } from '../utils/sameBytes';
 import type { AssetService, AssetUpdates, TokenAsset } from './AssetService';
 import { AssetThumbnailService } from './AssetThumbnailService';
@@ -28,6 +29,21 @@ class TokenChangedMeanwhile extends Error {}
 export async function bytesAt(app: App, path: string | undefined): Promise<ArrayBuffer | null> {
   const file = path === undefined ? null : app.vault.getFileByPath(path);
   return file && app.vault.readBinary(file);
+}
+
+/** The fields of `now` that hold what `update` gave them, with their values `before` it; of a look, its parts one by one. */
+function takenBack(now: Readonly<Record<string, unknown>>, update: Readonly<Record<string, unknown>>, before: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const back: Record<string, unknown> = {};
+  for (const [key, given] of Object.entries(update)) {
+    if (sameJson(before[key], given)) continue;
+    if (sameJson(now[key], given)) back[key] = before[key];
+    else if (key === 'look' && isRecord(now[key])) {
+      const [look, had] = [now[key], isRecord(before[key]) ? before[key] : {}];
+      const parts = takenBack(look, isRecord(given) ? { ...Object.fromEntries(Object.keys(had).map((part) => [part, undefined])), ...given } : {}, had);
+      if (Object.keys(parts).length > 0) back[key] = Object.fromEntries(Object.entries({ ...look, ...parts }).filter(([, value]) => value !== undefined));
+    }
+  }
+  return back;
 }
 
 /** The files a token's art was in before new art was written over it. */
@@ -79,12 +95,8 @@ export async function updateConvertedToken(app: App, assets: AssetService, token
     } catch (error) {
       // The index in memory has the change by then, though its save failed; a field another changed since is theirs.
       const now = await assets.getAssetById(token.id);
-      const ours = Object.keys(update).filter((key) => {
-        const value = update[key as keyof AssetUpdates];
-        return now && sameJson(now[key as keyof typeof now], value) && !sameJson(token[key as keyof TokenAsset], value);
-      });
-      const before = Object.fromEntries(ours.map((key) => [key, token[key as keyof TokenAsset]]));
-      if (ours.length > 0) await assets.updateAsset(token.id, before).catch((undo: unknown) => console.error('[Atlas] Could not save a token as it was before a change that failed:', undo));
+      const before = now ? takenBack({ ...now }, { ...update }, { ...token }) : {};
+      if (Object.keys(before).length > 0) await assets.updateAsset(token.id, before).catch((undo: unknown) => console.error('[Atlas] Could not save a token as it was before a change that failed:', undo));
       throw error;
     }
   };

@@ -229,6 +229,26 @@ describe('an update whose record cannot be stored', () => {
     expect(await markAt(picture!)).toBe(201);
   });
 
+  it('takes its whole art back out of a look whose ring the GM changed while the record was written', async () => {
+    const vault = await atlas(withWhole(1));
+    const { api, app, id, token, markAt } = vault;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const assets = AssetService.getInstance(app);
+    const write = vi.mocked(app.vault.process).getMockImplementation()!;
+    let saved: Promise<void> | null = null;
+    vi.mocked(app.vault.process).mockImplementation(async (file, change) => {
+      if (saved || !file.path.includes(id)) return write(file, change);
+      saved = assets.updateAsset(id, { look: { ...token().look, ring: 'atlas:iron' } });
+      await vi.waitFor(() => expect(token().look?.ring).toBe('atlas:iron'));
+      throw Object.assign(new Error('Disk full'), { code: 'ENOSPC' });
+    });
+    await expect(api.libraryTokens.update(id, withWhole(2))).rejects.toThrow();
+    await saved!;
+    expect(token().look?.ring).toBe('atlas:iron');
+    expect(await markAt(token().imagePath)).toBe(1);
+    expect(await markAt(token().look!.art!.picture)).toBe(101);
+  });
+
   it('never puts the old picture over one stored since', async () => {
     const vault = await atlas(withWhole(1));
     const { api, app, id, token, markAt } = vault;
