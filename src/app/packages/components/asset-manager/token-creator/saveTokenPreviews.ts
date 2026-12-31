@@ -56,6 +56,8 @@ export interface SaveTokenPreviewsOptions extends SaveImageContext {
   onSaved?: (ids: string[]) => void;
   /** Called with the tokens of every batch once they are registered (the Statblocks row makes their notes). */
   onTokensSaved?: (tokens: SavedToken[]) => void;
+  /** Called with the library ids of the maps of every batch once they are registered. */
+  onMapsSaved?: (ids: string[]) => void;
   /** Called with the previews of a batch whose save may or may not have registered them, before that error reaches the caller. */
   onUnsettled?: (previews: UnsettledPreview[]) => void;
   /** Called once per preview as it is saved or fails, with the count so far and the number being saved. */
@@ -158,6 +160,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
       if (asset.type === 'map') prebuildMosaicCanvasAt(app, asset.mapFilePath);
     }
     options.onSaved?.(written.map(w => w.id));
+    options.onMapsSaved?.(assets.flatMap(({ id, type }) => (type === 'map' ? [id] : [])));
     options.onCreated?.(written.flatMap(({ id }, at) => { const token = assets[at]; return token?.type === 'token' ? [{ id, token }] : []; }));
     options.onTokensSaved?.(written.flatMap(({ asset }) => (asset.type === 'token' ? [{ name: asset.name, imagePath: asset.imagePath, statblockPath: asset.statblockPath }] : [])));
   };
