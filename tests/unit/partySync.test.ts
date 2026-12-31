@@ -326,6 +326,29 @@ describe('a save of character values that failed', () => {
     expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 12 } } } } });
   });
 
+  it('is told by receipts of two characters at once on a disk that stays full, which stop trying', async () => {
+    const party = device();
+    await party.ready;
+    const view = party.openView();
+    const [ayla, bram] = view.getState().addTokens([placed('pc-ayla', 20), placed('pc-bram', 20, 70)]);
+    await party.sync.flush();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const writes = vi.mocked(party.vault.app.vault.process);
+    const before = writes.mock.calls.length;
+    writes.mockImplementation(async () => {
+      // Where the receipts set each other off again, this lets them end.
+      if (writes.mock.calls.length - before > 20) party.play.play(null);
+      throw new Error('ENOSPC');
+    });
+    party.setHp(view, ayla!, 15);
+    const receipts = [party.sync.written()];
+    party.setHp(view, bram!, 12);
+    receipts.push(party.sync.written());
+
+    for (const receipt of await Promise.allSettled(receipts)) expect(receipt.status).toBe('rejected');
+    expect(writes.mock.calls.length - before).toBeLessThan(5);
+  });
+
   it('is of no concern once the campaign is not played any more', async () => {
     const { party } = await failedOnce();
     party.play.play(null);

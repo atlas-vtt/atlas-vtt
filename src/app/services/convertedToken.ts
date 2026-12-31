@@ -39,8 +39,11 @@ function takenBack(now: Readonly<Record<string, unknown>>, update: Readonly<Reco
     if (sameJson(now[key], given)) back[key] = before[key];
     else if (key === 'look' && isRecord(now[key])) {
       const [look, had] = [now[key], isRecord(before[key]) ? before[key] : {}];
-      const parts = takenBack(look, isRecord(given) ? { ...Object.fromEntries(Object.keys(had).map((part) => [part, undefined])), ...given } : {}, had);
-      if (Object.keys(parts).length > 0) back[key] = Object.fromEntries(Object.entries({ ...look, ...parts }).filter(([, value]) => value !== undefined));
+      const gone = Object.fromEntries(Object.keys(had).map((part) => [part, undefined]));
+      const parts = takenBack(look, { ...gone, ...(isRecord(given) && given) }, had);
+      if (Object.keys(parts).length === 0) continue;
+      const left = Object.entries({ ...look, ...parts }).filter(([, value]) => value !== undefined);
+      back[key] = left.length > 0 ? Object.fromEntries(left) : undefined;
     }
   }
   return back;

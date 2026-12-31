@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import type { AtlasApi, TokenChange } from '../../../src/app/api/apiTypes';
 import type { TokenAsset } from '../../../src/app/services/AssetService';
+import type { TokenLook } from '../../../src/app/tokenLooks/lookTypes';
 import { createInMemoryApp, interceptWrites } from '../../mocks/inMemoryVault';
 
 // Workers do not exist in jsdom: pictures come back as they were handed in.
@@ -227,6 +228,28 @@ describe('an update whose record cannot be stored', () => {
     expect(await markAt(token().imagePath)).toBe(200);
     expect(token().look?.art?.picture).toBe(picture);
     expect(await markAt(picture!)).toBe(201);
+  });
+
+  it.each<[string, object, object, (look: TokenLook | undefined) => TokenLook, TokenLook | undefined]>([
+    ['its colour out of a look whose ring the GM changed', { ring: 'atlas:oak' }, { look: { colour: '#112233' } }, (look) => ({ ...look, ring: 'atlas:iron' }), { ring: 'atlas:iron' }],
+    ['what it took away, beside the ring the GM chose', { ring: 'atlas:oak', colour: '#112233' }, { look: null }, (look) => ({ ...look, ring: 'atlas:iron' }), { ring: 'atlas:iron', colour: '#112233' }],
+    ['all of a look the token did not have', {}, { look: { ring: 'atlas:oak', colour: '#112233' } }, () => ({ colour: '#112233' }), undefined],
+  ])('takes back %s while the record was written', async (_, had, update, gm, left) => {
+    const vault = await atlas(withWhole(1));
+    const { api, app, id, token } = vault;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const assets = AssetService.getInstance(app);
+    await assets.updateAsset(id, { look: Object.keys(had).length > 0 ? had : undefined });
+    const write = vi.mocked(app.vault.process).getMockImplementation()!;
+    let saved: Promise<void> | null = null;
+    vi.mocked(app.vault.process).mockImplementation(async (file, change) => {
+      if (saved || !file.path.includes(id)) return write(file, change);
+      saved = assets.updateAsset(id, { look: gm(token().look) });
+      throw Object.assign(new Error('Disk full'), { code: 'ENOSPC' });
+    });
+    await expect(api.libraryTokens.update(id, update)).rejects.toThrow();
+    await saved!;
+    expect(token().look).toEqual(left);
   });
 
   it('takes its whole art back out of a look whose ring the GM changed while the record was written', async () => {

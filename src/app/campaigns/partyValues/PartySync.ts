@@ -192,8 +192,8 @@ export class PartySync {
   }
 
   async written(): Promise<void> {
-    // A value changed since may be on its way behind the one that failed.
-    do await this.flush(); while (this.deps.characters.hasUnwritten());
+    await this.flush();
+    while (this.deps.characters.hasUnwritten()) await this.deps.characters.flush(); // A newer value may be behind the one that failed.
     if (this.unsaved.size > 0) throw new Error('The character values could not be saved.');
   }
 

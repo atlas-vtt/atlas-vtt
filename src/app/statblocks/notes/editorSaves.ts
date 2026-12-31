@@ -57,19 +57,13 @@ export class EditorSaves {
     let note = [...this.notes].find((item) => item.view === view && item.file === view.file);
     if (!note) {
       note = { view, file: view.file, steps: [], held: 0, saved: Promise.resolve(null), text: '', failed: false, saving: null };
-      // Another tab of the note, which goes on from this one's text: saved on its own it would only write the older text.
-      const older = [...this.notes].find((item) => item.file === view.file && item.text === before);
-      if (older) {
-        note.steps = older.steps.slice(0, older.held);
-        note.held = note.steps.length;
-        note.failed = older.failed;
-        this.notes.delete(older);
-      }
-      this.notes.add(note);
     } else if (wasSaved && !note.failed && !note.saving) {
       // Obsidian saved the preceding edits between two transactions of ours.
       note.held = 0;
     }
+    // The one written to last comes last.
+    this.notes.delete(note);
+    this.notes.add(note);
     note.saved = this.app.vault.read(note.file).catch(() => null);
     note.text = view.editor.getValue();
     // Builders would take a new base on retry and could overwrite a later edit.
@@ -117,12 +111,20 @@ export class EditorSaves {
   }
 
   async flush(file?: string | TFile, requireSave = false): Promise<void> {
-    const notes = [...this.notes].filter((note) => file === undefined || note.file === file || note.file.path === file);
-    for (const result of await Promise.allSettled(notes.map((note) => this.flushNote(note)))) {
+    const tabs = new Map<TFile, EditedNote[]>();
+    for (const note of this.notes) {
+      if (file === undefined || note.file === file || note.file.path === file) tabs.set(note.file, [note, ...tabs.get(note.file) ?? []]);
+    }
+    for (const result of await Promise.allSettled([...tabs.values()].map((notes) => this.flushTabs(notes)))) {
       if (result.status === 'fulfilled') continue;
       if (requireSave) throw result.reason;
       console.error('[Atlas] Saving a statblock note failed:', result.reason);
     }
+  }
+
+  /** The tabs of one note, the one written to last first: the text of an older one is no news over it. */
+  private async flushTabs(notes: readonly EditedNote[]): Promise<void> {
+    for (const note of notes) await this.flushNote(note);
   }
 
   private async flushNote(note: EditedNote): Promise<void> {

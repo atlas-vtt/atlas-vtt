@@ -5,6 +5,7 @@ import type { NotePatch } from '../../../../src/app/statblocks/notes/patchTypes'
 import { NOTE, NOTE_TEXT, noteHarness, type NoteHarness } from './noteHarness';
 
 const hp = (base: number, next: number): NotePatch => ({ op: 'set', path: ['hp'], base, next });
+const ac = (base: number, next: number): NotePatch => ({ op: 'set', path: ['ac'], base, next });
 
 let harness: NoteHarness;
 let writer: NoteFieldWriter;
@@ -122,6 +123,34 @@ describe('two tabs of one note, neither saved as it closed', () => {
     await writer.flush(NOTE, true);
 
     expect(harness.files.get(NOTE)).toBe(NOTE_TEXT.replace('hp: 14', 'hp: 16'));
+  });
+
+  it('leave what was typed or taken back in the later one too', async () => {
+    const [first, second] = [harness.open(NOTE), harness.open(NOTE)];
+    await writer.write(NOTE, [hp(14, 15)]);
+    harness.close(first);
+    second.editor.type(`${NOTE_TEXT}Vulnerable to fire.\n`);
+    await writer.write(NOTE, [ac(12, 13)]);
+    harness.close(second);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(`${NOTE_TEXT.replace('ac: 12', 'ac: 13')}Vulnerable to fire.\n`);
+  });
+
+  it('leave a change whose own save failed beside what the note got when it was opened again', async () => {
+    const first = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    first.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    harness.close(first);
+    const second = harness.open(NOTE);
+    await writer.write(NOTE, [ac(12, 13)]);
+    harness.close(second);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT.replace('hp: 14', 'hp: 15').replace('ac: 12', 'ac: 13'));
   });
 });
 
@@ -242,7 +271,6 @@ describe('a failed save tried again after its editor closed', () => {
     })).toBe(synced);
   });
 
-  const ac = (base: number, next: number): NotePatch => ({ op: 'set', path: ['ac'], base, next });
   it.each<[string, NotePatch[], string]>([
     ['a value set back', [hp(14, 15), hp(15, 14)], NOTE_TEXT.replace('hp: 14', 'hp: 15')],
     ['a second value set back', [hp(14, 15), ac(12, 13), ac(13, 12)], NOTE_TEXT.replace('hp: 14', 'hp: 15').replace('ac: 12', 'ac: 13')],
