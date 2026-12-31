@@ -216,4 +216,46 @@ describe('registerAtlasLeafSync', () => {
 
     expect(noticeIn).toEqual(['the main window']);
   });
+
+  it('opens a scene in the map that was open, also from a tab to the left of it', async () => {
+    const tab = leafIn(rootSplit, 'empty');
+    const map = leafIn(rootSplit, 'atlas-vtt', MAP_STATE);
+    const onLoadFile = vi.fn(async (_file: object) => undefined);
+    map.view = { getViewType: () => map.type, atlasStore: {}, file: { path: 'Maps/Cave.atlasmap' }, onLoadFile } as FakeLeaf['view'];
+    const { app, layoutChange } = workspaceOf([tab, map]);
+    registerAtlasLeafSync({ app, registerEvent: vi.fn() } as never);
+    layoutChange();
+
+    // Obsidian opens the scene in the tab the GM is in, which stands before the map
+    const openedInstead = vi.fn(async () => undefined);
+    tab.type = 'atlas-vtt';
+    tab.view = { getViewType: () => tab.type, atlasStore: {}, file: { path: 'Maps/Tavern.atlasmap' }, onLoadFile: openedInstead } as FakeLeaf['view'];
+    layoutChange();
+    await settle();
+
+    expect(tab.detach).toHaveBeenCalledOnce();
+    expect(map.detach).not.toHaveBeenCalled();
+    expect(openedInstead).not.toHaveBeenCalled();
+    expect(onLoadFile.mock.calls).toEqual([[{ path: 'Maps/Tavern.atlasmap' }]]);
+    expect(app.workspace.revealLeaf).toHaveBeenLastCalledWith(map);
+  });
+
+  it('loads a map tab Obsidian deferred, then opens the scene there', async () => {
+    const map = leafIn(rootSplit, 'atlas-vtt', MAP_STATE);
+    const onLoadFile = vi.fn(async (_file: object) => undefined);
+    const loadIfDeferred = vi.fn(async () => {
+      map.view = { getViewType: () => map.type, atlasStore: {}, onLoadFile } as FakeLeaf['view'];
+    });
+    Object.assign(map, { loadIfDeferred });
+    const opened = leafIn(rootSplit, 'atlas-vtt');
+    opened.view = { getViewType: () => opened.type, atlasStore: {}, file: { path: 'Maps/Tavern.atlasmap' } };
+    const { app, layoutChange } = workspaceOf([map, opened]);
+    registerAtlasLeafSync({ app, registerEvent: vi.fn() } as never);
+
+    layoutChange();
+    await settle();
+
+    expect(loadIfDeferred).toHaveBeenCalledOnce();
+    expect(onLoadFile).toHaveBeenCalledWith({ path: 'Maps/Tavern.atlasmap' });
+  });
 });

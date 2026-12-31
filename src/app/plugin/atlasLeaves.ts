@@ -1,6 +1,7 @@
 import { App, Plugin, TFile, WorkspaceLeaf } from 'obsidian';
 import type { AtlasView } from '../atlas-view';
 import { ATLAS_VIEW_TYPE, isAtlasView } from '../atlasViewType';
+import { runInBackground } from '../utils/backgroundTask';
 import { inMainWindow, keepAtlasInMainWindow, mainWindowLeaf, showMainWindowNotice } from './atlasMainWindow';
 
 function getExistingAtlasLeaf(app: App): WorkspaceLeaf | null {
@@ -59,18 +60,31 @@ export async function openMapInView(app: App, mapFile: TFile): Promise<void> {
   await app.workspace.revealLeaf(leaf);
 }
 
+/** Opens `files` as scene tabs of the map in `leaf`. A map Obsidian deferred is loaded first: only then does it take a scene. */
+async function openAsSceneTabs(leaf: WorkspaceLeaf, files: readonly TFile[]): Promise<void> {
+  if (!isAtlasView(leaf.view)) await leaf.loadIfDeferred();
+  for (const file of files) {
+    if (isAtlasView(leaf.view)) await leaf.view.onLoadFile(file);
+  }
+}
+
 /**
- * Folds duplicate Atlas leaves (e.g. from drag-to-split or "Open in new window") into the first
- * one in the main window, re-opening their maps there as scene tabs.
+ * Folds duplicate Atlas leaves (e.g. from drag-to-split, "Open in new window" or a scene opened in another tab) into
+ * one in the main window, re-opening their maps there as scene tabs. That is `kept`, the leaf Atlas had before the
+ * others opened, on whichever side of it they stand: it holds the open scene tabs, and the scene just opened comes to
+ * the front in it.
+ * @returns the leaf Atlas has now
  */
-function mergeDuplicateAtlasLeaves(app: App): void {
+function mergeDuplicateAtlasLeaves(app: App, kept: WorkspaceLeaf | null): WorkspaceLeaf | null {
   const { workspace } = app;
   const leaves = workspace.getLeavesOfType(ATLAS_VIEW_TYPE);
   // None in the main window yet: they fold once one is back there (`keepAtlasInMainWindow`)
-  const primaryLeaf = leaves.find((leaf) => inMainWindow(workspace, leaf));
+  const inMain = leaves.filter((leaf) => inMainWindow(workspace, leaf));
+  const primaryLeaf = inMain.find((leaf) => leaf === kept) ?? inMain[0] ?? null;
   const extraLeaves = leaves.filter((leaf) => leaf !== primaryLeaf);
-  if (!primaryLeaf || extraLeaves.length === 0) return;
+  if (!primaryLeaf || extraLeaves.length === 0) return primaryLeaf;
 
+  const files: TFile[] = [];
   for (const extraLeaf of extraLeaves) {
     const extraView = extraLeaf.view;
     const file = isAtlasView(extraView) ? extraView.file : null;
@@ -79,12 +93,11 @@ function mergeDuplicateAtlasLeaves(app: App): void {
     // Told once the leaf has gone: a notice shows in the window that is active, and that is the popout
     // until its last leaf closes it. A notice put there went with the window before it had shown.
     if (inPopout) showMainWindowNotice();
-
-    if (file && isAtlasView(primaryLeaf.view)) {
-      void primaryLeaf.view.onLoadFile(file);
-    }
+    if (file) files.push(file);
   }
-  void app.workspace.revealLeaf(primaryLeaf);
+  if (files.length > 0) runInBackground(openAsSceneTabs(primaryLeaf, files), 'Opening a scene in the open map');
+  void workspace.revealLeaf(primaryLeaf);
+  return primaryLeaf;
 }
 
 /** Closes the scene tab of a map file, if the Atlas view has it open. */
@@ -100,8 +113,9 @@ export function closeMapTab(app: App, mapPath: string): void {
  */
 export function registerAtlasLeafSync(plugin: Plugin): void {
   const { app } = plugin;
+  let kept: WorkspaceLeaf | null = null;
   const keep = (): void => {
-    mergeDuplicateAtlasLeaves(app);
+    kept = mergeDuplicateAtlasLeaves(app, kept);
     keepAtlasInMainWindow(app);
   };
   plugin.registerEvent(app.workspace.on('layout-change', keep));
