@@ -11,8 +11,8 @@ import { propertiesOf } from '../scanJob/bookSaveSupport';
 import { bookPdf, memoryAdapter, tokenLibrary } from '../scanJob/scanFixtures';
 import { makeExtraction, PLUGIN_DIR } from '../scanJob/scanJobFixtures';
 import { fiveEBook, textPages } from '../scanJob/textBooks';
-import { acts, at, boxedBook, foundBook, importing, keyOf, placeOf, read, statblock, TEMPLATE, type FlowBook } from './flowSupport';
-import { boxAround, openedBook, readerOver } from './ownBookSupport';
+import { acts, at, boxedBook, drawnBook, importing, keyOf, placeOf, read, statblock, TEMPLATE, type FlowBook } from './flowSupport';
+import { boxAround, readerOver } from './ownBookSupport';
 
 /** What an import wrote stays whole, whatever became of its files since and however the book is read by then. */
 
@@ -69,7 +69,7 @@ describe('a template the user changed in Atlas', () => {
 
 describe('an import after files of the one before are gone', () => {
   it('writes the template again where the user deleted it, and names it in the new note as in the old', async () => {
-    const { own } = await foundBook(4);
+    const { own } = await drawnBook(4);
     const { book, vault, store } = importing(own.draft(), [0]);
     await book.save();
     book.reopen();
@@ -82,7 +82,7 @@ describe('an import after files of the one before are gone', () => {
   });
 
   it('leaves another template that took the name of the one deleted, and writes its own beside it', async () => {
-    const { own } = await foundBook(4);
+    const { own } = await drawnBook(4);
     const { book, vault, store } = importing(own.draft(), [0]);
     await book.save();
     book.reopen();
@@ -95,7 +95,7 @@ describe('an import after files of the one before are gone', () => {
   });
 
   it('writes a creature whose note was deleted, and that was removed and boxed again', async () => {
-    const { own } = await foundBook(4);
+    const { own } = await drawnBook(4);
     const { book, vault, store } = importing(own.draft(), [0]);
     await book.save();
     vault.files.delete(LANTERN);
@@ -112,7 +112,7 @@ describe('an import after files of the one before are gone', () => {
 describe('two books of one file name open at once', () => {
   it('are each imported, with a template of their own', async () => {
     const atlas: Atlas = { sheet: null, tokens: tokenLibrary(), systems: null, books: null, assetManager: null, views: null, playerView: null, libraryMaps: null, dice: null };
-    const [one, two] = [(await openedBook((await fiveEBook(0, 4)).bytes)).draft(), (await openedBook((await fiveEBook(1, 4)).bytes)).draft()];
+    const [one, two] = [(await drawnBook(4)).own.draft(), (await drawnBook(4, 1)).own.draft()];
     const first = importing(one, [0], { atlas: () => atlas });
     const second = importing(two, [1], { atlas: () => atlas }, first.vault);
     await first.book.save();

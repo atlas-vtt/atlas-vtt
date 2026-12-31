@@ -20,7 +20,7 @@ const SAME_GROUND = 0.5;
 
 type Framed = Pick<ReadStatblock, 'page' | 'rect'>;
 
-function same(a: Framed, b: Framed): boolean {
+export function same(a: Framed, b: Framed): boolean {
   return a.page === b.page && overlapArea(a.rect, b.rect) >= SAME_GROUND * Math.min(rectArea(a.rect), rectArea(b.rect));
 }
 
@@ -49,16 +49,22 @@ function taking(scanned: ReadStatblock, taught: ReadStatblock, keys: ReadonlySet
   return { ...scanned, fields, doubts, ...(scanned.regions || taught.regions ? { regions } : {}) };
 }
 
-export function overScanned(taught: readonly ReadStatblock[], scanned: readonly ReadStatblock[], fixes: readonly FieldFix[]): ReadStatblock[] {
+/** `framed`: the statblocks, by id, whose frame the user set by hand after drawing it: read as they framed them. */
+export function overScanned(taught: readonly ReadStatblock[], read: readonly ReadStatblock[], fixes: readonly FieldFix[], framed: ReadonlySet<string> = new Set()): ReadStatblock[] {
+  const byHand = taught.filter(({ of }) => of !== undefined && framed.has(of));
+  const scanned = read.filter((statblock) => !byHand.some((other) => same(other, statblock)));
   const changing = fixes.filter((fix) => fix.value.kind !== 'right');
   const fixedKeys = new Set(changing.map((fix) => fix.key));
-  const kept = scanned.map((statblock) => {
-    const twin = taught.find((other) => same(other, statblock));
-    if (!twin) return statblock;
+  // A box drawn over a statblock the scan reader read is that statblock: it takes its values, which are the better ones.
+  const kept = scanned.map((found) => {
+    const boxed = taught.find((other) => other.of !== undefined && same(other, found));
+    const twin = boxed ?? taught.find((other) => same(other, found));
+    if (!twin) return found;
+    const statblock = boxed?.of === undefined ? found : { ...found, of: boxed.of };
     const confirmed = new Set(fixes.filter((fix) => fix.value.kind === 'right' && fixedOn(fix, statblock)).map((fix) => fix.key));
     const doubted = [...fixedKeys].filter((key) => !confirmed.has(key) && statblock.doubts.some((doubt) => doubt.paths.some((path) => about(path, new Set([key])))));
     const here = new Set(changing.filter((fix) => fixedOn(fix, statblock)).map((fix) => fix.key));
     return taking(statblock, twin, new Set([...doubted, ...here]), new Set([...here, ...confirmed]));
   });
-  return [...kept, ...taught.filter((statblock) => statblock.of !== undefined || !scanned.some((other) => same(other, statblock)))];
+  return [...kept, ...taught.filter((statblock) => !scanned.some((other) => same(other, statblock)))];
 }

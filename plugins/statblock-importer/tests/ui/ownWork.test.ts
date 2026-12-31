@@ -5,24 +5,17 @@ import type { Rect } from '../../src/geometry/rect';
 import { Menu } from '../mocks/obsidian';
 import type { ReadStatblock } from '../../src/scanJob/scanJobTypes';
 import { parseDoubt } from '../../src/scanJob/doubtKind';
-import { NO_TEACHING, type BookTeaching } from '../../src/teach/bookTeaching';
+import type { BookTeaching } from '../../src/teach/bookTeaching';
 import type { TeachReply } from '../../src/worker/protocol';
 import { unloadAfterTest } from '../support/unloadAfterTest';
-import { PRINTED, read, taught, unsureOf } from './taughtBook';
-import { pointedAtHitPoints, taughtScreen, type TaughtScreen } from './taughtScreen';
+import { around, PRINTED, read, taught, unsureOf } from './taughtBook';
+import { boxed, pointedAtHitPoints, taughtScreen, type TaughtScreen } from './taughtScreen';
 
 /**
  * A game master's own work on the statblock screen: nothing they boxed, typed or ticked is lost, moved to another
  * creature or changed behind their back, and every step goes back.
  */
 
-const around = ([x0, y0, x1, y1]: Rect): Rect => [x0 - 4, y0 - 4, x1 + 4, y1 + 4];
-
-/** Boxes `creature` with Add statblock, as printed. */
-async function boxed(screen: TaughtScreen, creature: keyof typeof PRINTED, rect: Rect = around(PRINTED[creature].rect)): Promise<void> {
-  await screen.press(screen.button('Add statblock'));
-  await screen.drag(PRINTED[creature].page, rect);
-}
 
 const ticked = (screen: TaughtScreen): unknown[] => screen.draft().statblocks.filter((statblock) => statblock.included).map((statblock) => statblock.fields.name);
 /** What of the book the steps change: its statblocks and what was taught. One nobody worked on is read anew, whatever it is called then. */
@@ -30,7 +23,7 @@ const standing = (screen: TaughtScreen): unknown => ({ statblocks: screen.draft(
 
 describe('the statblock the sheet shows', () => {
   it('is the one pressed, and stays while the pointer passes over others on its way to the sheet, which then takes the value typed', async () => {
-    const screen = await taughtScreen();
+    const screen = await taughtScreen({ drawn: ['owl'] });
     await boxed(screen, 'dragon');
     const owl = screen.frame(screen.named('Gloom Owl').id);
     screen.over(owl);
@@ -42,40 +35,38 @@ describe('the statblock the sheet shows', () => {
     expect(screen.sheet()).toBe('Gloom Owl');
   });
 
-  it('stays the one opened, though a reading finds others before it', async () => {
-    const screen = await taughtScreen({ found: [read('statblock-0', { parts: [PRINTED.owl] }, { name: 'Gloom Owl', hp: 22 })] });
+  it('stays the one opened, though another before it comes in', async () => {
+    const screen = await taughtScreen({ drawn: ['owl'] });
     expect(screen.sheet()).toBeNull();
     await screen.open('Gloom Owl');
-    await screen.change(() => screen.extraction.frames.box({ page: 6, rect: around(PRINTED.moth.rect) }));
+    await screen.change(() => screen.extraction.frames.box({ page: 1, rect: around(PRINTED.wyrmling.rect) }));
     expect([screen.draft().statblocks[0]?.fields.name, screen.sheet()]).toEqual(['Mire Wyrmling', 'Gloom Owl']);
   });
 
   it('ticks a statblock by the mark on its frame alone, the sheet staying where it is', async () => {
-    const screen = await taughtScreen();
+    const screen = await taughtScreen({ drawn: ['owl'] });
     await boxed(screen, 'dragon');
     await screen.press(screen.button('Keep Gloom Owl'));
-    expect([ticked(screen), screen.sheet()]).toEqual([['Mire Dragon', 'Gloom Owl'], 'Mire Dragon']);
+    expect([ticked(screen), screen.sheet()]).toEqual([['Mire Dragon'], 'Mire Dragon']);
   });
 
   it('is the one just boxed, on the page it was drawn on, though the reading asks about another far on', async () => {
-    const screen = await taughtScreen();
+    const screen = await taughtScreen({ drawn: ['moth'], reading: unsureOf('Lamp Moth') });
     await boxed(screen, 'dragon');
-    expect(screen.extraction.store.getState().teach.state.phase.kind).toBe('asking');
+    expect(screen.host.querySelector('.asi-book-bar__teach')?.textContent).toBe('1 to check');
     expect([screen.viewer().page, screen.sheet(), screen.viewer().tool.kind]).toEqual([1, 'Mire Dragon', 'browse']);
   });
 });
 
 describe('a question about another statblock', () => {
   it('waits in the count until the user goes to it with Next to check, and is then asked in the strip, not over the page', async () => {
-    const screen = await taughtScreen();
+    const screen = await taughtScreen({ drawn: ['moth'], reading: unsureOf('Lamp Moth') });
     await boxed(screen, 'dragon');
     const asked = (): Element | null => screen.host.querySelector('.asi-question');
     expect([asked(), screen.host.querySelector('.asi-book-bar__teach')?.textContent]).toEqual([null, '1 to check']);
     await screen.press(screen.button('Next to check'));
-    expect([screen.viewer().page, screen.sheet(), asked()?.querySelector('p')?.textContent]).toEqual([6, 'Lamp Moth', 'Is this a statblock?']);
+    expect([screen.viewer().page, screen.sheet(), asked()?.textContent]).toEqual([6, 'Lamp Moth', expect.stringContaining('Hit Points') as string]);
     expect([asked()?.closest('.asi-book-strip') !== null, asked()?.closest('.asi-book-page')]).toEqual([true, null]);
-    await screen.press(screen.button('No'));
-    expect(screen.draft().statblocks.map((statblock) => statblock.fields.name)).not.toContain('Lamp Moth');
   });
 });
 
@@ -121,18 +112,7 @@ describe('a box on ground a statblock covers', () => {
     expect([screen.named('Mire Wyrmling').rect, screen.named('Mire Dragon').fields.hp]).toEqual([around(PRINTED.wyrmling.rect), 140]);
   });
 
-  it('drawn from above over a creature found by itself, edited but never boxed, leaves the edit where it was made', async () => {
-    const screen = await taughtScreen();
-    await boxed(screen, 'owl');
-    await screen.press(screen.frame(screen.named('Mire Dragon').id)?.querySelector('.asi-book-box__pick'));
-    await screen.edit({ hp: 140 });
-    const { id } = screen.named('Mire Dragon');
-    await boxed(screen, 'wyrmling', [40, 40, 280, 760]);
-    expect([screen.named('Mire Dragon').id, screen.named('Mire Dragon').fields.hp, screen.named('Mire Dragon').included]).toEqual([id, 140, true]);
-    expect([screen.sheet(), screen.named('Mire Wyrmling').fields.hp]).toEqual(['Mire Wyrmling', 51]);
-  });
-
-  it('takes the pieces the reading found there with it, however many lie in the box', async () => {
+  it('is one statblock, however many the reader finds in it', async () => {
     const screen = await taughtScreen();
     await boxed(screen, 'dragon', [40, 40, 280, 760]);
     const onPage = screen.draft().statblocks.filter((statblock) => statblock.page === 1 && statblock.rect[0] < 300);
@@ -171,6 +151,7 @@ describe('going back', () => {
       await step;
       steps.push(standing(screen));
     };
+    await done(boxed(screen, 'owl'));
     await done(boxed(screen, 'dragon'));
     const { id } = screen.named('Mire Dragon');
     await done(screen.edit({ hp: 140 }));
@@ -182,7 +163,7 @@ describe('going back', () => {
     await done(screen.press(screen.button('Remove statblock')));
     expect(screen.draft().statblocks.some((statblock) => statblock.id === id)).toBe(false);
     // Removed, it teaches the book nothing more.
-    expect(screen.extraction.teacher?.taught?.boxes).toEqual([]);
+    expect(screen.extraction.teacher?.taught?.boxes).toHaveLength(1);
     for (let back = steps.length - 2; back >= 0; back--) {
       expect(await screen.key('z', { ctrl: true })).toBe(true);
       expect(standing(screen), `back to step ${back}`).toEqual(steps[back]);
@@ -196,7 +177,7 @@ describe('going back', () => {
   });
 
   it('shows where each step was made, on the page it was made on, with the statblock it was done to, and lets go of the book after', async () => {
-    const screen = await taughtScreen();
+    const screen = await taughtScreen({ drawn: ['owl'] });
     await boxed(screen, 'dragon');
     await screen.press(screen.button('Keep Gloom Owl'));
     await screen.change(() => screen.extraction.book.edit({ type: 'addToken', name: 'Imp', crop: { page: 5, rect: [40, 40, 100, 100] } }));
@@ -226,74 +207,59 @@ describe('going back', () => {
   });
 
   it('goes back a hundred steps and no more', async () => {
-    const screen = await taughtScreen();
+    const screen = await taughtScreen({ drawn: ['owl'] });
     const { book, history } = screen.extraction;
-    const { id } = screen.named('Reactions');
+    const { id } = screen.named('Gloom Owl');
     await screen.change(() => { for (let hp = 1; hp <= 105; hp++) book.edit({ type: 'setField', id, key: 'hp', value: hp }); });
     await screen.change(() => { for (let back = 0; back < 105; back++) history.undo(); });
-    expect(screen.named('Reactions').fields.hp).toBe(5);
+    expect(screen.named('Gloom Owl').fields.hp).toBe(5);
   });
 
   it('takes a value pointed at back by the Undo of its line as by the keys, in every statblock it changed', async () => {
-    const screen = await taughtScreen({ reading: unsureOf('Gloom Owl') });
+    const screen = await taughtScreen({ drawn: ['owl'], reading: unsureOf('Gloom Owl') });
     await boxed(screen, 'dragon');
-    await screen.press(screen.button('Keep Gloom Owl'));
     const before = standing(screen);
     await pointedAtHitPoints(screen, 'owl');
     expect(screen.named('Mire Dragon').fields.hp).toBe(1136);
-    expect([ticked(screen), screen.host.querySelector('.asi-book-status span')?.textContent]).toEqual([['Mire Dragon', 'Gloom Owl'], 'Hit Points: changed in 4 statblocks.']);
+    expect([ticked(screen), screen.host.querySelector('.asi-book-status span')?.textContent]).toEqual([['Mire Dragon', 'Gloom Owl'], 'Hit Points: changed in 1 statblock.']);
     await screen.press(screen.button('Undo'));
     expect(standing(screen)).toEqual(before);
   });
 
-  it('takes a tick back made while the book was read again, and leaves what that reading found', async () => {
-    const screen = await taughtScreen();
+  it('takes a tick back made while the book was read again, and leaves what that reading gave', async () => {
+    const screen = await taughtScreen({ drawn: ['owl'] });
     const { extraction } = screen;
     await screen.change(() => {
       extraction.frames.box({ page: 1, rect: around(PRINTED.dragon.rect) });
-      extraction.book.edit({ type: 'toggle', id: screen.draft().statblocks[0]?.id ?? '' });
+      extraction.book.edit({ type: 'toggle', id: screen.named('Gloom Owl').id });
     });
-    const read = screen.draft().statblocks.map((statblock) => statblock.fields.name);
+    expect(ticked(screen)).toEqual(['Mire Dragon']);
     await screen.key('z', { ctrl: true });
-    // The tick alone kept the piece the book is no longer read as.
-    expect(read).toEqual(expect.arrayContaining(['Actions', 'Mire Dragon']));
-    expect(screen.draft().statblocks.map((statblock) => statblock.fields.name)).toEqual(read.filter((name) => name !== 'Actions'));
+    expect([ticked(screen), screen.named('Mire Dragon').fields.hp]).toEqual([['Mire Dragon', 'Gloom Owl'], 136]);
   });
 });
 
 describe('ticks', () => {
-  it('are on nothing the reading found and on what the user boxed or edited, and stay off what they unticked, whatever is taught, fixed or found later', async () => {
-    const screen = await taughtScreen({ reading: unsureOf('Mire Dragon') });
-    expect(ticked(screen)).toEqual([]);
+  it('are on what the user boxed, and stay off what they unticked, whatever is taught, fixed or typed later', async () => {
+    const screen = await taughtScreen({ drawn: ['owl'], reading: unsureOf('Mire Dragon') });
+    expect(ticked(screen)).toEqual(['Gloom Owl']);
+    await screen.press(screen.button('Keep Gloom Owl'));
     await boxed(screen, 'dragon');
     expect(ticked(screen)).toEqual(['Mire Dragon']);
-    // Pointed at on the dragon, carried to every other: none of those is ticked for it.
+    // Pointed at on the dragon and carried to the owl, which is not ticked for it.
     await pointedAtHitPoints(screen, 'dragon');
     expect([screen.named('Gloom Owl').fields.hp, ticked(screen)]).toEqual([1022, ['Mire Dragon']]);
     await screen.press(screen.button('Keep Mire Dragon'));
-    await boxed(screen, 'owl');
+    await boxed(screen, 'wyrmling');
     await screen.press(screen.frame(screen.named('Mire Dragon').id)?.querySelector('.asi-book-box__pick'));
     await screen.edit({ hp: 150 });
-    expect(ticked(screen)).toEqual(['Gloom Owl']);
-    await screen.press(screen.button('Deselect all'));
-    await boxed(screen, 'wyrmling');
     expect(ticked(screen)).toEqual(['Mire Wyrmling']);
-  });
-
-  it('are set and taken from all at any time, each way greyed out where it does nothing', async () => {
-    const screen = await taughtScreen();
-    const off = (name: string): string | null => screen.button(name).getAttribute('aria-disabled');
-    expect([off('Select all'), off('Deselect all')]).toEqual([null, 'true']);
-    await boxed(screen, 'dragon');
-    expect([off('Select all'), off('Deselect all')]).toEqual([null, null]);
-    await screen.press(screen.button('Select all'));
-    expect([ticked(screen).length, off('Select all'), off('Deselect all')]).toEqual([screen.draft().statblocks.length, 'true', null]);
   });
 });
 
 describe('Escape', () => {
   it('ends the box tool, and right after a box leaves nothing, however often it is pressed', async () => {
-    const screen = await taughtScreen();
+    const screen = await taughtScreen({ drawn: ['owl'] });
     await screen.press(screen.button('Add statblock'));
     expect([await screen.key('Escape'), screen.viewer().tool.kind]).toEqual([true, 'browse']);
     await boxed(screen, 'dragon');
@@ -310,7 +276,7 @@ describe('Escape as Obsidian hears it, before anything on the page does', () => 
     MotionGlobalConfig.skipAnimations = true;
     unloadAfterTest(() => { MotionGlobalConfig.skipAnimations = false; });
     const left = vi.fn(() => true);
-    const screen = await taughtScreen();
+    const screen = await taughtScreen({ drawn: ['owl'] });
     screen.keys.useEscape(left, 'tool');
     const escape = (): Promise<void> => screen.change(() => screen.keys.escape(new KeyboardEvent('keydown', { key: 'Escape' })));
     await screen.press(screen.button('Import choices'));
@@ -326,20 +292,23 @@ describe('Escape as Obsidian hears it, before anything on the page does', () => 
 describe('the values the user set that a new rule of the book reads otherwise', () => {
   it('are all changed by one press, and all theirs again one step back', async () => {
     const names = ['Alpha', 'Beta', 'Gamma'];
-    const rects = [[40, 40, 280, 200], [40, 220, 280, 380], [40, 400, 280, 560]] as const;
-    const found = (hp: number): ReadStatblock[] => names.map((name, at) => read(`s${at}`, { parts: [{ page: 1, rect: rects[at] ?? rects[0] }] }, { name, hp }));
+    const rects: readonly Rect[] = [[40, 40, 280, 200], [40, 220, 280, 380], [40, 400, 280, 560]];
     const reading = (teaching: BookTeaching): TeachReply => {
       const pointed = teaching.fixes?.some((fix) => fix.value.kind === 'region') === true;
-      const statblocks = found(pointed ? 40 : 30).map((statblock) => (statblock.fields.name === 'Alpha' && !pointed ? { ...statblock, doubts: [parseDoubt('field-check:hp')] } : statblock));
+      const statblocks = teaching.boxes.map((box): ReadStatblock => {
+        const at = rects.findIndex(([, top]) => top === box.parts[0]?.rect[1]);
+        return { ...read(`s${at}`, box, { name: names[at] ?? '', hp: pointed ? 40 : 30 }), ...(box.id === undefined ? {} : { of: box.id }), doubts: at === 0 && !pointed ? [parseDoubt('field-check:hp')] : [] };
+      });
       return { ...taught(teaching), read: { template: null, statblocks } };
     };
-    const screen = await taughtScreen({ found: reading(NO_TEACHING).read.statblocks, reading });
-    const { book } = screen.extraction;
+    const screen = await taughtScreen({ reading });
+    const { book, frames } = screen.extraction;
+    await screen.change(() => { for (const rect of rects) frames.box({ page: 1, rect }); });
+    await screen.key('Escape');
     await screen.change(() => {
-      book.edit({ type: 'setField', id: 's1', key: 'hp', value: 25 });
-      book.edit({ type: 'setField', id: 's2', key: 'hp', value: 20 });
+      book.edit({ type: 'setField', id: screen.named('Beta').id, key: 'hp', value: 25 });
+      book.edit({ type: 'setField', id: screen.named('Gamma').id, key: 'hp', value: 20 });
     });
-    await screen.press(screen.button('Keep Alpha'));
     // The wyrmling's hit points stand where Alpha's would.
     await screen.press(screen.frame(screen.named('Alpha').id)?.querySelector('.asi-book-box__pick'));
     await screen.press(screen.button('Point on page'));

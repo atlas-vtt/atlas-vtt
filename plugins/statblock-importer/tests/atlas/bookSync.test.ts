@@ -31,7 +31,7 @@ describe('the importer\'s books in Atlas\'s library', () => {
     expect(atlas.upserts.map((entry) => entry.id)).toEqual([A, B]);
 
     // A reading's progress changes nothing Atlas keeps: Atlas reads the line from the provider.
-    library.set([book(A, { stage: { kind: 'reading', share: 0.4, found: 3 } }), book(B)]);
+    library.set([book(A, { stage: { kind: 'reading', share: 0.4 } }), book(B)]);
     await running.idle();
     expect(atlas.upserts).toHaveLength(2);
 
@@ -55,7 +55,7 @@ describe('the importer\'s books in Atlas\'s library', () => {
     // A page every 400 ms for 12 s.
     for (let page = 1; page <= 30; page++) {
       await vi.advanceTimersByTimeAsync(400);
-      library.set([book(A, { stage: { kind: 'reading', share: page / 30, found: page }, changedAt: Date.now() }), book(B, { changedAt: 40 })]);
+      library.set([book(A, { stage: { kind: 'reading', share: page / 30 }, changedAt: Date.now() }), book(B, { changedAt: 40 })]);
       await running.idle();
     }
     expect(workedAtOf(A)).toEqual([50, 104_800, 109_600]);

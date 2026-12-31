@@ -2,14 +2,13 @@ import React, { useMemo } from 'react';
 import { SquareDashedMousePointer } from 'lucide-react';
 import { t } from '../../../i18n';
 import { importList } from '../../../scanJob/book/importList';
-import { nextStatblock, type StatblockPlace } from '../../../scanJob/book/nextStatblock';
+import type { StatblockPlace } from '../../../scanJob/book/nextStatblock';
 import { statblockNames } from '../../../scanJob/scanJobTypes';
 import { Button } from '../../common/primitives';
 import { LibraryButton } from '../LibraryButton';
 import { usePageCount } from '../../panel/PanelContext';
-import { useExtraction, useExtractionState, useTeaches } from '../useExtraction';
-import { BookBarMore, type TickAll } from './BookBarMore';
-import { WhyButton } from './WhyButton';
+import { useExtractionState, useTeaches } from '../useExtraction';
+import { BookBarMore } from './BookBarMore';
 import { useBookView, useDraft } from './BookContext';
 import { ImportButton } from './ImportButton';
 import { BookFind } from '../../read/BookFind';
@@ -20,45 +19,36 @@ import { nextToCheckPlace } from './checkQueue';
 import { useChecks } from './useChecks';
 
 /**
- * The book's bar: the way back to the library, the way through the pages and to the next statblock and the next thing to check, the
- * search, the bookmarks, one page or two and the zoom, then at its end the way to add a statblock the reading missed
- * (its room kept while the strip is on the tokens; on a book with text it teaches the book one statblock after another), how much
- * is left to check, how many statblocks are ticked with the ways to tick and to untick them all, and the one way to
- * import. Its menu (`BookBarMore`) changes the game system and lists the fixes; a narrow bar puts the bookmarks, the view and
- * the ticking into it too, and goes on in another row where its controls still do not fit.
+ * The book's bar: the way back to the library, the way through the pages and to the next thing to check, the
+ * search, the bookmarks, one page or two and the zoom, then at its end the way to draw a box around the next statblock
+ * (its room kept while the strip is on the tokens), how much is left to check, how much waits for the import, and the one way to
+ * import. Its menu (`BookBarMore`) changes the game system and lists the fixes; a narrow bar puts the bookmarks and the view
+ * into it too, and goes on in another row where its controls still do not fit.
  */
 export function BookBar({ onOptions, onSystem, onFixes, onUndo }: { onOptions: () => void; onSystem: () => void; onFixes?: () => void; onUndo: () => void }): React.JSX.Element {
-  const extraction = useExtraction();
   const teaches = useTeaches();
   const draft = useDraft();
   const { viewer, dispatch } = useBookView();
   const pageCount = usePageCount();
-  const statblock = nextStatblock(draft, viewer);
   const teach = useExtractionState((state) => state.teach);
-  const { asked, items } = useChecks();
-  const toCheck = nextToCheckPlace(draft, viewer, { unseen: teach.result?.unseen ?? [], items, asked });
+  const { items } = useChecks();
+  const toCheck = nextToCheckPlace(draft, viewer, { unseen: teach.result?.unseen ?? [], items });
   const turnTo = (place: StatblockPlace | null): void => {
     if (place) dispatch({ type: 'goto', page: place.page, pageCount, show: place.statblockId });
   };
   const names = useMemo(() => statblockNames(draft.statblocks), [draft.statblocks]);
-  const { waiting, statblocks } = importList(draft);
-  const ticked = statblocks.length;
-  const found = teaches ? teachBarText(teach.state, items.length, ticked > 0, draft.schema !== undefined) : checkBarText(items.length, ticked > 0);
-  const tickAll: readonly TickAll[] = [
-    { label: t('book.selectAll'), why: draft.statblocks.every(({ included }) => included) ? t('book.selectAll.none') : null, run: () => extraction.book.edit({ type: 'tickAll', included: true }) },
-    { label: t('book.deselectAll'), why: draft.statblocks.every(({ included }) => !included) ? t('book.deselectAll.none') : null, run: () => extraction.book.edit({ type: 'tickAll', included: false }) },
-  ];
+  const { waiting } = importList(draft);
+  const found = teaches ? teachBarText(teach.state, items.length) : checkBarText(items.length);
   return (
     <div className="asi-book-bar asi-book-bar--extract">
       <LibraryButton />
       <PageSteps>
-        <Button type="button" variant="secondary" size="sm" disabled={statblock === null} onClick={() => turnTo(statblock)}>{t('book.nextStatblock')}</Button>
         <Button type="button" variant="secondary" size="sm" disabled={toCheck === null} onClick={() => turnTo(toCheck)}>{t('book.nextToCheck')}</Button>
       </PageSteps>
       <BookFind statblocks={names} />
       <BookmarkButtons statblocks={names} />
       <ViewButtons />
-      <BookBarMore tickAll={tickAll} onSystem={draft.schema ? null : onSystem} onFixes={teaches ? onFixes ?? null : null} />
+      <BookBarMore onSystem={draft.schema ? null : onSystem} onFixes={teaches ? onFixes ?? null : null} />
       <div className="asi-book-bar__actions">
         <Button
           type="button"
@@ -75,7 +65,6 @@ export function BookBar({ onOptions, onSystem, onFixes, onUndo }: { onOptions: (
         </Button>
         <span className="asi-book-bar__teach" role="status" data-room={checkBarRoom(items.length)} data-busy={teach.state.phase.kind === 'reading' || undefined}>{found}</span>
         <span className="asi-book-bar__count">{t('list.count', { count: waiting.length })}</span>
-        {tickAll.map((each) => <WhyButton key={each.label} variant="ghost" size="sm" className="asi-book-bar__tick-all" why={each.why} onClick={each.run}>{each.label}</WhyButton>)}
         <ImportButton onOptions={onOptions} onUndo={onUndo} />
       </div>
     </div>

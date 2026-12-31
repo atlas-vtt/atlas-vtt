@@ -23,11 +23,18 @@ export async function read({ extraction }: Pick<OwnBook, 'extraction'>): Promise
   for (let idle = 0; idle < 2; idle = reading() ? 0 : idle + 1) await new Promise((resolve) => { setTimeout(resolve); });
 }
 
-/** A book whose `count` statblocks are found by themselves. */
-export async function foundBook(count = 6): Promise<FlowBook> {
-  const { bytes, drawn } = await fiveEBook(0, count);
-  const own = await openedBook(bytes);
+/** The user draws a box around each of `drawn`, and the book is read. */
+export async function boxAll(own: Pick<OwnBook, 'extraction'>, drawn: readonly DrawnStatblock[]): Promise<void> {
   await read(own);
+  for (const each of drawn) for (const part of boxAround(each).parts) own.extraction.frames.box(part);
+  await read(own);
+}
+
+/** A book of `count` statblocks, each boxed and read; `seed`: how it prints them. */
+export async function drawnBook(count = 6, seed = 0): Promise<FlowBook> {
+  const { bytes, drawn } = await fiveEBook(seed, count);
+  const own = await openedBook(bytes);
+  await boxAll(own, drawn);
   return { own, drawn };
 }
 
@@ -37,9 +44,7 @@ type Line = { readonly label: string; readonly text: string } | string;
 export async function boxedBook(names: readonly string[], lines: (at: number) => readonly Line[]): Promise<FlowBook> {
   const { bytes, drawn } = await makeTextBook({ fonts: { name: 'Quill-Bold', body: 'Quill-Regular', label: 'Quill-SemiBold' }, nameSize: 14, bodySize: 9, nameColour: { r: 0, g: 0, b: 0 } }, names.map((name, at) => ({ name, lines: [...lines(at)] })));
   const own = await openedBook(bytes);
-  await read(own);
-  for (const each of drawn) for (const part of boxAround(each).parts) own.extraction.frames.box(part);
-  await read(own);
+  await boxAll(own, drawn);
   return { own, drawn };
 }
 

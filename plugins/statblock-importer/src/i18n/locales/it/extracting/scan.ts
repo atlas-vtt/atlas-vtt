@@ -1,13 +1,11 @@
 import type { Translation } from '../../../types';
 
 export const scan = {
-  'scan.names': 'Statblock letti finora',
+  'scan.preparing': 'Preparazione di questo libro',
   'scan.stopped': 'Lettura interrotta a pagina {page} di {total}.',
-  'scan.useRead': { one: 'Continua con {count} statblock', other: 'Continua con {count} statblock' },
   'scan.readAgain': 'Leggi di nuovo',
   'scan.readOn': 'Continua a leggere da pagina {page}',
   'scan.fit.loading': 'Esame dei tuoi modelli',
-  'scan.zeroHint': 'Traccia un riquadro intorno a uno statblock sulla sua pagina e il plugin lo legge.',
   'scan.flag.abilityDoubtful': 'Impossibile confermare {ability} dal modificatore.',
   'scan.flag.abilityAmbiguous': '{ability} potrebbe corrispondere altrettanto bene a un altro numero.',
   'scan.flag.tableRows': 'La tabella dei punteggi di caratteristica non è stata trovata per intero.',

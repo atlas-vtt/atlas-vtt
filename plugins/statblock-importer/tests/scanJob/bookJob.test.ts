@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { plainDoubt } from '../../src/scanJob/doubtKind';
 import type { BoxReading } from '../../src/scanJob/reading/statblockReader';
 import { atlasWith, fiveE, tokenLibrary } from './scanFixtures';
-import { makeExtraction, settled, type BoxAnswer } from './scanJobFixtures';
+import { drawnOn, makeExtraction, settled, type BoxAnswer } from './scanJobFixtures';
 import { standInCanvas } from '../support/letterCanvas';
 
 beforeAll(() => {
@@ -23,8 +23,7 @@ describe('a scan extraction\'s book', () => {
       });
     };
     const { extraction } = makeExtraction(book, 8, { box });
-    extraction.goOn();
-    await settled(extraction, (state) => state.step === 'book');
+    await drawnOn(extraction, book);
     const id = extraction.frames.box({ page: 3, rect: [320, 60, 560, 500] });
     // There at once, to be shown and worked on while its box is read.
     expect(extraction.store.getState().draft?.statblocks.find((statblock) => statblock.id === id)).toMatchObject({ included: true, fields: {}, doubts: [plainDoubt('box-not-read')] });
@@ -55,11 +54,9 @@ describe('a scan extraction\'s book', () => {
   it('saves every statblock with a token into Atlas\'s collection, of its art or else of its initials, says so on the saved screen, and takes the tokens back with the notes', async () => {
     const tokens = tokenLibrary([{ id: 'c1', name: 'Monsters' }, { id: 'c2', name: 'Deep dwellers' }]);
     const { extraction, vault } = makeExtraction(book, 8, { atlas: atlasWith({ tokens }) });
-    extraction.goOn();
-    await settled(extraction, (state) => state.step === 'book');
-    extraction.book.edit({ type: 'tickAll', included: true });
+    const [aboleth = ''] = await drawnOn(extraction, book);
     extraction.book.edit({ type: 'chooseCollection', collectionId: 'c2' });
-    extraction.book.edit({ type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: { page: 1, rect: [300, 80, 400, 180] } } });
+    extraction.book.edit({ type: 'setArt', id: aboleth, art: { kind: 'crop', crop: { page: 1, rect: [300, 80, 400, 180] } } });
     extraction.book.edit({ type: 'addToken', name: 'Cave bat', crop: { page: 2, rect: [0, 0, 64, 64] } });
     await extraction.book.save();
     const saved = extraction.store.getState();
@@ -79,12 +76,10 @@ describe('a scan extraction\'s book', () => {
   it('counts on the saved screen only what this import made: a token imported alone after the notes is one token and no statblock', async () => {
     const tokens = tokenLibrary([{ id: 'c2', name: 'Deep dwellers' }]);
     const { extraction } = makeExtraction(book, 8, { atlas: atlasWith({ tokens }) });
-    extraction.goOn();
-    await settled(extraction, (state) => state.step === 'book');
-    extraction.book.edit({ type: 'tickAll', included: true });
+    const [aboleth = ''] = await drawnOn(extraction, book);
     extraction.book.edit({ type: 'chooseInitials', on: false });
     extraction.book.edit({ type: 'chooseCollection', collectionId: 'c2' });
-    extraction.book.edit({ type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: { page: 1, rect: [300, 80, 400, 180] } } });
+    extraction.book.edit({ type: 'setArt', id: aboleth, art: { kind: 'crop', crop: { page: 1, rect: [300, 80, 400, 180] } } });
     await extraction.book.save();
     expect(extraction.store.getState().summary).toMatchObject({ statblocks: 3, library: { tokens: 1, collection: 'Deep dwellers' } });
 

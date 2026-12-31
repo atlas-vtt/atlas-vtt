@@ -111,9 +111,8 @@ const kinds = ({ doubts }: DraftStatblock): string[] => doubts.map(({ kind }) =>
 describe('a book with text and nothing found, some of whose pages are pictures', () => {
   it('stays the text reader\'s: it opens for the user to box a statblock, and neither the scan reader nor the recogniser is asked', async () => {
     const { bytes } = await boundBook();
-    const { asked, recognised, draft, extraction, books } = await opened(bytes);
+    const { asked, recognised, draft, extraction } = await opened(bytes);
     expect([draft().statblocks, extraction.teaches, asked, recognised()]).toEqual([[], true, { reads: [], boxes: [] }, 0]);
-    expect((await books.readings.read(draft().pdf.sha256))?.reader.reader).toBe('text');
   });
 
   it('reads a box on a page with text by its text, though other pages are pictures', async () => {

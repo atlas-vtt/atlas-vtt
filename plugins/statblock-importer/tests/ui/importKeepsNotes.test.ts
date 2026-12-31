@@ -2,8 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Rect } from '../../src/geometry/rect';
 import { tokenLibrary } from '../scanJob/scanFixtures';
-import { PRINTED } from './taughtBook';
-import { taughtScreen, type TaughtScreen, type TaughtScreenOptions } from './taughtScreen';
+import { boxed, taughtScreen, type TaughtScreen, type TaughtScreenOptions } from './taughtScreen';
 
 /**
  * What an import wrote stays: nothing done in the book after takes a note or a token away or gives it to another
@@ -12,12 +11,6 @@ import { taughtScreen, type TaughtScreen, type TaughtScreenOptions } from './tau
 
 const DRAGON = 'Bestiary/Mire Dragon.md';
 const OWL = 'Bestiary/Gloom Owl.md';
-const around = ([x0, y0, x1, y1]: Rect): Rect => [x0 - 4, y0 - 4, x1 + 4, y1 + 4];
-
-async function boxed(screen: TaughtScreen, creature: keyof typeof PRINTED): Promise<void> {
-  await screen.press(screen.button('Add statblock'));
-  await screen.drag(PRINTED[creature].page, around(PRINTED[creature].rect));
-}
 
 /** Imports what is ticked, with the `answer` to what it asks of notes there already, and goes back to the book. */
 async function imported(screen: TaughtScreen, answer?: 'Replace' | 'Keep both' | 'Skip'): Promise<void> {
@@ -62,31 +55,19 @@ describe('a statblock imported and then taken out of the book', () => {
   it('leaves them when its box is taken back with the keys, also where the same box is drawn anew and the import is told to leave them', async () => {
     const { screen, tokens } = await dragonImported();
     while (screen.draft().statblocks.some((statblock) => statblock.fields.name === 'Mire Dragon')) await screen.key('z', { ctrl: true });
-    await screen.press(screen.button('Keep Reactions'));
-    await imported(screen);
-    expect([notes(screen), screen.vault.trashed, tokens.removed]).toEqual([['Bestiary/Mire Dragon.md', 'Bestiary/Reactions.md'], [], []]);
-    await boxed(screen, 'dragon');
-    await imported(screen, 'Skip');
-    expect([notes(screen), screen.vault.trashed, tokens.removed]).toEqual([['Bestiary/Mire Dragon.md', 'Bestiary/Reactions.md'], [], []]);
-  });
-
-  it('leaves the note of a creature boxed over a piece as it is when that piece, back after the box is taken back, is imported itself', async () => {
-    const screen = await taughtScreen();
     await boxed(screen, 'owl');
     await imported(screen);
-    const text = screen.vault.files.get(OWL);
-    await screen.key('z', { ctrl: true });
-    await screen.press(screen.button('Keep Reactions'));
-    await imported(screen);
-    expect([notes(screen), screen.vault.files.get(OWL)]).toEqual([[OWL, 'Bestiary/Reactions.md'], text]);
+    expect([notes(screen), screen.vault.trashed, tokens.removed]).toEqual([[OWL, DRAGON], [], []]);
+    await boxed(screen, 'dragon');
+    await imported(screen, 'Skip');
+    expect([notes(screen), screen.vault.trashed, tokens.removed]).toEqual([[OWL, DRAGON], [], []]);
   });
 
-  it('asks about its note where a later reading finds it there, and writes a second one only when told to', async () => {
+  it('asks about its note where it is boxed again beside another, and writes a second one only when told to', async () => {
     const { screen } = await dragonImported();
     while (screen.draft().statblocks.some((statblock) => statblock.fields.name === 'Mire Dragon')) await screen.key('z', { ctrl: true });
     await boxed(screen, 'owl');
-    expect(screen.named('Mire Dragon').included).toBe(false);
-    await screen.press(screen.button('Keep Mire Dragon'));
+    await boxed(screen, 'dragon');
     await imported(screen, 'Keep both');
     expect([notes(screen), screen.vault.trashed]).toEqual([[OWL, 'Bestiary/Mire Dragon 2.md', DRAGON], []]);
   });
@@ -103,12 +84,13 @@ describe('a statblock imported and then taken out of the book', () => {
 
   it('keeps what the user changed in its note through every step back', async () => {
     const { screen } = await dragonImported();
+    await boxed(screen, 'owl');
     await screen.press(screen.button('Keep Gloom Owl'));
     screen.vault.files.set(DRAGON, screen.vault.files.get(DRAGON)?.replace('hp: 136', 'hp: 150') ?? '');
     await screen.change(() => screen.extraction.book.readVault());
     expect(screen.named('Mire Dragon').fields.hp).toBe(150);
     await screen.key('z', { ctrl: true });
-    expect([screen.named('Gloom Owl').included, screen.named('Mire Dragon').fields.hp]).toEqual([false, 150]);
+    expect([screen.named('Gloom Owl').included, screen.named('Mire Dragon').fields.hp]).toEqual([true, 150]);
   });
 
   it('is recorded again once the import that let it go is undone', async () => {

@@ -29,7 +29,7 @@ export function TeachOverlay({ page, size }: { page: number; size: PageSize }): 
   const shown = useShownStatblock();
   if (viewer.mode !== 'statblocks') return null;
   const about = subject ? draft.statblocks.find((statblock) => statblock.id === subject.statblockId) ?? null : null;
-  const rects = about && subject && subject.kind !== 'box' ? regionOf(about, subject.key) ?? [] : [];
+  const rects = about && subject ? regionOf(about, subject.key) ?? [] : [];
   const region = unionAll(rects);
   const framed = about && !region ? boxesOf(about).parts.filter((part) => part.page === page) : [];
   const place = region && about?.page === page ? region : shown?.page === page ? shown.rect : null;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CutOutShown } from '../../cut/CutOutShown';
 import { usePageCount } from '../../panel/PanelContext';
 import { useExtractionState } from '../useExtraction';
@@ -36,7 +36,13 @@ export function BookView({ viewer, dispatch, onUndo }: { viewer: ViewerState; di
   useUndoKeys(viewer, dispatch, keys);
   useTurnDrawn(viewer.turn, dispatch);
   // The token tool leaves the viewer the two share on tokens.
-  useEffect(() => dispatch({ type: 'mode', mode: 'statblocks' }), [dispatch]);
+  // Where none is drawn yet, the next drag draws the first.
+  const first = useExtractionState((state) => state.step === 'book' && state.draft?.statblocks.length === 0);
+  const opensOn = useRef(first);
+  useEffect(() => {
+    dispatch({ type: 'mode', mode: 'statblocks' });
+    if (opensOn.current) dispatch({ type: 'addBox' });
+  }, [dispatch]);
   // What an import did is said over the list of what it took.
   const ended = useExtractionState((state) => (state.step === 'saved' ? state.summary : null));
   useEffect(() => {

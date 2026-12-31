@@ -5,36 +5,20 @@ import type { TeachState } from '../../../teach/teachMachine';
 /** What the bar and the line over the spread say of checking a book. Pure. */
 
 /**
- * The bar's word on checking: how many questions are `left` (`checkQueue.ts`), or that all is checked; while the first
- * step reads the book again, that it does. A book read by its own print (`own`) is never said to be checked: what the
- * reading does not doubt nobody has looked at.
+ * The bar's word on checking: how many questions are `left` (`checkQueue.ts`), or while the first step reads the book, that
+ * it does. With none left it says nothing: that the reading doubts nothing does not mean that anyone has looked.
  */
-export function teachBarText(state: TeachState, left: number, ticked: boolean, own = false): string {
-  return state.step > 0 && state.found === null ? t('teach.reading') : checkBarText(left, ticked && !own);
-}
+export const teachBarText = (state: TeachState, left: number): string => (state.step > 0 && !state.read ? t('teach.reading') : checkBarText(left));
 
 /** Every word the bar may say of checking, one to a line, which it keeps room for; a count of up to two digits, or of as many as are `left`. */
-export function checkBarRoom(left: number): string {
-  return [t('teach.reading'), t('book.toCheck', { count: Math.max(left, 99) }), t('book.allChecked')].join('\n');
-}
+export const checkBarRoom = (left: number): string => [t('teach.reading'), t('book.toCheck', { count: Math.max(left, 99) })].join('\n');
 
-/** The bar's word on how many questions are left to check, or that all of what is `ticked` is checked; nothing where nothing is. */
-export function checkBarText(left: number, ticked: boolean): string {
-  if (left > 0) return t('book.toCheck', { count: left });
-  return ticked ? t('book.allChecked') : '';
-}
+/** The bar's word on how many questions are left to check; nothing with none left. */
+export const checkBarText = (left: number): string => (left > 0 ? t('book.toCheck', { count: left }) : '');
 
-/**
- * The line over the spread while teaching: that every field of what is `ticked` is checked once its values were checked
- * and no question the bar counts is `left` (`checkQueue.ts`), or else that it is confident, or that a step failed.
- */
-export function teachLine(state: TeachState, left: number, ticked: boolean, own = false): { readonly text: string; readonly alert: boolean } | null {
-  if (state.phase.kind === 'settled' && state.found !== null && !own) {
-    return { text: state.toCheck !== null && left === 0 && ticked ? t('book.ready') : t('teach.settled', { count: state.found }), alert: false };
-  }
-  if (state.phase.kind === 'failed') return { text: t('teach.failed', { message: state.phase.message }), alert: true };
-  return null;
-}
+/** The line over the spread while teaching: that a step failed. */
+export const teachLine = ({ phase }: TeachState): { readonly text: string; readonly alert: boolean } | null =>
+  phase.kind === 'failed' ? { text: t('teach.failed', { message: phase.message }), alert: true } : null;
 
 /** What the line says a fix did: `field` the fixed field's label; `own` the fixed statblock's id; `name` the name of the statblock fixed. */
 export interface FixLineText {

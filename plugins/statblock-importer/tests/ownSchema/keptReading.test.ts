@@ -19,7 +19,7 @@ beforeAll(() => {
 
 interface Book { readonly own: MadeExtraction; readonly drawn: readonly DrawnStatblock[]; readonly named: (name: string) => DraftStatblock; readonly box: (which: number) => Promise<void> }
 
-/** A book whose second box and every one after has the reader cut the claws of every statblock in two, as one box may teach it. */
+/** A book of four, three of them boxed, whose fourth box has the reader cut the claws of every statblock in two, as one box may teach it. */
 async function openBook(): Promise<Book> {
   const black = { r: 0, g: 0, b: 0 };
   const { bytes, drawn } = await makeTextBook({ fonts: { name: 'Quill-Bold', body: 'Quill-Regular', label: 'Quill-SemiBold' }, nameSize: 14, bodySize: 9, nameColour: black }, ['Fen Stalker', 'Bog Hound', 'Ash Beetle', 'Mire Toad'].map((name, n) => ({ name, lines: [{ label: 'Vigour', text: `${15 + n}` }, { label: 'Shell', text: `${12 + n}` }, { label: 'Claws', text: `deal ${n + 2} and hold the prey` }] })));
@@ -27,7 +27,7 @@ async function openBook(): Promise<Book> {
   const reader = readerOver(pages);
   const own = makeExtraction([], info.pageCount, { text: { ...reader, teach: async (...asked) => {
     const reply = await reader.teach(...asked);
-    if (asked[1].boxes.length < 2) return reply;
+    if (asked[1].boxes.length < 4) return reply;
     const cut = (fields: ReadStatblock['fields']): ReadStatblock['fields'] => ({ ...fields, claws: String(fields.claws).replace(' and hold the prey', '') });
     return { ...reply, read: { ...reply.read, statblocks: reply.read.statblocks.map((statblock) => ({ ...statblock, fields: cut(statblock.fields), ...(statblock.before ? { before: cut(statblock.before) } : {}) })) } };
   } } });
@@ -43,11 +43,14 @@ async function openBook(): Promise<Book> {
     own.extraction.frames.box(at(boxAround(at(drawn, which)).parts, 0));
     await read(own);
   };
-  await box(0);
+  for (const which of [0, 1, 2]) await box(which);
   return { own, drawn, named, box };
 }
 
-const toggled = ({ own }: Book, { id }: DraftStatblock): void => own.extraction.book.edit({ type: 'toggle', id });
+/** Its box ticked it; the user takes the tick away and sets it again. */
+const toggled = ({ own }: Book, { id }: DraftStatblock): void => {
+  for (let press = 0; press < 2; press++) own.extraction.book.edit({ type: 'toggle', id });
+};
 
 describe('a statblock the user ticked', () => {
   it('stays as it was read when another is boxed, says that it would be read otherwise, and is read so once they ask', async () => {

@@ -3,8 +3,8 @@ import '../support/obsidianDom';
 import React, { act, useReducer } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
-import type { Rect } from '../../src/geometry/rect';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
+import { draftReducer } from '../../src/scanJob/book/draftReducer';
 import type { BookTeaching } from '../../src/teach/bookTeaching';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { PagesProvider } from '../../src/ui/read/PagesContext';
@@ -17,21 +17,15 @@ import { bookPdf, fiveE, tokenLibrary } from '../scanJob/scanFixtures';
 import { makeJob, type MadeJob } from '../scanJob/scanJobFixtures';
 import { panelOf } from '../support/panelStandIn';
 import { unloadAfterTest } from '../support/unloadAfterTest';
-import { PRINTED, taught } from './taughtBook';
-import { taughtScreen, type TaughtScreen } from './taughtScreen';
+import { taught } from './taughtBook';
+import { boxed, taughtScreen, type TaughtScreen } from './taughtScreen';
 
 /**
  * Orders of doing things in which a review found a game master's work lost, moved to another creature or written twice:
  * boxes, steps back, imports and readings that cross each other.
  */
 
-const around = ([x0, y0, x1, y1]: Rect): Rect => [x0 - 4, y0 - 4, x1 + 4, y1 + 4];
 const DRAGON_ART = { kind: 'crop', crop: { page: 1, rect: [300, 420, 400, 520] } } as const;
-
-async function boxed(screen: TaughtScreen, creature: keyof typeof PRINTED, rect: Rect = around(PRINTED[creature].rect)): Promise<void> {
-  await screen.press(screen.button('Add statblock'));
-  await screen.drag(PRINTED[creature].page, rect);
-}
 
 async function imported(screen: TaughtScreen): Promise<void> {
   await screen.change(() => screen.extraction.book.save());
@@ -45,17 +39,17 @@ const pick = (screen: TaughtScreen, name: string): Promise<void> => screen.press
 const notes = (screen: TaughtScreen): string[] => [...screen.vault.files.keys()].filter((path) => path.startsWith('Bestiary/')).sort();
 
 describe('a creature imported, taken back with the keys and boxed again', () => {
-  it('leaves the values and the art to the piece that stood there again meanwhile, which the user worked on', async () => {
+  it('leaves the values and the art of another the user worked on meanwhile', async () => {
     const screen = await taughtScreen();
     await boxed(screen, 'owl');
     await imported(screen);
     await back(screen);
-    await pick(screen, 'Reactions');
+    await boxed(screen, 'dragon');
     await screen.edit({ hp: 99 });
-    await setArt(screen, 'Reactions');
-    const { id } = screen.named('Reactions');
+    await setArt(screen, 'Mire Dragon');
+    const { id } = screen.named('Mire Dragon');
     await boxed(screen, 'owl');
-    expect(screen.named('Reactions')).toMatchObject({ id, fields: { hp: 99 }, art: DRAGON_ART });
+    expect(screen.named('Mire Dragon')).toMatchObject({ id, fields: { hp: 99 }, art: DRAGON_ART });
     expect([screen.named('Gloom Owl').fields.hp, screen.named('Gloom Owl').art]).toEqual([22, null]);
   });
 
@@ -81,9 +75,9 @@ describe('a creature imported, taken back with the keys and boxed again', () => 
     await imported(screen);
     await back(screen);
     await back(screen);
-    await screen.press(screen.button('Keep Reactions'));
+    await boxed(screen, 'wyrmling');
     await imported(screen);
-    expect([notes(screen), tokens.removed]).toEqual([['Bestiary/Gloom Owl.md', 'Bestiary/Reactions.md'], []]);
+    expect([notes(screen), tokens.removed]).toEqual([['Bestiary/Gloom Owl.md', 'Bestiary/Mire Wyrmling.md'], []]);
     await screen.change(() => screen.extraction.book.undo());
     expect([notes(screen), screen.draft().saved.some(({ path }) => path === 'Bestiary/Gloom Owl.md'), screen.draft().library.some(({ tokenId }) => tokenId === 't1')]).toEqual([['Bestiary/Gloom Owl.md'], true, true]);
   });
@@ -91,7 +85,7 @@ describe('a creature imported, taken back with the keys and boxed again', () => 
 
 describe('values typed on two pages of a spread while the words of neither are read', () => {
   it('are each on their own statblock and on no other, in whatever order the words come', async () => {
-    const screen = await taughtScreen();
+    const screen = await taughtScreen({ drawn: ['owl', 'worm'] });
     await boxed(screen, 'dragon');
     const release = screen.hold('words');
     await screen.edit({ hp: 140 });
@@ -112,7 +106,7 @@ describe('a book set to another game system', () => {
       const reply = taught(teaching);
       return { ...reply, read: { ...reply.read, template: switched ? 'builtin:generic-creature' : null } };
     };
-    const screen = await taughtScreen({ atlas, reading });
+    const screen = await taughtScreen({ drawn: ['owl'], atlas, reading });
     await boxed(screen, 'dragon');
     const release = screen.hold('words');
     await screen.edit({ hp: 999 });
@@ -146,11 +140,10 @@ describe('a book set to another game system', () => {
 describe('two books open side by side', () => {
   it('confirms with Enter the value asked about in the book the key is pressed in, and nothing in the other', async () => {
     const jobs = ['e', 'f'].map((sha, at): MadeJob => {
-      const draft = draftOf(bookPdf(sha.repeat(64), `Book ${at}.pdf`, 5), [fiveE(1, 'Aboleth', {}, ['hp-unchecked'])], { templateId: 'builtin:5e-2024-monster', createMode: 'with', folder: sha });
+      const draft = draftReducer(draftOf(bookPdf(sha.repeat(64), `Book ${at}.pdf`, 5), [fiveE(1, 'Aboleth', {}, ['hp-unchecked'])], { templateId: 'builtin:5e-2024-monster', createMode: 'with', folder: sha }), { type: 'toggle', id: 'statblock-1' });
       return makeJob([], 5, { draft, sha256: sha.repeat(64) });
     });
     const books = jobs.map(({ job }) => job.extract());
-    for (const { book } of books) book.edit({ type: 'toggle', id: 'statblock-1' });
     function Book(): React.JSX.Element {
       const [viewer, dispatch] = useReducer(viewerReducer, initialViewer(1, 'spread'));
       const value = useBookViewValue(viewer, dispatch);

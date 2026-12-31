@@ -3,13 +3,13 @@ import type { LayerLine } from '../../src/scan/scanTypes';
 import { parseDoubt } from '../../src/scanJob/doubtKind';
 import type { ReadStatblock, StatblockFields } from '../../src/scanJob/scanJobTypes';
 import type { BookTeaching } from '../../src/teach/bookTeaching';
-import type { BoxedStatblock, BoxPart, Candidate } from '../../src/textReader/teach/boxes/boxTypes';
+import type { BoxedStatblock, BoxPart } from '../../src/textReader/teach/boxes/boxTypes';
 import type { TeachReply } from '../../src/worker/protocol';
 
 /**
- * A book no layout is known for, and a reading of it that behaves as the learner does there: untouched it finds pieces
- * that run from the end of one creature into the next, a box gives the creature printed there, and beside it comes a
- * second record on the same ground, framed otherwise and read poorer; it asks about a creature on a far page.
+ * A book no layout is known for, and a reading of it that behaves as the learner does there: a box gives the creature
+ * printed there, and beside it comes a second record on the same ground, framed otherwise and read poorer, and every
+ * other creature of the book, which the user drew no box around.
  */
 
 export const SHA = 'd'.repeat(64);
@@ -30,11 +30,8 @@ export const PRINTED = {
   moth: { name: 'Lamp Moth', page: 6, rect: [40, 40, 280, 300], hp: 3 },
 } as const satisfies Record<string, Printed>;
 
-/** The pieces the reading finds untouched: from the middle of the wyrmling into the dragon, and the owl's lower half. */
-export const PIECES: readonly Printed[] = [
-  { name: 'Actions', page: 1, rect: [40, 260, 280, 700], hp: 136 },
-  { name: 'Reactions', page: 1, rect: [320, 200, 560, 360], hp: 22 },
-];
+/** A box drawn by hand around what stands at `rect`. */
+export const around = ([x0, y0, x1, y1]: Rect): Rect => [x0 - 4, y0 - 4, x1 + 4, y1 + 4];
 
 /** Letters are half as wide as they are high; every word with its box. */
 function line(text: string, x: number, y: number): LayerLine {
@@ -42,13 +39,11 @@ function line(text: string, x: number, y: number): LayerLine {
   return { text, words, x0: x, x1: x + 5 * text.length, y0: y, y1: y + 10 };
 }
 
-/** What stands on `page`: each creature's name and hit points at its top, and the heading each piece begins with. */
+/** What stands on `page`: each creature's name and hit points at its top. */
 export function linesOn(page: number): LayerLine[] {
-  const set = [...Object.values<Printed>(PRINTED).map((each) => ({ ...each, below: `Hit Points ${each.hp}` })), ...PIECES.map((each) => ({ ...each, below: null }))].filter((each) => each.page === page);
-  return set.flatMap(({ name, below, rect: [x, y] }) => [line(name, x + 4, y + 4), ...(below === null ? [] : [line(below, x + 4, y + 18)])]);
+  const set = Object.values<Printed>(PRINTED).filter((each) => each.page === page);
+  return set.flatMap(({ name, hp, rect: [x, y] }) => [line(name, x + 4, y + 4), line(`Hit Points ${hp}`, x + 4, y + 18)]);
 }
-
-const MOTH: Candidate = { parts: [{ page: PRINTED.moth.page, rect: PRINTED.moth.rect }], certainty: 0.5 };
 
 export function read(id: string, { parts }: BoxedStatblock, fields: StatblockFields): ReadStatblock {
   const [first, ...rest] = parts;
@@ -75,24 +70,22 @@ function pointedHp(teaching: BookTeaching): { readonly on: BoxPart | undefined; 
 /** One step of teaching. Hit points pointed at carry to every statblock but the one they were pointed at on, as a rule for the book would. */
 export function taught(teaching: BookTeaching): TeachReply {
   const boxes = teaching.boxes.map((box) => ({ box, printed: printedIn(box) }));
-  const refused = teaching.answers.some((answer) => answer.verdict === 'no');
   const pointed = pointedHp(teaching);
   const hp = (own: number, { parts: [first] }: BoxedStatblock): number => {
     if (!pointed) return own;
     return first && pointed.on?.page === first.page && pointed.on.rect.join() === first.rect.join() ? pointed.hp : own + 1000;
   };
   const taken = new Set(boxes.map((each) => each.printed));
-  const found: { frame: BoxedStatblock; fields: StatblockFields }[] = [
-    ...boxes.map(({ box, printed }) => ({ frame: box, fields: printed ? { name: printed.name, hp: hp(printed.hp, box), traits: 'whole', ...(box.parts.length > 1 ? { more: box.parts.length } : {}) } : {} })),
+  const found: { frame: BoxedStatblock; of?: string; fields: StatblockFields }[] = [
+    ...boxes.map(({ box, printed }) => ({ frame: box, ...(box.id === undefined ? {} : { of: box.id }), fields: printed ? { name: printed.name, hp: hp(printed.hp, box), traits: 'whole', ...(box.parts.length > 1 ? { more: box.parts.length } : {}) } : {} })),
     // The learner's second record of a boxed creature: a little lower, and without its traits.
     ...boxes.flatMap(({ printed }) => (printed ? [{ frame: { parts: [{ page: printed.page, rect: [printed.rect[0], printed.rect[1] + 0.4 * (printed.rect[3] - printed.rect[1]), printed.rect[2], printed.rect[3] + 20] as const }] }, fields: { name: printed.name, hp: printed.hp } }] : [])),
-    // Once one is boxed the others set like it are found by their names, and the pieces are no more.
-    ...(boxes.length > 0 ? Object.values(PRINTED).filter((each) => !taken.has(each) && !(refused && each === PRINTED.moth)).map((each) => ({ frame: { parts: [each] }, fields: { name: each.name, hp: hp(each.hp, { parts: [each] }), traits: 'whole' } })) : PIECES.map((each) => ({ frame: { parts: [each] }, fields: { name: each.name, hp: hp(each.hp, { parts: [each] }) } }))),
+    // Once one is boxed the others set like it are found by their names.
+    ...(boxes.length > 0 ? Object.values(PRINTED).filter((each) => !taken.has(each)) : []).map((each) => ({ frame: { parts: [each] }, fields: { name: each.name, hp: hp(each.hp, { parts: [each] }), traits: 'whole' } })),
   ];
-  const statblocks = found.map(({ frame, fields }, at) => read(`statblock-${at}`, { parts: frame.parts.map(({ page, rect }) => ({ page, rect })) }, fields));
-  const asks = boxes.length > 0 && !teaching.answers.length;
+  const statblocks = found.map(({ frame, of, fields }, at) => ({ ...read(`statblock-${at}`, { parts: frame.parts.map(({ page, rect }) => ({ page, rect })) }, fields), ...(of === undefined ? {} : { of }) }));
   const fixes = (teaching.fixes ?? []).map((_fix, at) => ({ fix: at, reach: 'kind' as const, contradicts: [] }));
-  return { learning: { candidates: found.map(({ frame }) => ({ ...frame, certainty: 1 })), next: asks ? MOTH : null, settled: !asks }, fixes, values: { check: null, toCheck: 0, unsure: [] }, read: { template: null, statblocks }, skipped: [] };
+  return { learning: { candidates: found.map(({ frame }) => ({ ...frame, certainty: 1 })), next: null, settled: true }, fixes, values: { check: null, toCheck: 0, unsure: [] }, read: { template: null, statblocks }, skipped: [] };
 }
 
 /** The same reading, unsure of the hit points of statblock `name` until they were pointed at or found right. */

@@ -4,12 +4,11 @@ import { markOf, shownDoubts } from '../../../scanJob/book/doubts';
 import { statblockStatus } from '../../../scanJob/book/importList';
 import { nextStatblock, type ReadingPlace, type StatblockPlace } from '../../../scanJob/book/nextStatblock';
 import { framedBy } from '../../../scanJob/book/ground';
-import { askedCandidate, askedValue, type TeachState } from '../../../teach/teachMachine';
+import { askedValue, type TeachState } from '../../../teach/teachMachine';
 
 /**
  * What is left to check in a book, one item per question the screen puts: each value of a ticked statblock not imported yet (`importList`) shown in
- * doubt, each such statblock in doubt as a whole, and what teaching asks now where no mark stands for it (a value
- * nothing was read for, whether a statblock, ticked or not, is one). A line no field took is said in the statblock's menu and asks
+ * doubt, each such statblock in doubt as a whole, and the value teaching asks about now where no mark stands for it, as nothing was read for it. A line no field took is said in the statblock's menu and asks
  * nothing. One item is one value: doubts about parts of it ("stats.5", a score of the table) are one question about it.
  * A value the statblock's template has no field for (a doubt or a question from before the template changed) is no
  * question the card can put, so it is no item (`checks`).
@@ -44,14 +43,11 @@ export function itemsOf(statblock: DraftStatblock): CheckItem[] {
 const stands = (draft: BookDraft, statblock: DraftStatblock | null, value: { readonly key: string; readonly why: 'empty' | 'doubt' }): statblock is DraftStatblock =>
   statblock !== null && statblockStatus(draft, statblock) === 'waiting' && (value.why !== 'empty' || isEmptyValue(statblock.fields[value.key]));
 
-/** What teaching asks now, as the draft names it; `null` while it asks nothing or about a statblock the draft does not hold. */
+/** The value teaching asks about now, as the draft names it; `null` while it asks nothing or about a statblock the draft does not hold. */
 export function askedItem(draft: BookDraft, state: TeachState): CheckItem | null {
-  const candidate = askedCandidate(state);
   const value = askedValue(state);
-  const frame = candidate ?? value?.statblock;
-  const statblock = frame ? framedBy(draft.statblocks, frame) : null;
-  if (!value) return statblock && candidate ? { statblockId: statblock.id, key: null } : null;
-  return stands(draft, statblock, value) ? { statblockId: statblock.id, key: value.key } : null;
+  const statblock = value && framedBy(draft.statblocks, value.statblock);
+  return value && stands(draft, statblock, value) ? { statblockId: statblock.id, key: value.key } : null;
 }
 
 /** The values teaching will ask about that nothing was read for, as the draft names them: no mark stands for these, so only teaching knows of them. */
@@ -92,20 +88,15 @@ export function checks(draft: BookDraft, state: TeachState | null, keys: Templat
 }
 
 /**
- * Where Next to check turns: to the box teaching asks whether it is a statblock while that question is open, the first
- * thing to check; to the ticked statblocks a fix changed that were not looked at yet; then forward from where the user is
+ * Where Next to check turns: to the ticked statblocks a fix changed that were not looked at yet; then forward from where the user is
  * to the next with something left to check, teaching's question about a value among them at its place, round to the start.
  */
 export interface CheckQueue {
   readonly unseen: readonly string[];
   readonly items: readonly CheckItem[];
-  /** What teaching asks (`checks`). */
-  readonly asked: CheckItem | null;
 }
 
 export function nextToCheckPlace(draft: BookDraft, at: ReadingPlace, queue: CheckQueue): StatblockPlace | null {
-  const box = queue.asked?.key === null ? draft.statblocks.find((statblock) => statblock.id === queue.asked?.statblockId) : undefined;
-  if (box) return { page: box.page, statblockId: box.id };
   const changed = queue.unseen.length > 0 ? nextStatblock(draft, at, (statblock) => statblock.included && queue.unseen.includes(statblock.id)) : null;
   if (changed) return changed;
   const left = new Set(queue.items.map((item) => item.statblockId));

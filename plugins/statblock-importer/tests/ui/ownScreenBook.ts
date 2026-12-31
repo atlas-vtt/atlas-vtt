@@ -20,8 +20,10 @@ export function beastBook(beasts: readonly Beast[] = BEASTS, over = 1): ScreenBo
   const set = { lines: drawn, frames: [{ parts: [{ page: 0, rect: whole ?? EMPTY_RECT }] }, ...each.slice(over)] };
   const lines = printed(set.lines);
   const first = readBySchema(lines, set.frames, noGlyphs, OWN);
+  const draft = draftOf(bookPdf(SHA, 'Bestiary.pdf', 1), first.statblocks, { templateId: null, createMode: 'with', folder: 'Bestiary' }, first.schema);
   return {
-    draft: { ...draftOf(bookPdf(SHA, 'Bestiary.pdf', 1), first.statblocks, { templateId: null, createMode: 'with', folder: 'Bestiary' }, first.schema) },
+    // The user has drawn a box around each.
+    draft: { ...draft, statblocks: draft.statblocks.map((statblock) => ({ ...statblock, boxed: true, included: true })) },
     lines: (page) => lines.filter((line) => line.page === page).map((line): LayerLine => {
       const [x0, y0, x1, y1] = line.bbox;
       const words = line.spans.flatMap((span) => [...span.text.matchAll(/\S+/g)].map((word) => {
@@ -33,7 +35,10 @@ export function beastBook(beasts: readonly Beast[] = BEASTS, over = 1): ScreenBo
     teach: (_pages, teaching, _signal, _only, _ocr, own) => {
       const corrections = (teaching.corrections ?? []).map(({ statblock, correction }) => ({ frame: set.frames.findIndex((frame) => statblockOverlap(statblock, frame) > 0.5), correction }));
       const read = readBySchema(lines, set.frames, noGlyphs, own ?? OWN, corrections);
-      return Promise.resolve({ learning: { candidates: set.frames.map((frame) => ({ ...frame, certainty: 1 })), next: null, settled: true }, fixes: [], values: { check: null, toCheck: 0, unsure: [] }, read: { template: null, statblocks: [...read.statblocks], schema: read.schema }, skipped: [] });
+      return Promise.resolve({ learning: { candidates: set.frames.map((frame) => ({ ...frame, certainty: 1 })), next: null, settled: true }, fixes: [], values: { check: null, toCheck: 0, unsure: [] }, read: { template: null, statblocks: read.statblocks.map((statblock) => {
+        const of = [...teaching.boxes, ...(teaching.held ?? [])].find((box) => statblockOverlap(box, { parts: [{ page: statblock.page, rect: statblock.rect }] }) > 0.5)?.id;
+        return of === undefined ? statblock : { ...statblock, of };
+      }), schema: read.schema }, skipped: [] });
     },
   };
 }

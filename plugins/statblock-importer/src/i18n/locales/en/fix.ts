@@ -11,5 +11,4 @@ export const fix = {
   'fix.differ': { one: '{count} differs from your fix on {name}.', other: '{count} differ from your fix on {name}.' },
   'fix.show': 'Show',
   'fix.undo': 'Undo',
-  'book.ready': 'Every field checked. Ready to import.',
 } satisfies Record<string, Message>;

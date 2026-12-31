@@ -24,7 +24,6 @@ export const print = {
   'print.enlarge': 'Ampliar',
   'print.unread': 'Não foi possível desenhar esta parte.',
   'print.showInBook': 'Mostrar no livro',
-  'print.boxFirst': 'Trace uma caixa em volta de uma ficha. O Atlas procura as outras iguais.',
   'token.title': 'Para o token',
   'token.hitPoints': 'Pontos de vida',
   'token.armour': 'Armadura',

@@ -6,7 +6,7 @@ import { readNotes } from '../../src/scanJob/book/vaultNotes';
 import { ART, book, bytesOf, pictures, propertiesOf, save } from './bookSaveSupport';
 import { bookOver, gate } from './scanBookSupport';
 import { fiveE, memoryVault, tokenLibrary, type MemoryVault } from './scanFixtures';
-import { makeExtraction, settled } from './scanJobFixtures';
+import { drawnOn, makeExtraction } from './scanJobFixtures';
 
 const ABOLETH = 'Bestiary/Aboleth.md';
 const WITH_ART: DraftAction = { type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: ART } };
@@ -167,10 +167,9 @@ describe('a book that reads its notes back', () => {
 
 describe('a scan extraction\'s book and the vault', () => {
   it('reads back a note its save wrote once the user changes it in the vault, and no other', async () => {
-    const { extraction, vault } = makeExtraction([fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')], 8);
-    extraction.goOn();
-    await settled(extraction, (state) => state.step === 'book');
-    extraction.book.edit({ type: 'tickAll', included: true });
+    const printed = [fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')];
+    const { extraction, vault } = makeExtraction(printed, 8);
+    await drawnOn(extraction, printed);
     await extraction.book.save();
     const before = extraction.store.getState().draft;
     vault.change('Elsewhere.md', '---\nhp: 1\n---\n');

@@ -281,8 +281,7 @@ describe('a book opened over Atlas\'s view', () => {
     expect(extraction.store.getState().phase.kind).toBe('reading');
     release();
     // A finished reading opens the book.
-    const done = await settled(extraction, (state) => state.step === 'book');
-    expect(done.statblocks.map((statblock) => statblock.page)).toEqual([1, 6]);
+    await settled(extraction, (state) => state.step === 'book');
 
     await overlay.show(job.sha256);
     await settle();

@@ -177,6 +177,15 @@ export function settled(extraction: Pick<Extraction, 'store'>, done: (state: Ext
   });
 }
 
+/** The scanned book is read and open, and the user has drawn a box around each of `statblocks`: their ids, in that order. */
+export async function drawnOn(extraction: Extraction, statblocks: readonly ReadStatblock[]): Promise<string[]> {
+  extraction.goOn();
+  await settled(extraction, ({ step }) => step === 'book');
+  const ids = statblocks.map(({ page, rect }) => extraction.frames.box({ page, rect }) ?? '');
+  await settled(extraction, ({ adding }) => adding.length === 0);
+  return ids;
+}
+
 export interface MadeExtraction {
   readonly extraction: Extraction;
   readonly vault: ReturnType<typeof memoryApp>;

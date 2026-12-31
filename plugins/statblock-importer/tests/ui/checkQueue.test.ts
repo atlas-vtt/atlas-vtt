@@ -42,11 +42,11 @@ function book(): BookDraft {
 }
 
 function teach(state: Partial<TeachState>): { teach: TeachView } {
-  return { teach: { state: { phase: { kind: 'settled' }, step: 1, found: 3, toCheck: 3, fixes: [], ...state }, fixes: [], corrections: [], result: null } };
+  return { teach: { state: { phase: { kind: 'settled' }, step: 1, read: true, toCheck: 3, fixes: [], ...state }, fixes: [], corrections: [], result: null } };
 }
 
 /** The learner asks about Ogre's speed, which nothing read; it counts three fields of the kind as unsure. */
-const ASKING_OGRE = teach({ phase: { kind: 'asking', question: { kind: 'value', statblock: OGRE, key: 'speed', why: 'empty', certainty: 0 } } });
+const ASKING_OGRE = teach({ phase: { kind: 'asking', question: { statblock: OGRE, key: 'speed', why: 'empty', certainty: 0 } } });
 
 /** The bar, and over each page in view what teaching draws there, as the book view lays them out. */
 function Book(): React.JSX.Element {
@@ -69,17 +69,6 @@ const buttonNamed = (harness: BookHarness, text: string): HTMLButtonElement | un
 const said = (harness: BookHarness): string | null => harness.host.querySelector('.asi-book-bar__teach')?.textContent ?? null;
 const card = (harness: BookHarness): string | null => harness.host.querySelector('.asi-value-card__field')?.textContent ?? null;
 const where = (harness: BookHarness): [number, string | null] => [harness.viewer().page, harness.viewer().shown];
-
-describe('the question whether a box is a statblock, while it is open', () => {
-  it('is where Next to check turns first, before any value in doubt nearer the user, and its card shows there, the view turned to it', () => {
-    // Teaching asks whether Ogre's box on page 4 is a statblock; Aboleth on page 1 and Goblin on page 2 are in doubt.
-    const { harness } = open(teach({ phase: { kind: 'asking', question: { kind: 'statblock', candidate: { ...OGRE, certainty: 0.5 } } }, step: 0 }));
-    harness.click(buttonNamed(harness, 'Next to check'));
-    expect([where(harness), harness.viewer().turn, harness.host.querySelector('.asi-question__text')?.textContent]).toEqual([[4, 'statblock-4'], 4, 'Is this a statblock?']);
-    harness.click(buttonNamed(harness, 'Next to check'));
-    expect(where(harness)).toEqual([4, 'statblock-4']);
-  });
-});
 
 describe('a value the user armed', () => {
   it('lets go of its arming and its card once Next to check turns to another statblock on the same spread, whose card shows and whose answers are its own', () => {
@@ -126,7 +115,7 @@ function fiveInDoubt(): BookDraft {
   return tickedDraftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), wisps, CHOICE);
 }
 
-const asking = (page: number, key: string, why: 'empty' | 'doubt' = 'empty'): TeachState => teach({ phase: { kind: 'asking', question: { kind: 'value', statblock: { parts: [{ page, rect: [36, 72, 300, 400] }] }, key, why, certainty: 0 } } }).teach.state;
+const asking = (page: number, key: string, why: 'empty' | 'doubt' = 'empty'): TeachState => teach({ phase: { kind: 'asking', question: { statblock: { parts: [{ page, rect: [36, 72, 300, 400] }] }, key, why, certainty: 0 } } }).teach.state;
 
 /** Where Next to check turns `presses` times from `at`, nothing answered, after a fix that changed the statblocks `unseen`. */
 function walk(draft: BookDraft, state: TeachState, presses: number, at: ReadingPlace = { page: 0, layout: 'single', firstPagePaired: false, shown: null }, unseen: readonly string[] = []): (string | undefined)[] {
@@ -171,7 +160,7 @@ describe('what is left to check on a book the scan reader read', () => {
 });
 
 describe('checking a taught book', () => {
-  it('counts each value it will ask about, asks about the statblock shown, and comes to All checked by answering', () => {
+  it('counts each value it will ask about, asks about the statblock shown, and says nothing more once each is answered', () => {
     const { harness, fix } = open();
     // Aboleth's hit points, Goblin's name and Ogre's speed; the lines no field took are no question.
     expect(said(harness)).toBe('3 to check');
@@ -201,7 +190,7 @@ describe('checking a taught book', () => {
     harness.click(buttonNamed(harness, 'Next to check'));
     expect([where(harness), card(harness)]).toEqual([[2, 'statblock-2'], 'Name']);
     harness.click(buttonNamed(harness, 'Right'));
-    expect(said(harness)).toBe('All checked');
+    expect(said(harness)).toBe('');
     expect(buttonNamed(harness, 'Next to check')?.disabled).toBe(true);
   });
 
@@ -212,7 +201,7 @@ describe('checking a taught book', () => {
       fiveE(2, 'Goblin', {}, ['field-check:morale']),
       fiveE(4, 'Ogre', {}, ['field-check:hp', 'field-check:morale']),
     ], CHOICE);
-    const { harness } = open(teach({ phase: { kind: 'asking', question: { kind: 'value', statblock: OGRE, key: 'morale', why: 'doubt', certainty: 0 } } }), 1, draft);
+    const { harness } = open(teach({ phase: { kind: 'asking', question: { statblock: OGRE, key: 'morale', why: 'doubt', certainty: 0 } } }), 1, draft);
     harness.open('statblock-1');
     expect([said(harness), card(harness)]).toEqual(['2 to check', 'HP']);
     harness.click(buttonNamed(harness, 'Next to check'));

@@ -10,8 +10,6 @@ export interface ValueOf {
 export type Subject =
   /** A value the user armed (`followUp` null), or whose drag left `followUp` open. */
   | ({ readonly kind: 'own'; readonly followUp: FollowUp | null } & ValueOf)
-  /** The question teaching asks of the statblock shown, whether it is one. */
-  | { readonly kind: 'box'; readonly statblockId: string }
   /** The value question of the statblock shown. */
   | ({ readonly kind: 'value' } & ValueOf);
 
@@ -29,9 +27,8 @@ export interface SubjectGround {
 
 /**
  * The screen is about one thing at a time, its subject, and asks one question, the subject's: (a) a value the user armed,
- * or whose drag left something open, the user's own until they turn to something else or it is answered; else, of the
- * statblock the strip shows, (b) whether it is one, where teaching asks that, or (c) its value teaching asks about, else its first
- * value in doubt. A question about a statblock the strip does not show waits until the user goes to it. Nothing is
+ * or whose drag left something open, the user's own until they turn to something else or it is answered; else (b), of the
+ * statblock the strip shows, its value teaching asks about, else its first value in doubt. A question about a statblock the strip does not show waits until the user goes to it. Nothing is
  * asked while a box is drawn, and only the user arms a value. Pure.
  */
 export function subjectOf({ viewer, shownId, asked, items, own = false }: SubjectGround): Subject | null {
@@ -40,7 +37,6 @@ export function subjectOf({ viewer, shownId, asked, items, own = false }: Subjec
   if (card) return { kind: 'own', ...card };
   if (tool.kind === 'point') return { kind: 'own', statblockId: tool.statblockId, key: tool.key, followUp: null };
   if (tool.kind === 'box' || shownId === null) return null;
-  if (asked?.statblockId === shownId && asked.key === null) return { kind: 'box', statblockId: shownId };
   const key = own ? null : shownQuestion(items, asked, shownId);
   return key === null ? null : { kind: 'value', statblockId: shownId, key };
 }

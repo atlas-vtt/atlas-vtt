@@ -49,6 +49,8 @@ export interface ScanBookDeps {
   readonly vaultPicture: (path: string) => Promise<ArrayBuffer>;
   /** A box of a page read as one statblock; `null` once the job is closed. */
   readonly readBox: (box: Crop) => Promise<BoxReading | null>;
+  /** What was read in the boxes is laid over the Draft: its templates are to hold it. */
+  readonly laid?: () => void;
   readonly autosave: Autosave<BookDraft>;
   /** Atlas as it is now; `null` without. */
   readonly atlas: () => Atlas | null;
@@ -101,9 +103,9 @@ export class ScanBook {
 
   /** Opens the book on what was read, with the template chosen for it and its folder. */
   open(mode: CreateMode): void {
-    const { statblocks, templateId, folder, templates, schema } = this.state;
+    const { templateId, folder, templates, schema } = this.state;
     if (this.closed || !templates) return;
-    const draft = withTokensOf(draftOf(this.deps.pdf, statblocks, { templateId, createMode: mode, folder }, schema), this.state.draft);
+    const draft = withTokensOf(draftOf(this.deps.pdf, [], { templateId, createMode: mode, folder }, schema), this.state.draft);
     this.deps.store.setState({ draft, step: 'book', saving: { kind: 'idle' }, undone: null, summary: null });
     this.refit();
     this.deps.autosave.schedule(draft);
@@ -148,8 +150,10 @@ export class ScanBook {
 
   /** Lays what was read of a book whose boxes are read one by one over the Draft again, each box as its statblock is framed now. */
   readAgain(): void {
-    const { draft, statblocks } = this.state;
-    if (draft) this.edit({ type: 'teach', statblocks: [...statblocks, ...readInFrame(draft, this.drawn)], template: draft.templateId });
+    const { draft } = this.state;
+    if (!draft) return;
+    this.edit({ type: 'teach', statblocks: readInFrame(draft, this.drawn), template: draft.templateId });
+    this.deps.laid?.();
   }
 
   /** Whether an Import is running, including before its progress card opens. */

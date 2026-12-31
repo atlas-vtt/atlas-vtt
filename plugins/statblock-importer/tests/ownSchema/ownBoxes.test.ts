@@ -35,13 +35,13 @@ function pairOf(drawn: readonly DrawnStatblock[]): readonly [DrawnStatblock, Dra
 }
 
 describe('a box of the user\'s on a book read by its own print', () => {
-  it('drawn over two statblocks holds the first, in that one\'s frame, and shows the second beside it, not ticked', async () => {
+  it('drawn over two statblocks holds the first, in that one\'s frame, and brings no second one in', async () => {
     const { own, drawn } = await opened();
     const [upper, lower] = pairOf(drawn);
     const [one, other] = [rectOf(upper), rectOf(lower)];
     const id = await box(own, upper, [one[0], one[1], one[2], other[3]]);
     const first = own.named(upper.name);
-    expect([first.id, first.included, own.named(lower.name).included]).toEqual([id, true, false]);
+    expect([first.id, first.included, own.draft().statblocks.length]).toEqual([id, true, 1]);
     expect(first.rect[3]).toBeLessThan(other[1] + 5);
   });
 
@@ -72,10 +72,11 @@ describe('a statblock boxed and read before', () => {
   });
 });
 
-describe('a statblock the user worked on without boxing it', () => {
+describe('a statblock the user boxed before', () => {
   it('is read in the frame it has through every later step, and keeps what they typed', async () => {
     const { own, drawn } = await opened();
     const [upper, lower] = pairOf(drawn);
+    await box(own, lower, rectOf(lower));
     const { id, rect } = own.named(lower.name);
     own.extraction.book.edit({ type: 'setField', id, key: 'speed', value: '5 ft.' });
     await box(own, upper, rectOf(upper));

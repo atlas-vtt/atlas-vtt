@@ -32,10 +32,10 @@ function teacher(): Record<'fix' | 'edited' | 'fixAll' | 'unfix' | 'resume' | 's
 }
 
 function teach(state: Partial<TeachState>, view: Partial<TeachView> = {}): { teach: TeachView } {
-  return { teach: { state: { phase: { kind: 'idle' }, step: 1, found: 3, toCheck: 2, fixes: [], ...state }, fixes: [], corrections: [], result: null, ...view } };
+  return { teach: { state: { phase: { kind: 'idle' }, step: 1, read: true, toCheck: 2, fixes: [], ...state }, fixes: [], corrections: [], result: null, ...view } };
 }
 
-const ASKING = { phase: { kind: 'asking', question: { kind: 'value', statblock: FRAME, key: 'speed', why: 'empty', certainty: 0 } } } as const;
+const ASKING = { phase: { kind: 'asking', question: { statblock: FRAME, key: 'speed', why: 'empty', certainty: 0 } } } as const;
 const button = (harness: BookHarness, text: string): HTMLButtonElement | undefined => [...harness.host.querySelectorAll('button')].find((each) => each.textContent === text);
 
 function Follow(): React.JSX.Element {
@@ -106,7 +106,7 @@ describe('the question about a value', () => {
     expect((taught.fix.mock.calls[0]?.[0] as FieldFix | undefined)?.statblock).toEqual(FRAME);
   });
 
-  it('ends the pointing it armed once it is answered, Right, Empty or a value typed, so the line no longer asks for a drag once all is checked', () => {
+  it('ends the pointing it armed once it is answered, Right, Empty or a value typed, so the line no longer asks for a drag ', () => {
     for (const answer of ['Right', 'Empty', 'Type']) {
       const draft = book();
       harness = renderInBook(React.createElement(React.Fragment, null, React.createElement(Follow), React.createElement(Line)), draft, null, { template: bookTemplate(draft), ...teach(ASKING) }, 1, {}, { teacher: teacher(), teaches: true });
@@ -123,7 +123,7 @@ describe('the question about a value', () => {
         React.act(() => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
       }
       harness.set(teach({ phase: { kind: 'settled' }, toCheck: 0 }));
-      expect([answer, harness.viewer().tool.kind, harness.host.querySelector('.asi-book-status')?.textContent]).toEqual([answer, 'browse', 'Every field checked. Ready to import.']);
+      expect([answer, harness.viewer().tool.kind, harness.host.querySelector('.asi-book-status')?.textContent]).toEqual([answer, 'browse', undefined]);
       harness.unmount();
       harness = null;
     }
@@ -131,8 +131,6 @@ describe('the question about a value', () => {
 });
 
 describe('a value armed for pointing from the sheet', () => {
-  const BOX = { kind: 'statblock', candidate: { parts: [{ page: 1, rect: [320, 420, 580, 700] }], certainty: 0.5 } } as const;
-
   /** The page with teaching's question, the line over it, and the statblock's CR in the sheet with its Point on page. */
   function armedFrom(state: Partial<TeachState>, taught = teacher()): BookHarness {
     const draft = book();
@@ -159,11 +157,7 @@ describe('a value armed for pointing from the sheet', () => {
     expect(taught.fix.mock.calls.map((call) => (call[0] as FieldFix).key)).toEqual(['cr']);
   });
 
-  it('shows the armed value\'s card alone over an open question whether a box is a statblock, and on a value nothing asks about, with the line saying what is armed', () => {
-    harness = armedFrom({ phase: { kind: 'asking', question: BOX } });
-    expect(cards(harness)).toEqual(['CR']);
-    expect(harness.host.querySelector('.asi-book-status')?.textContent).toBe('Drag over the words of CR. Escape cancels.');
-    harness.unmount();
+  it('shows the armed value\'s card on a value nothing asks about, with the line saying what is armed', () => {
     harness = armedFrom({ phase: { kind: 'settled' } });
     expect(cards(harness)).toEqual(['CR']);
     expect(harness.host.querySelector('.asi-book-status')?.textContent).toBe('Drag over the words of CR. Escape cancels.');

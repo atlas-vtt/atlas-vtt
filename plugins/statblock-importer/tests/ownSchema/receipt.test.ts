@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { importList } from '../../src/scanJob/book/importList';
 import type { SaveSummary } from '../../src/extract/extractionState';
 import type { BookOver } from '../scanJob/scanBookSupport';
-import { at, foundBook, importing } from './flowSupport';
+import { at, drawnBook, importing } from './flowSupport';
 
 /** What an import says it did is what it did to the files. */
 
@@ -23,7 +23,7 @@ async function again({ book, store }: BookOver): Promise<SaveSummary> {
 
 /** A book with its first statblock imported, and its note's body edited by the user since. */
 async function editedNote(): Promise<BookOver & { readonly id: string }> {
-  const { own } = await foundBook(4);
+  const { own } = await drawnBook(4);
   const over = importing(own.draft(), [0]);
   await over.book.save();
   over.vault.files.set(LANTERN, `${over.vault.files.get(LANTERN) ?? ''}\nIt owes the ferryman a lamp.\n`);
@@ -44,7 +44,7 @@ describe('the receipt of an import', () => {
   });
 
   it('names a ticked box without text as left out, and counts it as none', async () => {
-    const { own } = await foundBook(4);
+    const { own } = await drawnBook(4);
     const { book, store } = importing(own.draft(), [0]);
     book.edit({ type: 'box', id: 'picture', frame: { parts: [{ page: 1, rect: [300, 600, 500, 700] }] }, alone: true });
     const { draft } = store.getState();
@@ -54,7 +54,7 @@ describe('the receipt of an import', () => {
   });
 
   it('names what the user skipped', async () => {
-    const { own } = await foundBook(4);
+    const { own } = await drawnBook(4);
     const first = importing(own.draft(), [0]);
     await first.book.save();
     const second = importing(own.draft(), [0, 1], undefined, first.vault);

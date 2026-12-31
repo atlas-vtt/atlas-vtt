@@ -3,7 +3,6 @@
 @use '../kit/mixins' as *;
 
 /// A row of a list of names: one line of text, as tall as a menu row.
-$name-row: 28px;
 
 @mixin scan {
   .asi-importer {
@@ -37,52 +36,6 @@ $name-row: 28px;
     .asi-scan-name {
       font-style: normal;
       font-weight: $font-weight-semibold;
-    }
-
-    // Reading: the names scroll, the count above them stays.
-    .asi-scan-reading {
-      overflow: hidden;
-    }
-
-    .asi-scan-names {
-      @include atlas-inset-surface;
-      box-sizing: border-box;
-      flex: 1 1 0;
-      min-height: 0;
-      padding: $spacing-s;
-      overflow-y: auto;
-      @include atlas-scrollbar;
-    }
-
-    .asi-scan-names__track {
-      position: relative;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    // One line in a row of fixed height: only its sides are padded.
-    .asi-scan-names__row {
-      @include atlas-flex-row($spacing-m);
-      position: absolute;
-      inset-inline: 0;
-      box-sizing: border-box;
-      height: $name-row;
-      padding: 0 $spacing-s;
-      font-size: $font-ui-small;
-    }
-
-    .asi-scan-names__name {
-      @include atlas-truncate;
-      flex: 1 1 auto;
-      min-width: 0;
-    }
-
-    .asi-scan-names__page {
-      flex: none;
-      color: var(--text-muted);
-      font-size: $font-ui-smaller;
-      font-variant-numeric: tabular-nums;
     }
 
     // The fit: one card in a column narrow enough to read as one thought.

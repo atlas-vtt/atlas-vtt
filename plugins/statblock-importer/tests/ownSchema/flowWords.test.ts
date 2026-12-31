@@ -6,8 +6,8 @@ import { makeTextBook } from '../fixtures/pdf/makeTextBook';
 import { textPages, fiveEBook } from '../scanJob/textBooks';
 import { makeExtraction, settled } from '../scanJob/scanJobFixtures';
 import { LateAnswers } from '../support/lateAnswers';
-import { acts, at, boxedBook, foundBook, go, keyOf, placeOf, read, statblock, values } from './flowSupport';
-import { boxAround, openedBook, readerOver, type OwnBook } from './ownBookSupport';
+import { acts, at, boxAll, boxedBook, drawnBook, go, keyOf, placeOf, read, statblock, values } from './flowSupport';
+import { openedBook, readerOver, type OwnBook } from './ownBookSupport';
 
 /** What the user says of the words of a book, and types beside them, in whatever order. */
 
@@ -65,9 +65,8 @@ describe('a word said of a statblock that was removed', () => {
   it('still holds for the others, though nothing of the book is found by itself without its box', async () => {
     const { bytes, drawn } = await makeTextBook({ fonts: { name: 'Quill-Bold', body: 'Quill-Regular', label: 'Quill-SemiBold' }, nameSize: 14, bodySize: 9, nameColour: { r: 0, g: 0, b: 0 } }, ['Reed Hag', 'Ash Crow', 'Mire Ox'].map((name, n) => ({ name, lines: [{ label: 'Shell', text: `${n + 5}` }, { label: 'Speed', text: `${30 + n} ft.` }] })));
     const own = await openedBook(bytes);
-    await read(own);
-    const id = own.extraction.frames.box(at(boxAround(at(drawn, 0)).parts, 0)) ?? '';
-    await read(own);
+    await boxAll(own, drawn.slice(0, 2));
+    const { id } = own.named('Reed Hag');
     const second = own.named('Ash Crow');
     acts(own).typed(second, 'speed', '9 ft.');
     const first = own.named('Reed Hag');
@@ -81,7 +80,7 @@ describe('a word said of a statblock that was removed', () => {
 
 describe('a number typed for a token', () => {
   it('has a line on the sheet though the book prints none, and is the one statblock\'s that has it', async () => {
-    const { own } = await foundBook(4);
+    const { own } = await drawnBook(4);
     acts(own).typed(statblock(own, 1), 'initiative', '72');
     const template = templateOf(own.draft());
     expect(template.fields.filter(({ meaning }) => meaning === 'initiative').map(({ key }) => key)).toEqual(['initiative']);
@@ -89,7 +88,7 @@ describe('a number typed for a token', () => {
   });
 
   it('keeps its line, in the row of the others, when the book is said to print none: every block has an id of its own, and the draft is read back as it was', async () => {
-    const { own } = await foundBook(4);
+    const { own } = await drawnBook(4);
     acts(own).typed(statblock(own, 1), 'initiative', '72');
     for (const [role, from, to] of [['armour', 0, 0.08], ['initiative', 0.65, 0.85]] as const) {
       const on = statblock(own, 0);
@@ -111,13 +110,14 @@ describe('a number typed for a token', () => {
 
 describe('what a word is told to have changed', () => {
   it('is not what the user typed on another statblock while the book was read for it', async () => {
-    const { pages, info } = await textPages((await fiveEBook(0, 4)).bytes);
+    const { bytes, drawn } = await fiveEBook(0, 4);
+    const { pages, info } = await textPages(bytes);
     const reader = readerOver(pages);
     const gate = new LateAnswers();
     const own = makeExtraction([], info.pageCount, { text: { ...reader, teach: async (...step) => await gate.give(() => reader.teach(...step)) } });
     own.extraction.goOn();
     await settled(own.extraction, ({ draft }) => draft !== null);
-    await read(own);
+    await boxAll(own, drawn);
     const [first, second] = own.extraction.store.getState().draft?.statblocks ?? [];
     if (!first || !second) throw new Error('The book has no statblocks.');
     const release = gate.hold();
@@ -130,7 +130,7 @@ describe('what a word is told to have changed', () => {
   });
 
   it('is not a value that was typed as the page has it', async () => {
-    const { own } = await foundBook(4);
+    const { own } = await drawnBook(4);
     acts(own).typed(statblock(own, 0), 'ac', '11');
     const first = statblock(own, 0);
     acts(own).said(first, { kind: 'role', role: 'armour', at: placeOf(first, 'ac_printed', 0, 0.08) });

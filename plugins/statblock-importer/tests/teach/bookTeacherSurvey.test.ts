@@ -92,12 +92,12 @@ describe('a quiet read of a book nothing was taught', () => {
 describe('the quiet read as a book opens for checking', () => {
   it('only counts: it leaves the draft as it is, keeps the question teaching asks, which the count holds, and is made once', async () => {
     let calls = 0;
-    // The reading asks whether the second statblock is one, and finds a third statblock the draft does not hold.
+    // The reading finds a third statblock, which the user drew no box around.
     const extraction = opened(async (pages, teaching) => {
       calls += 1;
       const reply = await teach(pages, teaching);
       const found = { parts: [{ page: 8, rect: [40, 60, 290, 400] as const }] };
-      return { ...reply, learning: { ...reply.learning, next: { ...(FRAMES[1] ?? { parts: [] }), certainty: 0.5 }, settled: false }, read: { ...reply.read, statblocks: [...reply.read.statblocks, read(found, 2)] } };
+      return { ...reply, read: { ...reply.read, statblocks: [...reply.read.statblocks, read(found, 2)] } };
     });
     const { teacher } = extraction;
     if (!teacher) throw new Error('A book with text is taught.');
@@ -107,12 +107,6 @@ describe('the quiet read as a book opens for checking', () => {
     await teacher.resume();
     const state = extraction.store.getState();
     expect(state.draft).toBe(before);
-    expect([state.teach.state.phase.kind, state.teach.state.step, left(state), calls]).toEqual(['asking', 0, 2, 1]);
-    // The box question stays counted through a fix and its removal.
-    const typed: FieldFix = { statblock: FRAMES[0] ?? { parts: [] }, key: 'speed', value: { kind: 'typed', text: '30 ft.' } };
-    await teacher.fix(typed);
-    expect(left(await settled(extraction, still))).toBe(1);
-    await teacher.unfix((fix) => fix === typed);
-    expect(left(await settled(extraction, still))).toBe(2);
+    expect([state.teach.state.phase.kind, state.teach.state.step, left(state), calls]).toEqual(['asking', 0, 1, 1]);
   });
 });

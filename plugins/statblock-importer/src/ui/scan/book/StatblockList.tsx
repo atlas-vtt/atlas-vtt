@@ -47,8 +47,6 @@ export function StatblockList(): React.JSX.Element {
   const pageCount = usePageCount();
   const { items } = useChecks();
   const missing = useMissing();
-  // A book read by its own print has none until the user boxes the first.
-  const nothingYet = draft.schema !== undefined && draft.statblocks.length === 0;
   const scroller = useRef<HTMLDivElement>(null);
   const list = useMemo(() => rowsOf(draft), [draft]);
   const done = useMemo(() => new Set(importList(draft).done), [draft]);
@@ -99,7 +97,7 @@ export function StatblockList(): React.JSX.Element {
     <TooltipProvider delayDuration={300}>
       <TokenRingPicture className="asi-token-ring-picture">
         <div ref={scroller} className={`asi-book-strip__scroller asi-import-list ${SCROLL_AREA}`}>
-          {list[0]?.key !== 'waiting' && <p className="asi-muted asi-import-list__empty">{t(nothingYet ? 'print.boxFirst' : 'list.empty')}</p>}
+          {list[0]?.key !== 'waiting' && <p className="asi-muted asi-import-list__empty">{t('list.empty')}</p>}
           {list.length > 0 && (
             <div className="asi-token-list__track" style={{ height: rows.getTotalSize() }}>
               {rows.getVirtualItems().map(({ index, start, key }) => {

@@ -9,7 +9,7 @@ import { BookStore } from '../../src/store/bookStore';
 import { draftProgress } from '../../src/store/bookEntry';
 import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
 import { fiveE, memoryAdapter, memoryApp } from '../scanJob/scanFixtures';
-import { atlasSource, fakeClient, fakeReader, fakeTextReader, PLUGIN_DIR, scanInfo, settled, TEXTS } from '../scanJob/scanJobFixtures';
+import { atlasSource, drawnOn, fakeClient, fakeReader, fakeTextReader, PLUGIN_DIR, scanInfo, TEXTS } from '../scanJob/scanJobFixtures';
 import { pdfVault } from './librarySupport';
 
 beforeAll(() => {
@@ -30,9 +30,9 @@ it('writes the last edit of a book open at the unload into its draft and into th
   const job = await sessions.probe('Deep Dwellers.pdf', { kind: 'vault', path: 'Books/Deep Dwellers.pdf' }, () => Promise.resolve(new ArrayBuffer(4)));
   const extraction = job?.extraction;
   if (!extraction) throw new Error('The book did not open for its statblocks.');
-  await settled(extraction, (state) => state.step === 'book');
+  const [aboleth = ''] = await drawnOn(extraction, BOOK);
   await extraction.book.flush();
-  extraction.book.edit({ type: 'setArt', id: 'statblock-1', art: { kind: 'vault', path: 'Art/Aboleth.png' } });
+  extraction.book.edit({ type: 'setArt', id: aboleth, art: { kind: 'vault', path: 'Art/Aboleth.png' } });
   await library.dispose(sessions.dispose());
   const draft = await new BookStore(disk, PLUGIN_DIR).drafts.read(PDF.sha256);
   const entries = JSON.parse(disk.files.get(`${PLUGIN_DIR}/books.json`) ?? '{}') as { books: { progress: unknown }[] };

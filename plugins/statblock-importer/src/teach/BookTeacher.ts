@@ -1,19 +1,18 @@
 import type { StoreApi } from 'zustand/vanilla';
 import type { ExtractionState } from '../extract/extractionState';
-import type { DraftStatblock } from '../scanJob/book/bookDraft';
+import type { BookDraft, DraftStatblock } from '../scanJob/book/bookDraft';
 import type { DraftAction } from '../scanJob/book/draftReducer';
 import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
 import type { TeachReply } from '../worker/protocol';
 import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
-import { framedBy } from '../scanJob/book/ground';
 import { heldOf } from '../scanJob/book/ownWork';
 import type { BookCorrection } from '../ownSchema/bookCorrection';
 import { messageOf } from '../scanJob/book/bookSave';
-import { NO_TEACHING, nothingTaught, pinsOf, toldOf, withAnswer, withCorrection, withFix, withFixes, withFrame, withIds, withoutCorrection, withoutFixes, withoutFrame, type BookTeaching, type TeachingStep } from './bookTeaching';
+import { NO_TEACHING, nothingTaught, pinsOf, toldOf, withCorrection, withFix, withFixes, withFrame, withIds, withoutCorrection, withoutFixes, withoutFrame, type BookTeaching, type TeachingStep } from './bookTeaching';
 import { TeachingFile, type TeachingFiles } from './TeachingFile';
 import { framePlace, type BookHistory } from './BookHistory';
 import { resultOf, taughtIn } from './taughtView';
-import { askedCandidate, teachReducer, type TeachEvent } from './teachMachine';
+import { teachReducer, type TeachEvent } from './teachMachine';
 
 /**
  * Teaching a Book with text by boxing its statblocks and pointing at their values, or saying what words of its page are,
@@ -32,6 +31,8 @@ export interface BookTeacherDeps {
   readonly files: TeachingFiles;
   /** Tells the user something in a notice. */
   readonly notify: (message: string) => void;
+  /** The Book may be read into `template` as its own: it is of the game system chosen for it, where one is. */
+  readonly takes: (template: string) => boolean;
   /** One step: the Book read again through `teaching`. */
   readonly teach: (step: TeachingStep, signal: AbortSignal) => Promise<TeachReply>;
   readonly autosaveMs?: number;
@@ -47,6 +48,9 @@ interface KnownReply {
 const REPLIES = 4;
 
 const sameStep = (a: TeachingStep, b: TeachingStep): boolean => a.boxes === b.boxes && a.answers === b.answers && a.fixes === b.fixes && a.corrections === b.corrections && JSON.stringify([a.held, a.through]) === JSON.stringify([b.held, b.through]);
+
+/** A Book opened unread, in which nothing was read yet: the draft takes the template the Book is read into. */
+const unread = ({ schema, statblocks }: BookDraft): boolean => !schema && statblocks.every(({ read }) => Object.keys(read).length === 0);
 
 export class BookTeacher {
   private teaching: BookTeaching = NO_TEACHING;
@@ -95,18 +99,6 @@ export class BookTeacher {
     return this.change(was, () => {
       const left = withoutFrame(this.teaching, was);
       return left === this.teaching && this.replies[0]?.step.held?.some(({ id }) => id === was.id) ? { ...left } : left;
-    });
-  }
-
-  /** The candidate asked about is a statblock as framed, or none, which the Draft then holds no more. */
-  answer(verdict: 'yes' | 'no'): Promise<void> {
-    const candidate = askedCandidate(this.deps.store.getState().teach.state);
-    if (!candidate) return Promise.resolve();
-    const id = framedBy(this.deps.store.getState().draft?.statblocks ?? [], candidate)?.id;
-    const asked: BoxedStatblock = { ...(id === undefined ? {} : { id }), parts: candidate.parts };
-    return this.change(asked, () => {
-      if (verdict === 'no' && id !== undefined) this.deps.edit({ type: 'removeStatblock', id });
-      return withAnswer(this.teaching, { candidate: asked, verdict });
     });
   }
 
@@ -290,13 +282,13 @@ export class BookTeacher {
     const { draft } = this.deps.store.getState();
     // What the user typed over the words they then pointed at is what the statblock showed before.
     const before = draft && { ...draft, statblocks: draft.statblocks.map((statblock) => (statblock.id === reporting?.on?.id ? { ...statblock, fields: reporting.on.fields } : statblock)) };
-    this.deps.edit({ type: 'teach', statblocks: read.statblocks, template: read.template, adopt: this.adopting !== null, pins: pinsOf(teaching), ...(read.schema ? { schema: read.schema, corrections: teaching.corrections ?? [] } : {}) });
+    const first = draft !== null && unread(draft) && !read.schema && read.template !== null && this.deps.takes(read.template);
+    this.deps.edit({ type: 'teach', statblocks: read.statblocks, template: read.template, adopt: this.adopting !== null || (first && 'first'), pins: pinsOf(teaching), ...(read.schema ? { schema: read.schema, corrections: teaching.corrections ?? [] } : {}) });
     this.settle(true);
     this.deps.history.laid();
     this.reporting = null;
     const { step } = this.deps.store.getState().teach.state;
-    const { candidates, next, settled } = reply.learning;
-    if (step > 0) this.send({ type: 'read', step, found: candidates.length, next, settled, values: reply.values, fixes: reply.fixes });
+    if (step > 0) this.send({ type: 'read', step, values: reply.values, fixes: reply.fixes });
     const result = reporting && resultOf(reporting.fix, teaching, reply, before, this.deps.store.getState().draft);
     if (result) this.deps.store.setState((state) => ({ teach: { ...state.teach, result } }));
   }
@@ -321,7 +313,7 @@ export class BookTeacher {
           // The boxes drawn since the reading before have the frames this one gave them, in which it is the same.
           const told = new Set([...step.boxes, ...(step.held ?? [])].map(({ id }) => id));
           this.replies = [{ step: { ...step, held: this.step.held?.filter(({ id }) => told.has(id)) ?? [], through: this.step.through ?? [] }, reply }, ...this.replies].slice(0, REPLIES);
-          if (silent) this.send({ type: 'surveyed', next: reply.learning.next, settled: reply.learning.settled, values: reply.values });
+          if (silent) this.send({ type: 'surveyed', values: reply.values });
         } catch (error: unknown) {
           if (!wanted()) continue;
           this.settle(false);

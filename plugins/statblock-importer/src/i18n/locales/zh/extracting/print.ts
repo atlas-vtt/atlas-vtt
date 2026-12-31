@@ -24,7 +24,6 @@ export const print = {
   'print.enlarge': '放大',
   'print.unread': '无法绘制这一部分。',
   'print.showInBook': '在书中显示',
-  'print.boxFirst': '框选一张数据卡，Atlas 会查找其他同类数据卡。',
   'token.title': '用于指示物',
   'token.hitPoints': '生命值',
   'token.armour': '护甲',

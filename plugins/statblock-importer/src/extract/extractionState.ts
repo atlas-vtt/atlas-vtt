@@ -131,8 +131,6 @@ export type CreateMode =
 export interface ExtractionState {
   readonly step: ScanStep;
   readonly phase: ScanPhase;
-  /** The statblocks read, in the order of the book; they grow while it is read. */
-  readonly statblocks: readonly ReadStatblock[];
   /** Zero-based pages that could not be read. */
   readonly skippedPages: readonly number[];
   /** The vault's templates; `null` until they are read. */
@@ -170,16 +168,13 @@ export interface ExtractionState {
   readonly pictured: readonly number[];
 }
 
-/** The statblocks the book's template holds: the draft's as read, or the reading's before there is one. */
-export function bookStatblocks(state: Pick<ExtractionState, 'draft' | 'statblocks'>): ReadStatblock[] {
-  return ofBookTemplate(state.draft ? readStatblocks(state.draft) : state.statblocks);
-}
+/** The statblocks the book's template holds: the draft's as read. */
+export const bookStatblocks = ({ draft }: Pick<ExtractionState, 'draft'>): ReadStatblock[] => (draft ? ofBookTemplate(readStatblocks(draft)) : []);
 
 export function initialExtractionState(fileName: string, fallbackFolder: string): ExtractionState {
   return {
     step: 'reading',
     phase: { kind: 'idle' },
-    statblocks: [],
     skippedPages: [],
     templates: null,
     schema: null,

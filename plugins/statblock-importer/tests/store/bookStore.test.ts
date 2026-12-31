@@ -106,9 +106,9 @@ describe('a book\'s entry', () => {
     await store.readers.write(newReaderRecord(pdf));
     expect(store.entry(A)).toMatchObject({ pdf, collectionId: null, progress: { kind: 'unread' } });
     await store.readings.write(readingFor(pdf, { kind: 'partial', checkpoint: { nextPage: 4, boxes: [], vocabulary: [], widths: [] } }));
-    expect(store.entry(A)?.progress).toEqual({ kind: 'stopped', share: 0.5, found: 1 });
+    expect(store.entry(A)?.progress).toEqual({ kind: 'stopped', share: 0.5 });
     await store.readings.write(readingFor(pdf));
-    expect(store.entry(A)?.progress).toEqual({ kind: 'read', found: 1 });
+    expect(store.entry(A)?.progress).toEqual({ kind: 'read' });
     await store.drafts.write(draftFor(pdf));
     await store.readings.write(readingFor(pdf));
     expect(store.entry(A)?.progress).toEqual({ kind: 'draft', statblocks: 2, withArt: 0, save: 'unsaved' });
@@ -362,8 +362,8 @@ describe('the files of an install from before the entries', () => {
     });
     expect(shown).toEqual([
       ['Deep Dwellers.pdf', 'Books/Deep Dwellers.pdf', 'Underdark', { kind: 'draft', statblocks: 2, withArt: 0, save: 'unsaved' }],
-      ['Sky Lords.pdf', 'Books/Sky Lords.pdf', 'Skies', { kind: 'read', found: 1 }],
-      ['Sea Kings.pdf', 'Old/Sea Kings.pdf', 'Seas', { kind: 'stopped', share: 0.5, found: 1 }],
+      ['Sky Lords.pdf', 'Books/Sky Lords.pdf', 'Skies', { kind: 'read' }],
+      ['Sea Kings.pdf', 'Old/Sea Kings.pdf', 'Seas', { kind: 'stopped', share: 0.5 }],
     ]);
     expect(disk.files.has(`${DIR}/books.json`)).toBe(true);
   });

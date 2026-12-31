@@ -53,7 +53,7 @@ describe('the statblocks in the strip', () => {
     const host = list(later(), 4, { workspace: { openLinkText } } as unknown as App);
     view?.click(act_(host, 'Goblin', 'Take off the list'));
     expect(rows(host)[0]).toBe('# Imported');
-    expect(host.textContent).toContain('Click a statblock on the pages');
+    expect(host.textContent).toContain('Draw a box around a statblock on the page.');
     view?.click(act_(host, 'Aboleth', 'Open note'));
     expect(openLinkText.mock.calls).toEqual([['Bestiary/Aboleth.md', '', 'tab']]);
     expect(host.querySelector('[aria-label="Import again"]')).toBeNull();

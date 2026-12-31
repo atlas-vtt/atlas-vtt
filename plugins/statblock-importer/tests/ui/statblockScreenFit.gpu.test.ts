@@ -93,14 +93,14 @@ describe('what can be done with the picked statblock, on a window 1024 pixels wi
 
 describe('the bar while a book is taught', () => {
   it('keeps every control where it is as the book is read again, as values are left to check and as all are checked, in every language', () => {
-    const teach = (kind: 'reading' | 'settled', found: number | null): { readonly teach: TeachView } => ({ teach: { state: { phase: { kind }, step: 1, found, toCheck: 0, unsure: [], fixes: [] }, fixes: [], corrections: [], result: null } });
+    const teach = (kind: 'reading' | 'settled', read: boolean): { readonly teach: TeachView } => ({ teach: { state: { phase: { kind }, step: 1, read, toCheck: 0, unsure: [], fixes: [] }, fixes: [], corrections: [], result: null } });
     for (const language of LANGUAGES) {
       setLocale(language);
       const root = mountSpread(bookOf(fiveE(1, 'Aboleth', {}, ['hp-unchecked'])), 1480);
       const seen = (): readonly [string, number] => [root.querySelector('.asi-book-bar__teach')?.textContent ?? '', boxOf(root, '.asi-book-bar__add').left];
-      harness?.set(teach('reading', null));
+      harness?.set(teach('reading', false));
       const reading = seen();
-      harness?.set(teach('settled', 2));
+      harness?.set(teach('settled', true));
       const left = seen();
       act(() => { harness?.click([...root.querySelectorAll('button')].find((each) => each.className.includes('asi-book-box__tick'))); });
       const none = seen();

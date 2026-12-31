@@ -138,7 +138,7 @@ export class BookHistory {
     if (before === after) return;
     if (this.open) this.open.actions.push(action);
     else if (!READ.has(action.type)) this.asked?.since.push({ actions: [action] });
-    if (ANEW.has(action.type) || (action.type === 'teach' && action.adopt)) [this.past, this.future] = [[], []];
+    if (ANEW.has(action.type) || (action.type === 'teach' && action.adopt === true)) [this.past, this.future] = [[], []];
     else if (action.type === 'imported') this.settle(action.finished);
     else if (FOLLOWED.has(action.type)) this.follow(before, action);
     else if (this.joined === 0 && !READ.has(action.type) && (before.statblocks !== after.statblocks || before.tokens !== after.tokens)) this.record(placeOf(before, action), before);

@@ -4,7 +4,6 @@ import { armedValue, subjectOf, type SubjectGround } from '../../src/ui/scan/boo
 import { initialViewer, viewerReducer, type ViewerState } from '../../src/ui/scan/book/viewerState';
 
 /** Teaching asks whether Aboleth is a statblock. */
-const BOX: CheckItem = { statblockId: 'aboleth', key: null };
 /** Aboleth on page 1 is in doubt about its hit points and its name; teaching asks about its speed. */
 const ITEMS: readonly CheckItem[] = [{ statblockId: 'aboleth', key: 'hp' }, { statblockId: 'aboleth', key: 'name' }, { statblockId: 'aboleth', key: 'speed' }];
 const SPEED: CheckItem = { statblockId: 'aboleth', key: 'speed' };
@@ -15,23 +14,16 @@ const ARMED = { type: 'point', statblockId: 'aboleth', key: 'cr', turn: 1 } as c
 
 describe('what the screen is about', () => {
   it('(a) is the value the user armed, over the questions about the statblock shown, and that value is armed', () => {
-    const subject = subjectOf(ground({ viewer: viewer(ARMED), asked: BOX }));
+    const subject = subjectOf(ground({ viewer: viewer(ARMED) }));
     expect([subject, armedValue(subject)]).toEqual([{ kind: 'own', statblockId: 'aboleth', key: 'cr', followUp: null }, { statblockId: 'aboleth', key: 'cr' }]);
   });
 
   it('(a) is the value whose drag left something open, which arms nothing', () => {
-    const subject = subjectOf(ground({ viewer: viewer(ARMED, { type: 'card', card: { statblockId: 'aboleth', key: 'cr', followUp: { kind: 'no-text' } } }), asked: BOX }));
+    const subject = subjectOf(ground({ viewer: viewer(ARMED, { type: 'card', card: { statblockId: 'aboleth', key: 'cr', followUp: { kind: 'no-text' } } }) }));
     expect([subject?.kind, armedValue(subject)]).toEqual(['own', null]);
   });
 
-  it('(b) is the question whether the statblock shown is one, over its values, and waits while another is shown', () => {
-    expect(subjectOf(ground({ asked: BOX }))).toEqual({ kind: 'box', statblockId: 'aboleth' });
-    expect(armedValue(subjectOf(ground({ asked: BOX })))).toBeNull();
-    expect(subjectOf(ground({ asked: BOX, shownId: 'goblin' }))).toBeNull();
-    expect(subjectOf(ground({ asked: BOX, viewer: viewer({ type: 'addBox' }) }))).toBeNull();
-  });
-
-  it('(c) is the value question of the statblock shown, teaching\'s, else its first value in doubt; neither arms the page', () => {
+  it('(b) is the value question of the statblock shown, teaching\'s, else its first value in doubt; neither arms the page', () => {
     const asked = subjectOf(ground());
     expect([asked, armedValue(asked)]).toEqual([{ kind: 'value', statblockId: 'aboleth', key: 'speed' }, null]);
     expect(subjectOf(ground({ asked: null }))).toEqual({ kind: 'value', statblockId: 'aboleth', key: 'hp' });

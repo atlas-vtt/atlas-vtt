@@ -150,7 +150,8 @@ describe('the screen of a book read by its own print', () => {
   it('says of a statblock that keeps its reading that the book reads it otherwise by now, and reads it anew once asked', async () => {
     const screen = await opened();
     const { id } = screen.named('Marsh Hound');
-    await screen.change(() => screen.extraction.book.edit({ type: 'toggle', id }));
+    // Its box ticked it; ticked by the user it keeps what was read.
+    for (let press = 0; press < 2; press++) await screen.change(() => screen.extraction.book.edit({ type: 'toggle', id }));
     const { schema, statblocks } = screen.draft();
     await screen.change(() => screen.extraction.book.edit({ type: 'teach', template: null, ...(schema ? { schema } : {}), statblocks: statblocks.map((statblock) => ({ ...statblock, of: statblock.id, templateId: statblock.templateId ?? '', fields: { ...statblock.read, speed: '9 ft.' } })) }));
     expect([screen.named('Marsh Hound').fields.speed, screen.named('Cave Crab').fields.speed]).toEqual(['40 ft.', '9 ft.']);

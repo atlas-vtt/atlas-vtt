@@ -5,12 +5,11 @@ import { draftFile, parseDraft } from '../../src/scanJob/book/draftParse';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { propertiesOf } from '../scanJob/bookSaveSupport';
 import { bookOver, type BookOver } from '../scanJob/scanBookSupport';
-import { fiveEBook } from '../scanJob/textBooks';
-import { openedBook } from './ownBookSupport';
+import { drawnBook } from './flowSupport';
 
 beforeAll(async () => {
   vi.stubGlobal('window', globalThis);
-  read = (await openedBook((await fiveEBook(0, 4)).bytes)).draft();
+  read = (await drawnBook(4)).own.draft();
 });
 
 let read: BookDraft;

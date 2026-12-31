@@ -24,5 +24,4 @@ export const fix = {
   'fix.none': 'No fixes yet.',
   'book.nextToCheck': 'Next to check',
   'book.toCheck': '{count} to check',
-  'book.allChecked': 'All checked',
 } satisfies Record<string, Message>;

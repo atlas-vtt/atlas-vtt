@@ -5,7 +5,7 @@ import type { LayerLine } from '../../../src/scan/scanTypes';
 import type { BookDraft } from '../../../src/scanJob/book/bookDraft';
 import type { ReaderPages } from '../../../src/scanJob/reading/statblockReader';
 import { ownActions, type OwnActions } from '../../../src/ui/scan/book/ownActions';
-import { pageWords, type PageWord } from '../../../src/ui/scan/book/pointWords';
+import { firstLine, pageWords, type PageWord } from '../../../src/ui/scan/book/pointWords';
 import { makeTextBook, type DrawnStatblock } from '../../fixtures/pdf/makeTextBook';
 import { memoryAdapter, tokenLibrary } from '../../scanJob/scanFixtures';
 import { makeExtraction, settled, type MadeExtraction } from '../../scanJob/scanJobFixtures';
@@ -22,8 +22,8 @@ export interface WalkBook {
   readonly words: readonly (readonly PageWord[])[];
 }
 
-/** Statblocks nothing finds until one is boxed, in two layouts that name a creature's numbers by words of their own. */
-function unfoundBook(): ReturnType<typeof makeTextBook> {
+/** Statblocks in two layouts that name a creature's numbers by words of their own. */
+function twoLayoutsBook(): ReturnType<typeof makeTextBook> {
   const black = { r: 0.1, g: 0.1, b: 0.1 };
   return makeTextBook({ fonts: { name: 'Quill-Bold', body: 'Quill-Regular', label: 'Quill-SemiBold' }, nameSize: 14, bodySize: 9, nameColour: black }, ['Fen Stalker', 'Bog Hound', 'Ash Beetle', 'Mire Toad', 'Reed Drake', 'Salt Spider'].map((name, at) => ({
     name,
@@ -40,10 +40,10 @@ function picturedBook(): ReturnType<typeof makeTextBook> {
   })));
 }
 
-/** `found`: a book whose statblocks detection finds by itself; `unfound`: none is before one is boxed; `pictured`: with numbers no word names; `parted`: with creatures that go on in another column and on another page. */
-export type WalkKind = 'found' | 'unfound' | 'pictured' | 'parted';
+/** `alike`: a book whose statblocks are all set alike; `twoLayouts`: in two layouts; `pictured`: with numbers no word names; `parted`: with creatures that go on in another column and on another page. */
+export type WalkKind = 'alike' | 'twoLayouts' | 'pictured' | 'parted';
 
-const BOOKS: Readonly<Record<WalkKind, () => ReturnType<typeof makeTextBook>>> = { found: () => fiveEBook(2, 8), unfound: unfoundBook, pictured: picturedBook, parted: partedBook };
+const BOOKS: Readonly<Record<WalkKind, () => ReturnType<typeof makeTextBook>>> = { alike: () => fiveEBook(2, 8), twoLayouts: twoLayoutsBook, pictured: picturedBook, parted: partedBook };
 
 export async function walkBook(kind: WalkKind): Promise<WalkBook> {
   const { bytes, drawn } = await BOOKS[kind]();
@@ -63,6 +63,8 @@ export interface WalkWorld {
   readonly actions: () => OwnActions;
   /** Resolves once nothing is read or written any more but what is held. */
   readonly rest: () => Promise<void>;
+  /** The user draws a box around every statblock but the last two. */
+  readonly drawsMost: () => Promise<void>;
   /** The worker answers nothing until `release`. */
   readonly hold: () => void;
   readonly release: () => Promise<void>;
@@ -136,6 +138,13 @@ export async function walkWorld(book: WalkBook, { disk, tokens, files }: WalkDes
     draft,
     actions: () => ownActions(made.extraction, () => undefined),
     rest,
+    drawsMost: async () => {
+      for (const { page, box: [x0, y0, x1, y1] } of book.drawn.slice(0, -2)) {
+        const rect = [x0 - 3, y0 - 3, x1 + 3, y1 + 3] as const;
+        made.extraction.frames.box({ page, rect }, firstLine(book.words[page] ?? [], rect));
+      }
+      await rest();
+    },
     hold: () => { release ??= gate.hold(); },
     release: letGo,
     holding: () => release !== null,

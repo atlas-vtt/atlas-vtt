@@ -24,5 +24,4 @@ export const fix: Translation = {
   'fix.none': 'Правок пока нет.',
   'book.nextToCheck': 'Следующее к проверке',
   'book.toCheck': 'К проверке: {count}',
-  'book.allChecked': 'Всё проверено',
 };

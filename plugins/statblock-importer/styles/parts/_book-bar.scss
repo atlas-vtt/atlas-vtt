@@ -180,8 +180,7 @@ $bar-full-width: 1440px;
     @container asi-view (max-width: #{$bar-full-width}) {
       .asi-book-bar--extract {
         > .asi-book-marks,
-        > .asi-book-bar__zoom,
-        .asi-book-bar__tick-all {
+        > .asi-book-bar__zoom {
           display: none;
         }
       }

@@ -1,10 +1,9 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fieldsShownBy, flattenReadingOrder } from '../../src/atlasModel/statblocks/model/treeQueries';
-import { heldOf } from '../../src/scanJob/book/ownWork';
 import { makeExtraction, settled } from '../scanJob/scanJobFixtures';
 import { fiveEBook, textPages } from '../scanJob/textBooks';
-import { acts, at, boxedBook, boxOver, foundBook, go, names, placeOf, read, statblock } from './flowSupport';
-import { boxAround, readerOver } from './ownBookSupport';
+import { acts, at, boxAll, boxedBook, boxOver, drawnBook, go, names, placeOf, read, statblock } from './flowSupport';
+import { boxAround, openedBook, readerOver } from './ownBookSupport';
 
 /** The way back through a book gives what the user had done, and nothing they had not. */
 
@@ -13,8 +12,8 @@ beforeAll(() => {
 });
 
 describe('a statblock removed', () => {
-  it('goes, comes back with all that was read of it, and goes again, though it was never boxed', async () => {
-    const { own } = await foundBook();
+  it('goes, comes back with all that was read of it, and goes again', async () => {
+    const { own } = await drawnBook();
     const before = own.draft().statblocks;
     own.extraction.frames.remove(statblock(own, 2).id);
     await read(own);
@@ -26,44 +25,47 @@ describe('a statblock removed', () => {
     expect(names(own)).toEqual(gone);
   });
 
-  it('stays away when a box drawn over it since is taken back', async () => {
-    const { own, drawn } = await foundBook();
-    own.extraction.frames.box(at(boxAround(at(drawn, 4)).parts, 0));
-    await read(own);
+  it('stays away under a box of another, comes with a box of its own, and goes when that is taken back', async () => {
+    const { own, drawn } = await drawnBook();
     own.extraction.frames.remove(own.named(at(drawn, 1).name).id);
     await read(own);
     const without = names(own);
     own.extraction.frames.box(...boxOver(at(drawn, 0), at(drawn, 1)));
     await read(own);
+    expect(names(own)).toEqual(without);
+    await boxAll(own, drawn.slice(1, 2));
     expect(names(own)).toContain(at(drawn, 1).name);
     await go(own, 'undo');
     expect(names(own)).toEqual(without);
   });
 
-  it('stays away though the box it was drawn by runs over two columns, and only its neighbour is found again', async () => {
-    const { own, drawn } = await foundBook(8);
+  it('stays away though the box it was drawn by runs over two columns', async () => {
+    const { bytes, drawn } = await fiveEBook(0, 8);
+    const own = await openedBook(bytes);
     const left = at(drawn, 0);
     const right = at(drawn.filter((each) => each.page === left.page && each.box[0] > left.box[2]), 0);
     const id = own.extraction.frames.box(...boxOver(left, right));
     await read(own);
     own.extraction.frames.remove(id ?? '');
     await read(own);
-    expect([names(own).includes(left.name), names(own).includes(right.name), own.extraction.teacher?.taught?.boxes]).toEqual([false, true, []]);
+    expect([names(own), own.extraction.teacher?.taught?.boxes]).toEqual([[], []]);
   });
 
   it('takes its box out of what is taught, though the box ran over two and the statblock was framed alone', async () => {
-    const { own, drawn } = await foundBook();
+    const { bytes, drawn } = await fiveEBook(0, 6);
+    const own = await openedBook(bytes);
+    await boxAll(own, drawn.slice(2));
     const id = own.extraction.frames.box(...boxOver(at(drawn, 0), at(drawn, 1)));
     await read(own);
     own.extraction.frames.remove(id ?? '');
     await read(own);
-    expect([own.extraction.teacher?.taught?.boxes, names(own)]).toEqual([[], drawn.slice(1).map(({ name }) => name)]);
+    expect([own.extraction.teacher?.taught?.boxes.length, names(own)]).toEqual([4, drawn.slice(2).map(({ name }) => name)]);
   });
 });
 
 describe('a frame', () => {
-  it('drawn out over a neighbour nobody worked on, and all of it taken back and done again, gives the same statblocks', async () => {
-    const { own, drawn } = await foundBook();
+  it('drawn out over a neighbour, and all of it taken back and done again, gives the same statblocks', async () => {
+    const { own, drawn } = await drawnBook();
     const first = statblock(own, 0);
     own.extraction.book.edit({ type: 'setField', id: first.id, key: 'speed', value: '45 ft.' });
     own.extraction.frames.box(at(boxAround(at(drawn, 0)).parts, 0), first.regions?.name?.[0] ?? null);
@@ -78,7 +80,7 @@ describe('a frame', () => {
   });
 
   it('stays the first one\'s where a box over two is followed by a box over each', async () => {
-    const { own, drawn } = await foundBook();
+    const { own, drawn } = await drawnBook();
     const id = own.extraction.frames.box(...boxOver(at(drawn, 0), at(drawn, 1)));
     await read(own);
     const { rect } = own.named(at(drawn, 0).name);
@@ -88,7 +90,7 @@ describe('a frame', () => {
   });
 
   it('stays the first one\'s where that one is boxed again below its name, and the second stands beside both', async () => {
-    const { own, drawn } = await foundBook();
+    const { own, drawn } = await drawnBook();
     const id = own.extraction.frames.box(...boxOver(at(drawn, 0), at(drawn, 1)));
     await read(own);
     const { page, box: [x0, y0, x1, y1] } = at(drawn, 0);
@@ -100,7 +102,7 @@ describe('a frame', () => {
   });
 
   it('is fitted to its statblock by the reading, also where the user went on before that and goes back to then', async () => {
-    const { own, drawn } = await foundBook(4);
+    const { own, drawn } = await drawnBook(4);
     const { page, box: [x0, y0, x1, y1] } = at(drawn, 0);
     const id = own.extraction.frames.box({ page, rect: [x0 - 3, y0 - 3, x1 - 30, y1 - 40] }, [x0, y0, x0 + 80, y0 + 15]) ?? '';
     own.extraction.book.edit({ type: 'setField', id, key: 'speed', value: '45 ft.' });
@@ -111,13 +113,13 @@ describe('a frame', () => {
     expect(own.draft().statblocks.find((each) => each.id === id)).toMatchObject({ rect, fields: { speed: '20 ft.' } });
   });
 
-  it('drawn loosely over a statblock nobody worked on leaves it as it was, its id too, once it is taken back', async () => {
-    const { own, drawn } = await foundBook(4);
+  it('drawn below the name of a statblock stands beside it, and leaves it as it was once it is taken back', async () => {
+    const { own, drawn } = await drawnBook(4);
     const before = own.draft().statblocks;
     const { page, box: [x0, y0, x1, y1] } = at(drawn, 0);
     own.extraction.frames.box({ page, rect: [x0 + 5, y0 + 20, x1 - 5, y1 - 10] }, [x0 + 5, y0 + 21, x0 + 120, y0 + 30]);
     await read(own);
-    expect(own.draft().statblocks).toHaveLength(4);
+    expect(own.draft().statblocks).toHaveLength(5);
     await go(own, 'undo');
     expect(own.draft().statblocks.map(({ id, fields }) => [id, fields])).toEqual(before.map(({ id, fields }) => [id, fields]));
   });
@@ -140,7 +142,7 @@ describe('a value', () => {
   });
 
   it('found empty by the user where nothing was read is no step: going back takes back the one before', async () => {
-    const { own } = await foundBook(4);
+    const { own } = await drawnBook(4);
     acts(own).typed(statblock(own, 0), 'hp', '88');
     acts(own).empty(statblock(own, 0), 'initiative');
     expect(own.draft().statblocks[0]?.fields).not.toHaveProperty('initiative');
@@ -151,7 +153,7 @@ describe('a value', () => {
   });
 
   it('cleared before the book was said to print none of it is cleared again once that word is taken back', async () => {
-    const { own } = await foundBook(4);
+    const { own } = await drawnBook(4);
     const { id } = statblock(own, 1);
     acts(own).empty(statblock(own, 1), 'hp');
     acts(own).said(statblock(own, 0), { kind: 'role', role: 'hit-points', at: null });
@@ -173,10 +175,11 @@ describe('a reading of the book', () => {
     own.extraction.goOn();
     await settled(own.extraction, ({ draft }) => draft !== null);
     await read(own);
+    times = 0;
     return { own, asked: () => times, drawn };
   }
 
-  it('is known for the steps gone back and forth between, and asked for anew where other statblocks hold work by now', async () => {
+  it('is known for the steps gone back and forth between, also where a value was typed since', async () => {
     const { own: { extraction }, asked, drawn } = await counted();
     const boxed = async (which: number): Promise<void> => {
       extraction.frames.box(at(boxAround(at(drawn, which)).parts, 0));
@@ -193,25 +196,9 @@ describe('a reading of the book', () => {
     const second = at(extraction.store.getState().draft?.statblocks ?? [], 1);
     extraction.book.edit({ type: 'setField', id: second.id, key: 'speed', value: '99 ft.' });
     await boxed(4);
-    expect(heldOf(extraction.store.getState().draft).map(({ id }) => id)).toContain(second.id);
     extraction.history.undo();
     await read({ extraction });
-    expect(asked()).toBe(4);
-    await extraction.dispose();
-  });
-
-  it('is made anew once a statblock it was told to keep in its frame is removed, and not for one it found itself', async () => {
-    const { own: { extraction }, asked, drawn } = await counted();
-    const removed = async (which: number): Promise<number> => {
-      const before = asked();
-      extraction.frames.remove(at((extraction.store.getState().draft?.statblocks ?? []).filter(({ fields }) => fields.name === at(drawn, which).name), 0).id);
-      await read({ extraction });
-      return asked() - before;
-    };
-    extraction.book.edit({ type: 'setField', id: at(extraction.store.getState().draft?.statblocks ?? [], 1).id, key: 'speed', value: '99 ft.' });
-    extraction.frames.box(at(boxAround(at(drawn, 0)).parts, 0));
-    await read({ extraction });
-    expect([await removed(2), await removed(1)]).toEqual([0, 1]);
+    expect(asked()).toBe(3);
     await extraction.dispose();
   });
 
@@ -236,8 +223,10 @@ describe('a reading of the book', () => {
 });
 
 describe('a word on a token\'s number', () => {
-  it('goes on for the whole book when the statblock it was said on is framed out over its two neighbours, which are then part of it', async () => {
-    const { own } = await foundBook();
+  it('goes on for the whole book when the statblock it was said on is framed out over what stands below it', async () => {
+    const { bytes, drawn } = await fiveEBook(0, 6);
+    const own = await openedBook(bytes);
+    await boxAll(own, drawn.filter((_, which) => which !== 1 && which !== 2));
     const first = statblock(own, 0);
     acts(own).said(first, { kind: 'role', role: 'armour', at: placeOf(first, 'ac_printed', 0, 0.08) });
     await read(own);

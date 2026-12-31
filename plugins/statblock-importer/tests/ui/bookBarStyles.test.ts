@@ -21,9 +21,9 @@ describe('the book bar in a narrow panel', () => {
     expect(declarations('.asi-importer .asi-book-bar__actions')).toEqual(expect.arrayContaining(['flex-wrap: wrap', 'justify-content: flex-end', 'margin-inline-start: auto']));
   });
 
-  it('puts the bookmarks, the view and the ticking into its menu, which always shows, and keeps Import', () => {
+  it('puts the bookmarks and the view into its menu, which always shows, and keeps Import', () => {
     expect(declarations('.asi-importer .asi-book-bar .asi-book-bar__more')).not.toContain('display: none');
-    for (const part of ['> .asi-book-marks', '> .asi-book-bar__zoom', '.asi-book-bar__tick-all']) {
+    for (const part of ['> .asi-book-marks', '> .asi-book-bar__zoom']) {
       expect(declarationsWithin(NARROW_BAR, `.asi-importer .asi-book-bar--extract ${part}`)).toContain('display: none');
     }
     expect(declarationsWithin(NARROW_BAR, '.asi-importer .asi-book-bar--extract .asi-book-bar__more')).not.toContain('display: none');

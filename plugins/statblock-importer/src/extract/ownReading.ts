@@ -9,9 +9,10 @@ import type { ExtractionState } from './extractionState';
 
 type Worked = Pick<ExtractionState, 'draft' | 'teach'>;
 
-/** The Book was read into the vault's templates when the user worked on it, and goes on so. */
+/** The Book was read into the vault's templates when the user worked on it, and goes on so. A box just drawn is not read into any yet. */
 function readIntoVault({ draft, teach }: Worked): boolean {
-  return draft !== null && holdsReading(draft) && !draft.schema && (teach.fixes.length > 0 || draft.saved.length > 0 || draft.statblocks.some((statblock) => statblock.included || worked(statblock, draft)));
+  if (!draft || !holdsReading(draft) || draft.schema) return false;
+  return teach.fixes.length > 0 || draft.saved.length > 0 || draft.statblocks.some((statblock) => Object.keys(statblock.read).length > 0 && (statblock.included || worked(statblock, draft)));
 }
 
 /**

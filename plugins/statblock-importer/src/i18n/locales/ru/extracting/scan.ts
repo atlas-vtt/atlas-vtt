@@ -2,13 +2,11 @@ import type { Translation } from '../../../types';
 
 /** Texts of this topic that only a build extracting statblocks shows. */
 export const scan: Translation = {
-  'scan.names': 'Прочитанные статблоки',
+  'scan.preparing': 'Книга подготавливается',
   'scan.stopped': 'Чтение остановлено на странице {page} из {total}.',
-  'scan.useRead': { one: 'Продолжить с {count} статблоком', few: 'Продолжить с {count} статблоками', many: 'Продолжить с {count} статблоками', other: 'Продолжить с {count} статблока' },
   'scan.readAgain': 'Прочитать заново',
   'scan.readOn': 'Продолжить со страницы {page}',
   'scan.fit.loading': 'Подбор подходящих шаблонов',
-  'scan.zeroHint': 'Обведите статблок рамкой на странице, и импортер его прочитает.',
   'scan.flag.abilityDoubtful': 'Значение «{ability}» не удалось подтвердить по модификатору.',
   'scan.flag.abilityAmbiguous': '«{ability}» с тем же успехом может оказаться другим числом.',
   'scan.flag.tableRows': 'Таблица характеристик найдена не целиком.',

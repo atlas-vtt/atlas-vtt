@@ -3,7 +3,7 @@ import { importList } from '../../src/scanJob/book/importList';
 import { withCreator } from '../tokens/creatorStandIn';
 import { ART, BAT } from './bookSaveSupport';
 import { atlasWith, fiveE, tokenLibrary, type LibraryStandIn } from './scanFixtures';
-import { makeExtraction, settled } from './scanJobFixtures';
+import { drawnOn, makeExtraction } from './scanJobFixtures';
 
 beforeAll(() => {
   vi.stubGlobal('window', globalThis);
@@ -11,23 +11,24 @@ beforeAll(() => {
 
 /** A book of two statblocks over Atlas's library, whose token creator makes what `user` says. */
 async function opened(library: LibraryStandIn, user?: Parameters<typeof withCreator>[1]) {
-  const { extraction, vault } = makeExtraction([fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')], 8, { atlas: atlasWith({ tokens: user ? withCreator(library, user, []) : library }) });
-  extraction.goOn();
-  await settled(extraction, (state) => state.step === 'book');
+  const read = [fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')];
+  const { extraction, vault } = makeExtraction(read, 8, { atlas: atlasWith({ tokens: user ? withCreator(library, user, []) : library }) });
+  const [aboleth = '', goblin = ''] = await drawnOn(extraction, read);
+  extraction.book.edit({ type: 'tickAll', included: false });
   extraction.book.edit({ type: 'chooseInitials', on: false });
   extraction.book.edit({ type: 'chooseCollection', collectionId: 'c1' });
   const draft = () => extraction.store.getState().draft!;
   const waiting = (): string[] => importList(draft()).waiting.map((item) => (item.kind === 'token' ? item.token.name : String(item.statblock.fields.name)));
-  return { extraction, vault, draft, waiting, edit: extraction.book.edit.bind(extraction.book) };
+  return { extraction, vault, draft, waiting, aboleth, goblin, edit: extraction.book.edit.bind(extraction.book) };
 }
 
 describe('the import list of a book at work', () => {
   it('is gone back over a step at a time: asking for a statblock again is one, and no other goes with it', async () => {
-    const { extraction, draft, waiting, edit } = await opened(tokenLibrary());
-    edit({ type: 'toggle', id: 'statblock-1' });
+    const { extraction, draft, waiting, edit, aboleth } = await opened(tokenLibrary());
+    edit({ type: 'toggle', id: aboleth });
     await extraction.book.save();
     edit({ type: 'addToken', name: 'Rat', crop: BAT });
-    edit({ type: 'again', kind: 'statblock', id: 'statblock-1' });
+    edit({ type: 'again', kind: 'statblock', id: aboleth });
     expect(waiting()).toEqual(['Aboleth', 'Rat']);
     extraction.history.undo();
     expect([waiting(), draft().tokens.length]).toEqual([['Rat'], 1]);
@@ -61,9 +62,9 @@ describe('the import list of a book at work', () => {
 
   it('has the note of a statblock wait for the token it wears, made anew by an import of tokens alone', async () => {
     const library = tokenLibrary();
-    const { extraction, waiting, edit } = await opened(library);
-    edit({ type: 'toggle', id: 'statblock-1' });
-    edit({ type: 'addToken', name: 'Aboleth', statblock: 'statblock-1', crop: BAT });
+    const { extraction, waiting, edit, aboleth } = await opened(library);
+    edit({ type: 'toggle', id: aboleth });
+    edit({ type: 'addToken', name: 'Aboleth', statblock: aboleth, crop: BAT });
     await extraction.book.save();
     library.gone.add('t1');
     edit({ type: 'again', kind: 'token', id: 't1' });
@@ -86,9 +87,9 @@ describe('the import list of a book at work', () => {
 
   it('leaves a note the user wrote in between a failed import and its next try as it is on an undo', async () => {
     const library = tokenLibrary();
-    const { extraction, vault, draft, edit } = await opened(library);
+    const { extraction, vault, draft, edit, aboleth } = await opened(library);
     library.refuse.add('Rat');
-    edit({ type: 'toggle', id: 'statblock-1' });
+    edit({ type: 'toggle', id: aboleth });
     edit({ type: 'addToken', name: 'Rat', crop: BAT });
     await extraction.book.save();
     const path = draft().saved.find((file) => file.of.kind === 'note')?.path ?? '';
@@ -101,14 +102,14 @@ describe('the import list of a book at work', () => {
 
   it('leaves that note too where the next try changed a value in it', async () => {
     const library = tokenLibrary();
-    const { extraction, vault, draft, edit } = await opened(library);
+    const { extraction, vault, draft, edit, aboleth } = await opened(library);
     library.refuse.add('Rat');
-    edit({ type: 'toggle', id: 'statblock-1' });
+    edit({ type: 'toggle', id: aboleth });
     edit({ type: 'addToken', name: 'Rat', crop: BAT });
     await extraction.book.save();
     const path = draft().saved.find((file) => file.of.kind === 'note')?.path ?? '';
     vault.change(path, `${vault.files.get(path) ?? ''}My own notes`);
-    edit({ type: 'setField', id: 'statblock-1', key: 'hp', value: 7 });
+    edit({ type: 'setField', id: aboleth, key: 'hp', value: 7 });
     await extraction.book.save();
     expect(vault.files.get(path)).toContain('hp: 7');
     await extraction.book.undo();
@@ -117,11 +118,11 @@ describe('the import list of a book at work', () => {
 
   it('gives a token drawn later no id of one that is gone, which a step back may bring again', async () => {
     const library = tokenLibrary();
-    const { extraction, edit } = await opened(library);
+    const { extraction, edit, goblin } = await opened(library);
     edit({ type: 'addToken', name: 'Rat', crop: BAT });
     await extraction.book.save();
     edit({ type: 'removeToken', id: 't1' });
-    edit({ type: 'toggle', id: 'statblock-3' });
+    edit({ type: 'toggle', id: goblin });
     await extraction.book.save();
     edit({ type: 'addToken', name: 'Bat', crop: ART });
     await extraction.book.save();
@@ -132,11 +133,11 @@ describe('the import list of a book at work', () => {
 
   it('knows a token taken out of the book and brought back by a step back as imported', async () => {
     const library = tokenLibrary();
-    const { extraction, waiting, edit } = await opened(library);
+    const { extraction, waiting, edit, goblin } = await opened(library);
     edit({ type: 'addToken', name: 'Rat', crop: BAT });
     await extraction.book.save();
     edit({ type: 'removeToken', id: 't1' });
-    edit({ type: 'toggle', id: 'statblock-3' });
+    edit({ type: 'toggle', id: goblin });
     await extraction.book.save();
     extraction.history.undo();
     extraction.history.undo();

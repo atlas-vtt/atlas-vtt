@@ -4,9 +4,9 @@ import { noteFrontmatter } from '../../src/scanJob/noteText';
 import { statblockName } from '../../src/scanJob/scanJobTypes';
 import { makeTextBook, type TextBookLayout, type TextLine } from '../fixtures/pdf/makeTextBook';
 import { openedBook } from '../ownSchema/ownBookSupport';
-import { read } from '../ownSchema/flowSupport';
+import { boxAll } from '../ownSchema/flowSupport';
 import { strictMarkdown, textsIn } from '../support/strictMarkdown';
-import { makeExtraction, settled } from './scanJobFixtures';
+import { drawnOn, makeExtraction } from './scanJobFixtures';
 
 /** A PDF whose text means something to Obsidian and its plugins, all the way: read, shown beside the page, imported, its notes drawn. */
 
@@ -58,11 +58,7 @@ describe.each([['a book in a layout Atlas Books knows', KNOWN, known], ['a book 
   it('is only text beside its page, in its notes and in their names', async () => {
     const { bytes, drawn } = await makeTextBook(layout, NAMES.map((name, at) => ({ name, lines: lines(at) })));
     const own = await openedBook(bytes);
-    await read(own);
-    if (own.draft().statblocks.length === 0 || own.draft().schema) {
-      for (const { page, box: [x0, y0, x1, y1] } of drawn) own.extraction.frames.box({ page, rect: [x0 - 3, y0 - 3, x1 + 3, y1 + 3] });
-      await read(own);
-    }
+    await boxAll(own, drawn);
     const { book } = own.extraction;
     const statblocks = (): readonly DraftStatblock[] => own.draft().statblocks;
     expect(statblocks().length).toBeGreaterThanOrEqual(8);
@@ -93,10 +89,10 @@ describe.each([['a book in a layout Atlas Books knows', KNOWN, known], ['a book 
 describe('a scanned page full of markup', () => {
   it('is only text in the draft, and named as it is printed', async () => {
     const fields = { name: '![[Hidden]] *Drake*', languages: '`$= 1`', traits: [{ name: '<b>Loud</b>', desc: '[x](obsidian://y)' }] };
-    const { extraction } = makeExtraction([{ id: 'statblock-0', page: 0, rect: [10, 10, 100, 100], fields, doubts: [] }], 1);
-    extraction.goOn();
-    const { draft } = await settled(extraction, (state) => state.draft !== null);
-    const [statblock] = draft?.statblocks ?? [];
+    const printed = [{ id: 'statblock-0', page: 0, rect: [10, 10, 100, 100], fields, doubts: [] }] as const;
+    const { extraction } = makeExtraction(printed, 1);
+    await drawnOn(extraction, printed);
+    const [statblock] = extraction.store.getState().draft?.statblocks ?? [];
     expect(drawnIn(statblock?.fields)).toEqual([]);
     expect(statblock && statblockName(statblock)).toBe('![[Hidden]] *Drake*');
     await extraction.dispose();

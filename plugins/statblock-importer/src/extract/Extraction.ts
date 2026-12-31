@@ -4,11 +4,14 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { AtlasSource } from '../atlas/atlas';
 import type { CutOuts } from '../cutOut/work/CutOuts';
 import type { PdfDocument } from '../book/pdfDocument';
-import { readStatblocks, type BookDraft, type DraftPdf } from '../scanJob/book/bookDraft';
+import type { BookDraft, Crop, DraftPdf } from '../scanJob/book/bookDraft';
 import { watchNotes } from '../scanJob/book/noteWatch';
 import { vaultPicture } from '../scanJob/book/pictures';
 import { messageOf } from '../scanJob/book/bookSave';
 import { ScanBook } from '../scanJob/book/ScanBook';
+import { onlyDrawn } from '../scanJob/book/teachMerge';
+import { same } from '../teach/overScanned';
+import type { BoxReading } from '../scanJob/reading/statblockReader';
 import { holdsReading } from '../scanJob/book/tokenDraft';
 import { DrawnBoxes } from './drawnBoxes';
 import { nextTurn, obsidianNoteVault } from '../scanJob/noteWriter';
@@ -33,8 +36,9 @@ import { showNotice } from '../ui/notice/notices';
 import type { NoteOrigins } from '../store/noteOrigins';
 
 /**
- * Extract mode of a Book: the Reading by its Statblock reader, the Draft made from it at once (`book`), boxes drawn by hand, teaching a Book with
- * text by its boxes (`teacher`), and the Import. A Book has one only once Extract mode needs it, or when it was read or drafted before. Its state is
+ * Extract mode of a Book: its Draft (`book`), which holds the statblocks the user draws a box around and no other, what is read in those boxes,
+ * which teach a Book with text or recognised pages (`teacher`), and the Import. A Book with text opens at once; a scanned one is read through first
+ * (`goOn`), so a box takes the reading made of it then. Nothing the reader finds by itself is shown. A Book has one only once Extract mode needs it, or when it was read or drafted before. Its state is
  * its own: others read the store and change it through its commands. A note an Import wrote that changes in the vault is read back into the Draft.
  */
 
@@ -96,14 +100,13 @@ export class Extraction {
   private readonly system: ExtractionSystem;
 
   constructor(private readonly deps: ExtractionDeps) {
-    const { app, document, pdf, draft } = deps;
+    const { app, document, pdf } = deps;
+    const draft = deps.draft && onlyDrawn(deps.draft);
     this.drawnBoxes = new DrawnBoxes(deps.reader, document);
     const initial = { ...deps.reading.firstState(initialExtractionState(pdf.fileName, deps.unnamed), pdf.pageCount), schema: deps.reading.schema };
-    // A Book opened though nothing was found in it goes on so: only one never read is still to be read.
-    const { statblocks: whole, schema: made } = deps.reading;
-    const opened = holdsReading(draft) || (draft !== null && whole?.length === 0 && !made);
+    const opened = holdsReading(draft);
     this.state = createStore<ExtractionState>()(() => (draft && opened
-      ? { ...initial, step: 'book', phase: { kind: 'read' }, statblocks: readStatblocks(draft), templateId: draft.templateId, folder: draft.folder, draft }
+      ? { ...initial, step: 'book', phase: { kind: 'read' }, templateId: draft.templateId, folder: draft.folder, draft }
       : { ...initial, draft, folder: draft?.folder ?? initial.folder }));
     this.store = this.state;
     this.history = new BookHistory({ store: this.state, book: () => this.book, teacher: () => this.teacher, teaches: () => this.teaches });
@@ -116,7 +119,8 @@ export class Extraction {
       vaultPicture: (path) => vaultPicture(obsidianNoteVault(app), path),
       edited: (before, after, action) => this.history.drafted(before, after, action),
       notesGone: (paths) => deps.origins.forget(paths),
-      readBox: (box) => this.drawnBoxes.read(box),
+      readBox: (box) => this.readScanned(box) ?? this.drawnBoxes.read(box),
+      laid: () => this.system.refit(),
       atlas: () => deps.atlas.getSnapshot(),
       autosave: new Autosave<BookDraft>(deps.drafts, 'draft'),
       pdf,
@@ -147,6 +151,7 @@ export class Extraction {
       sha256: pdf.sha256,
       files: deps.teachings,
       notify: (message) => showNotice(message),
+      takes: (template) => this.system.templateOf(template) === template,
       teach: async (step, signal) => {
         const reply = await document.readPages(signal, 0, (pages) => teach(pages, step, signal, this.system.into(), this.own));
         return this.recognition ? this.recognition.laid(reply, step) : reply;
@@ -159,12 +164,26 @@ export class Extraction {
       void this.book.readVault();
     }
     if (opened) void this.system.refreshTemplates();
-    else if (this.state.getState().phase.kind === 'read' && (this.state.getState().statblocks.length > 0 || deps.reading.schema)) void this.openBook();
+    else if (this.state.getState().phase.kind === 'read') void this.openBook();
   }
 
-  /** Reads the Book, or on from where a stopped or failed Reading left it; one that runs or is done, and a book only to read, are left alone. */
+  /**
+   * Opens the Book for its statblocks to be drawn; a scanned one once it is read, or on from where a stopped or failed Reading left it. One that runs
+   * or is done, and a book only to read, are left alone.
+   */
   goOn(): void {
-    if (this.mayRead) void this.read();
+    if (!this.mayRead) return;
+    if (this.readsFirst) {
+      void this.read();
+      return;
+    }
+    this.state.setState({ phase: { kind: 'read' } });
+    void this.openBook();
+  }
+
+  /** The Book is read through before it opens: a scanned one, whose reader knows its words by all of its pages. */
+  get readsFirst(): boolean {
+    return this.deps.reader.partial !== null;
   }
 
   /** The Book is read for another game system, as `ExtractionSystem.chooseSystem` says. */
@@ -193,11 +212,10 @@ export class Extraction {
     return this.deps.reading.resumesAt;
   }
 
-  /** Goes on with the statblocks a stopped Reading left, or with none from one that read every page, for the user to box. */
-  async useRead(): Promise<void> {
-    const { statblocks, phase } = this.state.getState();
-    if (statblocks.length === 0 && phase.kind !== 'read') return;
-    await this.openBook();
+  /** What the Reading of a scanned Book made of the statblock in `box`; `null` where it read none there. */
+  private readScanned(box: Crop): Promise<BoxReading> | null {
+    const read = this.deps.reading.statblocks?.find((statblock) => same(statblock, box));
+    return read ? Promise.resolve({ fields: read.fields, doubts: read.doubts, ...(read.regions ? { regions: read.regions } : {}) }) : null;
   }
 
   /**
@@ -281,7 +299,7 @@ export class Extraction {
     this.running = controller;
     const total = this.deps.pdf.pageCount;
     const resumed = this.deps.reading.resumed;
-    this.state.setState({ step: 'reading', phase: { kind: 'reading', page: resumed?.page ?? 1, total }, statblocks: resumed?.statblocks ?? [], skippedPages: resumed?.skippedPages ?? [] });
+    this.state.setState({ step: 'reading', phase: { kind: 'reading', page: resumed?.page ?? 1, total }, skippedPages: resumed?.skippedPages ?? [] });
     try {
       const into = this.system.into({ ...this.system.sources(), templates: await this.deps.atlas.templates() });
       const { outcome, skipped } = await this.deps.document.readPages(controller.signal, this.deps.renderHelpers ?? renderHelpers(), async (pages) => ({
@@ -289,14 +307,14 @@ export class Extraction {
           onPage: (page) => {
             if (!controller.signal.aborted) this.state.setState({ phase: { kind: 'reading', page: page + 1, total } });
           },
-          onFound: (page, found) => this.state.setState((state) => ({ statblocks: [...state.statblocks.filter((statblock) => statblock.page !== page), ...found] })),
+          onFound: () => undefined,
         }, into, this.own),
         skipped: pages.skipped,
       }));
-      this.state.setState({ statblocks: outcome.statblocks, schema: outcome.schema ?? null, skippedPages: [...skipped].sort((a, b) => a - b), templateId: this.system.templateOf(outcome.template) });
+      this.state.setState({ schema: outcome.schema ?? null, skippedPages: [...skipped].sort((a, b) => a - b), templateId: this.system.templateOf(outcome.template) });
       if (!outcome.complete || controller.signal.aborted) return;
       this.state.setState({ phase: { kind: 'read' } });
-      if (outcome.statblocks.length > 0 || outcome.schema) await this.openBook();
+      await this.openBook();
       this.recognition?.go();
     } catch (error: unknown) {
       // A reader that was stopped may end by throwing: that is the stop, not a failure.
@@ -308,10 +326,10 @@ export class Extraction {
     }
   }
 
-  /** Opens the Draft on what was read, with the template chosen for the Book; on nothing where it was read by its own print, for the user to box its statblocks. */
+  /** Opens the Draft with the template chosen for the Book and no statblock, for the user to draw a box around each. */
   private async openBook(): Promise<void> {
     const templates = await this.deps.atlas.templates();
-    // A Reading begun again meanwhile opens the Draft on its own statblocks once it ends.
+    // A Reading begun again meanwhile opens the Draft once it ends.
     if (this.disposed || holdsReading(this.state.getState().draft) || this.state.getState().phase.kind === 'reading') return;
     this.system.fit(templates);
     this.book.open(openingMode(this.state.getState().templateId));

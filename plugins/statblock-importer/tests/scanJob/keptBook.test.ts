@@ -10,7 +10,7 @@ import type { PdfDocInfo } from '../../src/source/pdfTypes';
 import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
 import { info, SHA } from '../support/jobFixtures';
 import { fiveE, memoryAdapter, memoryApp } from './scanFixtures';
-import { fakeClient, fakeReader, fakeTextReader, atlasSource, makeExtraction, makeJob, READINGS, scanInfo, settled, storeOn, TEXTS, type ReaderLog } from './scanJobFixtures';
+import { drawnOn, fakeClient, fakeReader, fakeTextReader, atlasSource, makeExtraction, makeJob, READINGS, scanInfo, settled, storeOn, TEXTS, type ReaderLog } from './scanJobFixtures';
 
 beforeAll(() => {
   vi.stubGlobal('window', globalThis);
@@ -52,12 +52,15 @@ describe('a book read once', () => {
 
   it('opens the book from a kept reading, with the template it was read for, and never reads the pages', async () => {
     const { extraction, log } = makeExtraction(BOOK, 8, { kept: COMPLETE });
-    expect(extraction.store.getState()).toMatchObject({ phase: { kind: 'read' }, statblocks: BOOK, skippedPages: [6] });
+    expect(extraction.store.getState()).toMatchObject({ phase: { kind: 'read' }, skippedPages: [6] });
     const opened = await settled(extraction, (state) => state.step === 'book');
     expect([opened.templateId, opened.draft?.templateId]).toEqual(['builtin:5e-2024-monster', 'builtin:5e-2024-monster']);
     extraction.goOn();
     expect(log.reads).toBe(0);
-    expect(opened.draft?.statblocks.map((statblock) => statblock.id)).toEqual(BOOK.map((statblock) => statblock.id));
+    expect(opened.draft?.statblocks).toEqual([]);
+    // What was read is what a box drawn there holds.
+    await drawnOn(extraction, BOOK.slice(1, 2));
+    expect(extraction.store.getState().draft?.statblocks.map(({ fields }) => fields)).toEqual([BOOK[1]?.fields]);
   });
 
   it('opens a book with a kept reading on it, from a drop or the library, whatever its pages hold', async () => {
@@ -66,7 +69,7 @@ describe('a book read once', () => {
     const log: ReaderLog = { reads: 0, pages: [] };
     const text = { ...info(8), pages: scanInfo(8).pages };
     const job = await jobsFor(text, books, log).probe('Deep Dwellers.pdf', { kind: 'file', name: 'Deep Dwellers.pdf' }, file);
-    expect(job?.extraction?.store.getState()).toMatchObject({ phase: { kind: 'read' }, statblocks: BOOK });
+    expect(job?.extraction?.store.getState()).toMatchObject({ phase: { kind: 'read' } });
     job?.extraction?.goOn();
     expect(log.reads).toBe(0);
     const unread = await jobsFor(text, storeOn(), log).probe('Deep Dwellers.pdf', { kind: 'file', name: 'Deep Dwellers.pdf' }, file);
@@ -74,8 +77,8 @@ describe('a book read once', () => {
   });
 });
 
-/** A book with text whose kept reading (by default one that found nothing) is stamped `stamp` in its file, as the job for it opens and then reads. */
-async function reopened(stamp: unknown, kept: KeptReading = { ...COMPLETE, statblocks: [], skippedPages: [] }): Promise<{ state: ExtractionState; read: () => Promise<KeptReading | null>; logs: Record<'scan' | 'text', ReaderLog>; resumesAt: number | null }> {
+/** A book with text whose kept reading is stamped `stamp` in its file, as the job for it opens. */
+async function reopened(stamp: unknown, kept: KeptReading): Promise<{ state: ExtractionState; logs: Record<'scan' | 'text', ReaderLog> }> {
   const disk = memoryAdapter();
   const books = storeOn(disk);
   const { readings } = books;
@@ -87,36 +90,19 @@ async function reopened(stamp: unknown, kept: KeptReading = { ...COMPLETE, statb
   const job = await jobs.probe('Deep Dwellers.pdf', { kind: 'vault', path: 'Books/Deep Dwellers.pdf' }, file);
   const extraction = job?.extraction;
   if (!extraction) throw new Error('No extraction.');
-  const state = extraction.store.getState();
-  const read = async (): Promise<KeptReading | null> => {
-    extraction.goOn();
-    await settled(extraction, (current) => current.phase.kind === 'read');
-    return readings.read(SHA);
-  };
-  return { state, read, logs, resumesAt: extraction.resumesAt };
+  extraction.goOn();
+  const state = await settled(extraction, ({ draft }) => draft !== null);
+  return { state, logs };
 }
 
-describe('a reading that found nothing', () => {
+describe('a book with text', () => {
+  const partial: KeptReading = { ...COMPLETE, statblocks: BOOK.slice(0, 2), skippedPages: [], progress: { kind: 'partial', checkpoint: { nextPage: 4, boxes: [], vocabulary: [], widths: [] } } };
 
-  it('is read again by itself where another reader made it, and kept as the new reader read it', async () => {
-    const { state, read, logs } = await reopened({ reader: 'scan', version: 1 });
-    expect([state.phase.kind, state.statblocks]).toEqual(['idle', []]);
-    expect((await read())?.reader).toEqual({ reader: 'text', version: 1 });
-    expect([logs.text.reads, logs.scan.reads]).toEqual([1, 0]);
-  });
-
-  it('stays as it is where the book\'s own reader made it, as stamped now or before', async () => {
-    for (const stamp of [{ reader: 'text', version: 1 }, { reader: 'text', version: 1001 }]) {
-      const { state, logs } = await reopened(stamp);
-      expect([state.step, state.phase.kind, logs.text.reads, logs.scan.reads], JSON.stringify(stamp)).toEqual(['reading', 'read', 0, 0]);
+  it.each([['none that found anything', { ...COMPLETE, statblocks: [], skippedPages: [] }], ['one stopped partway', partial]])('opens for its statblocks to be drawn, with no page read, whatever an earlier version kept: %s', async (_, kept) => {
+    for (const stamp of [{ reader: 'scan', version: 1 }, { reader: 'scan', version: 1, textVersion: 1 }, { reader: 'text', version: 1 }, { reader: 'text', version: 1001 }]) {
+      const { state, logs } = await reopened(stamp, kept);
+      expect([state.step, state.phase.kind, state.draft?.statblocks, logs.text.reads, logs.scan.reads], JSON.stringify(stamp)).toEqual(['book', 'read', [], 0, 0]);
     }
-  });
-
-  it('is read again by its text where a text reader of before handed the book on to the scan reader', async () => {
-    const { state, read, logs } = await reopened({ reader: 'scan', version: 1, textVersion: 1 });
-    expect(state.phase.kind).toBe('idle');
-    expect((await read())?.reader).toEqual({ reader: 'text', version: 1 });
-    expect([logs.text.reads, logs.scan.reads]).toEqual([1, 0]);
   });
 });
 
@@ -136,21 +122,12 @@ describe('a reading stopped partway', () => {
     expect(kept?.statblocks).toEqual(BOOK.slice(0, 2));
 
     const again = makeExtraction(BOOK, 8, { kept });
-    expect(again.extraction.store.getState()).toMatchObject({ step: 'reading', phase: { kind: 'stopped', page: 5, total: 8 }, statblocks: BOOK.slice(0, 2) });
+    expect(again.extraction.store.getState()).toMatchObject({ step: 'reading', phase: { kind: 'stopped', page: 5, total: 8 } });
     expect(again.extraction.resumesAt).toBe(5);
     again.extraction.goOn();
-    const fitted = await settled(again.extraction, (state) => state.step === 'book');
+    await settled(again.extraction, (state) => state.step === 'book');
     expect(again.log.pages).toEqual([4, 5, 6, 7]);
-    expect(fitted.statblocks).toEqual(BOOK);
-    expect((await again.readings.read(SHA))?.progress).toEqual({ kind: 'complete' });
-  });
-
-  it('of a book with text, by the scan reader it was handed on to before, begins again with the text reader', async () => {
-    const stopped: KeptReading = { ...COMPLETE, statblocks: BOOK.slice(0, 2), skippedPages: [], progress: { kind: 'partial', checkpoint: { nextPage: 4, boxes: [], vocabulary: [], widths: [] } } };
-    const { state, read, logs, resumesAt } = await reopened({ reader: 'text', version: 1001 }, stopped);
-    expect([state.phase.kind, resumesAt]).toEqual(['idle', null]);
-    expect((await read())?.reader).toEqual({ reader: 'text', version: 1 });
-    expect([logs.text.reads, logs.scan.reads]).toEqual([1, 0]);
+    expect(await again.readings.read(SHA)).toMatchObject({ progress: { kind: 'complete' }, statblocks: BOOK });
   });
 
   it('names one page when stopped, the one it reads on from, on its card and in the library alike', async () => {
@@ -170,14 +147,14 @@ describe('a reading stopped partway', () => {
     const live = libraryBooks({ entries: new Map(), live: [liveOf(job)], places: new Map(), covers: new Set() });
     const kept = await readings.read(SHA);
     if (!kept) throw new Error('Nothing was kept.');
-    expect([live[0]?.stage, books.entry(SHA)?.progress]).toEqual([{ kind: 'stopped', share: readShare(kept), found: 2 }, { kind: 'stopped', share: readShare(kept), found: 2 }]);
+    expect([live[0]?.stage, books.entry(SHA)?.progress]).toEqual([{ kind: 'stopped', share: readShare(kept) }, { kind: 'stopped', share: readShare(kept) }]);
   });
 
-  it('shows what it read before and the page it goes on from as soon as it reads on', () => {
+  it('shows the page it goes on from as soon as it reads on', () => {
     const kept: KeptReading = { ...COMPLETE, statblocks: BOOK.slice(0, 2), skippedPages: [2], progress: { kind: 'partial', checkpoint: { nextPage: 4, boxes: [], vocabulary: [], widths: [] } } };
     const { extraction } = makeExtraction(BOOK, 8, { kept });
     extraction.goOn();
-    expect(extraction.store.getState()).toMatchObject({ step: 'reading', phase: { kind: 'reading', page: 5, total: 8 }, statblocks: BOOK.slice(0, 2), skippedPages: [2] });
+    expect(extraction.store.getState()).toMatchObject({ step: 'reading', phase: { kind: 'reading', page: 5, total: 8 }, skippedPages: [2] });
   });
 
   it('keeps nothing more once its book is forgotten, though the reading stops after', async () => {
@@ -230,10 +207,9 @@ describe('reading a book again on purpose', () => {
     const job = await jobs.probe('Deep Dwellers.pdf', { kind: 'vault', path: 'Books/Deep Dwellers.pdf' }, file);
     if (!job) throw new Error('No job.');
     jobs.readAgain(job.sessionId);
-    const fitted = await settled(job.extract(), (state) => state.step === 'book' && state.phase.kind === 'read');
+    await settled(job.extract(), (state) => state.step === 'book' && state.phase.kind === 'read');
     expect(log.reads).toBe(1);
     expect(log.pages).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-    expect(fitted.statblocks).toEqual(BOOK);
     expect((await readings.read(SHA))?.statblocks).toEqual(BOOK);
   });
 
@@ -242,8 +218,8 @@ describe('reading a book again on purpose', () => {
     const { readings, drafts } = books;
     await readings.write(COMPLETE);
     const made = makeExtraction(BOOK, 8, { kept: COMPLETE });
-    await settled(made.extraction, (state) => state.step === 'book');
-    made.extraction.book.edit({ type: 'setField', id: 'statblock-1', key: 'ac', value: 18 });
+    const [first = ''] = await drawnOn(made.extraction, BOOK);
+    made.extraction.book.edit({ type: 'setField', id: first, key: 'ac', value: 18 });
     const draft = made.extraction.store.getState().draft;
     if (!draft) throw new Error('The book did not open.');
     await drafts.write(draft);

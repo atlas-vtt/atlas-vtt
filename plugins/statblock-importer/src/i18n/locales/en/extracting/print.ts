@@ -25,7 +25,6 @@ export const print = {
   'print.enlarge': 'Enlarge',
   'print.unread': 'This part could not be drawn.',
   'print.showInBook': 'Show in the book',
-  'print.boxFirst': 'Draw a box around a statblock. Atlas looks for the others like it.',
   'token.title': 'For the token',
   'token.hitPoints': 'Hit points',
   'token.armour': 'Armor',

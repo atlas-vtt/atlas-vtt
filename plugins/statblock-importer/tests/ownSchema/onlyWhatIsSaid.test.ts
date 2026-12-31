@@ -7,7 +7,7 @@ import { firstLine, pageWords, pointedWords, type PageWord } from '../../src/ui/
 import type { DrawnStatblock } from '../fixtures/pdf/makeTextBook';
 import { makeExtraction, settled } from '../scanJob/scanJobFixtures';
 import { fiveEBook, textPages } from '../scanJob/textBooks';
-import { acts, at, boxedBook, go, placeOf, read, statblock } from './flowSupport';
+import { acts, at, boxAll, boxedBook, go, placeOf, read, statblock } from './flowSupport';
 import { readerOver, type OwnBook } from './ownBookSupport';
 
 /** When a game master corrects something in a statblock, exactly that changes, and nothing else. */
@@ -41,7 +41,7 @@ async function openBook(): Promise<Book> {
   } } });
   own.extraction.goOn();
   await settled(own.extraction, ({ draft }) => draft !== null);
-  await read(own);
+  await boxAll(own, drawn);
   const words = pageWords(await pages.worker.call({ method: 'scan-layer', page: 0 }) as readonly LayerLine[]);
   return { own, drawn, words, statblock: (which) => at(own.extraction.store.getState().draft?.statblocks ?? [], which), failNext: () => { failing = true; } };
 }
@@ -154,7 +154,7 @@ describe('an edge of a frame', () => {
 });
 
 describe('a reading that fails', () => {
-  const shown = (book: Book): unknown => {
+  const shown = (book: Book) => {
     const { draft, teach } = book.own.extraction.store.getState();
     return { statblocks: draft?.statblocks, schema: draft?.schema, corrections: teach.corrections, boxes: book.own.extraction.teacher?.taught?.boxes };
   };
@@ -219,10 +219,9 @@ describe('a reading that fails', () => {
     book.own.extraction.history.undo();
     await read(book.own);
     expect([phase(book), book.statblock(6).fields.hp, book.statblock(7).fields.hp]).toEqual(['failed', 77, 14]);
-    expect(book.own.extraction.teacher?.taught?.boxes).toEqual([]);
+    expect(book.own.extraction.teacher?.taught?.boxes).toEqual(before.boxes);
     book.own.extraction.history.undo();
     expect(shown(book)).toEqual(before);
-    expect(book.own.extraction.history.undo()).toBeNull();
   });
 });
 

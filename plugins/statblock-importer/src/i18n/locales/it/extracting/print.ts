@@ -24,7 +24,6 @@ export const print = {
   'print.enlarge': 'Ingrandisci',
   'print.unread': 'Non è stato possibile disegnare questa parte.',
   'print.showInBook': 'Mostra nel libro',
-  'print.boxFirst': 'Traccia un riquadro intorno a uno statblock. Atlas cerca gli altri simili.',
   'token.title': 'Per il token',
   'token.hitPoints': 'Punti ferita',
   'token.armour': 'Armatura',

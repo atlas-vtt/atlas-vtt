@@ -5,7 +5,6 @@
 @use 'kit/mixins' as *;
 @use 'parts/base' as base;
 @use 'parts/shell' as shell;
-@use 'parts/found' as found;
 @use 'parts/review' as review;
 @use 'parts/dialog' as dialog;
 @use 'parts/cheat-sheet' as cheat-sheet;
@@ -56,7 +55,6 @@
 
 @include base.base;
 @include shell.shell;
-@include found.found;
 @include review.review;
 @include dialog.dialog;
 @include cheat-sheet.cheat-sheet;

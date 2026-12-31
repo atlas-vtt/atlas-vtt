@@ -32,6 +32,7 @@ function teacherOn(disk: ReturnType<typeof memoryAdapter>, notices: string[]): B
     sha256: SHA,
     files: storeOn(disk).teachings,
     notify: (message) => notices.push(message),
+    takes: () => false,
     teach: readsNothing,
     autosaveMs: 1,
   });

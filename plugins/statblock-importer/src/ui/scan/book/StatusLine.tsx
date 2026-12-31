@@ -17,7 +17,6 @@ import { useCutStage } from '../../cut/useCut';
 import { useBookWork, useExtractionState, useTeaches } from '../useExtraction';
 import { useBookView, useDraft } from './BookContext';
 import { fixLine, teachLine } from './teachTexts';
-import { useChecks } from './useChecks';
 import { CorrectionLine, TokenPointLine } from './CorrectionLine';
 import { named, savingText } from './savingText';
 import { armedValue } from './subject';
@@ -154,9 +153,8 @@ function Line({ viewer }: { viewer: ViewerState }): React.JSX.Element | null {
   const own = useOwnActions();
   const shown = draft.statblocks.find((each) => each.id === (armed?.statblockId ?? viewer.shown));
   const role = shown && armed ? roleOfKey(armed.key) : null;
-  const { items } = useChecks();
   const inView = shownPages(viewer, usePageCount());
-  const teaching = teaches ? teachLine(teach.state, items.length, draft.statblocks.some((statblock) => statblock.included), own !== null) : null;
+  const teaching = teaches ? teachLine(teach.state) : null;
   let text: string | null = null;
   let alert = false;
   const unsaved = savingText(saving);

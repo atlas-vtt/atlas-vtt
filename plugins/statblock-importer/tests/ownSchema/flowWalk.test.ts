@@ -18,11 +18,11 @@ beforeAll(() => {
 });
 
 const WHERE: readonly (readonly [string, readonly WalkKind[]])[] = [
-  ['a book whose statblocks are found by themselves', ['found']],
-  ['a book whose statblocks are found once one is boxed', ['unfound']],
+  ['a book whose statblocks are set alike', ['alike']],
+  ['a book of two layouts', ['twoLayouts']],
   ['a book with numbers no word names', ['pictured']],
   ['a book whose statblocks go on in other columns and on other pages', ['parted']],
-  ['two books open over one vault', ['found', 'unfound']],
+  ['two books open over one vault', ['alike', 'twoLayouts']],
 ];
 
 describe('whatever order a user does things in', () => {

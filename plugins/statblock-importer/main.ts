@@ -3,14 +3,12 @@ import './styles/importer.scss';
 import { AtlasWatch } from './src/atlas/atlas';
 import { AtlasSignIn, booksSignIn } from './src/atlas/companionSignIn';
 import { BookLibrary } from './src/library/BookLibrary';
-import { titleOf } from './src/library/libraryModel';
 import { bookProvider } from './src/atlas/bookProvider';
 import { BookSync } from './src/atlas/bookSync';
 import { coverOfPdf, Covers } from './src/library/covers';
 import { fileStampOf, obsidianLibraryVault } from './src/library/libraryVault';
 import { BookStore } from './src/store/bookStore';
 import { t } from './src/i18n';
-import { followEmptyReadings } from './src/plugin/emptyReadings';
 import { Importer } from './src/plugin/Importer';
 import { BookScreens } from './src/plugin/BookScreens';
 import { BookPages } from './src/plugin/BookPages';
@@ -136,7 +134,6 @@ export default class AtlasBooks extends Plugin {
     this.register(() => pages.closeAll());
     const sync: BookSync = new BookSync({ library: books, coverPath: (sha256) => covers.path(sha256), atlas, provider: bookProvider(importer, screens, searches, pages, () => readBookBookmarks({ library: books, sessions, files: bookFiles })), names: importer.atlasNames });
     this.register(sync.start());
-    if (extracts) this.register(followEmptyReadings(sessions, (fileName) => showNotice(t('library.nothingFoundNotice', { title: titleOf(fileName, null) }))));
     this.registerEvent(this.app.vault.on('rename', (file, from) => void books.moved(from, file.path)));
     // Wait for any deferred catalogue write before Obsidian quits, bounded so a slow write never blocks exit.
     this.registerEvent(this.app.workspace.on('quit', (tasks) => {

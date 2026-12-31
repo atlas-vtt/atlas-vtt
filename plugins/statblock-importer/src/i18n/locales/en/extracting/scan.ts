@@ -2,13 +2,11 @@ import type { Message } from '../../../types';
 
 /** Texts of this topic that only a build extracting statblocks shows. */
 export const scan = {
-  'scan.names': 'Statblocks read so far',
+  'scan.preparing': 'Preparing this book',
   'scan.stopped': 'Reading stopped at page {page} of {total}.',
-  'scan.useRead': { one: 'Go on with {count} statblock', other: 'Go on with {count} statblocks' },
   'scan.readAgain': 'Read again',
   'scan.readOn': 'Read on from page {page}',
   'scan.fit.loading': 'Looking at your templates',
-  'scan.zeroHint': 'Draw a box around a statblock on its page, and the importer reads it.',
   'scan.flag.abilityDoubtful': '{ability} could not be confirmed from the modifier.',
   'scan.flag.abilityAmbiguous': '{ability} could be another number just as well.',
   'scan.flag.tableRows': 'The table of ability scores was not found whole.',

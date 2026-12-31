@@ -1,24 +1,16 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { Rect } from '../../src/geometry/rect';
 import { parseDoubt } from '../../src/scanJob/doubtKind';
-import type { ReadStatblock } from '../../src/scanJob/scanJobTypes';
 import type { BookTeaching } from '../../src/teach/bookTeaching';
 import type { TeachReply } from '../../src/worker/protocol';
 import { PRINTED, read, taught } from './taughtBook';
-import { pointedAtHitPoints, taughtScreen, type TaughtScreen } from './taughtScreen';
+import { boxed, pointedAtHitPoints, taughtScreen, type TaughtScreen } from './taughtScreen';
 
 /**
  * What the user does while the book's worker is still at what they did before: typing waits for no answer and teaches
  * nothing, and an answer to a step that is no longer the present one is thrown away.
  */
 
-const around = ([x0, y0, x1, y1]: Rect): Rect => [x0 - 4, y0 - 4, x1 + 4, y1 + 4];
-
-async function boxed(screen: TaughtScreen, creature: keyof typeof PRINTED): Promise<void> {
-  await screen.press(screen.button('Add statblock'));
-  await screen.drag(PRINTED[creature].page, around(PRINTED[creature].rect));
-}
 
 const back = (screen: TaughtScreen): Promise<boolean> => screen.key('z', { ctrl: true });
 const on = (screen: TaughtScreen): Promise<boolean> => screen.key('z', { ctrl: true, shift: true });
@@ -27,7 +19,7 @@ const hitPoints = (screen: TaughtScreen, ...names: string[]): unknown[] => names
 
 describe('a value typed in the sheet', () => {
   it('is that statblock\'s at once and teaches nothing, whatever the worker is still at, and goes back alone', async () => {
-    const screen = await taughtScreen();
+    const screen = await taughtScreen({ drawn: ['owl'] });
     await boxed(screen, 'dragon');
     const { taught: before } = screen.extraction.teacher ?? {};
     const release = [screen.hold('words'), screen.hold('teach')];
@@ -84,7 +76,7 @@ describe('a box taken back while the book is read again for it', () => {
     await screen.press(screen.frame(screen.named('Mire Dragon').id)?.querySelector('.asi-book-box__pick'));
     await screen.edit({ hp: 140 });
     await release();
-    expect([hitPoints(screen, 'Mire Dragon'), screen.named('Gloom Owl').boxed, screen.extraction.teacher?.taught?.boxes.length]).toEqual([[140], undefined, 1]);
+    expect([hitPoints(screen, 'Mire Dragon'), names(screen), screen.extraction.teacher?.taught?.boxes.length]).toEqual([[140], ['Mire Dragon'], 1]);
   });
 
   it('is there with what was read in it at once where the user goes back to it, the worker asked for nothing', async () => {
@@ -93,14 +85,14 @@ describe('a box taken back while the book is read again for it', () => {
     await boxed(screen, 'owl');
     const release = screen.hold('teach');
     await back(screen);
-    expect([names(screen), screen.extraction.teacher?.busy]).toEqual([['Mire Wyrmling', 'Mire Dragon', 'Gloom Owl', 'Tunnel Worm', 'Lamp Moth'], false]);
+    expect([names(screen), screen.extraction.teacher?.busy]).toEqual([['Mire Dragon'], false]);
     await release();
   });
 });
 
 describe('a box on a scanned book, taken back while it is read', () => {
   it('comes back with what was read in it', async () => {
-    const screen = await taughtScreen({ found: [], templateId: 'builtin:5e-2024-monster', scanned: () => ({ fields: { name: 'Marsh Hag', hp: 7 }, doubts: [] }) });
+    const screen = await taughtScreen({ templateId: 'builtin:5e-2024-monster', scanned: () => ({ fields: { name: 'Marsh Hag', hp: 7 }, doubts: [] }) });
     const release = screen.hold('teach');
     await boxed(screen, 'dragon');
     expect(screen.draft().statblocks.map((statblock) => statblock.fields)).toEqual([{}]);
@@ -115,10 +107,9 @@ describe('a box on a scanned book, taken back while it is read', () => {
 describe('a value pointed at on a scanned book, which the reading reaches no statblock of', () => {
   it('is set at once, stays under what is typed over it before the reading ends, and goes back in its turn', async () => {
     const owl = { ...read('statblock-0', { parts: [PRINTED.owl] }, { name: 'Gloom Owl', hp: 2 }), doubts: [parseDoubt('field-check:hp')] };
-    const reading = (teaching: BookTeaching): TeachReply => ({ ...taught(teaching), fixes: (teaching.fixes ?? []).map((_, at) => ({ fix: at, reach: 'none', contradicts: [] })), read: { template: null, statblocks: [owl] } });
-    const screen = await taughtScreen({ found: [owl], reading, recognised: true, templateId: 'builtin:5e-2024-monster' });
+    const reading = (teaching: BookTeaching): TeachReply => ({ ...taught(teaching), fixes: (teaching.fixes ?? []).map((_, at) => ({ fix: at, reach: 'none', contradicts: [] })), read: { template: null, statblocks: teaching.boxes.map(({ id }) => ({ ...owl, ...(id === undefined ? {} : { of: id }) })) } });
+    const screen = await taughtScreen({ drawn: ['owl'], reading, recognised: true, templateId: 'builtin:5e-2024-monster' });
     expect(screen.extraction.teachesOverScan).toBe(true);
-    await screen.press(screen.button('Keep Gloom Owl'));
     const release = screen.hold('teach');
     await pointedAtHitPoints(screen, 'owl');
     expect(hitPoints(screen, 'Gloom Owl')).toEqual([22]);
@@ -157,7 +148,7 @@ describe('a book set to another game system', () => {
     await back(screen);
     await release();
     expect(standsFor(screen)).toEqual(PF2E);
-    expect([screen.extraction.teacher?.taught?.boxes, names(screen)]).toEqual([[], ['Actions', 'Reactions']]);
+    expect([screen.extraction.teacher?.taught?.boxes, names(screen)]).toEqual([[], []]);
   });
 
   it('begins a new way back: what was done for the system before is not taken back over it', async () => {
@@ -165,16 +156,5 @@ describe('a book set to another game system', () => {
     await release();
     const { statblocks } = screen.draft();
     expect([await back(screen), standsFor(screen), screen.draft().statblocks]).toEqual([true, PF2E, statblocks]);
-  });
-});
-
-describe('a statblock the first reading found and a reading through what is taught does not', () => {
-  it('is there again once what was taught is taken back', async () => {
-    const extra: ReadStatblock = read('statblock-9', { parts: [{ page: 1, rect: [320, 420, 560, 700] }] }, { name: 'Bog Imp', hp: 2 });
-    const screen = await taughtScreen({ found: [extra], reading: (teaching) => (teaching.boxes.length > 0 ? taught(teaching) : { ...taught(teaching), read: { template: null, statblocks: [extra] } }) });
-    await boxed(screen, 'dragon');
-    expect(names(screen)).not.toContain('Bog Imp');
-    await back(screen);
-    expect(names(screen)).toEqual(['Bog Imp']);
   });
 });

@@ -23,5 +23,4 @@ export const fix = {
   'fix.none': 'Aucune correction pour l\'instant.',
   'book.nextToCheck': 'Suivant à vérifier',
   'book.toCheck': '{count} à vérifier',
-  'book.allChecked': 'Tout vérifié',
 } satisfies Translation;

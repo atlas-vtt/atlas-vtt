@@ -6,6 +6,7 @@ import { boxesOf } from '../../src/scanJob/book/ground';
 import { regionOf } from '../../src/scanJob/fieldRegions';
 import { makeTextBook } from '../fixtures/pdf/makeTextBook';
 import { fiveEBook } from '../scanJob/textBooks';
+import { boxAll, drawnBook } from './flowSupport';
 import { boxAround, openedBook, type OwnBook } from './ownBookSupport';
 
 // The draft's autosave and the teacher time their writes on the window.
@@ -25,7 +26,7 @@ function twoWordsBook(): ReturnType<typeof makeTextBook> {
 }
 
 async function book(): Promise<OwnBook> {
-  return openedBook((await fiveEBook(0, COUNT)).bytes);
+  return (await drawnBook(COUNT)).own;
 }
 
 /** Where the words of the value under `key` stand, or the share of them from `from` to `to`. */
@@ -101,8 +102,9 @@ describe('words of the page said to be something', () => {
   });
 
   it('stays taught when the book is opened again', async () => {
-    const { bytes } = await fiveEBook(0, COUNT);
+    const { bytes, drawn } = await fiveEBook(0, COUNT);
     const own = await openedBook(bytes);
+    await boxAll(own, drawn);
     const first = at(own, 0);
     await say(own, first, { kind: 'role', role: 'armour', at: placeOf(first, 'ac_printed', 0, 0.08) });
     const draft = own.draft();

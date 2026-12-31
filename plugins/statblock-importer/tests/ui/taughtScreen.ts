@@ -11,7 +11,6 @@ import type { ImporterSettings } from '../../src/plugin/importerSettings';
 import { draftOf, type BookDraft, type DraftStatblock } from '../../src/scanJob/book/bookDraft';
 import type { BoxReading, TextStatblockReader } from '../../src/scanJob/reading/statblockReader';
 import type { LayerLine } from '../../src/scan/scanTypes';
-import type { ReadStatblock } from '../../src/scanJob/scanJobTypes';
 import type { Extraction } from '../../src/extract/Extraction';
 import type { BookTeaching } from '../../src/teach/bookTeaching';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
@@ -26,7 +25,7 @@ import { bookPdf } from '../scanJob/scanFixtures';
 import { LateAnswers } from '../support/lateAnswers';
 import { panelOf } from '../support/panelStandIn';
 import { unloadAfterTest } from '../support/unloadAfterTest';
-import { linesOn, PIECES, PRINTED, read, SHA, taught } from './taughtBook';
+import { around, linesOn, PRINTED, SHA, taught } from './taughtBook';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -45,8 +44,8 @@ const SHOWN = { width: 300, height: 400 };
 export interface TaughtScreenOptions {
   /** The page the book is open at. */
   readonly page?: number;
-  /** What the book's first reading found. */
-  readonly found?: readonly ReadStatblock[];
+  /** The creatures the user has drawn a box around, as printed, when the test begins. */
+  readonly drawn?: readonly (keyof typeof PRINTED)[];
   /** One reading of the book through what it was taught. */
   readonly reading?: (teaching: BookTeaching) => TeachReply;
   /** A scanned book, which is not taught: what a box drawn on it reads as. */
@@ -57,7 +56,7 @@ export interface TaughtScreenOptions {
   readonly atlas?: Partial<Atlas>;
   readonly library?: { readonly tokens: TokenLibrary; readonly collectionId: string };
   readonly templateId?: string | null;
-  /** The book itself, in place of `found`, `reading` and `templateId`. */
+  /** The book itself, in place of `reading` and `templateId`. */
   readonly book?: ScreenBook;
 }
 
@@ -116,9 +115,9 @@ function standInLayout(): void {
   Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined });
 }
 
-export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) => read(`statblock-${at}`, { parts: [{ page: piece.page, rect: piece.rect }] }, { name: piece.name, hp: piece.hp })), reading = taught, scanned, recognised, atlas: parts = {}, library, templateId = null, book }: TaughtScreenOptions = {}): Promise<TaughtScreen> {
+export async function taughtScreen({ page = 1, drawn = [], reading = taught, scanned, recognised, atlas: parts = {}, library, templateId = null, book }: TaughtScreenOptions = {}): Promise<TaughtScreen> {
   if (library) standInCanvas();
-  const initial = { ...(book?.draft ?? draftOf(bookPdf(SHA, 'Bestiary.pdf', PAGES), found, { templateId, createMode: 'with', folder: 'Bestiary' })), collectionId: library?.collectionId ?? null };
+  const initial = { ...(book?.draft ?? draftOf(bookPdf(SHA, 'Bestiary.pdf', PAGES), [], { templateId, createMode: 'with', folder: 'Bestiary' })), collectionId: library?.collectionId ?? null };
   const worker = { teach: new LateAnswers(), words: new LateAnswers() };
   let last: StatblockSheetProps | null = null;
   const draw = (element: HTMLElement, props: StatblockSheetProps): void => {
@@ -143,6 +142,8 @@ export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) =>
   Reflect.set(job.document, 'pageText', (at: number) => worker.words.give(() => (book ? book.lines?.(at) ?? [] : linesOn(at))));
   const extraction = job.extract();
   if (extraction.recognition) Reflect.set(extraction.recognition, 'lines', linesOn);
+  // The stand-in document is one of scanned pages, whose screen would ask first whether to read it.
+  extraction.goOn();
   const keys = new ScanKeys();
   let viewer = initialViewer(page, 'spread');
   let turn: React.Dispatch<ViewerAction> = () => undefined;
@@ -188,6 +189,10 @@ export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) =>
     act(() => { run(); });
     await rest();
   };
+  if (drawn.length > 0) await change(() => {
+    for (const { page: at, rect } of drawn.map((each) => PRINTED[each])) extraction.frames.box({ page: at, rect: around(rect) });
+    turn({ type: 'wentBack', id: null });
+  });
   const frame = (id: string): HTMLElement | null => {
     const name = draft().statblocks.find((each) => each.id === id)?.fields.name;
     return [...host.querySelectorAll<HTMLElement>('.asi-book-box')].find((each) => each.querySelector('.asi-book-box__pick')?.getAttribute('aria-label') === name) ?? null;
@@ -248,6 +253,12 @@ export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) =>
       return () => change(release);
     },
   };
+}
+
+/** Draws a box around `creature`, as printed; a book with none drawn yet has its tool in hand from the start. */
+export async function boxed(screen: TaughtScreen, creature: keyof typeof PRINTED, rect: Rect = around(PRINTED[creature].rect)): Promise<void> {
+  if (screen.viewer().tool.kind !== 'box') await screen.press(screen.button('Add statblock'));
+  await screen.drag(PRINTED[creature].page, rect);
 }
 
 /** Picks `creature`, whose hit points the reading is unsure of, and points at them on the page. */

@@ -73,7 +73,7 @@ describe('the strip beside a book', () => {
     const unsure = [{ statblock: { parts: [{ page: 2, rect: [36, 72, 300, 400] as const }] }, key: 'speed', why: 'empty' as const, certainty: 0 }];
     const { speed: _speed, ...fields } = draft.statblocks[1]?.fields ?? {};
     const asked = { ...draft, statblocks: draft.statblocks.map((statblock) => (statblock.id === 'statblock-2' ? { ...statblock, fields } : statblock)) };
-    view = renderInBook(React.createElement(Strip, NO_UNDO), asked, atlasSheet().library, { template: bookTemplate(draft), teach: { state: { phase: { kind: 'settled' }, step: 1, found: 3, toCheck: 1, fixes: [], unsure }, fixes: [], corrections: [], result: null } }, 1, {}, { teacher: { seen: vi.fn() }, teaches: true });
+    view = renderInBook(React.createElement(Strip, NO_UNDO), asked, atlasSheet().library, { template: bookTemplate(draft), teach: { state: { phase: { kind: 'settled' }, step: 1, read: true, toCheck: 1, fixes: [], unsure }, fixes: [], corrections: [], result: null } }, 1, {}, { teacher: { seen: vi.fn() }, teaches: true });
     const offered = (id: string): boolean => {
       view?.open(id);
       return [...(view?.host.querySelectorAll('.asi-back-bar button') ?? [])].some((button) => button.textContent === 'Approve');
@@ -132,7 +132,7 @@ describe('the strip beside a book', () => {
     const seen = vi.fn();
     const fix = { statblock: { parts: [{ page: 2, rect: [36, 72, 300, 400] as const }] }, key: 'speed', value: { kind: 'region', words: [] } } as const;
     const result = { fix, reach: 'kind', changed: ['statblock-2', 'statblock-1'], kept: [], differ: [], unseen: ['statblock-1'] } as const;
-    view = renderInBook(React.createElement(Strip, NO_UNDO), draft, atlas.library, { template: bookTemplate(draft), teach: { state: { phase: { kind: 'settled' }, step: 2, found: 3, toCheck: 0, fixes: [] }, fixes: [], corrections: [], result } }, 1, {}, { teacher: { seen }, teaches: true });
+    view = renderInBook(React.createElement(Strip, NO_UNDO), draft, atlas.library, { template: bookTemplate(draft), teach: { state: { phase: { kind: 'settled' }, step: 2, read: true, toCheck: 0, fixes: [] }, fixes: [], corrections: [], result } }, 1, {}, { teacher: { seen }, teaches: true });
     view.open('statblock-1');
     expect(atlas.last()?.marks?.speed).toEqual({ text: 'Changed by your fix', tone: 'changed' });
     expect(atlas.last()?.marks?.cha).toBeUndefined();

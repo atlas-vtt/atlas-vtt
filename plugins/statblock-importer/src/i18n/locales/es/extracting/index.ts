@@ -4,7 +4,6 @@ import { entry } from './entry';
 import { existing } from './existing';
 import { fix } from './fix';
 import { found } from './found';
-import { library } from './library';
 import { print } from './print';
 import { reader } from './reader';
 import { review } from './review';
@@ -17,7 +16,6 @@ export const extractingTexts: Translation = {
   ...existing,
   ...fix,
   ...found,
-  ...library,
   ...print, ...reader,
   ...review,
   ...scan,

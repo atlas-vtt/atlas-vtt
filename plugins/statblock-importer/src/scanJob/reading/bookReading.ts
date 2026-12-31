@@ -96,7 +96,7 @@ export class BookReading {
   firstState(initial: ExtractionState, pageCount: number): ExtractionState {
     const { kept } = this;
     if (!kept) return initial;
-    const read = { ...initial, statblocks: kept.statblocks, skippedPages: kept.skippedPages };
+    const read = { ...initial, skippedPages: kept.skippedPages };
     if (kept.progress.kind === 'partial') return { ...read, phase: { kind: 'stopped', page: kept.progress.checkpoint.nextPage + 1, total: pageCount } };
     return { ...read, phase: { kind: 'read' } };
   }

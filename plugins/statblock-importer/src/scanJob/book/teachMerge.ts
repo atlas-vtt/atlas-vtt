@@ -15,13 +15,13 @@ import { editedOver } from './editedOver';
 import { changedKeys, sameValue } from './fieldChanges';
 import { boxesOf, framed, isOne, placeOf, sameParts, sameStatblock, startsIn } from './ground';
 import { withSaid } from './keptReading';
-import { keepsReading, newId, standsBeside, worked } from './ownWork';
+import { keepsReading, standsBeside, worked } from './ownWork';
 
 /**
  * A new reading of a book laid over its draft. A statblock the user worked on keeps its id, its frame and its work: it
  * takes the values read of it, and nothing else that is read starts on its ground. The rest of the draft is what is read
- * now, a creature found again under the id and the tick it had; one found anew is not ticked, and none comes back where
- * the user removed one. The same reading laid over again changes nothing. A reading for a game system the book was just
+ * now, a creature found again under the id and the tick it had. Nothing the user drew no box around comes in: they choose
+ * each statblock, and look at it as they do. The same reading laid over again changes nothing. A reading for a game system the book was just
  * set to (`adopt`) brings its templates too: the one most of the book was read into becomes the draft's, and each
  * statblock takes the template its kind was read into. Pure.
  */
@@ -78,6 +78,12 @@ export function readAs(was: DraftStatblock, now: ReadStatblock, own: boolean, te
   };
 }
 
+/** `draft` without the statblocks an earlier version found by itself and the user did nothing with: they drew no box around them. */
+export function onlyDrawn(draft: BookDraft): BookDraft {
+  const statblocks = draft.statblocks.filter((statblock) => statblock.included || worked(statblock, draft));
+  return statblocks.length === draft.statblocks.length ? draft : { ...draft, statblocks };
+}
+
 /** The statblocks of the draft with `read` laid over them, in the order of the book; `templateOf`: the template each names; `kept`: one that keeps its reading, `null` for any other. */
 function laidOver(draft: BookDraft, read: readonly ReadStatblock[], templateOf: (now: ReadStatblock, was: DraftStatblock | null) => string | null, pins: readonly Pin[] = [], kept: (was: DraftStatblock, now: ReadStatblock) => DraftStatblock | null = () => null): DraftStatblock[] {
   const own = new Set(draft.statblocks.filter((statblock) => worked(statblock, draft)));
@@ -89,10 +95,9 @@ function laidOver(draft: BookDraft, read: readonly ReadStatblock[], templateOf: 
   for (const now of read) {
     const was = pairs.get(now);
     if ((was && own.has(was)) || !standsBeside(placeOf(now), theirs, draft.removed)) continue;
-    const taken = statblocks.map((each) => each.id);
-    // One of a box taught whose statblock this draft never had keeps the id it is taught by.
-    const id = now.of !== undefined && !taken.includes(now.of) ? now.of : newId(draft, placeOf(now), taken);
-    statblocks.push(was ? as(was, now) : as({ id, page: now.page, rect: now.rect, read: {}, fields: {}, doubts: [], included: false, art: null, templateId: null }, now, null));
+    if (was) statblocks.push(as(was, now));
+    // What the reader finds by itself stays out: a statblock is there because the user drew a box around it. One of a box taught whose statblock this draft never had keeps the id it is taught by.
+    else if (now.of !== undefined && !statblocks.some(({ id }) => id === now.of)) statblocks.push(as({ id: now.of, page: now.page, rect: now.rect, read: {}, fields: {}, doubts: [], boxed: true, included: true, art: null, templateId: null }, now, null));
   }
   // One ticked with all the others stays until something else is read there.
   const stays = draft.statblocks.filter((was) => !own.has(was) && !readOf.has(was) && was.included && !statblocks.some((each) => startsIn(placeOf(each), boxesOf(was)) || startsIn(placeOf(was), boxesOf(each))));

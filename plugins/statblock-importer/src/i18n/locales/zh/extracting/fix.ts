@@ -23,5 +23,4 @@ export const fix: Translation = {
   'fix.none': '还没有修正。',
   'book.nextToCheck': '下一处待核对',
   'book.toCheck': '{count} 处待核对',
-  'book.allChecked': '全部已核对',
 };

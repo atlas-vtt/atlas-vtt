@@ -127,6 +127,7 @@ export async function walk(books: readonly WalkBook[], steps: readonly Step[]): 
   try {
     for (const [index, book] of books.entries()) worlds.push(await walkWorld(book, desk, index));
     const walked = worlds.map((world) => new Walked(world));
+    for (const world of worlds) await world.drawsMost();
     for (; at < steps.length; at++) {
       const step = steps[at];
       const wrong = step && await walked[Math.floor(step[6] * walked.length)]?.step(step);

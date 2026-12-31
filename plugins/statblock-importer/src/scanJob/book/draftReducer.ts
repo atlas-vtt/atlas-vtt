@@ -59,10 +59,10 @@ export type DraftAction =
   | { readonly type: 'putBack'; readonly draft: BookDraft }
   /**
    * The book read again through what the user taught: its statblocks in place of the draft's, the user's work kept, and
-   * with `adopt` the templates of the game system it was set to (`mergeTeaching`); `template`: the one the reading took for the book;
+   * with `adopt` the templates of the game system it was set to, or `first` the template a book opened unread is read into (`mergeTeaching`); `template`: the one the reading took for the book;
    * `schema`: the templates it made of the book instead, read through what was said of its words (`corrections`).
    */
-  | { readonly type: 'teach'; readonly statblocks: readonly ReadStatblock[]; readonly template: string | null; readonly adopt?: boolean; readonly pins?: readonly Pin[]; readonly schema?: BookSchema; readonly corrections?: readonly BookCorrection[] }
+  | { readonly type: 'teach'; readonly statblocks: readonly ReadStatblock[]; readonly template: string | null; readonly adopt?: boolean | 'first'; readonly pins?: readonly Pin[]; readonly schema?: BookSchema; readonly corrections?: readonly BookCorrection[] }
   /** `statblock`: the one, by id, whose name it was given. */
   | { readonly type: 'addToken'; readonly name: string; readonly crop: Crop; readonly statblock?: string }
   | { readonly type: 'renameToken'; readonly id: string; readonly name: string; readonly statblock?: string }
@@ -239,7 +239,7 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
     case 'putBack':
       return action.draft;
     case 'teach':
-      return action.schema ? mergeOwn(draft, action.statblocks, action.schema, action.corrections) : mergeTeaching(draft, action.statblocks, action.template, action.adopt, action.pins);
+      return action.schema ? mergeOwn(draft, action.statblocks, action.schema, action.corrections) : mergeTeaching(draft, action.statblocks, action.template, Boolean(action.adopt), action.pins);
     case 'addToken': {
       const id = newTokenId(draft);
       return { ...draft, tokensMade: Number(id.slice(1)), tokens: [...draft.tokens, { id, name: action.name, crop: action.crop, ...(action.statblock === undefined ? {} : { statblock: action.statblock }) }] };

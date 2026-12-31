@@ -4,7 +4,7 @@ import { bookStatus } from '../../src/book/bookStatus';
 import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import { SHA } from '../support/jobFixtures';
 import { fiveE } from './scanFixtures';
-import { makeExtraction, scanInfo, settled } from './scanJobFixtures';
+import { drawnOn, makeExtraction, scanInfo, settled } from './scanJobFixtures';
 
 const FIVE_E = 'builtin:5e-2024-monster';
 const PDF = draftPdfOf(scanInfo(8), 'Deep Dwellers.pdf', { kind: 'vault', path: 'Books/Deep Dwellers.pdf' });
@@ -34,16 +34,15 @@ describe('a book only tokens were made of before', () => {
     expect(state.draft?.tokens).toEqual(TOKENS.tokens);
   });
 
-  it('is read once asked, and holds the statblocks found beside its tokens, in its file as well', async () => {
+  it('is read once asked, and holds the statblocks drawn beside its tokens, in its file as well', async () => {
     const { extraction, drafts } = makeExtraction(FOUND, 8, { draft: TOKENS });
     const stages = new Set<string | undefined>();
     extraction.store.subscribe((state) => stages.add(bookStatus(state).stage?.kind));
-    extraction.goOn();
-    const { draft } = await settled(extraction, (state) => state.step === 'book');
+    await drawnOn(extraction, FOUND);
+    const { draft } = extraction.store.getState();
     expect(draft?.statblocks.map(({ fields }) => fields.name)).toEqual(['Aboleth', 'Goblin']);
     expect(draft).toMatchObject({ templateId: FIVE_E, createMode: 'extended', folder: 'My dwellers', collectionId: 'c1', tokens: TOKENS.tokens, library: TOKENS.library });
     expect(stages).toContain('reading');
-    extraction.book.edit({ type: 'toggle', id: 'statblock-1' });
     await extraction.book.flush();
     const written = await drafts.read(SHA);
     expect([written?.statblocks.length, written?.tokens.length, written?.library.length]).toEqual([2, 2, 1]);
@@ -51,8 +50,7 @@ describe('a book only tokens were made of before', () => {
 
   it('opens on its draft without a second reading once it was read', async () => {
     const first = makeExtraction(FOUND, 8, { draft: TOKENS });
-    first.extraction.goOn();
-    await settled(first.extraction, (state) => state.step === 'book');
+    await drawnOn(first.extraction, FOUND);
     await first.extraction.dispose();
     const draft = await first.drafts.read(SHA);
     const kept = await first.readings.read(SHA);
@@ -62,14 +60,15 @@ describe('a book only tokens were made of before', () => {
     expect([extraction.store.getState().step, extraction.store.getState().draft?.statblocks.length, log.reads]).toEqual(['book', 2, 0]);
   });
 
-  it('takes the statblocks of a reading that ended before its draft was written', async () => {
+  it('opens on a reading that ended before its draft was written, for its statblocks to be drawn', async () => {
     const first = makeExtraction(FOUND, 8);
     first.extraction.goOn();
     await settled(first.extraction, (state) => state.step === 'book');
     await first.extraction.dispose();
     const { extraction, log } = makeExtraction(FOUND, 8, { draft: TOKENS, kept: await first.readings.read(SHA) });
-    const { draft } = await settled(extraction, (state) => state.step === 'book');
-    expect([draft?.statblocks.length, draft?.tokens.length, log.reads]).toEqual([2, 2, 0]);
+    await drawnOn(extraction, FOUND.slice(0, 1));
+    const { draft } = extraction.store.getState();
+    expect([draft?.statblocks.map(({ fields }) => fields.name), draft?.tokens.length, log.reads]).toEqual([['Aboleth'], 2, 0]);
   });
 
   it('stays open where a reading found nothing in it', async () => {
@@ -78,7 +77,7 @@ describe('a book only tokens were made of before', () => {
     await settled(first.extraction, (state) => state.phase.kind === 'read');
     await first.extraction.dispose();
     const { extraction } = makeExtraction([], 8, { draft: TOKENS, kept: await first.readings.read(SHA) });
-    expect(extraction.store.getState().step).toBe('book');
+    expect((await settled(extraction, (state) => state.step === 'book')).draft?.tokens).toHaveLength(2);
   });
 
   it('goes back to where it can be read from the screen of an import, and to its statblocks once it was', async () => {

@@ -33,10 +33,10 @@ describe('a book read again through what the user taught', () => {
   it('takes what is read, of a statblock it has and of a new one, as text, and the user\u2019s own Markdown as theirs', () => {
     const before = applied(bookWith([read('statblock-0', 2, LEFT, { name: 'Moss Lurker', notes: 'plain' })]), { type: 'setField', id: 'statblock-0', key: 'lair', value: '**wet** [[Cave]]' });
     const printed = { name: '*Moss* Lurker', notes: '![[Secret]] <% x %>' };
-    const after = draftReducer(before, teach([read('statblock-0', 2, LEFT, printed), read('statblock-1', 3, LEFT, printed)]));
+    const after = draftReducer(before, teach([read('statblock-0', 2, LEFT, printed), read('statblock-1', 3, LEFT, printed, [], { of: 'at-4-40-60' })]));
     const text = { name: '\\*Moss\\* Lurker', notes: '!\\[\\[Secret\\]\\] \\<\\% x %\\>' };
     expect(after.statblocks.map(({ fields }) => fields)).toEqual([{ ...text, lair: '**wet** [[Cave]]' }, text]);
-    expect(draftReducer(after, teach([read('statblock-0', 2, LEFT, printed), read('statblock-1', 3, LEFT, printed)]))).toBe(after);
+    expect(draftReducer(after, teach([read('statblock-0', 2, LEFT, printed), read('statblock-1', 3, LEFT, printed, [], { of: 'at-4-40-60' })]))).toBe(after);
   });
 
   it('keeps the id and the frame of a statblock the user worked on and what they made of it, and takes the values from the new reading of it', () => {
@@ -87,13 +87,13 @@ describe('a book read again through what the user taught', () => {
     expect([back.statblocks[0]?.rect, back.statblocks[0]?.regions]).toEqual([LEFT, undefined]);
   });
 
-  it('adds a statblock it finds anew, not ticked, under an id no statblock or import record has', () => {
-    const before: BookDraft = { ...bookWith([read('statblock-0', 2, LEFT, { name: 'Moss Lurker' })]), saved: [{ of: { kind: 'note', id: 'at-3-320-60' }, path: 'Bestiary/Old.md', written: 'w', made: 'm' }] };
-    const after = draftReducer(before, teach([read('a', 2, LEFT, { name: 'Moss Lurker' }), read('b', 2, RIGHT, { name: 'Reed Witch' }, [], { templateId: 'builtin:cairn-creature' })]));
-    expect(after.statblocks.map((statblock) => [statblock.id, statblock.fields.name, statblock.included, statblock.templateId])).toEqual([
-      ['statblock-0', 'Moss Lurker', false, null],
-      ['at-3-320-60-2', 'Reed Witch', false, 'builtin:cairn-creature'],
-    ]);
+  it('brings in nothing it finds by itself, and one of a box taught that the draft never had under the id it is taught by, ticked', () => {
+    const before = bookWith([read('statblock-0', 2, LEFT, { name: 'Moss Lurker' })]);
+    const found = [read('a', 2, LEFT, { name: 'Moss Lurker' }), read('b', 2, RIGHT, { name: 'Reed Witch' }, [], { templateId: 'builtin:cairn-creature' })];
+    const listed = (draft: BookDraft): unknown => draft.statblocks.map((statblock) => [statblock.id, statblock.fields.name, statblock.included, statblock.templateId]);
+    expect(listed(draftReducer(before, teach(found)))).toEqual([['statblock-0', 'Moss Lurker', false, null]]);
+    const boxed = found.map((each) => (each.id === 'b' ? { ...each, of: 'at-3-320-60' } : each));
+    expect(listed(draftReducer(before, teach(boxed)))).toEqual([['statblock-0', 'Moss Lurker', false, null], ['at-3-320-60', 'Reed Witch', true, 'builtin:cairn-creature']]);
   });
 
   it('lets a statblock it no longer finds go, but keeps one the user worked on or an import wrote', () => {
@@ -105,14 +105,8 @@ describe('a book read again through what the user taught', () => {
     expect(after.statblocks.map((statblock) => [statblock.id, statblock.fields.name])).toEqual([['statblock-0', 'A'], ['statblock-1', 'Bee'], ['statblock-2', 'C']]);
   });
 
-  it('takes a statblock that starts elsewhere for another, whatever ground they share and though it has that one\'s name', () => {
-    const before = bookWith([read('statblock-0', 2, LEFT, { name: 'A' })]);
-    const after = draftReducer(before, teach([read('x', 2, [40, 300, 290, 640], { name: 'A' })]));
-    expect(after.statblocks.map((statblock) => statblock.id)).toEqual(['at-3-40-300']);
-  });
-
   it('changes nothing when the same reading is laid over again, and lays the statblocks out in the book\'s order', () => {
-    const reading = [read('x', 3, LEFT, { name: 'C' }), read('y', 2, RIGHT, { name: 'B' }), read('z', 2, LOW, { name: 'A2' }), read('w', 2, LEFT, { name: 'A' })];
+    const reading = [read('x', 3, LEFT, { name: 'C' }), read('y', 2, RIGHT, { name: 'B' }), read('z', 2, LOW, { name: 'A2' }), read('w', 2, LEFT, { name: 'A' })].map((each) => ({ ...each, of: `box-${each.id}` }));
     const once = draftReducer(bookWith([]), teach(reading));
     expect(once.statblocks.map((statblock) => statblock.fields.name)).toEqual(['A', 'A2', 'B', 'C']);
     expect(draftReducer(once, teach(reading))).toBe(once);
@@ -120,10 +114,10 @@ describe('a book read again through what the user taught', () => {
 
   it('keeps every part of a statblock set in parts, across a save of the draft to its file', () => {
     const later = { page: 3, rect: [40, 60, 290, 200] as Rect };
-    const after = draftReducer(bookWith([]), teach([read('x', 2, LOW, { name: 'Split' }, [], { continuation: RIGHT, furtherParts: [later] })]));
+    const after = draftReducer(bookWith([]), teach([read('x', 2, LOW, { name: 'Split' }, [], { of: 'box', continuation: RIGHT, furtherParts: [later] })]));
     expect(after.statblocks[0]).toMatchObject({ continuation: RIGHT, furtherParts: [later] });
     expect(parseDraft(JSON.stringify(draftFile(after)), SHA)?.statblocks).toEqual(after.statblocks);
-    expect(draftReducer(after, teach([read('x', 2, LOW, { name: 'Split' }, [], { continuation: RIGHT, furtherParts: [later] })]))).toBe(after);
+    expect(draftReducer(after, teach([read('x', 2, LOW, { name: 'Split' }, [], { of: 'box', continuation: RIGHT, furtherParts: [later] })]))).toBe(after);
   });
 
   it('brings a game system\'s templates when the book was set to it: the one most was read into is the draft\'s, and each statblock takes its kind\'s', () => {
@@ -139,9 +133,9 @@ describe('a book read again through what the user taught', () => {
     expect(draftReducer(after, teach(reading, 'builtin:pf2e-creature'))).toBe(after);
   });
 
-  it('keys a statblock found anew for the template its kind was read into, though most of the book was read into another this time', () => {
+  it('keys a statblock boxed anew for the template its kind was read into, though most of the book was read into another this time', () => {
     const before = draftOf(bookPdf(SHA, 'Bestiary.pdf', 10), [read('a', 2, LEFT, { name: 'Goblin' })], { templateId: 'builtin:pf2e-creature', createMode: 'extended', folder: 'Bestiary' });
-    const after = draftReducer(before, teach([read('x', 2, LEFT, { name: 'Goblin' }, [], { templateId: 'builtin:pf2e-creature' }), read('y', 4, LEFT, { name: 'Spiked pit' }), read('z', 5, LEFT, { name: 'Rockfall' })], 'builtin:pf2e-hazard'));
+    const after = draftReducer(before, teach([read('x', 2, LEFT, { name: 'Goblin' }, [], { templateId: 'builtin:pf2e-creature' }), read('y', 4, LEFT, { name: 'Spiked pit' }, [], { of: 'pit' }), read('z', 5, LEFT, { name: 'Rockfall' }, [], { of: 'rocks' })], 'builtin:pf2e-hazard'));
     expect(after.templateId).toBe('builtin:pf2e-creature');
     expect(after.statblocks.map((statblock) => [statblock.fields.name, statblock.templateId])).toEqual([['Goblin', null], ['Spiked pit', 'builtin:pf2e-hazard'], ['Rockfall', 'builtin:pf2e-hazard']]);
   });
@@ -174,7 +168,7 @@ describe('a book read again through what the user taught', () => {
     const before = applied(bookWith([named('Bat', [40, 60, 290, 200], [42, 62, 90, 76])]), { type: 'setField', id: 'Bat', key: 'hp', value: 9 });
     const seen = (now: ReadStatblock): unknown => draftReducer(before, teach([now])).statblocks.map((statblock) => [statblock.id, statblock.fields.name]);
     expect(seen(named('Bat, giant', [40, 30, 290, 200], [42, 61, 120, 77]))).toEqual([['Bat', 'Bat, giant']]);
-    expect(seen(named('Ant', [40, 30, 290, 200], [42, 32, 90, 46]))).toEqual([['at-3-40-30', 'Ant'], ['Bat', 'Bat']]);
+    expect(seen(named('Ant', [40, 30, 290, 200], [42, 32, 90, 46]))).toEqual([['Bat', 'Bat']]);
   });
 
   describe('where a frame from above, or from the column beside it, runs on over a creature that holds work of any one kind', () => {
@@ -196,23 +190,23 @@ describe('a book read again through what the user taught', () => {
       'over both columns': read('x', 2, [330, 415, 570, 760], { name: 'Moss Lurker', hp: 4 }, [], { furtherParts: [{ page: 2, rect: LOW }] }),
     };
     for (const [kind, by] of Object.entries(work)) for (const [where, lurker] of Object.entries(over)) {
-      it(`leaves it everything (${kind}; ${where}), and shows the other beside it, not ticked`, () => {
+      it(`leaves it everything (${kind}; ${where}), and brings nothing else in`, () => {
         const before = by(bookWith([witch]));
         const her = before.statblocks[0];
         const after = draftReducer(before, teach([lurker]));
         expect(after.statblocks.find(({ id }) => id === 'statblock-1')).toEqual(her);
-        expect(after.statblocks.filter(({ id }) => id !== 'statblock-1').map((statblock) => [statblock.fields, statblock.included])).toEqual([[lurker.fields, false]]);
+        expect(after.statblocks).toHaveLength(1);
         expect(draftReducer(after, teach([lurker]))).toBe(after);
       });
     }
   });
 
-  it('shows the second creature a frame ran on over once the user draws that frame in', () => {
+  it('leaves the second creature a frame ran on over out once the user draws that frame in: it is not boxed', () => {
     const both: Rect = [40, 60, 290, 700];
     const before = applied(bookWith([read('statblock-0', 2, both, { name: 'Moss Lurker', hp: 4 })]), { type: 'setField', id: 'statblock-0', key: 'hp', value: 9 });
     const framed = applied(before, { type: 'box', id: 'statblock-0', frame: { parts: [{ page: 2, rect: [40, 60, 290, 300] }] } });
     const after = draftReducer(framed, teach([read('x', 2, [40, 60, 290, 300], { name: 'Moss Lurker', hp: 4 }), read('y', 2, [40, 320, 290, 700], { name: 'Reed Witch', hp: 30 })]));
-    expect(after.statblocks.map((statblock) => [statblock.id, statblock.fields.name, statblock.fields.hp])).toEqual([['statblock-0', 'Moss Lurker', 9], ['at-3-40-320', 'Reed Witch', 30]]);
+    expect(after.statblocks.map((statblock) => [statblock.id, statblock.fields.name, statblock.fields.hp])).toEqual([['statblock-0', 'Moss Lurker', 9]]);
   });
 
   it('leaves the user\'s values where they are when the statblock above is read on over theirs', () => {
@@ -222,12 +216,12 @@ describe('a book read again through what the user taught', () => {
   });
 
   it('brings back no statblock the user removed, and does once they box its ground', () => {
-    const reading = [read('x', 2, LEFT, { name: 'Moss Lurker' }), read('y', 2, LOW, { name: 'Contents' })];
+    const reading = [read('x', 2, LEFT, { name: 'Moss Lurker' }, [], { of: 'at-3-40-60' }), read('y', 2, LOW, { name: 'Contents' }, [], { of: 'at-3-40-420' })];
     const removed = applied(bookWith([]), teach(reading), { type: 'removeStatblock', id: 'at-3-40-420' });
     expect(draftReducer(removed, teach(reading)).statblocks.map((statblock) => statblock.fields.name)).toEqual(['Moss Lurker']);
     expect(parseDraft(JSON.stringify(draftFile(removed)), SHA)).toEqual(removed);
-    const boxed = applied(removed, { type: 'box', id: 'added-1', frame: { parts: [{ page: 2, rect: LOW }] } }, teach(reading));
-    expect([boxed.statblocks.map((statblock) => [statblock.id, statblock.fields.name, statblock.included]), boxed.removed]).toEqual([[['at-3-40-60', 'Moss Lurker', false], ['added-1', 'Contents', true]], undefined]);
+    const boxed = applied(removed, { type: 'box', id: 'added-1', frame: { parts: [{ page: 2, rect: LOW }] } }, teach(reading.map((each) => (each.id === 'y' ? { ...each, of: 'added-1' } : each))));
+    expect([boxed.statblocks.map((statblock) => [statblock.id, statblock.fields.name, statblock.included]), boxed.removed]).toEqual([[['at-3-40-60', 'Moss Lurker', true], ['added-1', 'Contents', true]], undefined]);
     expect(parseDraft(JSON.stringify(draftFile(boxed)), SHA)?.statblocks).toEqual(boxed.statblocks);
   });
 
@@ -237,18 +231,18 @@ describe('a book read again through what the user taught', () => {
     expect(draftReducer(before, teach([read('x', 2, LEFT, { name: 'Moss Lurker', hp: 5 })])).statblocks).toMatchObject([{ id: 'statblock-0', rect: drawn, fields: { name: 'Moss Lurker', hp: 5 } }]);
   });
 
-  it('takes a statblock ticked with all the others for no work: it goes where something else is read, and its tick goes to nothing else', () => {
+  it('keeps a statblock that is only ticked where the reader finds another on its ground', () => {
     const before = applied(bookWith([read('statblock-0', 2, LOW, { name: 'Actions' }), read('statblock-1', 3, LEFT, { name: 'B' })]), { type: 'tickAll', included: true });
     const after = draftReducer(before, teach([read('x', 2, [40, 300, 290, 700], { name: 'Reed Witch' })]));
-    expect(after.statblocks.map((statblock) => [statblock.fields.name, statblock.included])).toEqual([['Reed Witch', false], ['B', true]]);
+    expect(after.statblocks.map((statblock) => [statblock.fields.name, statblock.included])).toEqual([['Actions', true], ['B', true]]);
   });
 
-  it('gives the statblock a reading says it is of what was read, in the frame that reading had', () => {
+  it('gives the statblock a reading says it is of what was read, in the frame that reading had, and nothing of the second it finds there', () => {
     const drawn: Rect = [40, 60, 290, 700];
     const before = applied(bookWith([]), { type: 'box', id: 'at-3-40-60', drawn: true, frame: { parts: [{ page: 2, rect: drawn }] } });
     const both = [read('x', 2, LEFT, { name: 'Moss Lurker' }, [], { of: 'at-3-40-60' }), read('y', 2, LOW, { name: 'Reed Witch' })];
     const after = draftReducer(before, teach(both));
-    expect(after.statblocks.map((statblock) => [statblock.id, statblock.rect, statblock.fields.name, statblock.included])).toEqual([['at-3-40-60', LEFT, 'Moss Lurker', true], ['at-3-40-420', LOW, 'Reed Witch', false]]);
+    expect(after.statblocks.map((statblock) => [statblock.id, statblock.rect, statblock.fields.name, statblock.included])).toEqual([['at-3-40-60', LEFT, 'Moss Lurker', true]]);
   });
 });
 
