@@ -2,7 +2,7 @@
  * What the turn banner says when the turn of a running fight moves on: whose turn it is (the
  * combatant's portrait and name, or by sides the side's name) and, when a round begins, the round.
  * The players' banner follows their list: no banner where the list marks no turn (a hidden turn
- * holder), no name where the list shows none, and a placeholder for a combatant the GM's map leaves unnamed.
+ * holder), and no name where the list shows none or the GM's map leaves the combatant unnamed.
  */
 
 import { formatList } from '../../i18n';
@@ -36,7 +36,7 @@ export interface TurnBanner {
 /**
  * Who the banner is for: the GM sees every turn by the names the map shows; players see what their list
  * shows: with `showNames`, the name where the GM's map shows the token's nameplate (`mapShowsNameplates`
- * or the token's own), else a placeholder.
+ * or the token's own), else none.
  */
 export type BannerViewer = { readonly kind: 'gm' } | { readonly kind: 'players'; readonly showNames: boolean; readonly mapShowsNameplates: boolean };
 
