@@ -51,7 +51,7 @@ export const settings: Translation = {
   'settings.updates.notes': 'Описание выпусков',
   'settings.updates.notesDesc': 'Atlas {version} и его дополнения.',
   'settings.updates.view': 'Открыть',
-  'settings.updates.partUpdate': 'Atlas обновлён на этом устройстве лишь частично: работает версия {running}, остальное от версии {installed}. Программа синхронизации пропустила его большой файл main.js; скопируйте этот файл с другого устройства или из выпуска Atlas {installed} на GitHub в папку плагина в этом хранилище.',
+  'settings.updates.partUpdate': 'Atlas обновлён на этом устройстве лишь частично: работает версия {running}, остальное от версии {installed}. Программа синхронизации пропустила его самый большой файл; скопируйте этот файл с другого устройства или из выпуска Atlas {installed} на GitHub в папку плагина в этом хранилище.',
   'settings.updates.showAfterUpdates': 'Показывать после обновления',
   'settings.updates.showAfterUpdatesDesc': 'Один раз открывает описание выпуска после обновления.',
   'settings.maps.animate': 'Анимировать карты',

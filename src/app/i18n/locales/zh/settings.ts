@@ -74,6 +74,6 @@ export const settings: Translation = {
   'settings.updates.checkForUpdatesDesc': '启动时和之后每小时查找 Atlas 及其扩展的新版本。',
   'settings.updates.checkNow': '立即检查',
   'settings.updates.checking': '正在检查…',
-  'settings.updates.partUpdate': 'Atlas 在此设备上只更新了一部分：正在运行的是 {running} 版，其余部分是 {installed} 版。同步工具漏掉了它体积较大的 main.js；请从你的另一台设备，或从 GitHub 上 Atlas 的 {installed} 版发布中，把这个文件复制到此仓库的插件文件夹。',
+  'settings.updates.partUpdate': 'Atlas 在此设备上只更新了一部分：正在运行的是 {running} 版，其余部分是 {installed} 版。同步工具漏掉了它体积最大的文件；请从你的另一台设备，或从 GitHub 上 Atlas 的 {installed} 版发布中，把这个文件复制到此仓库的插件文件夹。',
   'settings.optionalTabs.heading': '可选标签页',
 };
