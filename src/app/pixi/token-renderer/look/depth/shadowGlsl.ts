@@ -53,7 +53,7 @@ float artCast(vec2 g, float ground, vec3 lamp) {
   if (there < 0.003) return 0.0;
   // Art the ring cuts off is not there to cast anything, and art within it lies too deep to shade its top.
   float kept = freedAbout(q, wide);
-  if (hasRing() && ground <= -0.005) kept = max(kept, uOpening.z > 0.0 ? 1.0 - smoothstep(0.94, 1.06, length(q - uRim.xy) / uRim.z) : openAt(q, 0.05));
+  if (hasRing() && ground <= -0.005) kept = max(kept, uOpening.z > 0.0 ? 1.0 - smoothstep(0.94, 1.06, length(q - uRim.xy) / uRim.z) : openSoft(q, 0.05));
   return there * kept * smoothstep(0.0, 0.07, rise);
 }
 
