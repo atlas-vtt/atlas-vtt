@@ -175,10 +175,25 @@ if (typeof UIEvent !== 'undefined' && !('targetNode' in UIEvent.prototype)) {
 // jsdom implements neither the Web Animations API nor media queries; Electron has both.
 if (typeof Element !== 'undefined' && typeof Element.prototype.animate !== 'function') {
   const prototype = Element.prototype as unknown as Record<string, unknown>;
-  prototype.animate = (): Partial<Animation> => ({
-    cancel: () => undefined, finish: () => undefined, pause: () => undefined, play: () => undefined,
-    onfinish: null, finished: Promise.resolve() as Promise<Animation>,
-  });
+  prototype.animate = (): Partial<Animation> => {
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      if (typeof Event !== 'undefined') animation.onfinish?.(new Event('finish') as AnimationPlaybackEvent);
+    };
+    const animation: Partial<Animation> = {
+      cancel: () => { done = true; },
+      finish,
+      pause: () => undefined,
+      play: () => undefined,
+      onfinish: null,
+      finished: Promise.resolve() as Promise<Animation>,
+    };
+    // Match `finished`: callers (such as Framer Motion's AnimatePresence) that await `onfinish` must settle too.
+    queueMicrotask(finish);
+    return animation;
+  };
 }
 // The stubbed `animate` leaves nothing running, so an element has no animations to list.
 if (typeof Element !== 'undefined' && typeof Element.prototype.getAnimations !== 'function') {
