@@ -75,7 +75,7 @@ async function opened(api: AtlasApi, tokens: readonly TokenForCreator[], collect
 
 it('opens the token creator to create, with nothing in the library until Create is pressed', async () => {
   const { api, assets, marsh } = await atlas();
-  const { answer } = await opened(api, [token('Orc', { tags: ['Deep Dwellers'], key: 'books|orc' }), token('Ogre')], marsh);
+  const { answer } = await opened(api, [token('Orc', { tags: ['Deep Dwellers'], key: 'books|orc', playerCharacter: true }), token('Ogre')], marsh);
   expect(screen.getByRole('heading', { name: 'Create tokens' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Update/ })).toBeNull();
   // Only what the plugin handed over is made: nothing is added to it.
@@ -87,7 +87,7 @@ it('opens the token creator to create, with nothing in the library until Create 
   expect(made.map((each) => each && [each.name, each.collectionId, each.imagePath])).toEqual([['Orc', marsh, 'atlas-vtt/assets/Orc.webp'], ['Ogre', marsh, 'atlas-vtt/assets/Ogre.webp']]);
   expect((await assets.getAssetById(made[0]!.id))?.tags).toEqual(['Deep Dwellers']);
   const { previews } = (fake.save.mock.calls[0] as [SaveTokenPreviewsOptions])[0];
-  expect(previews.map(({ key }) => key)).toEqual(['books|orc', undefined]);
+  expect(previews.map(({ key, playerCharacter }) => [key, playerCharacter])).toEqual([['books|orc', true], [undefined, undefined]]);
 });
 
 it('makes nothing where it is closed, and leaves the draft of the asset manager\'s own creator alone', async () => {

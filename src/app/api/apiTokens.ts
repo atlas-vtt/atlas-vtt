@@ -1,4 +1,5 @@
 import { normalizePath, type App } from 'obsidian';
+import { isPlayerCharacter } from '../characters/playerCharacters';
 import { convertTokenArt } from '../packages/components/asset-manager/token-creator/tokenImages';
 import { AssetRegistrationUncertainError } from '../services/assetRegistrationRecovery';
 import { AssetService, type TokenAsset } from '../services/AssetService';
@@ -31,6 +32,7 @@ export interface TokenParts {
   tags?: readonly string[];
   look?: LookInput;
   key?: string;
+  playerCharacter?: true;
 }
 
 /** A note's vault path: inside the vault, ending in `.md` after a name. */
@@ -50,6 +52,12 @@ function readKey(call: string, value: unknown): { key?: string } {
   return { key: value };
 }
 
+/** Whether the token is a player character, as `call` was told; undefined where it says nothing. */
+function readPlayerCharacter(call: string, value: unknown): boolean | undefined {
+  if (value !== undefined && typeof value !== 'boolean') throw apiError(call, 'playerCharacter is no boolean.');
+  return value;
+}
+
 /** A token handed to `call`; throws, with what is wrong, for one that is none. */
 export function readTokenParts(app: App, call: string, value: unknown): TokenParts {
   if (!isRecord(value)) throw apiError(call, 'the token is no object.');
@@ -64,6 +72,7 @@ export function readTokenParts(app: App, call: string, value: unknown): TokenPar
   return {
     name, art, ...(whole && { whole }), ...(tags && { tags }), ...(statblock !== undefined && { statblockPath: readStatblockPath(call, statblock) }),
     ...(look !== undefined && { look: readLookInput(app, call, look) }), ...readKey(call, Reflect.get(value, 'key')),
+    ...(readPlayerCharacter(call, Reflect.get(value, 'playerCharacter')) && { playerCharacter: true }),
   };
 }
 
@@ -88,12 +97,15 @@ function readTokenChange(app: App, value: unknown): { record: TokenRecordChange;
   }
   // Undefined under its key takes the link off the record.
   if (statblock !== undefined) record.statblockPath = statblock === null ? undefined : readStatblockPath(UPDATE, statblock);
+  const playerCharacter = readPlayerCharacter(UPDATE, Reflect.get(value, 'playerCharacter'));
+  // Stored only as true: undefined under its key takes the mark off the record.
+  if (playerCharacter !== undefined) record.playerCharacter = playerCharacter || undefined;
   const art = image === undefined ? null : readArt(UPDATE, image, record.name ?? 'token');
   const whole = readWholeArt(UPDATE, Reflect.get(value, 'whole'), image, record.name ?? 'token');
   const tags = readTags(UPDATE, Reflect.get(value, 'tags'));
   const lookValue: unknown = Reflect.get(value, 'look');
   const look = lookValue === undefined || lookValue === null ? lookValue : readLookInput(app, UPDATE, lookValue);
-  if (!art && !tags && look === undefined && Object.keys(record).length === 0) throw apiError(UPDATE, 'the change names no name, image, statblockPath, tags or look.');
+  if (!art && !tags && look === undefined && Object.keys(record).length === 0) throw apiError(UPDATE, 'the change names no name, image, statblockPath, tags, look or playerCharacter.');
   return { record, art, whole, tags, look };
 }
 
@@ -111,7 +123,7 @@ export async function listTokens(app: App, running: Running, collectionId: unkno
     return Object.freeze({
       id: token.id, name: token.name, imagePath: token.imagePath, tags: Object.freeze(token.tags.map((tag) => names.get(tag) ?? tag)),
       ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }), ...(look && { look }),
-      modifiedAt: token.modifiedAt, ...(token.key !== undefined && { key: token.key }),
+      modifiedAt: token.modifiedAt, ...(token.key !== undefined && { key: token.key }), ...(isPlayerCharacter(token) && { playerCharacter: true }),
     });
   }));
 }
@@ -141,7 +153,7 @@ export async function createToken(app: App, running: Running, value: unknown): P
       await stillRunning(running, requireCollection('libraryTokens.create', assets, token.collectionId));
       return saveConvertedToken(app, assets, {
         name: token.name, showRing: ringSwitch(look, true), tags: token.tags ? await stillRunning(running, registeredTags(assets, token.collectionId, 'tokens', token.tags)) : [], collection: token.collectionId,
-        ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }), ...(token.key !== undefined && { key: token.key }), look: { ...NEW_TOKEN_LOOK, ...look },
+        ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }), ...(token.key !== undefined && { key: token.key }), ...(token.playerCharacter && { playerCharacter: true }), look: { ...NEW_TOKEN_LOOK, ...look },
       }, converted);
     }));
     assetsChanged(app);

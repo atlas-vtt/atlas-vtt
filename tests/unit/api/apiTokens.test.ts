@@ -189,6 +189,31 @@ describe('libraryTokens.list', () => {
     for (const key of ['', 'x'.repeat(201), 7]) await expect(api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png(), key: key as never })).rejects.toThrow('libraryTokens.create');
   });
 
+  it('makes a token a player character, and no longer one, and lists which are', async () => {
+    const { api, assets, collection } = await setup();
+    const stored = async (id: string): Promise<TokenAsset> => await assets.getAssetById(id) as TokenAsset;
+    const listed = async (): Promise<(true | undefined)[]> => (await api.libraryTokens.list(collection)).map((token) => token.playerCharacter);
+    const hero = await api.libraryTokens.create({ collectionId: collection, name: 'Hero', image: png(), playerCharacter: true });
+    const rat = await api.libraryTokens.create({ collectionId: collection, name: 'Rat', image: png(), playerCharacter: false });
+    expect([(await stored(hero.id)).playerCharacter, 'playerCharacter' in await stored(rat.id), await listed()]).toEqual([true, false, [true, undefined]]);
+
+    await api.libraryTokens.update(hero.id, { name: 'Heroine' });
+    expect((await stored(hero.id)).playerCharacter).toBe(true);
+    await api.libraryTokens.update(hero.id, { playerCharacter: false });
+    await api.libraryTokens.update(rat.id, { playerCharacter: true });
+    expect([(await stored(hero.id)).playerCharacter, await listed()]).toEqual([undefined, [undefined, true]]);
+  });
+
+  it('refuses a player character mark that is neither true nor false, and changes nothing', async () => {
+    const { api, assets, collection } = await setup();
+    const hero = await api.libraryTokens.create({ collectionId: collection, name: 'Hero', image: png(), playerCharacter: true });
+    for (const playerCharacter of ['yes', 1, null] as never[]) {
+      await expect(api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), playerCharacter })).rejects.toThrow('playerCharacter is no boolean');
+      await expect(api.libraryTokens.update(hero.id, { playerCharacter })).rejects.toThrow('playerCharacter is no boolean');
+    }
+    expect((await assets.getTokenAssets()).map((token) => [token.name, token.playerCharacter])).toEqual([['Hero', true]]);
+  });
+
   it('gives a token whose picture is gone from the vault new art, and names where it lies', async () => {
     const { api, files, collection } = await setup();
     const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() });

@@ -77,6 +77,8 @@ export interface NewToken {
    * cut off before it answered can be told from one that made nothing. The GM never sees it. An older Atlas ignores it.
    */
   readonly key?: string;
+  /** Since API 0.5: `true` makes the token a player character, as "Make player character" in the asset manager does: it stands under Players, and sees once placed on a map. An older Atlas ignores it. */
+  readonly playerCharacter?: boolean;
 }
 
 /** A token for the token creator (`assetManager.createTokens`): what `libraryTokens.create` takes, but for the collection, which the GM chooses there. */
@@ -110,6 +112,8 @@ export interface TokenChange {
    * them on every map, but for what was changed on a placed token itself.
    */
   readonly look?: LookInput | null;
+  /** Since API 0.5: `true` makes the token a player character, `false` no longer one. Tokens already on a map keep the sight they have. An older Atlas ignores it. */
+  readonly playerCharacter?: boolean;
 }
 
 /** A library token made by `libraryTokens.create` or changed by `libraryTokens.update`. */
@@ -135,6 +139,8 @@ export interface LibraryTokenSummary {
   readonly modifiedAt?: number;
   /** Since API 0.5: the key it was made with (`NewToken.key`), where it was made with one. */
   readonly key?: string;
+  /** Since API 0.5: there, and `true`, for a player character. */
+  readonly playerCharacter?: true;
 }
 
 /** A circle over a picture, in fractions of the picture's side from its top-left corner. */

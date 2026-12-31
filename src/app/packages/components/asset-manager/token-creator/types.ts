@@ -48,6 +48,8 @@ export interface PreviewImage {
   statblockPath?: string;
   /** What the plugin that handed it knows it by (`TokenAsset.key`). */
   key?: string;
+  /** The plugin that handed it says it is a player character. */
+  playerCharacter?: true;
   /** The vault image the preview was read from. */
   vaultPath?: string;
 }
@@ -77,6 +79,8 @@ export interface TokenPreview {
   statblockPath?: string;
   /** What the plugin that handed it knows it by (`TokenAsset.key`). */
   key?: string;
+  /** The plugin that handed it says it is a player character. */
+  playerCharacter?: true;
   /** The vault image the preview was read from. */
   vaultPath?: string;
   showRing?: boolean;

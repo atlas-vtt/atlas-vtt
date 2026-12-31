@@ -20,7 +20,7 @@ export async function saveConvertedToken(app: App, assets: AssetService, token: 
 }
 
 /** A change of a token's record beside its art: an explicit `undefined` takes a field away. */
-export type TokenRecordChange = { [K in 'name' | 'statblockPath' | 'tags' | 'look' | 'showRing']?: TokenAsset[K] | undefined };
+export type TokenRecordChange = { [K in 'name' | 'statblockPath' | 'tags' | 'look' | 'showRing' | 'playerCharacter']?: TokenAsset[K] | undefined };
 
 /** The token is not as its change was worked out for any more. */
 class TokenChangedMeanwhile extends Error {}

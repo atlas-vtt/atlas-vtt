@@ -22,13 +22,14 @@ const CALL = 'assetManager.createTokens';
 const FRAMED_AT_ONCE = 4;
 
 /** The creator's card for `token`: the whole of its art, laid as its square shows it, or the square alone. */
-async function cardOf(app: App, { name, art, whole, statblockPath, tags, look, key }: TokenParts, id: string): Promise<PreviewImage> {
+async function cardOf(app: App, { name, art, whole, statblockPath, tags, look, key, playerCharacter }: TokenParts, id: string): Promise<PreviewImage> {
   const chosen = look && lookWithInput(undefined, look);
   const showRing = ringSwitch(chosen, true);
   const framed = whole && await frameWhole(app, whole, { look: chosen, showRing });
   return {
     id, name, showRing, look: { ...NEW_TOKEN_LOOK, ...chosen }, file: framed?.art ?? art, ...(framed && { framing: framed.framing }),
     ...(tags && { tags: tags.filter((tag) => tag.trim() !== '') }), ...(statblockPath !== undefined && { statblockPath }), ...(key !== undefined && { key }),
+    ...(playerCharacter && { playerCharacter }),
   };
 }
 
