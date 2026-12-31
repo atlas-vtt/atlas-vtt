@@ -30,7 +30,7 @@
  */
 import { brokenSpans } from './brokenRolls';
 import { parseFormula } from './parseFormula';
-import { DIE, ENDS, LABEL } from './rollSyntax';
+import { DIE, ENDS, LABEL, OPENS, SIDE } from './rollSyntax';
 import { writtenSide } from './writtenAdvantage';
 
 /** A piece of a text: words, or a roll written in it with the formula a click on it rolls. */
@@ -40,15 +40,11 @@ export interface RollPiece {
   readonly formula: string | null;
 }
 
-/** Nothing of a word or a number stands right before a roll ("1.2d6"), nor right after any of its terms (`ENDS`). */
-const OPENS = String.raw`(?<![\p{L}\p{N}_]|\d\.)`;
-
 const DIE_TERM = `${DIE}${LABEL}${ENDS}`;
 const TERM = String.raw`(?:${DIE}|\d+(?!\.\d))${LABEL}${ENDS}`;
 const SIGN = '[+\\-−]';
 /** A slash before dice divides nothing: it parts two rolls, a versatile weapon's grips (`1d8/1d10`). */
 const OPERATOR = String.raw`[ \t]*(?:\+[ \t]*-|[+\-−–*×]|/(?![ \t]*\d*d(?:\d|%|f)))[ \t]*`;
-const SIDE = String.raw`(?:[ \t]+(?:adv|dis)${ENDS})?`;
 
 const ROLLS = new RegExp(
   String.raw`${OPENS}(?:(?:ATK|Attack)[ \t]*:[ \t]*${SIGN}${TERM}|${SIGN}${TERM}|${DIE_TERM})(?:${OPERATOR}${TERM})*${SIDE}`,

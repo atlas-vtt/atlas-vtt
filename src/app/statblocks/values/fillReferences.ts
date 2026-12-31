@@ -8,6 +8,7 @@
 import type { FieldRecord } from './fieldValues';
 import { readField } from './fieldValues';
 import { referenceNumber, roundForDisplay } from './numberText';
+import { FORMULA_LIMITS } from '../../tools/formulaTypes';
 import { DIE_BEFORE_REFERENCE } from '../../tools/rollSyntax';
 import { writtenSide } from '../../tools/writtenAdvantage';
 import { DICE_AFTER, DIE_BEFORE, namesReference, readReference, type FieldLookup } from './references';
@@ -18,8 +19,8 @@ const IN_WORD = /[\p{L}\p{N}]/u;
 const SPACES = /^[ \t]*/;
 /** More characters than a die's count and what must stand before it ever take. */
 const DIE_LENGTH = 24;
-/** A number a die's size can be; what the dice parser refuses beyond that rolls nothing. */
-const DIE_SIZE = /^\d+$/;
+/** Whether a number is the size of a die the parser takes. */
+const isDieSize = (value: number): boolean => Number.isInteger(value) && value >= 2 && value <= FORMULA_LIMITS.faces;
 /** An operator the number comes after, with the spaces after it: `+ ` in `1d8 + @str`, a typeset minus too. */
 const OPERATOR_BEFORE = /([+\-−–*/×÷])([ \t]*)$/;
 const MINUS = /[-−–]/;
@@ -90,7 +91,7 @@ export function fillReferences(text: string, lookup: FieldLookup, sizes: FieldLo
     }
     out += text.slice(cursor, at);
     const value = 'missing' in reference ? null : referenceNumber(reference.value);
-    if (value === null || 'missing' in reference || (sizesDie && !DIE_SIZE.test(numberText(value)))) {
+    if (value === null || 'missing' in reference || (sizesDie && !isDieSize(value))) {
       unresolved.push('missing' in reference ? reference.missing : reference.field);
       out += text.slice(at, reference.end);
       cursor = reference.end;

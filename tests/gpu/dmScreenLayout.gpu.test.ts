@@ -81,11 +81,13 @@ describe('the DM screen beside open sidebars', () => {
     expect(statblocks.top - control.bottom).toBeCloseTo(16, 0);
   });
 
-  it.each([
-    [320, 'Statblocks', ''], [320, 'Bloques de estadísticas', ''], [390, 'Bloques de estadísticas', ''], [640, 'Statblocks', ''],
-    [320, 'Statblocks', 'Sidekick'], [390, 'Bloques de estadísticas', 'Sidekick'], [600, 'Statblocks', 'Sidekick'],
-  ])('under a finger, gives every button of the header its own press, in a view %i px wide (%s, %s)', async (width, label, sidekick) => {
-    document.body.setAttribute('data-atlas-pointer', 'coarse');
+  it.each<[number, string, string, 'coarse' | 'fine']>([
+    [390, 'Bloques de estadísticas', '', 'fine'], [600, 'Statblocks', 'Sidekick', 'fine'],
+    [700, 'Bloques de estadísticas', '', 'coarse'], [700, 'Bloques de estadísticas', 'Sidekick', 'coarse'], [780, 'Bloques de estadísticas', '', 'coarse'],
+    [320, 'Statblocks', '', 'coarse'], [320, 'Bloques de estadísticas', '', 'coarse'], [390, 'Bloques de estadísticas', '', 'coarse'], [640, 'Statblocks', '', 'coarse'],
+    [320, 'Statblocks', 'Sidekick', 'coarse'], [390, 'Bloques de estadísticas', 'Sidekick', 'coarse'], [600, 'Statblocks', 'Sidekick', 'coarse'],
+  ])('gives every button of the header its own press, in a view %i px wide (%s, %s, %s pointer)', async (width, label, sidekick, pointer) => {
+    document.body.setAttribute('data-atlas-pointer', pointer);
     await openIn({ width, height: 800 }, { left: 0, width });
     const screen = document.querySelector<HTMLElement>('.atlas-dm-screen')!;
     screen.classList.add('atlas-dm-screen--pages');
@@ -97,7 +99,7 @@ describe('the DM screen beside open sidebars', () => {
       <div class="atlas-segmented atlas-dm-screen-pages"><button class="btn atlas-segmented__option atlas-active">${label}</button><button class="btn atlas-segmented__option">Sound</button></div>
       <kbd class="atlas-dm-screen-key"></kbd>
       <button class="btn btn--secondary btn--icon atlas-dm-screen-show-note"></button>
-      <button class="atlas-close-btn atlas-dm-screen-close"></button>`;
+      ${pointer === 'coarse' ? '<button class="atlas-close-btn atlas-dm-screen-close"></button>' : ''}`;
     screen.prepend(header);
     const buttons = [...header.querySelectorAll('button')];
     for (const button of buttons) {

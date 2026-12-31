@@ -37,9 +37,10 @@ export function referenceLabel(path: string): string {
 function namedRoll(filled: Filled, from: number, to: number): string | null {
   let piece = writtenSide(filled.text.slice(from, to)).formula;
   let named = false;
-  for (const reference of [...filled.filled].reverse()) {
+  const added = filled.filled.filter((reference) => reference.added && reference.at >= from && reference.end <= to && filled.text[reference.end] !== '[');
+  for (const reference of added.reverse()) {
     const label = referenceLabel(reference.path);
-    if (!reference.added || label === '' || reference.at < from || reference.end > to || filled.text[reference.end] === '[') continue;
+    if (label === '') continue;
     const at = reference.end - from;
     piece = `${piece.slice(0, at)}[${label}]${piece.slice(at)}`;
     named = true;

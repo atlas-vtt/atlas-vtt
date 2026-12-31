@@ -3,10 +3,10 @@
  * there is part of one that cannot be made (`1d8 + (2 + 1d@luck)`), so none of it rolls. Pure.
  *
  * The text is read once, from its start: references, dice, numbers, what joins them, and words. What stands right
- * beside a reference belongs to it, whatever is between (`@level d6`); from there on only an operator on the same
- * line joins one term to the next. A slash between two dice parts two rolls (`1d8/1d@luck`), as in `textRolls.ts`.
+ * beside a reference belongs to it, whatever is between (`2d6 @int`); from there on only an operator on the same
+ * line joins one term to the next. A slash before a die parts two rolls (`1d8 + 3 / 1d@luck`), as in `textRolls.ts`.
  */
-import { DIE, DIE_BEFORE_REFERENCE, DIE_OPENS, ENDS, LABEL, MODIFIERS } from './rollSyntax';
+import { DIE, DIE_BEFORE_REFERENCE, ENDS, LABEL, MODIFIERS, ONE_DIE, OPENS, REFERENCE, SIDE } from './rollSyntax';
 
 export interface TextSpan {
   readonly from: number;
@@ -20,25 +20,32 @@ interface Term extends TextSpan {
   readonly joined: 'operator' | 'beside' | null;
 }
 
-const PATH = String.raw`@[a-z_][\w.-]*`;
+/** A reference and those written against it: `@leveld@dex`. */
+const REFERENCES = `${REFERENCE}(?:${REFERENCE})*`;
+/** What a die may say after such a size: its path takes in the letters of a modifier (`1d@dexro<2`), so a comparison may stand alone. */
+const AFTER_SIZE = String.raw`(?:(?:<=|>=|[<>=])\d+)?${MODIFIERS}${LABEL}`;
 const TOKENS = new RegExp([
-  // A reference written against a die or number (`2d8@str`) names nothing either.
-  String.raw`(?<glued>${DIE_OPENS}(?:${DIE}|\d+)${LABEL}${PATH})`,
-  String.raw`(?<sized>${DIE_BEFORE_REFERENCE})${PATH}${MODIFIERS}${LABEL}`,
-  String.raw`(?<bare>(?<![\w.])${PATH})${LABEL}`,
-  String.raw`(?<die>${DIE_OPENS}${DIE}${LABEL}${ENDS})`,
-  String.raw`(?<number>${DIE_OPENS}\d+(?:\.\d+)?${LABEL}${ENDS})`,
-  String.raw`(?<join>[\s()+\-−–*/×]+)`,
+  // Written against a die or a bonus it names nothing either: `2d8@str`, `+4@str`.
+  String.raw`(?<glued>(?:${OPENS}${DIE}|(?<=(?<![\p{L}_])[+\-−*/×])\d+)${LABEL}${SIDE}${REFERENCES})`,
+  `(?<sized>${DIE_BEFORE_REFERENCE}${REFERENCES}${AFTER_SIZE})`,
+  // The die it counts is part of its term: `@level d6`, `@level d@dex`.
+  String.raw`(?<counted>(?<![\w.])${REFERENCES}[ \t]*(?:${ONE_DIE}${LABEL}${ENDS}|d${REFERENCES}${AFTER_SIZE}))`,
+  String.raw`(?<bare>(?<![\w.])${REFERENCES}${LABEL})`,
+  `(?<die>${OPENS}${DIE}${LABEL}${ENDS}${SIDE})`,
+  String.raw`(?<number>${OPENS}\d+(?:\.\d+)?${LABEL}${ENDS}${SIDE})`,
+  // A label after a bracket is the group's: `(1d6 + 2)[fire]`.
+  String.raw`(?<join>(?:[\s()+\-−–*/×]|(?<=\))\[[\p{L}\p{N} '\-]{1,24}\])+)`,
   String.raw`[\p{L}\p{M}\p{N}_]+`,
-  String.raw`[^]`,
+  '[^]',
 ].join('|'), 'giu');
 
 const OPERATOR_ON_LINE = /^[^\n\r]*[+\-−–*/×][^\n\r]*$/;
 const ENDS_IN_SLASH = /\/[ \t]*$/;
 
 function joinedBy(join: string, before: Term, now: Pick<Term, 'reference' | 'die'>): Term['joined'] {
-  if (ENDS_IN_SLASH.test(join) && before.die && now.die) return null;
-  if (OPERATOR_ON_LINE.test(join)) return 'operator';
+  const partsRolls = now.die && (before.die || !before.reference);
+  if (partsRolls && ENDS_IN_SLASH.test(join)) return null;
+  if (OPERATOR_ON_LINE.test(join.replace(/\[[^\]]*\]/g, ''))) return 'operator';
   return before.reference || now.reference ? 'beside' : null;
 }
 
@@ -47,17 +54,17 @@ function termsOf(text: string): Term[] {
   // What stands between the last term and here; null once a word parted them.
   let join: string | null = null;
   for (const token of text.matchAll(TOKENS)) {
-    const { glued, sized, bare, die, number, join: between } = token.groups ?? {};
+    const { glued, sized, counted, bare, die, number, join: between } = token.groups ?? {};
     if (between !== undefined) {
       if (join !== null) join += between;
       continue;
     }
-    const reference = glued ?? sized ?? bare;
-    if (reference === undefined && die === undefined && number === undefined) {
+    const sizes = glued ?? sized ?? counted;
+    if ((sizes ?? bare ?? die ?? number) === undefined) {
       join = null;
       continue;
     }
-    const now = { reference: reference !== undefined, die: (glued ?? sized ?? die) !== undefined };
+    const now = { reference: (sizes ?? bare) !== undefined, die: (sizes ?? die) !== undefined };
     const before = terms[terms.length - 1];
     terms.push({ ...now, from: token.index, to: token.index + token[0].length, joined: before && join !== null ? joinedBy(join, before, now) : null });
     join = '';

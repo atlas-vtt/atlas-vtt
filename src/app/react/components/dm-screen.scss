@@ -257,32 +257,32 @@ $page-shift: clamp(24px, 3cqi, 56px);
 
 // A narrow view has no room for the keycaps, and the page control gives way to the buttons at the header's end,
 // whether they show or not, so nothing moves as the note is put away.
-@container atlas-dm-screen (max-width: #{$breakpoint-s}) {
+@container atlas-dm-screen (max-width: #{$breakpoint-m}) {
   .atlas-dm-screen-header .atlas-dm-screen-key {
     display: none;
   }
 
+  .atlas-dm-screen-header .atlas-dm-screen-pages {
+    grid-auto-columns: minmax(0, 1fr);
+    max-width: calc(100% - 2 * (#{$touch-target} + #{$spacing-s}));
+  }
+
+  // A long name takes two lines.
   .atlas-dm-screen-header .atlas-dm-screen-pages .atlas-segmented__option {
     min-width: 0;
     padding: 0 $spacing-s;
+    font-size: $font-ui-small;
+    line-height: 1.1;
+    white-space: normal;
   }
 
   .atlas-dm-screen-header:has(.atlas-dm-screen-close) {
     justify-content: flex-start;
-
-    .atlas-dm-screen-pages {
-      grid-auto-columns: minmax(0, 1fr);
-      max-width: calc(100% - 2 * (#{$touch-target} + #{$spacing-s}));
-    }
-
-    .atlas-segmented__option {
-      overflow: hidden;
-    }
   }
 }
 
 // With Sidekick's button at the header's start the pages take a row of their own under the buttons.
-@container atlas-dm-screen (max-width: #{$breakpoint-s}) {
+@container atlas-dm-screen (max-width: #{$breakpoint-m}) {
   .atlas-dm-screen-header:has(.atlas-gm-screen-control) {
     justify-content: center;
     padding-top: calc(#{$spacing-l} + #{$touch-target} + #{$spacing-s});
