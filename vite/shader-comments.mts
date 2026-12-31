@@ -9,8 +9,8 @@ const WASTE = /\/\*[\s\S]*?\*\/|\/\/[^\n]*(?=\n)|(?<=\n)[ \t]+/g;
 /** The lines a comment leaves empty. */
 const EMPTY_LINES = /\n(?:[ \t]*\n)+/g;
 
-/** The space beside a mark that needs none. Not beside `+`, `-` and `/`, which mean something else where two of them meet. */
-const SPACES = /[ \t]*([=,;(){}?:<>*])[ \t]*/g;
+/** The space beside a mark that needs none. Not beside `+`, `-`, `/`, `<` and `>`, which mean something else where they meet another: `array<f32> = a`. */
+const SPACES = /(?<![<>][ \t]*)[ \t]*([=,;(){}?:*])[ \t]*/g;
 
 /** `text` without the spaces no compiler needs. Its first line may go on from an expression, and one that starts with `#` tells its parts by their spaces. */
 const tightened = (text: string): string => text.split('\n').map((line, i) => (i === 0 || line.startsWith('#') ? line : line.replace(SPACES, '$1'))).join('\n');

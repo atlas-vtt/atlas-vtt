@@ -12,8 +12,8 @@ describe('the comments of shaders in the built plugin', () => {
   });
 
   it('takes only spaces that part no words, and none from a line for the preprocessor', () => {
-    const code = '`#define TWICE (a) * 2.0\n  vec2 a = b - -c + +d / e, f = ${x} * (g ? h : i) ;\n#define ${"n"} (b)\nif (a.x < -1.0) return (a) ;\nelse int j = 1;`';
-    expect(run(withoutShaderComments(code))).toBe('#define TWICE (a) * 2.0\nvec2 a=b - -c + +d / e,f=7 * (g ? h : i) ;\n#define n (b)\nif(a.x<-1.0)return(a);\nelse int j=1;');
+    const code = '`#define TWICE (a) * 2.0\n  vec2 a = b - -c + +d / e, f = ${x} * (g ? h : i) ;\n#define ${"n"} (b)\nif (a.x < -1.0) return (a) ;\nvar b : vec2<f32> = a;`';
+    expect(run(withoutShaderComments(code))).toBe('#define TWICE (a) * 2.0\nvec2 a=b - -c + +d / e,f=7 * (g ? h : i) ;\n#define n (b)\nif(a.x < -1.0)return(a);\nvar b:vec2<f32> = a;');
   });
 
   it('stay where one runs around an expression or past the end, with all of that shader', () => {
