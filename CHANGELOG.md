@@ -2,6 +2,14 @@
 
 <!-- Generated from changelog/*.md. Run npm run changelog:generate. -->
 
+## 0.26.1 — Hotfix for 3D tokens on Windows
+
+2026-12-31
+
+### Fixed
+
+- Fixed a bug where 3D token shaders would crash on Windows
+
 ## 0.26.0 — 3D tokens and bulk editing
 
 2026-12-31

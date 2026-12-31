@@ -1,6 +1,12 @@
 {
-  "version": "0.26.0",
+  "version": "0.26.1",
   "releases": [
+    {
+      "version": "0.26.1",
+      "date": "2026-12-31",
+      "title": "Hotfix for 3D tokens on Windows",
+      "markdown": "## Fixed\n\n- Fixed a bug where 3D token shaders would crash on Windows"
+    },
     {
       "version": "0.26.0",
       "date": "2026-12-31",
