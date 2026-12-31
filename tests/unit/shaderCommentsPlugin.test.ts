@@ -5,10 +5,15 @@ import { withoutShaderComments } from '../../vite/shader-comments.mts';
 const run = (code: string): string => (new Function('x', `return ${code}`) as (x: number) => string)(7);
 
 describe('the comments of shaders in the built plugin', () => {
-  it('are left out with the indentation, and every line break stays', () => {
+  it('are left out with the indentation and the lines they leave empty', () => {
     const code = '`#version 300 es\n/** Where it is. */\nin vec2 a; // its place\n  float b = 1.0 / 2.0;\n#define N ${x}\n/* one\n two */ void main() {}`';
     const made = withoutShaderComments(code);
-    expect(run(made)).toBe('#version 300 es\n \nin vec2 a; \nfloat b = 1.0 / 2.0;\n#define N 7\n  void main() {}');
+    expect(run(made)).toBe('#version 300 es\nin vec2 a;\nfloat b=1.0 / 2.0;\n#define N 7\n  void main(){}');
+  });
+
+  it('takes only spaces that part no words, and none from a line for the preprocessor', () => {
+    const code = '`#define TWICE (a) * 2.0\n  vec2 a = b - -c + +d / e, f = ${x} * (g ? h : i) ;\n#define ${"n"} (b)\nif (a.x < -1.0) return (a) ;\nelse int j = 1;`';
+    expect(run(withoutShaderComments(code))).toBe('#define TWICE (a) * 2.0\nvec2 a=b - -c + +d / e,f=7 * (g ? h : i) ;\n#define n (b)\nif(a.x<-1.0)return(a);\nelse int j=1;');
   });
 
   it('stay where one runs around an expression or past the end, with all of that shader', () => {

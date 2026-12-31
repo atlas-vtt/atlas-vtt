@@ -6,14 +6,23 @@ const SHADER = /\b(?:vec[234]|sampler2D|gl_Position)\b/;
 /** A comment as shader code writes it, and the space that starts a line. A line comment leaves its line break. */
 const WASTE = /\/\*[\s\S]*?\*\/|\/\/[^\n]*(?=\n)|(?<=\n)[ \t]+/g;
 
-/** `text` without its comments, null where one goes on past its end or an expression, so that nothing can be told of it. */
+/** The lines a comment leaves empty. */
+const EMPTY_LINES = /\n(?:[ \t]*\n)+/g;
+
+/** The space beside a mark that needs none. Not beside `+`, `-` and `/`, which mean something else where two of them meet. */
+const SPACES = /[ \t]*([=,;(){}?:<>*])[ \t]*/g;
+
+/** `text` without the spaces no compiler needs. Its first line may go on from an expression, and one that starts with `#` tells its parts by their spaces. */
+const tightened = (text: string): string => text.split('\n').map((line, i) => (i === 0 || line.startsWith('#') ? line : line.replace(SPACES, '$1'))).join('\n');
+
+/** `text` without its comments and empty lines, null where one goes on past its end or an expression, so that nothing can be told of it. */
 function withoutComments(text: string): string | null {
   const kept = text.replace(WASTE, (found) => (found.startsWith('/*') ? ' ' : ''));
-  return kept.includes('/*') || kept.includes('*/') || kept.includes('//') ? null : kept;
+  return kept.includes('/*') || kept.includes('*/') || kept.includes('//') ? null : tightened(kept.replace(EMPTY_LINES, '\n'));
 }
 
 /**
- * `code` with the comments and the indentation left out of the shaders in its templates: a minifier takes them for
+ * `code` with the comments, the empty lines and the spaces left out of the shaders in its templates: a minifier takes them for
  * text, and they were 45 kB of the plugin. A template with a comment around an expression stays as it is.
  */
 export function withoutShaderComments(code: string): string {
