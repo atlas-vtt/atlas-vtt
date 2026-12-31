@@ -92,6 +92,15 @@ function formatRelease(release) {
   return `# Atlas VTT ${release.version} — ${release.title}\n\n${release.date}\n\n${nestHeadings(release.markdown, 2)}\n`;
 }
 
+/**
+ * The notes of a published release, `releases` newest first: a hotfix brings those of its feature release (x.y) along,
+ * as Obsidian shows who updates past both only the newest release's.
+ */
+function formatPublished(releases) {
+  const feature = version => version.split('.').slice(0, 2).join('.');
+  return releases.filter(release => feature(release.version) === feature(releases[0].version)).map(formatRelease).join('\n---\n\n');
+}
+
 function formatPrerelease(version, pendingNotes) {
   const { base } = parseVersion(version);
   const notes = pendingNotes ? nestHeadings(pendingNotes, 2) : '- No player-facing changes recorded yet.';
@@ -151,7 +160,7 @@ function validateBuild(root) {
   }
 }
 
-module.exports = { RECENT_FEATURE_RELEASES, readReleases, readPendingNotes, pendingRelease, generateChangelog, formatRelease, formatPrerelease, stampBuild, validateBuild };
+module.exports = { RECENT_FEATURE_RELEASES, readReleases, readPendingNotes, pendingRelease, generateChangelog, formatRelease, formatPublished, formatPrerelease, stampBuild, validateBuild };
 
 if (require.main === module) {
   try {

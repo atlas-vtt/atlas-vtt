@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { generateChangelog, readPendingNotes, formatRelease, formatPrerelease, validateBuild } = require('./changelog');
+const { generateChangelog, readPendingNotes, formatPublished, formatPrerelease, validateBuild } = require('./changelog');
 const { parseVersion } = require('./release-channel');
 
 const rootDir = path.resolve(__dirname, '..');
@@ -30,7 +30,7 @@ function copyFile(src, dest) {
 function releaseNotes({ version, releases }) {
   return parseVersion(version).channel === 'beta'
     ? formatPrerelease(version, readPendingNotes(rootDir))
-    : formatRelease(releases[0]);
+    : formatPublished(releases);
 }
 
 try {
