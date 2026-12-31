@@ -138,6 +138,19 @@ describe('two tabs of one note, neither saved as it closed', () => {
     expect(harness.files.get(NOTE)).toBe(`${NOTE_TEXT.replace('ac: 12', 'ac: 13')}Vulnerable to fire.\n`);
   });
 
+  it.each([['still open', false], ['closed too', true]])('leave a value set back in the later one, %s', async (_, closes) => {
+    const [first, second] = [harness.open(NOTE), harness.open(NOTE)];
+    await writer.write(NOTE, [hp(14, 15)]);
+    second.editor.text = first.editor.getValue();
+    harness.close(first);
+    await writer.write(NOTE, [hp(15, 14)]);
+    if (closes) harness.close(second);
+
+    await writer.flushAll();
+
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT);
+  });
+
   it('leave a change whose own save failed beside what the note got when it was opened again', async () => {
     const first = harness.open(NOTE);
     await writer.write(NOTE, [hp(14, 15)]);

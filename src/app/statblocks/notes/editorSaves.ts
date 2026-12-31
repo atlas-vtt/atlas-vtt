@@ -122,9 +122,12 @@ export class EditorSaves {
     }
   }
 
-  /** The tabs of one note, the one written to last first: the text of an older one is no news over it. */
+  /** The tabs of one note, the one written to last first: over its text that of an older one counts no more, also where the file reads as before. */
   private async flushTabs(notes: readonly EditedNote[]): Promise<void> {
-    for (const note of notes) await this.flushNote(note);
+    for (const [index, note] of notes.entries()) {
+      await this.flushNote(note);
+      for (const older of notes.slice(index + 1)) older.saved = Promise.resolve(null);
+    }
   }
 
   private async flushNote(note: EditedNote): Promise<void> {
