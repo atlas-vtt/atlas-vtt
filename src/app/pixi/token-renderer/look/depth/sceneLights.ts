@@ -2,6 +2,7 @@ import type { Container } from 'pixi.js';
 import { sameLights } from '../../../lighting/engine/SceneMaps';
 import type { FlickerSample } from '../../../lighting/lightFlicker';
 import type { LightingQualitySource, TokenShadows } from '../../../../lighting/lightingQuality';
+import { lookSource, type LookSubject } from '../../../../tokenLooks/lookSource';
 import type { SceneLights } from './lamps';
 import { onProgramsReady, programsReady, warmDepthPrograms } from './programsReady';
 
@@ -125,6 +126,16 @@ export const throwsOne = (level: TokenShadows | null): boolean => level === 'med
 export function warmSceneTokens(container: Container): void {
   const level = hasShadowsOver(container) ? shadowsOver(container) : latest;
   if (level !== 'off') warmDepthPrograms(throwsOne(level) ? 'combined' : 'mapped');
+}
+
+/** Starts compiling 3D token shaders ahead when any token of `tokens` has depth on, before its art finishes loading. */
+export function warmSceneDepth(container: Container, tokens: Iterable<LookSubject>): void {
+  for (const token of tokens) {
+    if (lookSource.shownLook(token).depth) {
+      warmSceneTokens(container);
+      return;
+    }
+  }
 }
 
 /** The shadows the tokens drawn anywhere under `scene` throw, by day and in its light. */

@@ -188,4 +188,18 @@ describe('a browser that compiles the shaders of 3D tokens slowly', () => {
     expect(redraw).toHaveBeenCalled();
     stop();
   });
+
+  it('starts compiling before any token art loads when warmSceneTokens is called, and does nothing while shadows are off', async () => {
+    const { shadeTokens, warmSceneTokens } = await import('../../../src/app/pixi/token-renderer/look/depth/sceneLights');
+    const offScene = new Container();
+    shadeTokens(offScene, 'off');
+    warmSceneTokens(offScene);
+    await flush();
+    expect(browser.asked).toEqual([]);
+
+    const onScene = new Container();
+    shadeTokens(onScene, 'medium');
+    warmSceneTokens(onScene);
+    await vi.waitFor(() => expect(browser.asked.map(({ outlines }) => outlines)).toEqual(['combined']));
+  });
 });
