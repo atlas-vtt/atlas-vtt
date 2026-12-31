@@ -1,5 +1,4 @@
 import type { App } from 'obsidian';
-import { processKept } from '../plugin/cutWrites';
 import type { CollectionSettings } from '../types/collectionSettingsTypes';
 import { AssetService, Asset } from './AssetService';
 import { isPersistedMapEnvelope } from './MapPersistence';
@@ -174,7 +173,7 @@ export class FileReferenceService {
       await pause();
       try {
         if (rewriteMap(await this.app.vault.read(mapFile)) !== null) {
-          await processKept(this.app, mapFile, (latest) => rewriteMap(latest) ?? latest);
+          await this.app.vault.process(mapFile, (latest) => rewriteMap(latest) ?? latest);
           anyChanged = true;
         }
       } catch (error) {

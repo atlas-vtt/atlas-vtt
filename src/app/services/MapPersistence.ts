@@ -1,7 +1,7 @@
 import type { CameraState, GridState } from '../types/gridTypes';
 import type { PersistStorage, StorageValue } from 'zustand/middleware';
 import type { App } from 'obsidian';
-import { processKept, recoverCutWrites } from '../plugin/cutWrites';
+import { recoverCutWrites } from '../plugin/cutWrites';
 import type { TokenEntity, TextElement, DrawingStroke, NotePin } from '../types';
 import type { WallSegment } from '../types/wallTypes';
 import type { LightSource, LightZone } from '../types/lightingTypes';
@@ -254,7 +254,7 @@ export function createAtlasStorage<T extends { mapPath: string | null; mapLoaded
           // Save the migrated data back to the file
           const serializedData = JSON.stringify(parsed);
           if (serializedData) {
-            await processKept(app, mapFile, () => serializedData);
+            await app.vault.process(mapFile, () => serializedData);
           }
         } catch (error) {
           console.error(`[AtlasStorage] Error migrating widgets:`, error);

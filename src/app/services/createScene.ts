@@ -1,5 +1,4 @@
 import { normalizePath, type App, type TFile } from 'obsidian';
-import { createKept } from '../plugin/cutWrites';
 import { ensureFolder } from '../plugin/vaultFolders';
 import { normalizeImagePath } from '../utils/pathUtils';
 import type { Asset, AssetService } from './AssetService';
@@ -50,7 +49,7 @@ export async function createScene(app: App, assetService: AssetService, draft: S
   return assetService.runExclusive(async () => {
     if (app.vault.getAbstractFileByPath(scenePath)) throw new SceneNameTakenError(name);
     await ensureFolder(app, scenePath.substring(0, scenePath.lastIndexOf('/')));
-    const file = await createKept(app, scenePath, JSON.stringify(mapData, null, 2));
+    const file = await app.vault.create(scenePath, JSON.stringify(mapData, null, 2));
     const asset = await assetService.addAsset({ type: 'scene', name, collection: collection.id, tags: [...(draft.tags ?? [])], data: { mapPath: scenePath } });
     return { file, asset };
   });

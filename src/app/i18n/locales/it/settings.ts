@@ -64,7 +64,7 @@ export const settings = {
   "settings.updates.checkForUpdatesDesc": "Cerca nuove versioni di Atlas e delle sue estensioni all’avvio e ogni ora.",
   "settings.updates.checkNow": "Controlla ora",
   "settings.updates.checking": "Controllo in corso…",
-  "settings.updates.partUpdate": "Atlas è aggiornato solo in parte su questo dispositivo: è in esecuzione la versione {running}, il resto è della {installed}. Uno strumento di sincronizzazione ha saltato il suo grande file main.js; copia quel file dal tuo altro dispositivo, o dalla versione {installed} di Atlas su GitHub, nella cartella del plugin di questo vault.",
+  "settings.updates.partUpdate": "Atlas è aggiornato solo in parte su questo dispositivo: è in esecuzione la versione {running}, il resto è della {installed}. Uno strumento di sincronizzazione ha saltato il suo file più grande; copia quel file dal tuo altro dispositivo, o dalla versione {installed} di Atlas su GitHub, nella cartella del plugin di questo vault.",
 
   "settings.experimental.heading": "Funzioni sperimentali",
   "settings.maps.selectionBar": "Mostra la barra di selezione",

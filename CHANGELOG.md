@@ -2,6 +2,14 @@
 
 <!-- Generated from changelog/*.md. Run npm run changelog:generate. -->
 
+## 0.26.2 — Maintenance release
+
+2026-12-31
+
+### Improved
+
+- **Saving:** Rolled back the new crash protection for now to pass Obsidian's automated plugin review again
+
 ## 0.26.1 — Hotfix for 3D tokens on Windows
 
 2026-12-31

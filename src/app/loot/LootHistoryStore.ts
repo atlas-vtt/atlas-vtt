@@ -1,5 +1,4 @@
 import { TFile, type App, type EventRef, type TAbstractFile } from 'obsidian';
-import { createKept, processKept } from '../plugin/cutWrites';
 import { ensureFolder } from '../plugin/vaultFolders';
 import { deviceId } from '../plugin/deviceId';
 import { debounce, type DebouncedFunction } from '../../utils/debounce';
@@ -220,10 +219,10 @@ export class LootHistoryStore {
       const content = serializeDeviceLootHistory(prunedHistory(history.own, [...history.others.values()]));
       const existing = this.app.vault.getFileByPath(path);
       if (existing) {
-        await processKept(this.app, existing, () => content);
+        await this.app.vault.process(existing, () => content);
       } else {
         await ensureFolder(this.app, lootHistoryFolder(collectionId));
-        await createKept(this.app, path, content);
+        await this.app.vault.create(path, content);
       }
     } catch (error) {
       console.error(`[Atlas] Could not save the loot history of collection ${collectionId}:`, error);
