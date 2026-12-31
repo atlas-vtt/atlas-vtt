@@ -184,6 +184,18 @@ $page-shift: clamp(24px, 3cqi, 56px);
     margin-block: auto;
   }
 
+  // Brings the hidden note back, at the edge it stood at; beside the close button where there is one.
+  .atlas-dm-screen-show-note {
+    position: absolute;
+    inset-block: $spacing-l 0;
+    inset-inline-end: var(--atlas-dm-screen-inset);
+    margin-block: auto;
+
+    &:has(~ .atlas-dm-screen-close) {
+      inset-inline-end: calc(var(--atlas-dm-screen-inset) + var(--input-height) + #{$spacing-s});
+    }
+  }
+
   .atlas-segmented {
     flex-shrink: 0;
     gap: 2px;
@@ -371,6 +383,15 @@ $page-shift: clamp(24px, 3cqi, 56px);
     max-width: 100%;
     flex: 1;
   }
+
+  // With the note put away they take the whole row.
+  &:has(+ .atlas-dm-notes-section[hidden]) {
+    max-width: none;
+  }
+}
+
+.atlas-dm-notes-section[hidden] {
+  display: none;
 }
 
 .atlas-dm-statblocks-grid {

@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, FileText } from 'lucide-react';
 import { t } from '../../i18n';
 import { hasOpenOverlay } from '../../keyboard/openMenus';
 import { matchesMapHotkey } from '../../keyboard/mapHotkeys';
+import { Button } from '../../packages/components/primitives/button';
 import { CloseButton } from '../../packages/components/primitives/CloseButton';
+import { LabelTooltip } from '../../packages/components/primitives/tooltip';
 import { SegmentedControl, type SegmentedOption } from '../../packages/components/primitives/SegmentedControl';
 import { useCoarsePointer } from '../../platform/useCoarsePointer';
 import { SettingsService } from '../../services/SettingsService';
@@ -82,6 +84,13 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
     holdsBook && e.type === 'keydown' && !isTextEntryTarget(e.target) && matchesMapHotkey(e, 'dashboard', SettingsService.forApp(app))
   ), [holdsBook, app]);
   const [isNoteFocused, setIsNoteFocused] = useNoteFocus(isOpen, screenRef, leavesPane);
+  const [noteHidden, setNoteHidden] = useState(false);
+  const hideNote = (): void => {
+    setNoteHidden(true);
+    // The keys go back to the screen: the button pressed goes with the note.
+    setIsNoteFocused(false);
+    screenRef.current?.focus();
+  };
   /** What runs once the screen has closed (a book opening in its own panel). */
   const afterClose = useRef<(() => void) | null>(null);
   // Mounted on first open, and kept: what it shows lives in the sound's owner anyway.
@@ -207,6 +216,13 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
           <kbd className="atlas-dm-screen-key" aria-hidden="true"><ArrowLeft /></kbd>
           <SegmentedControl className="atlas-dm-screen-pages" value={page} options={PAGES} onChange={setPage} ariaLabel={t('audio.screen.pages')} roving />
           <kbd className="atlas-dm-screen-key" aria-hidden="true"><ArrowRight /></kbd>
+          {noteHidden && page === 'statblocks' && (
+            <LabelTooltip label={holdsBook ? t('dashboard.showBook') : t('dashboard.showNote')}>
+              <Button type="button" variant="secondary" size="icon" className="atlas-dm-screen-show-note" onClick={() => setNoteHidden(false)}>
+                {holdsBook ? <BookOpen /> : <FileText />}
+              </Button>
+            </LabelTooltip>
+          )}
           {/* A finger has no Escape and no backdrop to press: the screen fills the view */}
           {coarse && <CloseButton className="atlas-dm-screen-close" onClick={handleClose} aria-label={t('dashboard.closeScreen')} />}
         </div>
@@ -214,7 +230,7 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
           {/* Stays mounted while hidden: the note's editor needs its own cleanup, and statblocks are not loaded twice. */}
           <div className="atlas-dm-screen-content atlas-dm-page" {...pageProps('statblocks')}>
             <DMStatblocksPane app={app} shown={shown} scopeSwitch={scopeSwitch} loading={loading} onClose={handleClose} />
-            <DMNotePane app={app} shown={statblocksOpened} onNoteFocus={() => setIsNoteFocused(true)} onCloseThen={closeThen} />
+            <DMNotePane app={app} shown={statblocksOpened} hidden={noteHidden} onHide={hideNote} onNoteFocus={() => setIsNoteFocused(true)} onCloseThen={closeThen} />
           </div>
           {soundOpened && (
             <div className="atlas-dm-sound-page atlas-dm-page" {...pageProps('sound')}>
