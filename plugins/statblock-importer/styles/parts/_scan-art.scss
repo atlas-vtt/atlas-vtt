@@ -1,9 +1,20 @@
-// The tokens in the strip: the tabs that say which are listed, and a row for each, its picture round in its ring.
+// The strip's tabs and the tokens in it: a cell for each in a grid, its picture round in its ring over its name, and the
+// one that is open.
 @use '../kit/tokens' as *;
 @use '../kit/mixins' as *;
 
 /// A token in its row, its ring included (`CropToken` draws it at this side).
 $token-art: 80px;
+$token-paper: oklch(0.93 0.028 85);
+$token-paper-edge: oklch(0.85 0.042 82);
+/// A token open by itself.
+$token-large: 168px;
+/// A cell of the grid (`CELL_HEIGHT`).
+$cell: 148px;
+/// The buttons in a cell's corners.
+$token-act: 24px;
+/// A cell goes to its new place as the grid changes around it.
+$glide-duration: 260ms;
 
 @mixin scan-art {
   .asi-importer {
@@ -25,7 +36,8 @@ $token-art: 80px;
       position: absolute;
       overflow: hidden;
       border-radius: $radius-full;
-      background: var(--background-secondary);
+      // What a figure without its background stands on: a calm paper, the same in both themes as a token on a map is.
+      background: radial-gradient(circle at 50% 40%, $token-paper, $token-paper-edge);
     }
 
     .asi-book-token-art__canvas {
@@ -46,7 +58,8 @@ $token-art: 80px;
       pointer-events: none;
     }
 
-    .asi-token-tabs {
+    .asi-strip-tabs {
+      flex: none;
       padding: $spacing-m $spacing-m 0;
 
       .asi-segmented {
@@ -58,11 +71,10 @@ $token-art: 80px;
       }
     }
 
-    // Rows lie close, each its own highlight wide: the list stands nearer the strip's edges than a statblock does.
+    // Cells lie close, each its own highlight wide: the grid stands nearer the strip's edges than a statblock does.
     .asi-token-list {
       gap: 0;
-      padding: $spacing-s;
-      padding-inline-end: $spacing-s;
+      padding: 0 $spacing-s $spacing-s;
     }
 
     .asi-token-list__track {
@@ -71,48 +83,41 @@ $token-art: 80px;
       width: 100%;
     }
 
-    .asi-token-row {
+    // Its place across is a share of the track, so the cells follow the strip's width by themselves (`TokenList.tsx`).
+    .asi-token-cell {
       position: absolute;
       top: 0;
       left: 0;
-      right: 0;
-      box-sizing: border-box;
-      height: $token-art + $spacing-s * 2;
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: $spacing-m;
-      padding: $spacing-s;
+      gap: $spacing-xs;
+      box-sizing: border-box;
+      height: $cell;
+      padding: $spacing-s $spacing-xs $spacing-xs;
       border-radius: $radius-m;
       contain: layout style;
-      transition: background-color $transition-fast $transition-ease;
-      @include atlas-row-pressed-by('.asi-token-row__show');
+      transition: background-color $transition-fast $transition-ease, transform $glide-duration $transition-ease-out;
 
-      // Under the pointer at once: a fade in lags behind a pointer that moves down the list; it fades only as the
-      // pointer leaves.
+      // Under the pointer at once: a fade in lags behind a pointer that moves over the grid.
       &:hover {
         background: var(--background-modifier-hover);
-        transition-duration: 0s;
+        transition-duration: 0s, $glide-duration;
       }
     }
 
-    // The picture of a token off the pages in view leads to its page: a button with nothing of a button's look.
-    .asi-token-row__show {
-      display: block;
-      height: auto;
+    // The whole cell opens the token: under what else can be pressed in it.
+    button.asi-token-cell__open {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       padding: 0;
       border: 0;
-      border-radius: $radius-full;
+      border-radius: inherit;
       background: none;
-      @include atlas-row-body;
       box-shadow: none;
       cursor: pointer;
-
-      // On the pages in view it leads nowhere, and its picture stays as it is: no dimming of a disabled button.
-      &:disabled {
-        opacity: 1;
-        cursor: default;
-      }
 
       &:focus-visible {
         outline: none;
@@ -120,28 +125,104 @@ $token-art: 80px;
       }
     }
 
-    // The name is typed where it stands: text, with no box in any state. Obsidian styles every text input and its
-    // hover, focus and active states, so each is named here.
-    input.asi-token-row__name {
+    .asi-token-cell__art {
+      flex: none;
+      pointer-events: none;
+    }
+
+    // In the cell's corners, which the round picture leaves free: what it belongs to, or the way to have it again, and
+    // the way to be rid of it, once the cell is pointed at.
+    .asi-token-cell__of,
+    .asi-token-cell .btn--icon {
+      position: absolute;
+      top: $spacing-xs;
+      width: $token-act;
+      height: $token-act;
+      color: var(--text-muted);
+
+      svg {
+        width: $icon-s;
+        height: $icon-s;
+      }
+    }
+
+    .asi-token-cell__of {
+      left: $spacing-xs;
+      display: grid;
+      place-items: center;
+      color: var(--text-faint);
+
+      svg {
+        width: 14px;
+        height: 14px;
+      }
+    }
+
+    .asi-token-cell .btn--icon {
+      &:hover {
+        color: var(--text-normal);
+      }
+
+      &.asi-token-cell__again {
+        left: $spacing-xs;
+      }
+
+      &.asi-token-cell__remove {
+        right: $spacing-xs;
+      }
+    }
+
+    .asi-token-cell:not(:hover, :focus-within) > .asi-token-cell__remove {
+      opacity: 0;
+    }
+
+    // Under a finger nothing shows it: the way to be rid of a token is in what opens.
+    @media (pointer: coarse) {
+      .asi-token-cell > .asi-token-cell__remove {
+        display: none;
+      }
+    }
+
+    .asi-token-cell__told {
+      @include atlas-truncate;
+      max-width: 100%;
+      margin-top: -$spacing-xs;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      line-height: 1.3;
+      pointer-events: none;
+    }
+
+    // The name is typed where it stands, with no box in any state. Obsidian styles every text field and its hover, focus
+    // and active states, so each is named here.
+    textarea.asi-token-cell__name,
+    textarea.asi-open-token__name {
       &,
       &:hover,
       &:focus,
       &:focus-visible,
       &:active {
-        width: 100%;
+        position: relative;
         min-width: 0;
+        max-width: 100%;
         height: auto;
+        min-height: 0;
+        max-height: 3lh;
         padding: 0;
         border: 0;
         border-radius: 0;
         outline: 0;
+        overflow: hidden;
         background: transparent;
         box-shadow: none;
         color: var(--text-normal);
-        font-size: $font-ui-medium;
+        font-family: inherit;
         font-weight: $font-weight-medium;
         line-height: 1.3;
-        text-overflow: ellipsis;
+        text-align: center;
+        resize: none;
+        field-sizing: content;
+        overflow-wrap: anywhere;
       }
 
       &::placeholder {
@@ -149,22 +230,120 @@ $token-art: 80px;
       }
     }
 
-    // Shown while its row is pointed at, or holds the focus so the keyboard reaches it; always where nothing can hover.
-    .asi-token-row__remove {
-      opacity: 0;
-      transition: opacity $transition-fast $transition-ease;
-    }
+    .asi-token-cell .asi-token-cell__name {
+      font-size: $font-ui-small;
+      font-weight: $font-weight-medium;
+      line-height: 1.3;
+      text-align: center;
 
-    .asi-token-row:hover .asi-token-row__remove,
-    .asi-token-row:focus-within .asi-token-row__remove {
-      opacity: 1;
-      transition-duration: 0s;
-    }
-
-    @media (hover: none) {
-      .asi-token-row__remove {
-        opacity: 1;
+      &[data-still] {
+        display: -webkit-box;
+        max-width: 100%;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        pointer-events: none;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
       }
+    }
+
+    // The name the book prints, read a moment after its token came: it comes up in place of the one before.
+    .asi-token-cell[data-named] .asi-token-cell__name {
+      animation: asi-token-named 420ms $transition-ease-out;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+
+    // The place of the first token, which lands in this ring.
+    .asi-token-empty {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      column-gap: $spacing-m;
+      padding: $spacing-s;
+
+      .asi-book-token-art {
+        opacity: 0.55;
+      }
+    }
+
+    .asi-token-empty__says {
+      @include atlas-flex-col($spacing-xs);
+      margin: 0;
+      font-size: $font-ui-small;
+      line-height: 1.35;
+      text-wrap: pretty;
+    }
+
+    // A token open in the strip: large, its name under it, then what can be done.
+    .asi-open-token {
+      align-items: center;
+    }
+
+    .asi-open-token__art {
+      flex: none;
+      padding-block: $spacing-s;
+
+      .asi-book-token-art {
+        width: $token-large;
+        height: $token-large;
+      }
+
+      .asi-book-token-art__picture > img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+    }
+
+    .asi-open-token .asi-open-token__name {
+      font-size: $font-ui-medium;
+      font-weight: $font-weight-semibold;
+      line-height: 1.3;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+
+    .asi-open-token__told {
+      margin: calc(-1 * #{$spacing-s}) 0 0;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      line-height: 1.3;
+      text-align: center;
+    }
+
+    .asi-open-token__acts {
+      @include atlas-flex-col(0);
+      width: 100%;
+
+      .btn {
+        justify-content: flex-start;
+        gap: $spacing-s;
+        width: 100%;
+
+        svg {
+          flex: none;
+          width: $icon-s;
+          height: $icon-s;
+          color: var(--text-muted);
+        }
+
+        > span {
+          @include atlas-truncate;
+          min-width: 0;
+        }
+      }
+    }
+  }
+
+  @keyframes asi-token-named {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
     }
   }
 }

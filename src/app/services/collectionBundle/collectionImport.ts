@@ -21,6 +21,7 @@ import { planRecordImport, recordsChangedSinceReview, writeRecords } from './bun
 import { recordIdMap } from '../vaultRecords/bundleRecords';
 import { t } from '../../i18n';
 import { planRingImport, ringIdMap, ringsChangedSinceReview, takeInRings, writeRings, type WrittenRing } from './ringImport';
+import { withPluginKeyOf } from './pluginKeys';
 
 export interface ImportDecision {
   /** Name for a new collection; defaults to the bundle's, or the suggested free name when that is taken. */
@@ -189,7 +190,7 @@ async function applyImport(
     for (const item of items.filter((entry) => entry.kind === 'asset' && actions.has(entry.key))) {
       const bundleId = idOf(item.key);
       if (actions.get(item.key) === 'remove') remove.push(targets.localIdOf(bundleId));
-      else upsert.push(installedAsset(assetsById.get(bundleId)!, targets));
+      else upsert.push(withPluginKeyOf(installedAsset(assetsById.get(bundleId)!, targets), await ownAsset(assets, existing, targets.localIdOf(bundleId))));
     }
     const fileItems = items.filter((item) => item.kind === 'file' && actions.has(item.key));
     const writes = fileItems.filter((item) => actions.get(item.key) === 'write');

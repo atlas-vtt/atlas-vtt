@@ -174,6 +174,7 @@ export function createCompositeFilter(world: EngineWorld, explored: Texture): Co
       uBelow2: noDarkness.source,
     },
     blendRequired: true,
+    blendMode: 'none',
     resolution: 'inherit',
   }, areaOrigin, group, (footprint) => {
     if (u.uShownOut === footprint) return;

@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { findMatches, noteCandidates, type CollectionToken, type ExistingPlaces, type FolderNote } from '../../src/scanJob/book/existingMatches';
-import { ART, BAT, book, NAMES } from './bookSaveSupport';
+import { ART, BAT, book, NAMES, WITH_INITIALS } from './bookSaveSupport';
 
 const IN_MONSTERS: DraftAction = { type: 'chooseCollection', collectionId: 'c1' };
 
 function note(name: string, image: string | null = null): FolderNote {
-  return { path: `Bestiary/${name}.md`, properties: { statblock: true, name }, image };
+  return { path: `Bestiary/${name}.md`, properties: { statblock: true, name }, image, pictured: image !== null };
 }
 
 function token(id: string, name: string, statblockPath: string | null = null, linksNote = statblockPath !== null): CollectionToken {
@@ -69,11 +69,15 @@ describe('notes and tokens an earlier import made, found before a save', () => {
     ]);
   });
 
-  it('finds no token for a statblock whose art is a token chosen from the library, which makes none', () => {
-    const draft = book(IN_MONSTERS, { type: 'setArt', id: 'statblock-1', art: { kind: 'library', tokenId: 'mine', imagePath: 'Atlas/tokens/mine.webp', linksNote: false } });
-    expect(found(draft, places([note('Aboleth', 'Art/old.png')], [token('named', 'Aboleth'), token('linked', 'Elder aboleth', 'Bestiary/Aboleth.md')]))).toEqual([
-      { id: 'statblock-1', note: 'Bestiary/Aboleth.md', token: null },
+  it('finds a statblock without art its token by the note it was linked to, never one of the user\'s own or a starter by its name', () => {
+    const draft = book(IN_MONSTERS, WITH_INITIALS);
+    const tokens = [token('starter', 'Aboleth'), token('own goblin', 'Goblin'), token('linked', 'Goblin', 'Bestiary/Goblin.md'), token('note gone', 'Ogre', 'Gone/Ogre.md', false)];
+    expect(found(draft, places([note('Goblin')], tokens))).toEqual([
+      { id: 'statblock-3', note: 'Bestiary/Goblin.md', token: 'linked' },
+      { id: 'statblock-5', note: null, token: 'note gone' },
     ]);
+    const drawn = draftReducer(draft, { type: 'addToken', name: 'Ogre', crop: BAT });
+    expect(found(drawn, places([note('Goblin')], tokens)).map((each) => (each as { id: string }).id)).toEqual(['statblock-3']);
   });
 
   it('finds no token drawn on the pages, though the collection has one of its name: that is another book\'s or the user\'s own', () => {
@@ -96,7 +100,7 @@ describe('notes and tokens an earlier import made, found before a save', () => {
   });
 
   it('looks only at the statblocks this save writes', () => {
-    const draft = book({ type: 'toggle', id: 'statblock-1' }, { type: 'chooseScope', scope: 'art' }, { type: 'setArt', id: 'statblock-5', art: { kind: 'crop', crop: ART } });
+    const draft = book({ type: 'toggle', id: 'statblock-1' }, { type: 'toggle', id: 'statblock-3' });
     expect(found(draft, places([note('Aboleth'), note('Goblin'), note('Ogre')]))).toEqual([{ id: 'statblock-5', note: 'Bestiary/Ogre.md', token: null }]);
   });
 });

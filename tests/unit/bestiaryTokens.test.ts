@@ -7,7 +7,7 @@ import { StockPackError, type PackedFile } from '../../src/app/services/stockPac
 import { sha256 } from '../../src/app/utils/hashing';
 import { createInMemoryApp, interceptWrites, type InMemoryApp } from '../mocks/inMemoryVault';
 
-const HOST = 'https://assets.atlas-vtt.dev/starter/bestiary-2/';
+const HOST = 'https://assets.atlas-vtt.dev/starter/bestiary-3/';
 
 beforeEach(() => AssetService.resetInstance());
 
@@ -281,9 +281,9 @@ it('installs the crop, editable whole art and vellum separately, keeping statblo
   const added = await assets.getAssets(collection, 'token');
   expect(added.find((token) => token.name === 'Wolf')).toEqual(wolf);
   const dragon = added.find((token) => token.name === 'Dragon')!;
-  expect(dragon.look).toMatchObject({ art: { scale: 1.95, x: 0.02, y: -0.07 }, background: { vellum: true }, over: { at: 15, width: 135, erasures: [[420, 10, -4000]] } });
+  expect(dragon.look).toMatchObject({ art: { scale: 1.95, x: 0.02, y: -0.07 }, background: { vellum: true }, over: { at: 15, width: 135, erasures: [[420, 10, -4000]] }, depth: true });
   const cleric = added.find((token) => token.name === 'Cleric')!;
-  expect(cleric.look).toMatchObject({ art: { scale: 1.44, x: 0, y: 0 }, background: { vellum: '#2e2a27' } });
+  expect(cleric.look).toMatchObject({ art: { scale: 1.44, x: 0, y: 0 }, background: { vellum: '#2e2a27' }, depth: true });
   expect(cleric.look).not.toHaveProperty('over');
   expect(vault.files.get(dragon.statblockPath!)).toContain(dragon.imagePath);
   const back = dragon.look?.background;

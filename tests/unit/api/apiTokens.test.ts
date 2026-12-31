@@ -131,18 +131,19 @@ describe('libraryTokens while the library changes', () => {
     expect(storedArt(files).filter((path) => !path.includes('thumbnail'))).toEqual([stored?.imagePath]);
   });
 
-  it('keeps new art whose record failed to save, since the record still names it and is written later', async () => {
+  it('leaves a token the user\'s own picture, and no file of its own, where the record fails to save', async () => {
     const { api, assets, app, files, collection } = await setup();
     const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() });
     files.set('Art/hag.png', 'the user\'s picture');
     await assets.updateAsset(made.id, { imagePath: 'Art/hag.png' });
+    const before = storedArt(files);
     interceptWrites(app.vault.adapter, 'write', (path) => {
       if (path.includes('assets-metadata.json')) throw new Error('disk full');
     });
     await expect(api.libraryTokens.update(made.id, { image: png() })).rejects.toThrow('disk full');
-    const named = (await token(assets, made.id))?.imagePath;
-    expect(named).toMatch(/^atlas-vtt\/assets\/Hag/);
-    expect(files.has(named!)).toBe(true);
+    expect((await token(assets, made.id))?.imagePath).toBe('Art/hag.png');
+    expect(files.get('Art/hag.png')).toBe('the user\'s picture');
+    expect(storedArt(files)).toEqual(before);
   });
 
   it('deletes the tokens it is given as one delete, so a failed save deletes none and a good one all', async () => {
@@ -170,11 +171,55 @@ describe('libraryTokens.list', () => {
     const listed = await api.libraryTokens.list(collection);
 
     expect([...listed].sort((a, b) => a.name.localeCompare(b.name))).toEqual([
-      { id: hag.id, name: 'Bog hag', imagePath: hag.imagePath, tags: [] },
-      { id: warden.id, name: 'Marsh Warden', imagePath: warden.imagePath, tags: [], statblockPath: 'Bestiary/Marsh Warden.md' },
+      { id: hag.id, name: 'Bog hag', imagePath: hag.imagePath, tags: [], modifiedAt: expect.any(Number) },
+      { id: warden.id, name: 'Marsh Warden', imagePath: warden.imagePath, tags: [], statblockPath: 'Bestiary/Marsh Warden.md', modifiedAt: expect.any(Number) },
     ]);
     expect(Object.isFrozen(listed) && listed.every((entry) => Object.isFrozen(entry))).toBe(true);
     expect(await api.libraryTokens.list(other)).toHaveLength(1);
+  });
+
+  it('names a token by the key it was made with, and when it was last changed', async () => {
+    const { api, assets, collection } = await setup();
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png(), key: 'books|1' });
+    const [before] = await api.libraryTokens.list(collection);
+    vi.spyOn(Date, 'now').mockReturnValue((before?.modifiedAt ?? 0) + 5);
+    await assets.updateAsset(made.id, { name: 'Bog hag' });
+    const [after] = await api.libraryTokens.list(collection);
+    expect([before?.key, after?.key, after?.name, (after?.modifiedAt ?? 0) - (before?.modifiedAt ?? 0)]).toEqual(['books|1', 'books|1', 'Bog hag', 5]);
+    for (const key of ['', 'x'.repeat(201), 7]) await expect(api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png(), key: key as never })).rejects.toThrow('libraryTokens.create');
+  });
+
+  it('makes a token a player character, and no longer one, and lists which are', async () => {
+    const { api, assets, collection } = await setup();
+    const stored = async (id: string): Promise<TokenAsset> => await assets.getAssetById(id) as TokenAsset;
+    const listed = async (): Promise<(true | undefined)[]> => (await api.libraryTokens.list(collection)).map((token) => token.playerCharacter);
+    const hero = await api.libraryTokens.create({ collectionId: collection, name: 'Hero', image: png(), playerCharacter: true });
+    const rat = await api.libraryTokens.create({ collectionId: collection, name: 'Rat', image: png(), playerCharacter: false });
+    expect([(await stored(hero.id)).playerCharacter, 'playerCharacter' in await stored(rat.id), await listed()]).toEqual([true, false, [true, undefined]]);
+
+    await api.libraryTokens.update(hero.id, { name: 'Heroine' });
+    expect((await stored(hero.id)).playerCharacter).toBe(true);
+    await api.libraryTokens.update(hero.id, { playerCharacter: false });
+    await api.libraryTokens.update(rat.id, { playerCharacter: true });
+    expect([(await stored(hero.id)).playerCharacter, await listed()]).toEqual([undefined, [undefined, true]]);
+  });
+
+  it('refuses a player character mark that is neither true nor false, and changes nothing', async () => {
+    const { api, assets, collection } = await setup();
+    const hero = await api.libraryTokens.create({ collectionId: collection, name: 'Hero', image: png(), playerCharacter: true });
+    for (const playerCharacter of ['yes', 1, null] as never[]) {
+      await expect(api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), playerCharacter })).rejects.toThrow('playerCharacter is no boolean');
+      await expect(api.libraryTokens.update(hero.id, { playerCharacter })).rejects.toThrow('playerCharacter is no boolean');
+    }
+    expect((await assets.getTokenAssets()).map((token) => [token.name, token.playerCharacter])).toEqual([['Hero', true]]);
+  });
+
+  it('gives a token whose picture is gone from the vault new art, and names where it lies', async () => {
+    const { api, files, collection } = await setup();
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png() });
+    files.delete(made.imagePath);
+    const updated = await api.libraryTokens.update(made.id, { image: png() });
+    expect(updated && files.has(updated.imagePath)).toBe(true);
   });
 
   it('rejects a collection the library lacks and input that names none', async () => {
@@ -221,6 +266,18 @@ describe('libraryTokens.update', () => {
     expect(thumbnail && files.get(thumbnail)).toBe('new thumbnail');
     const stored = await assets.getAssetById(encounter.id);
     expect(stored?.type === 'encounter' && stored.tokens).toEqual([{ id: made.id, name: 'Bog Warden', imagePath: made.imagePath, statblockPath: 'Bestiary/Bog Warden.md' }]);
+  });
+
+  it('takes the note away with null, in the encounters that hold the token too', async () => {
+    const { api, assets, collection } = await setup();
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png(), statblockPath: 'Bestiary/Hag.md' });
+    const encounter = await assets.createEncounter({ name: 'Bog', collection, tags: [], tokens: [{ id: made.id, name: 'Hag', imagePath: made.imagePath, statblockPath: 'Bestiary/Hag.md' }] });
+
+    expect(await api.libraryTokens.update(made.id, { statblockPath: null })).toEqual({ id: made.id, imagePath: made.imagePath });
+
+    expect(await token(assets, made.id)).not.toHaveProperty('statblockPath');
+    const stored = await assets.getAssetById(encounter.id);
+    expect(stored?.type === 'encounter' && stored.tokens.map(({ statblockPath }) => statblockPath)).toEqual([undefined]);
   });
 
   it('changes the name alone without converting or writing art', async () => {

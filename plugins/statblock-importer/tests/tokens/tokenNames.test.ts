@@ -21,7 +21,7 @@ describe('a token drawn on a book', () => {
       panel.drag(page(), [x, 20], [x + 60, 80]);
       await panel.settle();
     }
-    panel.click(host.querySelectorAll(`.asi-token-row [aria-label="${t('book.token.remove')}"]`)[1]);
+    panel.click(host.querySelectorAll(`.asi-token-cell [aria-label="${t('book.token.remove')}"]`)[1]);
     await panel.settle();
     panel.drag(page(), [20, 200], [80, 260]);
     await panel.settle();

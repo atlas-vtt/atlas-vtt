@@ -1,8 +1,9 @@
 import type { FieldValue } from '../../../src/atlasModel/statblocks/model/templateTypes';
 import { containsPoint, rectCentre, type Rect } from '../../../src/geometry/rect';
-import { boxesOf } from '../../../src/scanJob/book/teachMerge';
+import { boxesOf } from '../../../src/scanJob/book/ground';
 import type { ReadStatblock } from '../../../src/scanJob/scanJobTypes';
 import { withFix, withFixes, type BookTeaching } from '../../../src/teach/bookTeaching';
+import type { BoxedStatblock } from '../../../src/textReader/teach/boxes/boxTypes';
 import type { FieldFix, FixValue } from '../../../src/textReader/teach/fixes/fixTypes';
 import { dragOver, dragsInside, dragsOverShown, pageWords } from './dragSteps';
 import type { TruthStatblock } from './inventedBooks';
@@ -36,13 +37,16 @@ function shownStatblocks(session: Session): Shown[] {
   });
 }
 
+/** The frame a statblock was read in, without its place among those read, which is no id. */
+export const readFrame = ({ id: _id, ...frame }: ReadStatblock): BoxedStatblock => boxesOf(frame);
+
 /** A fix of a field fixed before on the same statblock takes the earlier fix back, and what it carried with it. */
 const replaces = (before: BookTeaching, after: BookTeaching): boolean => (before.fixes ?? []).some((fix) => !(after.fixes ?? []).includes(fix));
 
 function fixOn(session: Session, shown: Shown, key: string, value: FixValue, label: string, fixed: Fixed): Step | null {
-  const fix: FieldFix = { statblock: boxesOf(shown.statblock), key, value };
+  const fix: FieldFix = { statblock: readFrame(shown.statblock), key, value };
   const teaching = withFix(session.teaching, fix);
-  return teaching === session.teaching ? null : { label: `${label} ${key} of ${shown.truth.name}`, teaching, growing: session.growing, about: aboutOf(session.book, fix.statblock), takenBack: replaces(session.teaching, teaching), fixed };
+  return teaching === session.teaching ? null : { label: `${label} ${key} of ${shown.truth.name}`, teaching, about: aboutOf(session.book, fix.statblock), takenBack: replaces(session.teaching, teaching), fixed };
 }
 
 /** A drag over where the book prints a value, as Extract takes it for the field `key`: the words there. */
@@ -121,7 +125,7 @@ export function allRight(session: Session, random: Random): Step | null {
   const choices = shownStatblocks(session).filter((shown) => session.keys.every((key) => sameValue(shown.statblock.fields[key], shown.truth.values[key])));
   const chosen = pick(random, choices);
   if (!chosen) return null;
-  const frame = boxesOf(chosen.statblock);
+  const frame = readFrame(chosen.statblock);
   const teaching = withFixes(session.teaching, session.keys.map((key) => ({ statblock: frame, key, value: { kind: 'right' } })));
-  return teaching === session.teaching ? null : { label: `"All right" on ${chosen.truth.name}`, teaching, growing: session.growing, about: chosen.at, takenBack: replaces(session.teaching, teaching), fixed: { all: true } };
+  return teaching === session.teaching ? null : { label: `"All right" on ${chosen.truth.name}`, teaching, about: chosen.at, takenBack: replaces(session.teaching, teaching), fixed: { all: true } };
 }

@@ -73,13 +73,15 @@ describe('a new token keeps its whole art', () => {
 
 describe('an edited token\'s look', () => {
   const base = (look: TokenAsset['look']): TokenPreview => ({ ...setup().preview, file: null, imageScale: 0.8, imagePosition: { x: 0, y: 0 }, look, storedRing: true });
-  async function edited(look: TokenAsset['look'], changes: Partial<TokenPreview>): Promise<TokenAsset> {
+  /** `meanwhile` is the look the library gives the token while its card is open. */
+  async function edited(look: TokenAsset['look'], changes: Partial<TokenPreview>, meanwhile?: TokenAsset['look']): Promise<TokenAsset> {
     const { app, files, assetService } = setup();
     files.set('atlas-vtt/assets/imp.png', 'stored');
     files.set('atlas-vtt/assets/imp-whole.png', 'whole');
     const stored = await assetService.addTokenAsset({ name: 'Imp', imagePath: 'atlas-vtt/assets/imp.png', tags: [], collection: 'Default', showRing: true, ...(look && { look }) });
     const editToken: EditTokenInput = { id: stored.id, name: 'Imp', imageUrl: 'app://imp', imagePath: stored.imagePath, tags: [], showRing: true, look };
-    await saveTokenPreviews({ app, assetService, mode: 'token', previews: [{ ...base(look), ...changes, id: stored.id }], collection: 'Default', tags: [], editToken, waitForOptimized: async () => converted });
+    if (meanwhile) await assetService.updateAsset(stored.id, { look: meanwhile });
+    await saveTokenPreviews({ app, assetService, mode: 'token', previews: [{ ...base(look), ...changes, id: stored.id }], collection: 'Default', tags: [], editTokens: [editToken], waitForOptimized: async () => converted });
     return (await assetService.getAssetById(stored.id)) as TokenAsset;
   }
   const art = { picture: 'atlas-vtt/assets/imp-whole.png', scale: 1.2, x: 0, y: 0.1 };
@@ -112,6 +114,11 @@ describe('an edited token\'s look', () => {
 
   it('drops it where only the stored crop changed and the card had no whole art: the new crop is what is drawn', async () => {
     const token = await edited({ ring: 'atlas:iron', art }, { imageScale: 1.4 });
+    expect(token.look).toEqual({ ring: 'atlas:iron' });
+  });
+
+  it('drops whole art the library gave while the card was open where the card cropped the picture: the card is the later word', async () => {
+    const token = await edited({ ring: 'atlas:iron' }, { imageScale: 1.4 }, { ring: 'atlas:iron', art });
     expect(token.look).toEqual({ ring: 'atlas:iron' });
   });
 

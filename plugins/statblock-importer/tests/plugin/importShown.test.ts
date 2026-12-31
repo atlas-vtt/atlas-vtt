@@ -16,7 +16,7 @@ afterAll(() => { MotionGlobalConfig.skipAnimations = false; });
 afterEach(() => document.body.replaceChildren());
 
 /** What an import that wrote nothing leaves to take back. */
-const LAST_IMPORT: NonNullable<ExtractionState['lastImport']> = { files: [], made: [], changed: new Map(), removed: [], before: { saved: [], library: [], savedContent: null } };
+const LAST_IMPORT: NonNullable<ExtractionState['lastImport']> = { files: [], made: [], changed: new Map(), removed: [], stamps: new Map(), before: { saved: [], library: [], imported: {} } };
 
 /** A book with a token drawn, open in its panel over Atlas's view, whose import the test ends as `ScanBook` ends one. */
 async function bookShown() {

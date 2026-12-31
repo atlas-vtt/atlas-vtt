@@ -84,9 +84,9 @@ describe('a statblock drawn by Atlas\'s sheet', () => {
   it('shows the art it is handed, is told again only when the picture or collection changes, and hands Atlas\'s choice to the card as it is now', () => {
     const atlas = atlasSheet();
     const chosen: string[] = [];
-    const withArt = (src: string | null, name: string, collectionId?: string): React.ReactElement => React.createElement(AtlasSheet, {
+    const withArt = (src: string | null, name: string, collectionId?: string, imagePath?: string): React.ReactElement => React.createElement(AtlasSheet, {
       mount: atlas.mount, template: OWN, values: VALUES, onChange: () => undefined, fallback: null,
-      art: { src, ...(collectionId ? { collectionId } : {}), onChoose: (choice) => void chosen.push(`${name} ${choice.kind}`) },
+      art: { src, ...(collectionId ? { collectionId } : {}), ...(imagePath ? { imagePath } : {}), onChoose: (choice) => void chosen.push(`${name} ${choice.kind}`) },
     });
     const view = render(withArt(null, 'first'));
     expect(atlas.last()?.art?.src).toBeNull();
@@ -95,10 +95,14 @@ describe('a statblock drawn by Atlas\'s sheet', () => {
     expect(atlas.updates).toEqual([]);
     view.rerender(withArt('blob:1', 'third', 'c1'));
     expect(atlas.updates.map((props) => [props.art?.src, props.art?.collectionId])).toEqual([['blob:1', 'c1']]);
+    expect(atlas.last()?.art).not.toHaveProperty('imagePath');
     atlas.last()?.art?.onChoose({ kind: 'remove' });
     // What is no choice never reaches the card.
     atlas.last()?.art?.onChoose({ kind: 'token', tokenId: 7 } as never);
     expect(chosen).toEqual(['third remove']);
+    // Its file goes along, so that Atlas draws a token's art with the token's look.
+    view.rerender(withArt('blob:1', 'fourth', 'c1', 'Art/hag.webp'));
+    expect(atlas.last()?.art?.imagePath).toBe('Art/hag.webp');
     view.rerender(React.createElement(AtlasSheet, { mount: atlas.mount, template: OWN, values: VALUES, onChange: () => undefined, fallback: null, art: null }));
     expect(atlas.last()).not.toHaveProperty('art');
   });

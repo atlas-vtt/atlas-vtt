@@ -1,4 +1,4 @@
-import type { Shade } from 'mupdf';
+import type { Image, Shade } from 'mupdf';
 
 /**
  * MuPDF.js (1.28.1, and its master at the end of 2026) hands a JS device's `fillShade` a shade it took no reference of
@@ -11,4 +11,15 @@ export function borrowedShade(shade: Shade): Shade {
   const finalizer: unknown = Reflect.get(shade.constructor, '_finalizer');
   if (finalizer instanceof FinalizationRegistry) finalizer.unregister(shade);
   return shade;
+}
+
+/**
+ * An image's soft mask, to be destroyed by the caller. MuPDF.js takes two references of it (in `getMask` and again in the
+ * wrapper it makes) and drops one, so the mask of every image looked at stayed in memory for good: the other goes here.
+ */
+export function maskOfImage(image: Image): Image | null {
+  const mask = image.getMask();
+  const drop: unknown = mask && Reflect.get(mask.constructor, '_drop');
+  if (typeof drop === 'function') Reflect.apply(drop, undefined, [mask!.pointer]);
+  return mask;
 }

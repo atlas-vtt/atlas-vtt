@@ -68,7 +68,7 @@ function setup() {
     const [open, setOpen] = useState(true);
     return (
       <AtlasUIContext.Provider value={{ app: vault.app, view: null, pixiApp: null, renderer: null }}>
-        <TokenCreator isOpen={open} onClose={() => setOpen(false)} selectedCollection="default" {...(editToken && { editToken })} />
+        <TokenCreator isOpen={open} onClose={() => setOpen(false)} selectedCollection="default" {...(editToken && { editTokens: [editToken] })} />
       </AtlasUIContext.Provider>
     );
   }

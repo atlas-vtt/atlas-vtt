@@ -39,6 +39,26 @@ describe('the rolls of a text with references', () => {
     expect(roll('1d20+3[Str]+3[Str]')?.namedModifiers).toEqual([{ label: 'Str', value: 3 }, { label: 'Str', value: 3 }]);
   });
 
+  it('leaves a die\'s size unnamed, and names what is added after the die', () => {
+    expect(rolls('1d@level + 1d@str + 1')).toEqual([{ formula: '1d3+1d3+1', named: null }]);
+    expect(rolls('@level d@level + 1')).toEqual([{ formula: '3d3+1', named: null }]);
+    expect(rolls('@leveld@level')).toEqual([{ formula: '3d3', named: null }]);
+    expect(rolls('@level d@luck')).toEqual([]);
+    expect(rolls('1d@level[DEX] + @agi')).toEqual([{ formula: '1d3[DEX]+2', named: '1d3[DEX]+2[Agi]' }]);
+  });
+
+  it('rolls no part of a formula a die\'s size is missing from, wherever it stands, and what is written apart from it', () => {
+    for (const broken of ['1d@level + 1d@luck', '1d@luck + 1d@level', '1d@luck[DEX] + 2 + 1d@level', '1d8 + 1d@int.mod', '1d@int.mod + 1d8', '2d6 + d@luck']) {
+      expect(rolls(broken), broken).toEqual([]);
+    }
+    for (const broken of ['1d@level + (2 + 1d@luck)', '1d@luck!! + 1d@level', '1d@int.mod + (2 + 1d@level)', '(1d@level + 2) * 3 - 1d@luck', '1d@luck/2 + 1d@level', '1d@level−1d@luck']) {
+      expect(rolls(broken), broken).toEqual([]);
+    }
+    expect(rolls('1d@level + (2 + 1d@luck), then 1d6')).toEqual([{ formula: '1d6', named: null }]);
+    expect(rolls('1d@level + 1d@luck, then 1d6')).toEqual([{ formula: '1d6', named: null }]);
+    expect(rolls('ask mid@luck, 1d6')).toEqual([{ formula: '1d6', named: null }]);
+  });
+
   it('leaves a dice count, a factor, a number labelled already and every number of a formula that is no plain sum unnamed', () => {
     expect(rolls('@level d6')).toEqual([{ formula: '3d6', named: null }]);
     expect(rolls('@level d6 + @str')).toEqual([{ formula: '3d6+3', named: '3d6+3[Str]' }]);

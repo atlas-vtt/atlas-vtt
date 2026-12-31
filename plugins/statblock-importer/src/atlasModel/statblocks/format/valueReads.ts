@@ -18,6 +18,10 @@ export function asBoolean(value: unknown): boolean | undefined {
   return typeof value === 'boolean' ? value : undefined;
 }
 
+export function asFalse(value: unknown): false | undefined {
+  return value === false ? false : undefined;
+}
+
 export function asOneOf<T extends string | number>(options: readonly T[]): ValueRead<T> {
   return (value: unknown): T | undefined => options.find((option) => option === value);
 }

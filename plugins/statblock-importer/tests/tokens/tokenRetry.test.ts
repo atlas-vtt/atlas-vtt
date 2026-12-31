@@ -26,7 +26,7 @@ describe('an import that failed halfway, tried again into another collection', (
     expect(held).toEqual([['Token 1', 'c1'], ['Gnoll', 'c2']]);
     expect(work.store.getState().summary?.library).toEqual({ tokens: 2, collection: 'Deep dwellers', elsewhere: [{ collection: 'Monsters', tokens: 1 }] });
     const lastImport = work.store.getState().lastImport;
-    expect(lastImport && undoPreview(lastImport, []).tokens).toBe(2);
+    expect(lastImport && undoPreview(lastImport, { saved: [], library: [] }).tokens).toBe(2);
 
     await work.book.undo();
     expect([books.atlas.held.size, work.store.getState().undone?.tokens]).toEqual([0, 2]);

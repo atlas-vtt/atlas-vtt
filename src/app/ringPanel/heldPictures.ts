@@ -71,6 +71,17 @@ export function releaseHeld(): void {
   dropHeld([...held.keys()].filter((address) => !kept.has(address)));
 }
 
+/** Runs `save`, which stores the held pictures `named` gives, keeping them until it ends whoever closes meanwhile. */
+export async function whileHeld<T>(named: () => Iterable<string>, save: () => Promise<T>): Promise<T> {
+  const stopHolding = keepHeld(named);
+  try {
+    return await save();
+  } finally {
+    stopHolding();
+    releaseHeld();
+  }
+}
+
 /** Lets go of the held pictures at `addresses`: a vellum nothing took. */
 export function dropHeld(addresses: Iterable<string>): void {
   for (const address of addresses) if (held.delete(address)) URL.revokeObjectURL(address);

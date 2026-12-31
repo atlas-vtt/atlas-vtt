@@ -65,6 +65,14 @@ describe('a statblock\'s values as its card shows them', () => {
     expect(fill('@level-1').text).toBe('5-1');
   });
 
+  it('writes a reference after a die\'s d as the die\'s size, its label kept', () => {
+    expect(fill('1d@prof[PROF] + d@level + 1')).toMatchObject({ text: '1d3[PROF] + d5 + 1', unresolved: [] });
+    expect(fill('2D@level').text).toBe('2D5');
+    expect(fill('2d6-d@level').text).toBe('2d6-d5');
+    expect(fill('1d@luck')).toMatchObject({ text: '1d@luck', unresolved: ['luck'] });
+    for (const word of ['ask mid@level', 'bob2d@level', 'mail1d@level', 'e\u0301d@level', 'x_d@level', '1.5d@level', 'j.d@level', 'jo-d@level', 'r2d@level']) expect(fill(word)).toMatchObject({ text: word, unresolved: [] });
+  });
+
   it('merges a negative number into the sign before it, a typeset minus too, and brackets it after * and /', () => {
     expect(fill('2d6 − @int.mod').text).toBe('2d6 + 1');
     expect(fill('1d8 + @int.mod').text).toBe('1d8 - 1');
@@ -120,6 +128,7 @@ describe('values written with references', () => {
   it('are kept as typed in a Dice or Number field when they read as one', () => {
     expect(coerce('dice', '2d6 + @str.mod')).toEqual({ ok: true, value: '2d6 + @str.mod' });
     expect(coerce('dice', '@level d6')).toEqual({ ok: true, value: '@level d6' });
+    for (const value of ['1d@level + 1', '@level d@dex', '@leveld@dex', '99d6 + @level d6', '1d@dex-1d@str', '1d@dex - 1d@str', '@str-d@dex']) expect(coerce('dice', value)).toEqual({ ok: true, value });
     expect(coerce('number', '10 + @dex.mod')).toEqual({ ok: true, value: '10 + @dex.mod' });
     expect(coerce('number', 'fast @dex').ok).toBe(false);
   });
@@ -129,12 +138,14 @@ describe('values written with references', () => {
     expect(referenceMisfit({ type: 'dice' }, '1d4 + 3')).toBeNull();
     expect(referenceMisfit({ type: 'markdown' }, 'Hit: 1d4 + @luck')).not.toBeNull();
     expect(referenceMisfit({ type: 'markdown' }, 'Ask @DM before the fight')).toBeNull();
+    expect(referenceMisfit({ type: 'markdown' }, 'Hit: 1d@luck')).not.toBeNull();
+    expect(referenceMisfit({ type: 'markdown' }, 'Write mid@example.org, ask @DM')).toBeNull();
   });
 
   it('roll nothing that an unfilled reference is added to', () => {
     expect(splitDiceSegments('Hit: 2d6 + 12 + @int fire').some((segment) => segment.dice)).toBe(false);
     expect(splitDiceSegments('@str + 1d4').some((segment) => segment.dice)).toBe(false);
-    for (const text of ['2d6 + (@int)', '2d6 + 2 * @int', '@level d6 fire']) expect(splitDiceSegments(text).some((segment) => segment.dice)).toBe(false);
+    for (const text of ['2d6 + (@int)', '2d6 + 2 * @int', '@level d6 fire', '1d@int + 1']) expect(splitDiceSegments(text).some((segment) => segment.dice)).toBe(false);
     expect(splitDiceSegments('me@x.dev - 1d12+2').filter((segment) => segment.dice).map((segment) => segment.text)).toEqual(['1d12+2']);
     expect(splitDiceSegments('Hit: 2d6 + 3, then 1d4')).toEqual([
       { text: 'Hit: ', dice: false }, { text: '2d6 + 3', dice: true }, { text: ', then ', dice: false }, { text: '1d4', dice: true },

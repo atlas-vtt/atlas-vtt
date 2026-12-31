@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import { BUILT_IN_DICE_SETS } from '../../../src/app/gameSystems/builtInDiceSets';
 import { DICE_SET_FOLDER, DiceSetFiles } from '../../../src/app/services/diceSets/DiceSetFiles';
 import { DiceSetService } from '../../../src/app/services/diceSets/DiceSetService';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
 import { memoryPresets } from '../../mocks/memoryPresets';
+
+// A file that holds nothing usable is read again on the window's timer.
+vi.stubGlobal('window', globalThis);
 
 const opened: App[] = [];
 afterEach(() => {

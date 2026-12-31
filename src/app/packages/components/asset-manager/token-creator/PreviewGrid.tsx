@@ -4,6 +4,7 @@ import { cn } from '../../../../../utils/cn';
 import { Skeleton, SkeletonGroup, skeletonTextWidth } from '../../primitives/Skeleton';
 import { useGridMetrics } from '../components/useGridMetrics';
 import { TokenPreviewCard } from './TokenPreviewCard';
+import { useOverflowStage, useStagedRow } from './useOverflowStage';
 import type { CreatorMode, TokenPreview, TokenPreviewPatch } from './types';
 import { t } from '../../../../i18n';
 
@@ -20,7 +21,10 @@ interface PreviewGridProps {
   scrollElement: HTMLElement | null;
   onChange: (id: string, patch: TokenPreviewPatch) => void;
   onToggleSelected: (id: string) => void;
-  onRemove: (id: string) => void;
+  /** Left out, the cards cannot be taken out. */
+  onRemove?: ((id: string) => void) | undefined;
+  /** The one card there is makes its own room for its overflow area (`_edit.scss`); else a card grows out of the grid for it. */
+  alone?: boolean;
 }
 
 /**
@@ -29,17 +33,29 @@ interface PreviewGridProps {
  * scroll as one of a few. Cards of newly added previews animate in; cards
  * scrolled into view show as they are.
  */
-export function PreviewGrid({ previews, mode, scrollElement, onChange, onToggleSelected, onRemove }: PreviewGridProps): React.JSX.Element {
+export function PreviewGrid({ previews, mode, scrollElement, onChange, onToggleSelected, onRemove, alone = false }: PreviewGridProps): React.JSX.Element {
   const gridRef = useRef<HTMLDivElement>(null);
   const { columns, gap } = useGridMetrics(gridRef, CARD_MIN_WIDTH);
+  const { stage, setOpen } = useOverflowStage(gridRef, previews, !alone);
+  const staged = useStagedRow(alone ? null : stage, previews, columns);
   const virtualizer = useVirtualizer({
     count: Math.ceil(previews.length / columns),
+    rangeExtractor: staged.rangeExtractor,
+    getItemKey: staged.getItemKey,
     getScrollElement: () => scrollElement,
     estimateSize: () => ROW_ESTIMATE,
     overscan: OVERSCAN_ROWS,
     gap,
     scrollMargin: gridRef.current?.offsetTop ?? 0,
   });
+
+  // Where the window's size moved the staged card's row, the view follows it, so the card goes back to a place in view.
+  const lifted = useRef<{ id: string; row: number } | null>(null);
+  useLayoutEffect(() => {
+    const now = stage && !stage.leaving && staged.row !== null ? { id: stage.id, row: staged.row } : null;
+    if (now && lifted.current?.id === now.id && lifted.current.row !== now.row) virtualizer.scrollToIndex(now.row, { align: 'start' });
+    lifted.current = now;
+  }, [stage, staged.row, virtualizer]);
 
   const rows = virtualizer.getVirtualItems();
   // Each card's entrance is decided when it first mounts, so its props stay the same afterwards.
@@ -65,7 +81,7 @@ export function PreviewGrid({ previews, mode, scrollElement, onChange, onToggleS
   return (
     <div
       ref={gridRef}
-      className="atlas-token-creator__grid"
+      className={cn('atlas-token-creator__grid', !alone && stage && !stage.leaving && 'atlas-token-creator__grid--staged')}
       style={{ '--atlas-grid-columns': columns, height: virtualizer.getTotalSize() } as React.CSSProperties}
     >
       {rows.map((row) => (
@@ -73,20 +89,28 @@ export function PreviewGrid({ previews, mode, scrollElement, onChange, onToggleS
           key={row.key}
           ref={virtualizer.measureElement}
           data-index={row.index}
+          data-row={row.key}
           className="atlas-token-creator__grid-row"
-          style={{ transform: `translateY(${row.start - virtualizer.options.scrollMargin}px)` }}
+          style={{ transform: `translateY(${row.start - virtualizer.options.scrollMargin}px)`, '--atlas-stage-top': `${(virtualizer.scrollOffset ?? 0) - row.start}px` } as React.CSSProperties}
         >
-          {previews.slice(row.index * columns, (row.index + 1) * columns).map((preview) => (
-            <TokenPreviewCard
-              key={preview.id}
-              preview={preview}
-              mode={mode}
-              enterIndex={enterIndexOf(preview.id)}
-              onChange={onChange}
-              onToggleSelected={onToggleSelected}
-              onRemove={onRemove}
-            />
-          ))}
+          {previews.slice(row.index * columns, (row.index + 1) * columns).map((preview) => {
+            const own = stage?.id === preview.id ? stage : null;
+            return (
+              <div key={preview.id} className="atlas-token-creator__cell" data-card={preview.id} style={own && !alone ? { height: own.height } : undefined}>
+                <TokenPreviewCard
+                  preview={preview}
+                  mode={mode}
+                  enterIndex={enterIndexOf(preview.id)}
+                  onChange={onChange}
+                  onToggleSelected={onToggleSelected}
+                  onRemove={onRemove}
+                  stage={own && (own.leaving ? 'leaving' : 'open')}
+                  lifted={!alone}
+                  onHandles={setOpen}
+                />
+              </div>
+            );
+          })}
         </div>
       ))}
     </div>

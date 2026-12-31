@@ -1,0 +1,520 @@
+// Figures cut out of the pages: the outline of what a square takes, the light and the flight of one just found
+// (`Lift.tsx`), the sheen while one is looked for, and touching one up over its page.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// The light a figure is lit by: a warm white, the same on any page and in both themes, as the page is no part of them.
+$light: oklch(0.985 0.03 95);
+$shade: color-mix(in oklch, black 50%, transparent);
+$ring-shade: color-mix(in oklch, black 66%, transparent);
+/// The page behind a figure lit on it, and behind one touched up, which is looked at for longer.
+$dim: color-mix(in oklch, black 52%, transparent);
+$dim-touching: color-mix(in oklch, black 62%, transparent);
+$rest: color-mix(in oklch, black 34%, transparent);
+/// A finger's target, and a small icon button.
+$touch: 44px;
+$act: 28px;
+
+@mixin cut-out {
+  .asi-importer {
+    .asi-cut-line {
+      fill: none;
+      stroke: $light;
+      stroke-width: 1.25px;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+
+      &--shade {
+        stroke: $shade;
+        stroke-width: 3px;
+      }
+
+    }
+
+    // A figure lit where it stands, or touched up, takes the look alone: its square is there again after.
+    .asi-book-square {
+      transition: opacity 160ms $transition-ease;
+    }
+
+    .asi-book-square--away {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    // What is taken of a square pointed at. Its lines reach past the square where the figure does.
+    .asi-cut-taken {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      animation: asi-cut-shown $transition-normal $transition-ease;
+
+      > svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+    }
+
+    .asi-cut-taken__rest {
+      overflow: hidden;
+
+      path {
+        fill: $rest;
+      }
+    }
+
+    .asi-cut-taken__lines {
+      overflow: visible;
+    }
+
+    // Seen only once the figure takes a moment to find: a slow band of light over the token's circle.
+    .asi-cut-sheen {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      border-radius: $radius-full;
+      pointer-events: none;
+      opacity: 0;
+      animation: asi-cut-shown $transition-normal $transition-ease 150ms forwards;
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset: -20% -60%;
+        background: linear-gradient(105deg, transparent 38%, color-mix(in oklch, $light 62%, transparent) 50%, transparent 62%);
+        transform: translateX(-60%);
+        animation: asi-cut-sheen 1500ms cubic-bezier(0.45, 0, 0.4, 1) 150ms infinite;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        &::before {
+          inset: 0;
+          background: color-mix(in oklch, $light 40%, transparent);
+          transform: none;
+          animation: none;
+        }
+      }
+    }
+
+    // A page's outer corners are round, and so is what dims it.
+    :is(.asi-reader-tool, .asi-reader-tool__layer, .asi-book-dim, .asi-cut-dim, .asi-cut-touch) {
+      border-radius: inherit;
+    }
+
+    // A figure a click takes, while the pointer rests on it: its edge and a breath of light over it, gone at once.
+    .asi-cut-standing {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      animation: asi-cut-shown 140ms $transition-ease;
+    }
+
+    .asi-cut-standing__figure {
+      fill: color-mix(in oklch, $light 16%, transparent);
+      stroke: $light;
+      stroke-width: 1.25px;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+    }
+
+    // On its way to another reading it was not just pointed at: it is there at once.
+    .asi-cut-morph {
+      z-index: 7;
+      animation: none;
+    }
+
+    .asi-cut-standing__glow {
+      fill: none;
+      stroke: color-mix(in oklch, goldenrod 42%, transparent);
+      stroke-width: 9px;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+      filter: blur(4px);
+    }
+
+    .asi-token-layer[data-standing],
+    .asi-book-page[data-standing] {
+      cursor: pointer;
+    }
+
+    // A click under the pointer: a ring of light at once, dark at both its sides, so it is seen on white paper and on
+    // dark art. While the creature is looked for, waves go out from it and the page darkens towards its edges.
+    .asi-cut-taking {
+      position: absolute;
+      z-index: 7;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+
+      > span {
+        position: absolute;
+        top: -22px;
+        left: -22px;
+        box-sizing: border-box;
+        width: 44px;
+        height: 44px;
+        border: 2.5px solid $light;
+        border-radius: $radius-full;
+        box-shadow: 0 0 0 1.5px $ring-shade, inset 0 0 0 1.5px $ring-shade;
+      }
+
+      &[data-nothing] {
+        opacity: 0;
+        transition: opacity 260ms $transition-ease;
+      }
+
+      &[data-found] .asi-cut-taking__wave {
+        display: none;
+      }
+    }
+
+    .asi-cut-taking__ring {
+      animation: asi-cut-ring 200ms $transition-ease-out;
+    }
+
+    .asi-cut-taking__wave {
+      opacity: 0;
+      animation: asi-cut-wave 1300ms cubic-bezier(0.2, 0.6, 0.35, 1) 160ms infinite;
+
+      + .asi-cut-taking__wave {
+        animation-delay: 810ms;
+      }
+    }
+
+    .asi-cut-looking {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      border-radius: inherit;
+      background: radial-gradient(var(--asi-look-across) var(--asi-look-down) at var(--asi-look-x) var(--asi-look-y), transparent 8%, color-mix(in oklch, black 40%, transparent));
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms $transition-ease;
+
+      // Only where it takes a moment: most are found before.
+      &[data-active] {
+        opacity: 1;
+        transition: opacity 420ms $transition-ease 160ms;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .asi-cut-taking__ring {
+        animation: none;
+      }
+
+      .asi-cut-taking__wave {
+        display: none;
+      }
+
+      .asi-cut-taking[data-found] {
+        opacity: 0;
+      }
+    }
+
+    .asi-cut-dim {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      background: $dim;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms $transition-ease;
+
+      &[data-active] {
+        opacity: 1;
+      }
+
+      &[data-touching] {
+        background: $dim-touching;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+
+    .asi-cut-lifts {
+      display: contents;
+    }
+
+    // The figure on its way, over the pages, the list and the bars; nothing of it is pressed.
+    .asi-cut-lift {
+      position: absolute;
+      z-index: 9;
+      pointer-events: none;
+
+      :is(.asi-cut-lift__across, .asi-cut-lift__down, .asi-cut-lift__size) {
+        width: 100%;
+        height: 100%;
+        will-change: transform;
+      }
+
+      .asi-cut-lift__size-in {
+        position: relative;
+        width: 100%;
+        height: 100%;
+      }
+
+      :is(canvas, .asi-cut-lift__run, .asi-cut-lift__run-in) {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        will-change: opacity, transform;
+      }
+
+      // What reaches past the figure's own box: `ROOM` in `liftPictures.ts`.
+      :is(.asi-cut-lift__edge, .asi-cut-lift__contact, .asi-cut-lift__shadow, .asi-cut-lift__run) {
+        inset: calc(-1 * var(--asi-cut-room));
+        width: calc(100% + 2 * var(--asi-cut-room));
+        height: calc(100% + 2 * var(--asi-cut-room));
+      }
+
+      :is(.asi-cut-lift__edge, .asi-cut-lift__contact, .asi-cut-lift__shadow, .asi-cut-lift__hidden-rest, .asi-cut-lift__hidden-token) {
+        opacity: 0;
+      }
+    }
+
+    // Without motion the edge alone shows for a moment, over the page as it is.
+    @media (prefers-reduced-motion: reduce) {
+      .asi-cut-lift :is(canvas, .asi-cut-lift__run):not(.asi-cut-lift__edge) {
+        display: none;
+      }
+    }
+
+    // A band of light, soft at both ends, that moves up over the edge while the edge under it stands still.
+    .asi-cut-lift__run {
+      mask-image: linear-gradient(to top, transparent 18%, rgb(0 0 0 / 0.35) 38%, black 53%, rgb(0 0 0 / 0.5) 62%, transparent 74%);
+    }
+
+    // Its cell waits for it: the ring and its paper stand there already.
+    .asi-token-cell[data-arriving] .asi-book-token-art__canvas {
+      opacity: 0;
+      transition: none;
+    }
+
+    .asi-cut-touch {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      overflow: hidden;
+      outline: none;
+      touch-action: none;
+      pointer-events: auto;
+      cursor: none;
+
+      > * {
+        pointer-events: none;
+      }
+    }
+
+    .asi-cut-touch__square,
+    .asi-cut-touch__figure {
+      position: absolute;
+    }
+
+    .asi-cut-touch__ghost {
+      opacity: var(--asi-cut-ghost, 0);
+    }
+
+    // What to paint, until the first stroke: on the dimmed page under the bar, which it neither moves nor widens.
+    .asi-cut-bar__hint {
+      position: absolute;
+      top: calc(100% + #{$spacing-s});
+      left: 50%;
+      width: max-content;
+      max-width: 100%;
+      transform: translateX(-50%);
+      padding: $spacing-xs $spacing-s;
+      box-sizing: border-box;
+      border-radius: $radius-s;
+      background: color-mix(in oklch, black 68%, transparent);
+      color: $light;
+      font-size: $font-ui-small;
+      line-height: 1.3;
+      text-align: center;
+      pointer-events: none;
+      transition: opacity $transition-normal $transition-ease;
+
+      &[data-gone] {
+        opacity: 0;
+      }
+    }
+
+    .asi-cut-lines {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.35;
+      transition: opacity $transition-normal $transition-ease;
+
+      &[data-settled] {
+        opacity: 1;
+      }
+    }
+
+    // The brush: a ring as wide as what it paints, its sign at its shoulder.
+    .asi-cut-brush {
+      position: absolute;
+      top: 0;
+      left: 0;
+      box-sizing: border-box;
+      width: var(--asi-brush);
+      height: var(--asi-brush);
+      transform: translate(calc(var(--asi-brush-x, 0px) - 50%), calc(var(--asi-brush-y, 0px) - 50%));
+      border: 1.5px solid $light;
+      border-radius: $radius-full;
+      box-shadow: 0 0 0 1px $shade, inset 0 0 0 1px $shade;
+      opacity: 0;
+
+      &[data-shown] {
+        opacity: 1;
+      }
+
+      &::before,
+      &::after {
+        content: '';
+        position: absolute;
+        // On the ring at the upper right.
+        top: 14.6%;
+        left: 85.4%;
+        box-sizing: border-box;
+        transform: translate(-50%, -50%) translate(10px, -10px);
+      }
+
+      &::before {
+        width: 16px;
+        height: 16px;
+        border-radius: $radius-full;
+        background: $light;
+        box-shadow: 0 0 0 1px $shade;
+      }
+
+      &::after {
+        width: 8px;
+        height: 8px;
+        background: linear-gradient(black, black) center / 8px 1.5px no-repeat;
+      }
+
+      &[data-adds]::after {
+        background: linear-gradient(black, black) center / 8px 1.5px no-repeat, linear-gradient(black, black) center / 1.5px 8px no-repeat;
+      }
+    }
+
+    .asi-cut-bar.asi-book-status {
+      @include atlas-flex-row($spacing-m);
+      z-index: 8;
+      width: max-content;
+      pointer-events: auto;
+      animation: asi-cut-shown $transition-normal $transition-ease;
+    }
+
+    .asi-cut-bar__size {
+      @include atlas-flex-row($spacing-s);
+      flex: none;
+      width: 148px;
+    }
+
+    // The smallest and the largest brush, at the ends of the slider.
+    .asi-cut-bar__dot {
+      flex: none;
+      width: 14px;
+      height: 14px;
+      border-radius: $radius-full;
+      background: var(--text-muted);
+
+      &[data-size='least'] {
+        width: 5px;
+        height: 5px;
+      }
+    }
+
+    .asi-cut-bar__back {
+      @include atlas-flex-row($spacing-xs);
+    }
+
+    // Its words are longer in some languages than a phone is wide: what does not fit goes into a second row.
+    @container asi-view (max-width: 480px) {
+      .asi-cut-bar.asi-book-status {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: $spacing-s;
+      }
+
+      .asi-cut-bar__size {
+        width: 84px;
+      }
+
+      .asi-cut-bar__dot {
+        display: none;
+      }
+    }
+
+    // Under a finger each control takes a press 44 px wide and high, and looks as it does under a mouse.
+    @media (pointer: coarse) {
+      .asi-cut-bar__back {
+        gap: calc($touch - $act);
+      }
+
+      .asi-book-token__acts {
+        gap: calc($touch - $target-min);
+      }
+
+      :is(.asi-book-token__acts, .asi-cut-bar) .btn {
+        position: relative;
+
+        &::after {
+          content: '';
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          width: max(100%, #{$touch});
+          height: $touch;
+          transform: translate(-50%, -50%);
+        }
+      }
+    }
+  }
+
+  @keyframes asi-cut-shown {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes asi-cut-ring {
+    from {
+      opacity: 0.4;
+      transform: scale(0.3);
+    }
+  }
+
+  @keyframes asi-cut-wave {
+    from {
+      opacity: 0.9;
+      transform: scale(0.85);
+    }
+
+    to {
+      opacity: 0;
+      transform: scale(2.8);
+    }
+  }
+
+  @keyframes asi-cut-sheen {
+    60%,
+    to {
+      transform: translateX(60%);
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { UnavailableSound } from '../sound/engine/runBase';
 import { SoundImportError } from '../sound/codec/soundImporter';
 import { forPlayers } from '../sound/codec/atlasOpus';
 import { readMarkedCopy } from '../sound/codec/atlasMark';
@@ -89,9 +90,9 @@ export class SoundCopies {
     return this.keys.peaksOf(key);
   }
 
-  /** The record a copy was last made or found for. */
-  recordIdOf(key: string): string | null {
-    return this.keys.get(key)?.recordId ?? null;
+  /** The records that can supply a missing copy. */
+  recoveryIds(key: string): string[] {
+    return this.keys.recoveryIds(key);
   }
 
   /** Every record a copy was made or found for, newest first. */
@@ -108,7 +109,7 @@ export class SoundCopies {
   request(records: readonly SoundRecord[], urgent = false): void {
     if (this.disposed) return;
     const known = records.flatMap((record) => {
-      const entry = this.entryOf(record);
+      const entry = this.entryOf(record, urgent);
       if (entry && entry.unknownAt !== null && !entry.looking && !urgent && Date.now() - entry.unknownAt >= UNKNOWN_RETRY_MS) entry.known = this.lookUp(record, entry);
       else if (urgent) this.folder.hurry(record);
       return entry?.known ?? [];
@@ -146,11 +147,12 @@ export class SoundCopies {
   async bytes(key: string): Promise<SoundBytes> {
     const growing = this.growingOf(key);
     if (growing) return growing;
+    const entry = this.keys.get(key);
     try {
       return asBytes(await this.folder.blob(this.storedPath(key)));
     } catch (error) {
-      this.forgetKey(key);
-      throw error;
+      if (entry?.audioPath && entry === this.keys.get(key) && this.keys.forget(key)) this.changed();
+      throw new UnavailableSound(key, () => this.keys.available(key), error);
     }
   }
 
@@ -181,7 +183,7 @@ export class SoundCopies {
    * A record's entry, made anew when its file changed. The entry of a copy just stored waits for the file's
    * measure, as the listing may not show the new file yet.
    */
-  private entryOf(record: SoundRecord): CopyEntry | null {
+  private entryOf(record: SoundRecord, retryLost = false): CopyEntry | null {
     const at = entryKeyOf(record.id, record.filePath);
     const stat = this.files.statOf(record);
     const entry = this.entries.get(at);
@@ -191,7 +193,7 @@ export class SoundCopies {
     }
     if (!stat) return null;
     const identity = identityOf(record.filePath, stat);
-    if (entry?.identity === identity) return entry;
+    if (entry?.identity === identity && !(retryLost && this.keys.needsLookup(entry))) return entry;
     const fresh = copyEntry(record, identity);
     this.entries.set(at, fresh);
     // Seen as it is made, so nobody is told: a listener that reads the same record must find it here.
@@ -221,18 +223,6 @@ export class SoundCopies {
       entry.growing = null;
       entry.toldGainDb = null;
       this.onStored(key);
-    }
-    this.changed();
-  }
-
-  private forgetKey(key: string): void {
-    for (const entry of this.entries.values()) {
-      if (entry.key !== key) continue;
-      entry.key = null;
-      entry.measure = null;
-      entry.peaks = null;
-      entry.audioPath = null;
-      entry.conversion = NOT_CONVERTED;
     }
     this.changed();
   }

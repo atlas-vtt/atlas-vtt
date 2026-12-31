@@ -231,12 +231,12 @@ describe.each<'dark' | 'light'>(['dark', 'light'])('book window controls accessi
     await settle(240);
     const tokenRemove = opened.host.querySelector<HTMLButtonElement>('.asi-book-token__remove')!;
     expect([tokenRemove.getBoundingClientRect().width >= 24, tokenRemove.getBoundingClientRect().height >= 24]).toEqual([true, true]);
-    const tokenName = opened.host.querySelector<HTMLInputElement>('.asi-token-row__name')!;
+    const tokenName = opened.host.querySelector<HTMLTextAreaElement>('.asi-token-cell__name')!;
     const tokScr = await screenNow();
     expect(seenIn(tokScr, { left: boxOf(tokenName).left, right: boxOf(tokenName).left + 50, top: boxOf(tokenName).top, bottom: boxOf(tokenName).bottom }).ratio).toBeGreaterThanOrEqual(4.5);
 
     // House rule: no keyboard focus rings on custom buttons even under Obsidian's button:focus-visible rule
-    const tokenShow = opened.host.querySelector<HTMLButtonElement>('.asi-token-row__show')!;
+    const tokenShow = opened.host.querySelector<HTMLButtonElement>('.asi-token-cell__open')!;
     for (const el of [whereBtn, aboveCurrent, tokenShow]) {
       force(el, 'focus');
       const st = getComputedStyle(el);

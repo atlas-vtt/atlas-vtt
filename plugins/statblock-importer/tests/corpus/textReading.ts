@@ -26,8 +26,6 @@ export interface Anchor {
 
 /** What the text reader's outcome for a book reached. */
 export interface TextReached {
-  /** Which reader read the book: the text reader, or the scan reader it hands a book no layout fits. */
-  readonly reader: 'text' | 'scan';
   readonly read: number;
   /** Statblocks without a doubt. */
   readonly unflagged: number;

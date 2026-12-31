@@ -7,7 +7,7 @@ import type { CollectionField } from './installRecord';
 import { PROVENANCE_KEY } from '../itemBundle/itemProvenance';
 
 /** Bookkeeping Atlas changes on its own; a change there is not an edit. */
-const VOLATILE_ASSET_FIELDS: ReadonlySet<string> = new Set(['createdAt', 'modifiedAt', 'collection', 'thumbnailPath']);
+const VOLATILE_ASSET_FIELDS: ReadonlySet<string> = new Set(['createdAt', 'modifiedAt', 'collection', 'thumbnailPath', 'key']);
 
 /** Fingerprint of an asset record by what the user or the author can change. */
 export function assetFingerprint(asset: Asset): Promise<string> {

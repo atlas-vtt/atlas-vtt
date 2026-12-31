@@ -1,3 +1,4 @@
+import { everythingIn } from '../scanJob/bookSaveSupport';
 import { describe, expect, it } from 'vitest';
 import { libraryBooks, titleOf, type BookPdf, type LiveBook } from '../../src/library/libraryModel';
 import type { DraftPdf } from '../../src/book/pdfRecord';
@@ -28,7 +29,7 @@ function entries(...listed: BookEntry[]): Map<string, BookEntry> {
 }
 
 function live(sha256: string, more: Partial<LiveBook> = {}): LiveBook {
-  return { sha256, sessionId: `scan-${sha256.slice(0, 4)}`, fileName: 'New book.pdf', vaultPath: null, stage: { kind: 'reading', share: 0.5, found: 2 }, firstPage: { width: 500, height: 700 }, changedAt: 50, ...more };
+  return { sha256, sessionId: `scan-${sha256.slice(0, 4)}`, fileName: 'New book.pdf', vaultPath: null, stage: { kind: 'reading', share: 0.5 }, firstPage: { width: 500, height: 700 }, changedAt: 50, ...more };
 }
 
 const NONE = new Set<string>();
@@ -36,7 +37,7 @@ const NONE = new Set<string>();
 describe('the library', () => {
   it('lists every book with an entry, the latest worked on first, with its counts, save state, collection and cover', () => {
     const written = draft(A, 'Deep Dwellers.pdf', { type: 'setArt', id: 'statblock-1', art: { kind: 'vault', path: 'Art/Aboleth.png' } }, { type: 'recordSaved', saved: [{ of: { kind: 'note', id: 'statblock-1' }, path: 'Bestiary/Aboleth.md', written: 'w', made: 'm' }], library: [] });
-    const saved = draftReducer(written, { type: 'savedAll', from: written });
+    const saved = draftReducer(written, { type: 'imported', from: { ...written, statblocks: written.statblocks.slice(0, 1) }, finished: everythingIn({ ...written, statblocks: written.statblocks.slice(0, 1) }), at: 1 });
     const fresh = draft(B, 'Sky Islands.pdf');
     const places = new Map<string, BookPdf>([[A, { kind: 'vault', path: 'Books/Deep Dwellers.pdf' }], [B, { kind: 'missing' }]]);
     const books = libraryBooks({ entries: entries(entry(saved.pdf, draftProgress(saved), 10, 'Underdark'), entry(fresh.pdf, draftProgress(fresh), 20)), live: [], places, covers: new Set([A]) });
@@ -68,7 +69,7 @@ describe('the library', () => {
       covers: NONE,
     });
     expect(books.map((book) => [book.sha256, book.stage, book.sessionId, book.pdf, book.collectionId, book.changedAt])).toEqual([
-      [C, { kind: 'reading', share: 0.5, found: 2 }, 'scan-cccc', { kind: 'session' }, null, 50],
+      [C, { kind: 'reading', share: 0.5 }, 'scan-cccc', { kind: 'session' }, null, 50],
       [A, { kind: 'draft', statblocks: 3, withArt: 1, save: 'unsaved' }, 'scan-aaaa', { kind: 'vault', path: 'Books/Deep Dwellers.pdf' }, 'Underdark', 10],
     ]);
     expect(books[0]?.aspect).toBeCloseTo(500 / 700);
@@ -78,13 +79,13 @@ describe('the library', () => {
     const kept = draft(A, 'Deep Dwellers.pdf');
     const books = libraryBooks({
       entries: entries(entry(kept.pdf, draftProgress(kept), 1)),
-      live: [live(A, { stage: null }), live(B, { stage: { kind: 'read', found: 0 } }), live(C, { stage: { kind: 'read', found: 4 } })],
+      live: [live(A, { stage: null }), live(B, { stage: { kind: 'read' } }), live(C, { stage: { kind: 'read' } })],
       places: new Map(),
       covers: NONE,
     });
     expect(books.map((book) => [book.sha256, book.stage, book.sessionId])).toEqual([
-      [B, { kind: 'read', found: 0 }, 'scan-bbbb'],
-      [C, { kind: 'read', found: 4 }, 'scan-cccc'],
+      [B, { kind: 'read' }, 'scan-bbbb'],
+      [C, { kind: 'read' }, 'scan-cccc'],
       [A, { kind: 'draft', statblocks: 3, withArt: 0, save: 'unsaved' }, null],
     ]);
   });
@@ -92,9 +93,9 @@ describe('the library', () => {
   it('lists a book read, one whose reading found nothing, one whose reading stopped, and one only opened to read', () => {
     const books = libraryBooks({
       entries: entries(
-        entry(pdfOf(A, 'Deep Dwellers.pdf'), { kind: 'read', found: 3 }, 30),
-        entry(pdfOf(B, 'Sky Islands.pdf'), { kind: 'stopped', share: 0.25, found: 2 }, 20),
-        entry(pdfOf(C, 'Empty.pdf'), { kind: 'read', found: 0 }, 10),
+        entry(pdfOf(A, 'Deep Dwellers.pdf'), { kind: 'read' }, 30),
+        entry(pdfOf(B, 'Sky Islands.pdf'), { kind: 'stopped', share: 0.25 }, 20),
+        entry(pdfOf(C, 'Empty.pdf'), { kind: 'read' }, 10),
         entry(pdfOf('d'.repeat(64), 'Opened.pdf'), { kind: 'unread' }, 5),
       ),
       live: [],
@@ -102,9 +103,9 @@ describe('the library', () => {
       covers: new Set([A]),
     });
     expect(books.map((book) => [book.title, book.stage, book.pdf.kind, book.cover, book.sessionId])).toEqual([
-      ['Deep Dwellers', { kind: 'read', found: 3 }, 'vault', true, null],
-      ['Sky Islands', { kind: 'stopped', share: 0.25, found: 2 }, 'vault', false, null],
-      ['Empty', { kind: 'read', found: 0 }, 'vault', false, null],
+      ['Deep Dwellers', { kind: 'read' }, 'vault', true, null],
+      ['Sky Islands', { kind: 'stopped', share: 0.25 }, 'vault', false, null],
+      ['Empty', { kind: 'read' }, 'vault', false, null],
       ['Opened', { kind: 'unread' }, 'vault', false, null],
     ]);
   });

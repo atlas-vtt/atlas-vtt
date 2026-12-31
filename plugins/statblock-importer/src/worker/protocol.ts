@@ -1,10 +1,12 @@
+import type { OcrTextJson } from '../textReader/ocr/ocrText';
+import type { PageArt } from '../cutOut/cutOut';
 import type { Rect } from '../geometry/rect';
 import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import type { PdfFileInput } from '../source/pdfByteSource';
 import type { ImageDraw, PdfDocInfo, PdfLayer } from '../source/pdfTypes';
 import type { ReaderPage } from '../read/readerTypes';
 import type { RawIndexPage } from '../read/headingDetect';
-import type { BookTeaching } from '../teach/bookTeaching';
+import type { TeachingStep } from '../teach/bookTeaching';
 import type { TextBookReading, TextBookRequest, TextStep } from '../textReader/readTextBook';
 import type { TextTeaching } from '../textReader/teach/teachBook';
 
@@ -37,15 +39,20 @@ export type WorkerRequest =
   | { readonly method: 'render-regions'; readonly page: number; readonly regions: readonly RegionSpec[] }
   /** One or more token crops of a page rendered through one display list and encoded to PNG in the worker. */
   | { readonly method: 'render-pictures'; readonly page: number; readonly pictures: readonly PictureSpec[] }
+  | { readonly method: 'figure-name'; readonly page: number; readonly rect: Rect; readonly facing: number | null }
+  /** What the page itself says of the figure framed in a part of it, for cutting it out: its pixels are transferred. */
+  | { readonly method: 'page-art'; readonly page: number; readonly area: Rect; readonly framed: Rect; readonly scale: number; readonly onlyArt?: boolean }
   /** The book read by its text in one go; it reports each step (`TextStep`) as it comes to it. */
   | ({ readonly method: 'read-text' } & TextBookRequest)
   /**
    * What `teaching` taught of the book, on the lines its last reading by text laid out (laid out again first, step by
-   * step, where the worker holds none).
+   * step, where the worker holds none, or holds them without the pages recognised since).
    */
-  | ({ readonly method: 'teach-text'; readonly teaching: BookTeaching } & TextBookRequest)
-  /** A scanned page's text layer, hidden text included, as lines of words in page points. */
-  | { readonly method: 'scan-layer'; readonly page: number }
+  | ({ readonly method: 'teach-text'; readonly teaching: TeachingStep } & TextBookRequest)
+  /** Which of these zero-based pages show no text to read them by, and what to recognise for the letters of those whose fonts say none. */
+  | { readonly method: 'pages-without-text'; readonly pages: readonly number[] }
+  /** A page's text layer, hidden text included, as lines of words in page points; one whose fonts say no letters by those `letters` teaches. */
+  | { readonly method: 'scan-layer'; readonly page: number; readonly letters?: OcrTextJson | null }
   /** What the book's reader draws over a page. */
   | { readonly method: 'reader-page'; readonly page: number }
   /** The labels the PDF gives its pages; `null` where it gives none. */
@@ -86,6 +93,13 @@ export interface CloseResult {
   readonly wasmBytes: number;
 }
 
+/** Those of the pages asked about that are pictures, or show next to nothing. */
+export interface PagesWithoutText {
+  readonly pictured: readonly number[];
+  /** The Book's pages to recognise for the letters of its fonts; none where the pages asked about say theirs. */
+  readonly learning: readonly number[];
+}
+
 export interface IndexedPageEntry {
   readonly page: number;
   readonly data: RawIndexPage;
@@ -101,8 +115,11 @@ export interface WorkerResults {
   render: PageBitmap;
   'render-regions': PageBitmap[];
   'render-pictures': ArrayBuffer[];
+  'page-art': PageArt;
+  'figure-name': { readonly name: string | null };
   'read-text': TextBookReading;
   'teach-text': TeachReply;
+  'pages-without-text': PagesWithoutText;
   'scan-layer': LayerLine[];
   'scan-gray': GrayImage;
   'reader-page': ReaderPage;

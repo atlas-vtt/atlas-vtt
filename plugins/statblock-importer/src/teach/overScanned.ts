@@ -6,7 +6,7 @@ import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
  * A teaching step's reading of a scanned Book the scan reader read first, as its Draft takes it. Every statblock the
  * scan reader read stays with its values, and the step adds what it found where the scan reader read nothing. A statblock
  * fixed takes the step's value of the key fixed, the fix's own value worked out as on a book with text, and loses the
- * scan reader's doubts about it (where the step does not find it, the book view sets the value, `HeldValues`); any other
+ * scan reader's doubts about it (where the step does not find it, the value the book view set as it was pointed at stands); any other
  * statblock the step pairs with one the scan reader read takes the step's reading of a fixed key where the scan reader
  * doubted that value and the user did not confirm it. "Right" changes no value, of the statblock confirmed or any other: it only takes the scan reader's
  * doubts about it away. Measured on the corpus's two scanned books against an outside truth
@@ -20,7 +20,7 @@ const SAME_GROUND = 0.5;
 
 type Framed = Pick<ReadStatblock, 'page' | 'rect'>;
 
-function same(a: Framed, b: Framed): boolean {
+export function same(a: Framed, b: Framed): boolean {
   return a.page === b.page && overlapArea(a.rect, b.rect) >= SAME_GROUND * Math.min(rectArea(a.rect), rectArea(b.rect));
 }
 
@@ -49,12 +49,18 @@ function taking(scanned: ReadStatblock, taught: ReadStatblock, keys: ReadonlySet
   return { ...scanned, fields, doubts, ...(scanned.regions || taught.regions ? { regions } : {}) };
 }
 
-export function overScanned(taught: readonly ReadStatblock[], scanned: readonly ReadStatblock[], fixes: readonly FieldFix[]): ReadStatblock[] {
+/** `framed`: the statblocks, by id, whose frame the user set by hand after drawing it: read as they framed them. */
+export function overScanned(taught: readonly ReadStatblock[], read: readonly ReadStatblock[], fixes: readonly FieldFix[], framed: ReadonlySet<string> = new Set()): ReadStatblock[] {
+  const byHand = taught.filter(({ of }) => of !== undefined && framed.has(of));
+  const scanned = read.filter((statblock) => !byHand.some((other) => same(other, statblock)));
   const changing = fixes.filter((fix) => fix.value.kind !== 'right');
   const fixedKeys = new Set(changing.map((fix) => fix.key));
-  const kept = scanned.map((statblock) => {
-    const twin = taught.find((other) => same(other, statblock));
-    if (!twin) return statblock;
+  // A box drawn over a statblock the scan reader read is that statblock: it takes its values, which are the better ones.
+  const kept = scanned.map((found) => {
+    const boxed = taught.find((other) => other.of !== undefined && same(other, found));
+    const twin = boxed ?? taught.find((other) => same(other, found));
+    if (!twin) return found;
+    const statblock = boxed?.of === undefined ? found : { ...found, of: boxed.of };
     const confirmed = new Set(fixes.filter((fix) => fix.value.kind === 'right' && fixedOn(fix, statblock)).map((fix) => fix.key));
     const doubted = [...fixedKeys].filter((key) => !confirmed.has(key) && statblock.doubts.some((doubt) => doubt.paths.some((path) => about(path, new Set([key])))));
     const here = new Set(changing.filter((fix) => fixedOn(fix, statblock)).map((fix) => fix.key));

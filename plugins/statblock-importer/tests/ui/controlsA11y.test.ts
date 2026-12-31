@@ -87,7 +87,7 @@ describe('book window control accessibility', () => {
         React.Fragment,
         null,
         React.createElement(ImportButton, { onOptions: () => undefined, onUndo: () => undefined }),
-        React.createElement(BookBarMore, { tickAll: { label: 'Select all', disabled: false, run: () => undefined }, onSystem: () => undefined }),
+        React.createElement(BookBarMore, { onSystem: () => undefined }),
       ),
       draft,
     );

@@ -30,17 +30,27 @@ function DialogHost({ render, onGone }: { render: HostedDialogRender; onGone: ()
   return <AnimatePresence onExitComplete={onGone}>{open && render(() => setOpen(false))}</AnimatePresence>;
 }
 
-/** Shows a dialog in `doc` inside a container of class `cls`; focus goes back where it was once it has left. */
-export function showHostedDialog(doc: Document, cls: string, render: HostedDialogRender): void {
+/**
+ * Shows a dialog in `doc` inside a container of class `cls`; focus goes back where it was once it has left. `onRemoved`
+ * is called once when its host goes, however that comes: after its exit motion, taken away with its window or with
+ * Atlas, also before React has drawn it for the first time, or because it failed to draw.
+ */
+export function showHostedDialog(doc: Document, cls: string, render: HostedDialogRender, onRemoved?: () => void): void {
   const previous = doc.activeElement;
   const container = portalHost(doc).createDiv({ cls });
-  const root = createRoot(container);
+  const root = createRoot(container, {
+    onUncaughtError: (error) => {
+      console.error('[Atlas] A dialog failed and was closed:', error);
+      queueMicrotask(() => entry.remove());
+    },
+  });
   const entry: HostedRoot = {
     doc,
     remove: () => {
       if (!hosted.delete(entry)) return;
       root.unmount();
       container.remove();
+      onRemoved?.();
     },
   };
   hosted.add(entry);

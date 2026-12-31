@@ -1,6 +1,7 @@
 import type { App } from 'obsidian';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { AtlasSource } from '../atlas/atlas';
+import type { CutOuts } from '../cutOut/work/CutOuts';
 import type { PdfDocument } from '../book/pdfDocument';
 import type { ReadonlyStore } from '../extract/Extraction';
 import { initialExtractionState, type ExtractionState } from '../extract/extractionState';
@@ -20,6 +21,8 @@ import { Autosave, type AutosaveTarget } from '../store/autosave';
 export interface TokenWorkDeps {
   readonly app: App;
   readonly document: PdfDocument;
+  /** Cuts the figures out of squares that ask for it; `null` where nothing can. */
+  readonly cutOuts?: CutOuts | null;
   readonly pdf: DraftPdf;
   /** The Draft as its file holds it; `null` for a Book never drafted. */
   readonly draft: BookDraft | null;
@@ -59,9 +62,13 @@ export class TokenWork {
   readonly book: ScanBook;
   // It teaches and recognises nothing: the parts of the book view it shares with an extraction read these.
   readonly teacher = null;
+  readonly frames = null;
+  readonly history = null;
   readonly recognition = null;
   readonly teaches = false;
   readonly teachesOverScan = false;
+  readonly recognisedLines = (): null => null;
+  readonly letters = null;
   private readonly state: StoreApi<ExtractionState>;
 
   constructor(deps: TokenWorkDeps) {
@@ -74,6 +81,7 @@ export class TokenWork {
       store: this.state,
       vault: () => obsidianNoteVault(app),
       picture: (crop, side) => document.picture(crop.page, crop.rect, side),
+      cutOut: (crop, ring, side) => deps.cutOuts?.fineToken(crop, ring, side) ?? Promise.resolve(null),
       withPictureHelpers: (pages, use) => (document.withPictureHelpers ? document.withPictureHelpers(pages, use) : use()),
       vaultPicture: (path) => Promise.reject(new Error(`A token is drawn from the book's pages, not from ${path}.`)),
       readBox: () => Promise.resolve(null),

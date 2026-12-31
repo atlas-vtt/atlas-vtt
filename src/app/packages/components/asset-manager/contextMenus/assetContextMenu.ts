@@ -31,7 +31,8 @@ export interface AssetContextMenuDeps extends DeleteAssetsDeps {
   view: AtlasView | null;
   onClose: () => void;
   // State setters
-  setEditingToken: (asset: AnyAsset | null) => void;
+  /** The tokens the token creator opens to edit; none while it creates. */
+  setEditingTokens: (tokens: readonly TokenAsset[]) => void;
   setIsTokenCreatorOpen: (open: boolean) => void;
   /** Opens the encounter builder on a saved encounter. */
   editEncounter: (encounter: EncounterAsset) => void;

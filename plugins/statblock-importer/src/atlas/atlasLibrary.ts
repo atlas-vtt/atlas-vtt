@@ -60,8 +60,12 @@ export interface FieldMark {
 export interface SheetArt {
   /** Any address an image loads from (a vault resource path, a `blob:` or `data:` address); `null`: an empty socket. */
   readonly src: string | null;
+  /** The vault path of the file `src` shows: a library token's art is drawn with the token's look. An older Atlas ignores it. */
+  readonly imagePath?: string;
   /** The collection whose tokens Atlas's panel lists; Atlas's default collection without it. */
   readonly collectionId?: string;
+  /** A way to art that only the importer has, as a button in Atlas's panel, which closes as it is pressed. An older Atlas shows none. */
+  readonly pick?: { readonly label: string; readonly run: () => void };
   /** What the user chose in Atlas's token panel; Atlas writes nothing itself. */
   readonly onChoose: (choice: ArtChoice) => void;
 }
@@ -79,21 +83,36 @@ export interface SheetHandle {
 
 export type MountSheet = (host: HTMLElement, props: StatblockSheetProps) => SheetHandle;
 
+/** The whole art behind a token's square picture, which its GM can move and let come over the ring; an Atlas older than that takes the square alone. */
+export interface WholeArt {
+  readonly image: ArrayBuffer;
+  /** The square of it the token's picture shows, in fractions of its width. */
+  readonly frame: { readonly x: number; readonly y: number; readonly side: number };
+}
+
 export interface NewToken {
   readonly collectionId: string;
   readonly name: string;
   /** The token's picture as PNG bytes. */
   readonly image: ArrayBuffer;
+  readonly whole?: WholeArt;
   /** The statblock note the token is linked to; Atlas does not write the note. */
   readonly statblockPath?: string;
   /** Its tags, which Atlas registers in the collection; an Atlas older than tags makes the token without them. */
   readonly tags?: readonly string[];
+  /** What the importer knows it by, kept with it whatever the user makes of it; an Atlas older than that ignores it. */
+  readonly key?: string;
 }
 
 export interface CreatedToken {
   readonly id: string;
   /** The vault file Atlas keeps the token's picture in. */
   readonly imagePath: string;
+}
+
+/** A token the user made in Atlas's token creator, in the collection they chose there. */
+export interface MadeToken extends CreatedToken {
+  readonly collectionId: string;
 }
 
 /** A token of a collection as Atlas lists it. */
@@ -106,6 +125,10 @@ export interface LibraryTokenSummary {
   readonly statblockPath: string | null;
   /** Its tags by the names the asset manager shows; `null` from an Atlas older than tags, which takes none. */
   readonly tags: readonly string[] | null;
+  /** When it was last changed, by whomever; absent from an Atlas that does not say. */
+  readonly modifiedAt?: number;
+  /** The key it was made with (`NewToken.key`). */
+  readonly key?: string;
 }
 
 /** What changes of a library token; a part left out stays as it is. */
@@ -113,7 +136,9 @@ export interface TokenChange {
   readonly name?: string;
   /** The token's new picture as PNG bytes. */
   readonly image?: ArrayBuffer;
-  readonly statblockPath?: string;
+  readonly whole?: WholeArt;
+  /** `null` takes its link away, which an Atlas older than that refuses. */
+  readonly statblockPath?: string | null;
   /** Tags that replace the token's own; only for an Atlas that lists tags, as an older one refuses a change of them alone. */
   readonly tags?: readonly string[];
 }
@@ -127,6 +152,11 @@ export interface TokenLibrary {
   /** The tokens of a collection; rejects for a collection Atlas does not have. */
   list(collectionId: string): Promise<readonly LibraryTokenSummary[]>;
   create(token: NewToken): Promise<CreatedToken>;
+  /**
+   * Opens Atlas's token creator on `tokens`, with `collectionId` chosen, and answers once the user closed it: what they
+   * made of each, in the order given, `null` for one they did not make. Absent where Atlas has none to open.
+   */
+  readonly makeWithUser?: (tokens: readonly Omit<NewToken, 'collectionId'>[], collectionId: string) => Promise<readonly (MadeToken | null)[]>;
   /**
    * Changes a token and keeps its id, so maps that placed it keep it. New art goes over the same
    * picture file where its format stays. `null`: Atlas has no token of that id (the user deleted it).
@@ -143,7 +173,9 @@ export interface TokenLibrary {
 /** `tokens` with its ring read once, now: a save that crops for a ring records that ring, whatever the user changes meanwhile. */
 export function holdingRing(tokens: TokenLibrary): TokenLibrary {
   const ring = tokens.ring();
+  const { makeWithUser } = tokens;
   return {
+    ...(makeWithUser ? { makeWithUser } : {}),
     collections: () => tokens.collections(),
     defaultCollection: () => tokens.defaultCollection(),
     newCollection: () => tokens.newCollection(),
@@ -215,13 +247,21 @@ function createdOf(value: unknown): CreatedToken {
   return { id: value.id, imagePath: value.imagePath };
 }
 
+function madeOf(value: unknown): MadeToken | null {
+  if (value === null || value === undefined) return null;
+  const token = createdOf(value);
+  const { collectionId } = value as Record<string, unknown>;
+  if (!isString(collectionId)) throw new Error('Atlas made a token in no collection.');
+  return { ...token, collectionId };
+}
+
 function tokenSummaryOf(value: unknown): LibraryTokenSummary | null {
   if (!isRecord(value) || !isString(value.id) || !isString(value.name) || !isString(value.imagePath)) return null;
   const { statblockPath } = value;
   if (statblockPath !== undefined && !isString(statblockPath)) return null;
   const { tags } = value;
   const listed = Array.isArray(tags) && tags.every(isString) ? (tags as readonly string[]) : null;
-  return { id: value.id, name: value.name, imagePath: value.imagePath, statblockPath: statblockPath ?? null, tags: listed };
+  return { id: value.id, name: value.name, imagePath: value.imagePath, statblockPath: statblockPath ?? null, tags: listed, ...(typeof value.modifiedAt === 'number' ? { modifiedAt: value.modifiedAt } : {}), ...(isString(value.key) ? { key: value.key } : {}) };
 }
 
 export function tokenLibraryOf(api: Record<string, unknown>): TokenLibrary | null {
@@ -232,6 +272,7 @@ export function tokenLibraryOf(api: Record<string, unknown>): TokenLibrary | nul
   const create = callOf(api.libraryTokens, 'create');
   const update = callOf(api.libraryTokens, 'update');
   const remove = callOf(api.libraryTokens, 'remove');
+  const createTokens = callOf(api.assetManager, 'createTokens');
   if (!list || !defaultId || !createWithDialog || !listTokens || !create || !update || !remove) return null;
   return {
     collections: () => listOf(list(), collectionOf),
@@ -247,6 +288,12 @@ export function tokenLibraryOf(api: Record<string, unknown>): TokenLibrary | nul
       return listOf(listed, tokenSummaryOf);
     },
     create: async (token) => createdOf(await create(token)),
+    ...(createTokens ? {
+      makeWithUser: async (tokens, collectionId) => {
+        const made: unknown = await createTokens([...tokens], collectionId);
+        return tokens.map((_, at) => madeOf(Array.isArray(made) ? made[at] : null));
+      },
+    } : {}),
     update: async (id, change) => {
       const updated: unknown = await update(id, change);
       return updated === null ? null : createdOf(updated);

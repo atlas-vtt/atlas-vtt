@@ -112,3 +112,29 @@ describe('a bonus written as a sum, rolled by the dice tool', () => {
     expect(new DiceTool(new EventEmitter(), () => d20, inputs(10)).rollDice('+2*3')).toMatchObject({ formula: '1d20+2*3', total: 16 });
   });
 });
+
+describe('a formula with a reference still in it', () => {
+  const rolled = (text: string): string[] => rollPieces(text).flatMap((piece) => (piece.formula === null ? [] : [piece.formula]));
+
+  it.each([
+    ['1d8 + (2 + 1d@luck)'], ['1d@luck!! + 1d8'], ['1d@half + (2 + 1d8)'], ['1d8 + 2 * 3 - @luck'], ['@luck + 2 + 1d8'], ['@luck[DEX] - 1d8'], ['@level d6 fire'], ['1d6 (@luck)'], ['d@luck + 1d8 + 3'], ['2d8@luck'], ['+4@luck'],
+  ])('rolls no part of %s', (text) => {
+    expect(rolled(text)).toEqual([]);
+  });
+
+  it.each([
+    ['john-d@example.com - 1d12+2', ['1d12+2']], ['me@x.dev - 1d12+2', ['1d12+2']], ['Versatile 1d8/1d@luck slashing', ['1d8']], ['Versatile 1d@luck/1d8+2 slashing', ['1d8+2']],
+    ['1d8 + @luck, then 2d6', ['2d6']], ['ask @DM for 1d6', ['1d6']], ['@mira 3 - 1d6', ['1d6']], ['- @mira 5\n- 1d6 damage', ['1d6']],
+  ])('keeps what stands apart from it: %s', (text, kept) => {
+    expect(rolled(text)).toEqual(kept);
+  });
+
+  it('reads a long line in one pass', () => {
+    const rest = '1d6, '.repeat(30);
+    const lines = [`@x${'-1'.repeat(4000)} then ${rest}`, `1d@x${' + 1'.repeat(4000)} then ${rest}`, `${'1'.repeat(8000)}d@x ${rest}`, `${'d@'.repeat(4000)} ${rest}`];
+    const start = performance.now();
+    for (const line of lines) expect(rolled(line).length).toBeGreaterThan(0);
+    // A scan that goes back over the line for every roll took seconds here; one pass takes a few milliseconds.
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+});

@@ -41,3 +41,12 @@ it.each([
   parent().createDiv({ cls: 'menu' });
   expect(takesArrow(screen)).toBe(true);
 });
+
+it('takes arrows once the cheat sheet starts its exit, including its modal dialog', () => {
+  const screen = dmScreen();
+  const sheet = document.body.createDiv({ cls: 'atlas-hotkey-help' });
+  sheet.createDiv({ attr: { 'aria-modal': 'true' } });
+  expect(takesArrow(screen)).toBe(false);
+  sheet.setAttribute('inert', '');
+  expect(takesArrow(screen)).toBe(true);
+});

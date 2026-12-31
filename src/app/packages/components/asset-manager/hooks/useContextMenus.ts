@@ -13,6 +13,7 @@ import type { StatblockLinkState } from './useStatblockLink';
 import { tagGroupOfTab } from '../utils/assetTags';
 import { tabHasFolders } from '../utils/tabKinds';
 import { tabFolderPath } from '../utils/assetFolders';
+import { sortAssets } from '../utils/assetSort';
 import { transferTargets, transferToCollection } from '../utils/collectionTransferActions';
 import { openTokenStatblock } from '../utils/openTokenStatblock';
 import type { MenuAnchor } from '../utils/menuAnchor';
@@ -52,7 +53,9 @@ export function useContextMenus({
   const assetMenuDeps = (asset: AnyAsset): AssetContextMenuDeps => ({
     app: data.app, view: data.view,
     assetService: data.assetService, onClose,
-    setEditingToken: crud.setEditingToken, setIsTokenCreatorOpen: crud.setIsTokenCreatorOpen,
+    // In the order their cards stand in the grid.
+    setEditingTokens: (tokens) => crud.setEditingTokens(sortAssets(tokens, sel.sortBy, sel.sortOrder).filter((token) => token.type === 'tokens')),
+    setIsTokenCreatorOpen: crud.setIsTokenCreatorOpen,
     editEncounter: crud.editEncounter,
     setIsMoveModalOpen: crud.setIsMoveModalOpen,
     canMoveToFolder: tabHasFolders(activeTab),

@@ -5,29 +5,31 @@ import type { TokenPreview } from '../packages/components/asset-manager/token-cr
 import type { LookArt } from '../tokenLooks/lookTypes';
 import type { PortraitLook } from '../tokenLooks/portraitLayout';
 import { panelPictureUrl } from './heldPictures';
+import { resolveShownLook } from '../tokenLooks/resolveLook';
 import type { PictureRef, ShownLook } from '../tokenLooks/shownLook';
 import { cardArt } from './cardArt';
-import { useShownLook } from './useShownLook';
 import { cardVellumChoice, useCardVellum, type CardLook } from './vellum/cardVellum';
 import { cardSource, keepsStoredArt } from './cardShown';
-import { cardFramed, cardRing, ringDefaultsOf, type RingDefaults } from './cardFrame';
+import { cardFramed, cardRing, useRingDefaults, type RingDefaults } from './cardFrame';
 
-/** What the creator lends its cards and its ring sidebar: the way to choose an edited token's picture again, and the ring defaults. */
+/** What the creator lends its cards and its ring sidebar: the way to choose an edited token's picture again (by its card's id), and the ring defaults. */
 export interface CreatorRingHost {
-  readonly chooseArt?: (() => void) | undefined;
+  readonly chooseArt?: ((id: string) => void) | undefined;
   /** The default ring and the rings, followed once for all the creator's cards (`useRingDefaults`). */
   readonly ringDefaults?: RingDefaults;
 }
 
 export const CreatorRingContext = createContext<CreatorRingHost>({});
 
-/** The ring defaults a card follows: its creator's; outside one, the vault's as they are now. */
+/** The ring defaults a card follows: its creator's shared subscription, or its own outside a creator. */
 export function useCardRingDefaults(app: App | null): RingDefaults {
-  return useContext(CreatorRingContext).ringDefaults ?? ringDefaultsOf(app);
+  const provided = useContext(CreatorRingContext).ringDefaults;
+  const own = useRingDefaults(provided ? null : app);
+  return provided ?? own;
 }
 
 /** The natural size of the picture at `url`, once it has loaded. */
-function useImageSize(url: string): { width: number; height: number } | null {
+export function useImageSize(url: string): { width: number; height: number } | null {
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   useEffect(() => {
     if (!url) return undefined;
@@ -60,8 +62,8 @@ function lookWithArt(shown: ShownLook, art: LookArt, url: string): PortraitLook 
  * art). `known` is the picture's size where the card has it already, so it is not loaded twice.
  */
 export function useCardFigure(app: App, preview: TokenPreview, known?: { width: number; height: number }): CardLook {
-  const shown = useShownLook(app, preview);
   const defaults = useCardRingDefaults(app);
+  const shown = useMemo(() => resolveShownLook(preview, null, defaults.defaultRing, defaults.ringOf), [preview.look, preview.showRing, defaults]);
   const stored = keepsStoredArt(preview, defaults) ? preview.storedArt! : null;
   const loaded = useImageSize(stored || known ? '' : preview.previewUrl);
   const size = known ?? loaded;

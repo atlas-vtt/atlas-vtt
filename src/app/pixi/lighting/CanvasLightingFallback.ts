@@ -1,6 +1,8 @@
 import { GM_SIGHT_POLICY, PLAYER_SIGHT_POLICY, sceneHasVision } from '../../vision/tokenSightPolicy';
 import { selectSight } from '../../vision/selectSight';
 import type { Viewport } from 'pixi-viewport';
+import type { LightingQualitySource } from '../../lighting/lightingQuality';
+import { shadeTokensBy } from '../token-renderer/look/depth/sceneLights';
 import type { SceneStore } from '../../lighting/shownTokens';
 import type { ViewAtlasState } from '../../storeFactory';
 import type { WallSegment } from '../../types/wallTypes';
@@ -53,6 +55,8 @@ export interface CanvasLightingDeps {
    * new pixels in a texture the stage already holds, which PIXI does not take for a change.
    */
   requestRender?: () => void;
+  /** The graphics quality, of which tokens still take their shadows. */
+  quality?: LightingQualitySource;
 }
 
 /**
@@ -92,6 +96,7 @@ export class CanvasLightingFallback implements SceneLightingView {
     this.mask.view.visible = shown;
   });
   private readonly unsubscribe: () => void;
+  private readonly unsubscribeShadows: () => void;
 
   constructor(private readonly deps: CanvasLightingDeps) {
     this.mask.view.zIndex = LIGHTING_Z_INDEX;
@@ -99,6 +104,7 @@ export class CanvasLightingFallback implements SceneLightingView {
     this.mask.view.eventMode = 'none';
     deps.viewport.addChild(this.mask.view);
     this.modeLayer = this.playerView;
+    this.unsubscribeShadows = shadeTokensBy(deps.viewport, deps.quality, () => deps.requestRender?.());
     this.unsubscribe = deps.store.subscribe((state) => this.update(state));
     this.update(deps.store.getState());
   }
@@ -230,6 +236,7 @@ export class CanvasLightingFallback implements SceneLightingView {
 
   destroy(): void {
     this.unsubscribe();
+    this.unsubscribeShadows();
     this.mask.destroy();
   }
 }

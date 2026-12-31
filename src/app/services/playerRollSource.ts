@@ -47,7 +47,7 @@ export interface RollSceneLookup {
 
 /** How the player window shows names and pictures. */
 export interface PlayerRollView {
-  /** Whether players see token names (the player view's nameplate setting): then those the GM's map shows, a placeholder for the rest. */
+  /** Whether players see token names (the player view's nameplate setting): then those the GM's map shows. */
   showNames: boolean;
   /** A displayable address of a vault image, or null when it cannot be shown. */
   imageSrc(path: string): string | null;

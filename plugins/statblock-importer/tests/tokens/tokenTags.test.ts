@@ -79,6 +79,7 @@ describe('the tag of a token an import makes', () => {
     for (const [path, text] of disk.files) if (text.includes('"tagged":true')) disk.files.set(path, text.replaceAll(',"tagged":true', ''));
     atlas.retag(wight, ['Boss']);
     const after = await open();
+    after.work.book.edit({ type: 'again', kind: 'token', id: tokenNamed(after.work, 'Wight') });
     await importInto(after.work, 'c1');
     const tagged = atlas.held.get(wight)?.tags;
     // Once only: the GM takes it off again, and the next import that changes the token leaves it off.
@@ -98,6 +99,7 @@ describe('the tag of a token an import makes', () => {
     // Its draft as an importer before tags left it: the token not marked as tagged.
     for (const [path, text] of disk.files) if (text.includes('"tagged":true')) disk.files.set(path, text.replaceAll(',"tagged":true', ''));
     const one = await open();
+    one.work.book.edit({ type: 'again', kind: 'token', id: tokenNamed(one.work, 'Wight') });
     await importInto(one.work, 'c1');
     const unchanged = one.work.store.getState().saving.kind;
     one.work.book.edit({ type: 'renameToken', id: tokenNamed(one.work, 'Wight'), name: 'Barrow Wight' });

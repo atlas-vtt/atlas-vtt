@@ -1,5 +1,6 @@
 import type { DiceRollOptions } from '../../src/atlas/atlasDice';
 import type { AtlasMaps } from '../../src/atlas/atlasMaps';
+import type { CutClient } from '../../src/cutOut/work/CutClient';
 import type { Shelf } from '../../src/shelf/Shelf';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -20,7 +21,7 @@ import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
 import type { WorkerRequest } from '../../src/worker/protocol';
 import { widthOf } from '../../src/panels/panelShape';
 import { bookPages, PAGE } from '../ui/pageTurnScene';
-import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
+import { atlasSource, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
 import { atlasWith, memoryAdapter, memoryApp, tokenLibrary } from '../scanJob/scanFixtures';
 import { App as ObsidianApp } from '../mocks/obsidian';
 import { info } from './jobFixtures';
@@ -83,6 +84,8 @@ export interface ToolBookPlace {
   readonly imageDraws?: PageDraws;
   /** What the book's view leaves for its next view (`keptView.ts`), as a panel over Atlas's view has it. */
   readonly kept?: KeptView;
+  /** Cuts the figures out of the book's squares; nothing does by default. */
+  readonly cutter?: Pick<CutClient, 'ask' | 'point'>;
 }
 
 /** A picture Atlas was handed to show the players. */
@@ -151,6 +154,8 @@ export async function pageWorkers(renders: number[], regions: Region[], regionMs
       case 'reader-page': return { lines: [LINE], links: [], toPage: [1, 0, 0, -1, 0, PAGE.height] };
       case 'scan-layer': return [];
       case 'image-draws': return draws[request.page] ?? [];
+      // What lies on it is for the test's `cutter` to say.
+      case 'page-art': return { source: 'painted', bare: { width: 1, height: 1, rgba: new Uint8ClampedArray(4) }, art: null, known: { width: 1, height: 1, data: new Uint8Array(1) }, print: [] };
       default: throw new Error(`The workers here do not answer ${request.method}.`);
     }
   };
@@ -161,7 +166,7 @@ export async function pageWorkers(renders: number[], regions: Region[], regionMs
 }
 
 /** The book open in its panel, laid out by the importer's stylesheet in `place`. */
-export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, libraryMaps = null, dice = true, collectionId, holdShow = false, regionMs = 0, outline = [], pdf, paper, imageDraws = {}, shelf, kept }: ToolBookPlace): Promise<ToolBook> {
+export async function openToolBook({ mode, width = 1100, height = 700, theme = 'dark', bookOnly = false, layout = 'spread', page = 0, extracts = false, playerView = true, libraryMaps = null, dice = true, collectionId, holdShow = false, regionMs = 0, outline = [], pdf, paper, imageDraws = {}, shelf, kept, cutter }: ToolBookPlace): Promise<ToolBook> {
   const renders: number[] = [];
   const regions: Region[] = [];
   const shown: Shown[] = [];
@@ -205,7 +210,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
         rolls: bookRolls,
       } : null,
     }), { app: vault.app }),
-    stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), ...(extracts ? {} : { extracts: false as const }), ...(shelf ? { shelf } : {}),
+    stampOf: () => null, unopened: () => undefined, ...(extracts ? {} : { extracts: false as const }), ...(shelf ? { shelf } : {}), ...(cutter ? { cutter } : {}),
   });
   const read = (): Promise<ArrayBuffer> => Promise.resolve(pdf ? pdf.bytes.slice(0) : new TextEncoder().encode('b'.repeat(64)).buffer as ArrayBuffer);
   const job = await sessions.probe('Book.pdf', { kind: 'vault', path: 'Books/Book.pdf' }, read, pdf?.sha256 ?? 'b'.repeat(64));

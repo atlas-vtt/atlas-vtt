@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useId } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CloseButton } from './CloseButton';
 import { Button } from './button';
+import { DialogOverlay } from './DialogOverlay';
 import { dialogOverlayMotion, useDialogWindowVariants } from './dialogMotion';
 import { useFocusTrap } from './useFocusTrap';
 import { getDomHost } from '../../../host/dom';
@@ -110,7 +111,7 @@ const InputModal: React.FC<InputModalProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.div {...dialogOverlayMotion} className="atlas-modal-overlay" onClick={handleCancel}>
+        <DialogOverlay {...dialogOverlayMotion} className="atlas-modal-overlay" onClick={handleCancel}>
           <motion.div
             ref={windowRef}
             className="atlas-modal atlas-input-modal"
@@ -149,7 +150,7 @@ const InputModal: React.FC<InputModalProps> = ({
               <Button variant="default" size="sm" disabled={!allowEmpty && value.trim() === ''} onClick={handleConfirm}>{confirmLabel ?? t('common.confirm')}</Button>
             </div>
           </motion.div>
-        </motion.div>
+        </DialogOverlay>
       )}
     </AnimatePresence>
   );

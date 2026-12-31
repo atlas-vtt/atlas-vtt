@@ -55,6 +55,16 @@ function required(win: Window, module: string): unknown {
   return typeof load === 'function' ? Reflect.apply(load, win, [module]) : null;
 }
 
+/** One of Node's modules on the desktop app; null anywhere else. */
+export function nodeModuleOf<T>(win: Window, module: string): T | null {
+  if (!isDesktopApp()) return null;
+  try {
+    return required(win, module) as T | null;
+  } catch {
+    return null;
+  }
+}
+
 /** Node's files on the desktop app; null anywhere else, where a folder outside the vault cannot be linked. */
 export function nodeFilesOf(win: Window): NodeFiles | null {
   if (!isDesktopApp()) return null;

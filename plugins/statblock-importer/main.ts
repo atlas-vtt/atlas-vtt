@@ -3,14 +3,12 @@ import './styles/importer.scss';
 import { AtlasWatch } from './src/atlas/atlas';
 import { AtlasSignIn, booksSignIn } from './src/atlas/companionSignIn';
 import { BookLibrary } from './src/library/BookLibrary';
-import { titleOf } from './src/library/libraryModel';
 import { bookProvider } from './src/atlas/bookProvider';
 import { BookSync } from './src/atlas/bookSync';
 import { coverOfPdf, Covers } from './src/library/covers';
 import { fileStampOf, obsidianLibraryVault } from './src/library/libraryVault';
 import { BookStore } from './src/store/bookStore';
 import { t } from './src/i18n';
-import { followEmptyReadings } from './src/plugin/emptyReadings';
 import { Importer } from './src/plugin/Importer';
 import { BookScreens } from './src/plugin/BookScreens';
 import { BookPages } from './src/plugin/BookPages';
@@ -23,6 +21,7 @@ import { pickWatchedFolder } from './src/plugin/folderPicker';
 import { FolderWatch } from './src/library/folderWatch';
 import { obsidianWatchVault } from './src/library/watchVault';
 import { registerEntryPoints } from './src/plugin/registerEntryPoints';
+import { registerShowInBook } from './src/plugin/showInBook';
 import { shelfNumbers, shelfOf } from './src/plugin/shelfOf';
 import type { Shelf } from './src/shelf/Shelf';
 import { followMainWindow } from './src/plugin/mainWindow';
@@ -32,6 +31,8 @@ import { BookWindowView } from './src/plugin/BookWindowView';
 import { SetAsideNotices } from './src/plugin/setAsideNotices';
 import { setAsideText, unopenedText, unwrittenText } from './src/plugin/unopenedText';
 import { WorkerClients } from './src/plugin/WorkerClients';
+import CutWorker from './src/cutOut/work/cutWorker?worker&inline';
+import { CutClient } from './src/cutOut/work/CutClient';
 import { BookSessions, type SessionsParts } from './src/book/BookSessions';
 import { BUILD_EXTRACTS } from './src/plugin/extracts';
 import { extractingParts } from './src/plugin/extractingParts';
@@ -47,6 +48,7 @@ import { settleFormer } from './src/plugin/formerPlugin';
  */
 export default class AtlasBooks extends Plugin {
   readonly workers = new WorkerClients();
+  readonly cutter = new CutClient(() => new CutWorker({ name: 'atlas-books-cut' }));
   private sessions: BookSessions | null = null;
   private atlas: AtlasWatch | null = null;
   private books: BookLibrary | null = null;
@@ -76,13 +78,13 @@ export default class AtlasBooks extends Plugin {
     const parts: Omit<SessionsParts, 'unnamed'> = {
       app: this.app,
       workers: this.workers,
+      cutter: this.cutter,
       unnamedToken: t('book.token.unnamed'),
       missingFile: t('found.refused.missing-file'),
       books: bookFiles,
       atlas,
       stampOf: (path) => fileStampOf(this.app, path),
       unopened: (fileName, why) => showNotice(unopenedText(fileName, why)),
-      lastSystem: { get: () => settings.getSnapshot().lastSystem, set: (choice) => settings.setLastSystem(choice) },
       shelf: () => this.shelf,
     };
     // A build that extracts no statblocks has no readers nor recogniser to make, and leaves them and their OCR out of its bundle.
@@ -107,6 +109,7 @@ export default class AtlasBooks extends Plugin {
     this.shelf = shelf;
     this.register(() => shelf.release());
     registerEntryPoints(this, importer, shelf);
+    if (extracts) registerShowInBook(this, { origins: bookFiles.origins, importer });
     const settingTab = new ImporterSettingTab(this.app, this, settings, () => ({ list: atlas.getSnapshot()?.tokens?.collections() ?? [], defaultId: atlas.getSnapshot()?.tokens?.defaultCollection() ?? null }));
     this.addSettingTab(settingTab);
     this.register(settingTab.follow(atlas.subscribe));
@@ -131,7 +134,6 @@ export default class AtlasBooks extends Plugin {
     this.register(() => pages.closeAll());
     const sync: BookSync = new BookSync({ library: books, coverPath: (sha256) => covers.path(sha256), atlas, provider: bookProvider(importer, screens, searches, pages, () => readBookBookmarks({ library: books, sessions, files: bookFiles })), names: importer.atlasNames });
     this.register(sync.start());
-    if (extracts) this.register(followEmptyReadings(sessions, (fileName) => showNotice(t('library.nothingFoundNotice', { title: titleOf(fileName, null) }))));
     this.registerEvent(this.app.vault.on('rename', (file, from) => void books.moved(from, file.path)));
     // Wait for any deferred catalogue write before Obsidian quits, bounded so a slow write never blocks exit.
     this.registerEvent(this.app.workspace.on('quit', (tasks) => {
@@ -176,5 +178,6 @@ export default class AtlasBooks extends Plugin {
     if (this.books && this.sessions) void this.books.dispose(this.sessions.dispose());
     this.atlas?.stop();
     this.workers.disposeAll();
+    this.cutter.dispose();
   }
 }

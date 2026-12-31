@@ -1,5 +1,6 @@
 import React, { useDeferredValue, useLayoutEffect, useMemo, useRef, type Ref } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { DialogOverlay } from '../../primitives/DialogOverlay';
 import { DIALOG_EXIT_DURATION, dialogOverlayMotion, useDialogWindowVariants } from '../../primitives/dialogMotion';
 import { holdShownStyle, passThroughOnExit } from './windowMotion';
 
@@ -42,7 +43,7 @@ export function AssetManagerWindow({ isOpen, onClose, onExitComplete, overlayRef
     // Stays mounted while closed so the window can animate out.
     <AnimatePresence {...(onExitComplete ? { onExitComplete } : {})}>
       {isOpen && (
-        <motion.div
+        <DialogOverlay
           key="asset-manager-modal"
           className="atlas-vtt-plugin atlas-vtt-root atlas-asset-manager-modal"
           ref={overlayRef}
@@ -74,7 +75,7 @@ export function AssetManagerWindow({ isOpen, onClose, onExitComplete, overlayRef
           >
             {children}
           </motion.div>
-        </motion.div>
+        </DialogOverlay>
       )}
     </AnimatePresence>
   );

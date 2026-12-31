@@ -1,7 +1,7 @@
 import { AssetService } from '../../../services/AssetService';
 import { StatblockImportContent } from './statblock-import/StatblockImportContent';
 import { VaultImageContent } from './vault-images/VaultImageContent';
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Upload } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
@@ -10,7 +10,6 @@ import { CreatorRingContext } from '../../../ringPanel/creatorCards';
 import { RingSidebar } from '../../../ringPanel/RingSidebar';
 import { useRingDefaults } from '../../../ringPanel/cardFrame';
 import { useCreatorPictures } from './token-creator/useCreatorPictures';
-import { pickFiles } from '../../../ringPanel/pickFiles';
 import { CloseButton } from '../primitives/CloseButton';
 import { dialogOverlayMotion, useDialogWindowVariants } from '../primitives/dialogMotion';
 import { useFocusTrap } from '../primitives/useFocusTrap';
@@ -22,7 +21,9 @@ import { CreatorPreviewPane } from './token-creator/CreatorPreviewPane';
 import { useAssetCatalog } from './token-creator/useAssetCatalog';
 import { useAssetTags } from './token-creator/useAssetTags';
 import { useTokenPreviews } from './token-creator/useTokenPreviews';
+import { awaitsWholeArt } from './token-creator/previewItems';
 import { useStoredArt } from './token-creator/useStoredArt';
+import { useReplacedPicture } from './token-creator/useReplacedPicture';
 import { useStatblockRow } from './token-creator/useStatblockRow';
 import { useCreatorSave } from './token-creator/useCreatorSave';
 import { useCreatorKeys } from './token-creator/useCreatorKeys';
@@ -31,7 +32,7 @@ import { isUvttFileName } from '../../../import/uvtt/uvttFileNames';
 import type { ImportMaps } from './hooks/useUvttImport';
 import { useFileDrop } from './token-creator/useFileDrop';
 import { discardCreatorDraft, keepCreatorSettings, rememberedCollection } from './token-creator/creatorDraft';
-import type { CreatorMode, CreatorSource, EditTokenInput, PreviewImage, TokenPreview } from './token-creator/types';
+import type { CreatorMode, CreatorSource, EditTokenInput, HandedCards, PreviewImage, TokenPreview } from './token-creator/types';
 import { t } from '../../../i18n';
 
 /** No card for the ring sidebar to change: another source's list stands where the cards were, or they are not known yet. */
@@ -40,9 +41,14 @@ const NONE: readonly TokenPreview[] = [];
 interface TokenCreatorProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Called with every save that stored at least one asset, before the creator closes. */
+  onStored?: (() => void) | undefined;
   mode?: CreatorMode;
   selectedCollection?: string;
-  editToken?: EditTokenInput | null;
+  /** The library's tokens to edit, a card each; left out or null, the creator makes new ones. */
+  editTokens?: readonly EditTokenInput[] | null;
+  /** Cards of a plugin to make tokens of: only those, and closed without Create nothing is left of them. */
+  handed?: HandedCards | null;
   initialSource?: CreatorSource;
   /** New tokens are player characters: the creator was opened from the Player characters tab. */
   playerCharacters?: boolean;
@@ -52,24 +58,29 @@ interface TokenCreatorProps {
   initialFiles?: readonly File[];
 }
 
-export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollection = AssetService.defaultCollectionId(), editToken, initialSource = 'images', onImportMaps, initialFiles, playerCharacters = false }: TokenCreatorProps): React.JSX.Element | null {
+export function TokenCreator({ isOpen, onClose, onStored, mode = 'token', selectedCollection = AssetService.defaultCollectionId(), editTokens = null, handed = null, initialSource = 'images', onImportMaps, initialFiles, playerCharacters = false }: TokenCreatorProps): React.JSX.Element | null {
   const { app } = useAtlasUI();
   const { assetService, failed: libraryFailed, collections } = useAssetCatalog(app, isOpen);
-  // Creating keeps its work when the creator closes (decision #11); editing a token keeps nothing.
-  const creating = !editToken;
-  const previews = useTokenPreviews(mode, creating, app);
+  const creating = !editTokens;
+  // Creating keeps its work when the creator closes (decision #11); editing a token or making a plugin's keeps nothing.
+  const keepsDraft = creating && !handed;
+  // One edited token has the window to itself; of several, what changes goes to the selected ones, as while creating.
+  const editsOne = editTokens?.length === 1;
+  const previews = useTokenPreviews(mode, keepsDraft, app, creating);
   const [source, setSource] = useState<CreatorSource>(initialSource);
   const [importController, setImportController] = useState(() => new AbortController());
   const [importRunning, setImportRunning] = useState(false);
   useEffect(() => () => importController.abort(), [importController]);
-  const usingStatblocks = mode === 'token' && !editToken && source === 'statblocks';
-  const usingVault = !editToken && source === 'vault';
+  const usingStatblocks = mode === 'token' && creating && source === 'statblocks';
+  const usingVault = creating && source === 'vault';
   // A source with a pane of its own shows it in place of the previews until its images are added.
   const choosingImages = usingStatblocks || usingVault;
 
-  const [collection, setCollection] = useState(() => (creating ? rememberedCollection(mode, selectedCollection) : selectedCollection));
+  const [chosenCollection, setCollection] = useState(() => (keepsDraft ? rememberedCollection(mode, selectedCollection) : selectedCollection));
+  // One that is gone gives way to the first there is.
+  const collection = collections.some(c => c.id === chosenCollection) ? chosenCollection : collections[0]?.id ?? chosenCollection;
   const { tags: availableTags, createTag, isCreatingTag } = useAssetTags(assetService, isOpen, collection, mode === 'map' ? 'maps' : 'tokens');
-  const statblockRow = useStatblockRow(app, collection, mode === 'token' && creating, mode);
+  const statblockRow = useStatblockRow(app, collection, mode === 'token' && creating, keepsDraft ? mode : undefined);
   const selectedPreviews = useMemo(() => previews.previews.filter(p => p.isSelected), [previews.previews]);
   const selectedTags = selectedPreviews[0]?.tags?.filter(tag => selectedPreviews.every(p => p.tags?.includes(tag))) ?? [];
   const queuedPaths = useMemo(() => previews.previews.flatMap(p => p.statblockPath ? [p.statblockPath] : []), [previews.previews]);
@@ -83,59 +94,47 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   const previewCountRef = useRef(0);
   previewCountRef.current = previews.previews.length;
 
+  const loadingArt = previews.previews.some(awaitsWholeArt);
   const save = useCreatorSave({
-    app, assetService, libraryFailed, mode, collection, editToken: editToken ?? null, playerCharacters, previews, statblockRow,
-    signal: importController.signal, allowed: !choosingImages && !isCreatingTag, onSaved: onClose,
+    app, assetService, libraryFailed, mode, collection, staysInCollection: !creating && collection === selectedCollection, editTokens, keepsDraft, handed, playerCharacters, previews, statblockRow, onStored,
+    signal: importController.signal, allowed: !choosingImages && !isCreatingTag && !loadingArt, onSaved: onClose,
   });
   const { isSubmitting } = save;
 
   const { reset } = previews;
   const { clear: clearSave } = save;
-  const editTokenRef = useRef(editToken);
-  editTokenRef.current = editToken;
-  const editTokenId = editToken?.id;
+  const editTokensRef = useRef(editTokens);
+  editTokensRef.current = editTokens;
+  const editedIds = editTokens?.map((token) => token.id).join(' ');
   useEffect(() => {
     if (!isOpen) return;
-    const token = editTokenRef.current;
-    setCollection(token ? selectedCollection : rememberedCollection(mode, selectedCollection));
+    const edited = editTokensRef.current;
+    setCollection(keepsDraft ? rememberedCollection(mode, selectedCollection) : selectedCollection);
     clearSave();
     setImportController(new AbortController());
     // Creating starts from the draft a closed creator left, which the previews took as they mounted.
-    if (token) reset(token);
+    if (edited) reset(edited);
     windowRef.current?.focus();
-  }, [isOpen, mode, editTokenId, selectedCollection, reset, clearSave]);
+  }, [isOpen, mode, editedIds, keepsDraft, selectedCollection, reset, clearSave]);
 
   useEffect(() => {
-    if (creating) keepCreatorSettings(mode, { collection: { openedFor: selectedCollection, chosen: collection } });
-  }, [creating, mode, selectedCollection, collection]);
+    if (keepsDraft) keepCreatorSettings(mode, { collection: { openedFor: selectedCollection, chosen: collection } });
+  }, [keepsDraft, mode, selectedCollection, collection]);
 
-  useEffect(() => {
-    const first = collections[0];
-    if (first && !collections.some(c => c.id === collection)) setCollection(first.id);
-  }, [collections, collection]);
-
-  // After the effect above, so files dropped to open the creator join the draft it opened with
+  // After the effect above, so files dropped to open the creator join the draft it opened with.
   const { addImages } = previews;
-  const filesToOpenWith = useRef(initialFiles);
+  const toOpenWith = useRef(handed?.images ?? initialFiles?.map((file): PreviewImage => ({ file })));
   useEffect(() => {
-    const files = filesToOpenWith.current;
-    if (!isOpen || !files?.length) return;
-    filesToOpenWith.current = undefined;
-    addImages(files.map(file => ({ file })));
+    const images = toOpenWith.current;
+    if (!isOpen || !images?.length) return;
+    toOpenWith.current = undefined;
+    addImages([...images]);
   }, [isOpen, addImages]);
 
-  const handleFiles = useCallback((files: File[]): void => {
-    if (editToken) {
-      const file = files[0];
-      if (!file) return;
-      const current = previews.previews[0];
-      const name = current?.name ?? editToken.name;
-      const tags = current?.tags ?? editToken.tags;
-      const showRing = current?.showRing ?? editToken.showRing ?? true;
-      const size = current?.size ?? editToken.size;
-      // The new picture takes the card's place and keeps its look; only the whole art it replaces goes.
-      const { art: _art, ...look } = (current ? current.look : editToken.look) ?? {};
-      previews.addImages([{ file, id: current?.id ?? editToken.id, name, tags, showRing, size, ...(Object.keys(look).length > 0 && { look }) }]);
+  const picture = useReplacedPicture(editTokens, previews, windowRef, isSubmitting);
+  const handleFiles = (files: File[]): void => {
+    if (!creating) {
+      if (files[0]) picture.replace(files[0]);
       return;
     }
     const maps = onImportMaps ? files.filter(file => isUvttFileName(file.name)) : [];
@@ -143,30 +142,37 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
     // The imported scene opens and the creator closes, unless images wait here to be created by then
     if (maps.length > 0) void onImportMaps?.(maps, collection, () => previewCountRef.current > 0);
     if (images.length > 0) previews.addFiles(images);
-  }, [editToken, previews, onImportMaps, collection]);
-  const drop = useFileDrop(handleFiles, !choosingImages && !save.settling);
-  // An edited token without its whole picture asks for it again before its art can rise over its ring.
-  const chooseArt = useMemo(() => (editToken ? () => pickFiles(windowRef.current?.ownerDocument ?? activeDocument, { accept: 'image/*' }, handleFiles) : undefined), [editToken, handleFiles]);
+  };
+  const drop = useFileDrop(handleFiles, !choosingImages && !save.settling && !handed);
   useCreatorPictures(mode, previews);
   // Followed here once, not by each of hundreds of cards: whether a card is framed goes by it (`cardFramed`).
   const ringDefaults = useRingDefaults(app);
   useStoredArt(app, previews, ringDefaults);
+  // An edited token without its whole picture asks for it again before its art can rise over its ring.
+  const { choose: chooseArt } = picture;
   const ringHost = useMemo(() => ({ chooseArt, ringDefaults }), [chooseArt, ringDefaults]);
   const { isDragging } = drop;
 
-  const canSubmit = previews.previews.length > 0 && !isSubmitting && !save.saveBlocked && !isCreatingTag && assetService !== null;
+  const canSubmit = previews.previews.length > 0 && !isSubmitting && !save.saveBlocked && !isCreatingTag && !loadingArt && assetService !== null;
   useCreatorKeys(windowRef, isOpen, isSubmitting, onClose, save.submit);
   // Closing gives focus back to what opened the creator.
   useFocusReturn(windowRef);
 
   // What the GM removes leaves the previews in doubt too: Create can no longer register it twice.
-  const removePreviews = (ids: readonly string[]): void => { previews.removeMany(ids); save.forget(ids); };
+  const removePreviews = (ids: readonly string[]): void => {
+    previews.removeMany(ids);
+    save.forget(ids);
+    // Nothing can be added to a plugin's cards, so without any there is nothing left to do.
+    if (handed && previews.current().length === 0) onClose();
+  };
   const shown = { ...previews, remove: (id: string) => removePreviews([id]), removeSelected: () => removePreviews(previews.selectedIds) };
   const addChosen = (images: PreviewImage[]): void => { previews.addImages(images); setSource('images'); };
+  // A new tag of a plugin's cards is the collection's once they are created (`registeredTagNames`).
+  const newTag = (tag: string): Promise<string> => Promise.resolve(availableTags.find((each) => each.toLowerCase() === tag.trim().toLowerCase()) ?? tag.trim());
   // Closing keeps the draft; this is the one way to drop it.
   const discard = (): void => {
     if (isSubmitting) return;
-    previews.reset(null);
+    previews.reset();
     discardCreatorDraft(mode);
     onClose();
   };
@@ -176,17 +182,18 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
 
   const count = previews.previews.length;
   // While the draft settles, which previews Discard would drop is not known yet.
-  const discards = creating && count > 0 && !save.settling;
+  const discards = keepsDraft && count > 0 && !save.settling;
   // What the sidebars change: nothing while the cards are out of view or not known yet.
   const chosen = save.settling || choosingImages ? NONE : selectedPreviews;
   const formats = creatorFormats(mode, Boolean(onImportMaps) && creating);
-  const title = editToken ? t(`creator.${mode}.edit`) : t(`creator.${mode}.create`);
+  const title = creating ? t(`creator.${mode}.create`) : editsOne ? t(`creator.${mode}.edit`) : t('creator.token.editMany');
+  const dropLabel = creating ? t(`creator.${mode}.drop`) : picture.target !== undefined ? t('creator.replaceImage') : t('creator.token.selectOne');
 
   return (
     <motion.div {...dialogOverlayMotion} className="atlas-vtt-plugin atlas-vtt-root atlas-token-creator" data-token-creator="true" onClick={() => { if (!isSubmitting) onClose(); }}>
       <motion.div
         ref={windowRef}
-        className={cn('atlas-token-creator__window', mode === 'token' && 'atlas-token-creator__window--rings', mode === 'token' && !creating && 'atlas-token-creator__window--editing', isDragging && 'atlas-dragging')}
+        className={cn('atlas-token-creator__window', mode === 'token' && 'atlas-token-creator__window--rings', mode === 'token' && editsOne && 'atlas-token-creator__window--editing', isDragging && 'atlas-dragging')}
         variants={windowVariants}
         tabIndex={-1}
         role="dialog"
@@ -205,7 +212,9 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
           }}
           sourceDisabled={importRunning || isSubmitting || save.settling}
           mode={mode}
-          isEditing={Boolean(editToken)}
+          editing={creating ? null : editsOne ? 'one' : 'several'}
+          handed={handed !== null}
+          replaceable={picture.target !== undefined}
           previews={shown}
           chosen={chosen}
           onFiles={handleFiles}
@@ -213,9 +222,9 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
           collection={collection}
           collections={collections}
           onCollectionChange={setCollection}
-          availableTags={availableTags}
+          availableTags={handed ? [...new Set([...availableTags, ...handed.images.flatMap(({ tags }) => tags ?? [])])] : availableTags}
           selectedTags={selectedTags}
-          onCreateTag={createTag}
+          onCreateTag={handed ? newTag : createTag}
           tagsDisabled={!assetService || isSubmitting || selectedPreviews.length === 0}
           onToggleTag={previews.toggleTag}
           statblocks={statblockRow}
@@ -227,13 +236,13 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
           <CloseButton onClick={() => { if (!isSubmitting) onClose(); }} />
         </div>
 
-        {creating && !choosingImages && (count > 0 || save.settling) && <SelectionBar previews={shown} settling={save.settling} inert={isSubmitting} />}
+        {!editsOne && !choosingImages && (count > 0 || save.settling) && <SelectionBar previews={shown} removes={creating} settling={save.settling} inert={isSubmitting} />}
 
         {usingStatblocks ? (
           <StatblockImportContent app={app} collection={collection} queuedPaths={queuedPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
         ) : usingVault ? (
           <VaultImageContent app={app} mode={mode} queuedPaths={queuedVaultPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
-        ) : <CreatorRingContext.Provider value={ringHost}><CreatorPreviewPane mode={mode} previews={shown} formats={formats.label} inert={isSubmitting} settling={save.settling} /></CreatorRingContext.Provider>}
+        ) : <CreatorRingContext.Provider value={ringHost}><CreatorPreviewPane mode={mode} previews={shown} removes={creating || editsOne} alone={mode === 'token' && editsOne} formats={formats.label} inert={isSubmitting} settling={save.settling} /></CreatorRingContext.Provider>}
 
         {mode === 'token' && app && (
           <CreatorRingContext.Provider value={ringHost}>
@@ -241,7 +250,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
               app={app}
               previews={chosen}
               first={save.settling ? undefined : previews.previews[0]}
-              isEditing={!creating}
+              isEditing={editsOne}
               inert={isSubmitting}
               onChange={previews.changeSelectedLooks}
             />
@@ -251,7 +260,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
         {!choosingImages && (
           <TokenCreatorFooter
             mode={mode}
-            isEditing={Boolean(editToken)}
+            isEditing={!creating}
             count={count}
             settling={save.settling}
             saveError={save.saveError}
@@ -269,7 +278,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
         {isDragging && (
           <div className="atlas-token-creator__drop-overlay">
             <div className="atlas-token-creator__drop-overlay-icon"><Upload /></div>
-            <span>{t(`creator.${mode}.drop`)}</span>
+            <span>{dropLabel}</span>
           </div>
         )}
       </motion.div>

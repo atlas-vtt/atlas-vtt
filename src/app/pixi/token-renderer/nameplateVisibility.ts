@@ -1,5 +1,4 @@
 import type { BaseToken } from '../../types';
-import { t } from '../../i18n';
 
 /**
  * A nameplate shows when the map shows every nameplate or the token opts in
@@ -20,10 +19,9 @@ export function nameplateShownToPlayers(token: Pick<BaseToken, 'showNameplate'>,
 }
 
 /**
- * The name players read for a token in their lists, banners and rolls: none while the player view shows
- * no names, `name` where they see the token's nameplate, else a neutral placeholder.
+ * The name players read for a token in their lists, banners and rolls: `name` where they see the token's
+ * nameplate, else none, so its picture stands alone as it does on the map.
  */
 export function nameShownToPlayers(name: string | null, token: Pick<BaseToken, 'showNameplate'>, mapShowsNameplates: boolean, playersSeeNameplates: boolean): string | null {
-  if (!playersSeeNameplates) return null;
-  return nameplateShownToPlayers(token, mapShowsNameplates, playersSeeNameplates) ? name : t('token.unknownCreature');
+  return nameplateShownToPlayers(token, mapShowsNameplates, playersSeeNameplates) ? name : null;
 }

@@ -79,12 +79,12 @@ describe('the docked side panels', () => {
       const tabs = rect(side.querySelector('.asi-reader-side__tabs'));
       const search = rect(side.querySelector('.asi-reader-side__tabs + *'));
       const sections = [...atlas.querySelectorAll('.section')].map(rect);
-      const endTabs = getComputedStyle(end.querySelector('.asi-token-tabs')!);
+      const endList = getComputedStyle(end.querySelector('.asi-token-list')!);
       const foot = getComputedStyle(end.querySelector('.asi-token-foot')!);
       const seen = {
         ground: [style.backgroundColor, getComputedStyle(end).backgroundColor],
         text: [style.color, getComputedStyle(end).color],
-        inset: [style.paddingLeft, style.paddingRight, style.paddingBottom, endTabs.paddingLeft, endTabs.paddingRight, foot.paddingLeft, foot.paddingBottom],
+        inset: [style.paddingLeft, style.paddingRight, style.paddingBottom, endList.paddingLeft, endList.paddingRight, foot.paddingLeft, foot.paddingBottom],
         // The rail's inset at its top as at its sides: its first row stands that far under the panel's edge, level with
         // the top row's buttons, which stand the panel's one inset under it too.
         top: rect(side.querySelector('.asi-reader-side__tabs')).top - rect(at.host.querySelector('.asi-book-header__start .btn')).top,
@@ -157,7 +157,7 @@ describe('the docked side panels', () => {
     await settle();
     const after = fromCorner();
     const end = rect(at.host.querySelector('.asi-reader-end'));
-    const first = rect(at.host.querySelector('.asi-reader-end .asi-token-tabs'));
+    const first = rect(at.host.querySelector('.asi-reader-end .asi-token-list__track, .asi-reader-end .asi-token-empty'));
     const lowest = Math.max(...buttons().map((each) => each.bottom));
     const said = JSON.stringify({ before, after, end: [end.left, end.top], first: first.top, lowest });
     expect(after, said).toEqual(before);

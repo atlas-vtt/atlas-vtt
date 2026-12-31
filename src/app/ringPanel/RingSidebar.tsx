@@ -40,7 +40,9 @@ interface RingSidebarProps {
 }
 
 const SelectionPanel = memo(function SelectionPanel({ app, previews, first, onChange, count }: Omit<RingSidebarProps, 'isEditing' | 'inert'> & { count: string | null }): React.JSX.Element {
-  const host = useContext(CreatorRingContext);
+  const { chooseArt } = useContext(CreatorRingContext);
+  // A picture asked for again is one token's: several without theirs are chosen one by one.
+  const only = previews.length === 1 ? previews[0] : undefined;
   const figure = useCardFigure(app, previews[0] ?? first ?? NO_CARD);
   const defaults = useCardRingDefaults(app);
   const wholeArt = previews.every((preview) => hasWholeArt(preview, defaults));
@@ -69,7 +71,7 @@ const SelectionPanel = memo(function SelectionPanel({ app, previews, first, onCh
       art={figure.art}
       onChange={onChange}
       wholeArt={wholeArt}
-      onWholeArtNeeded={host.chooseArt}
+      onWholeArtNeeded={chooseArt && only ? () => chooseArt(only.id) : undefined}
       holdPictures
       columns={COLUMNS}
       arcOnCards

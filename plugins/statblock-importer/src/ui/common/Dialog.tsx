@@ -1,6 +1,8 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { LucideIcon } from 'lucide-react';
+import { usePanelKeys } from '../panel/PanelContext';
+import { DialogLayer } from './dialogLayer';
 import { usePanelModal } from './panelModal';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import { CloseButton, EASE_OUT_CONTROL_POINTS, handledByAnotherControl, PANEL_ENTER_MS, PANEL_EXIT_MS } from './primitives';
@@ -28,17 +30,26 @@ interface DialogProps {
  * A dialog inside the import tab: the elevated surface with Atlas's panel corner and close header,
  * over a dimmed tab, modal to the document only while its panel is (`usePanelModal`). It opens and closes as Atlas's
  * dialogs do (fade, rise and grow; reduced motion: a fade), takes focus while open and gives it back, and closes on an
- * Escape no control inside used, also one pressed in its panel or on the page before the focus is in it.
+ * Escape no control inside used, also one pressed in its panel or on the page before the focus is in it. Obsidian gives
+ * Escape to the book's keys before the page hears it: there the dialog comes first too, before the tool under it.
  */
 export function Dialog({ open, title, icon: Icon, onClose, closeLabel, closeOnBackdrop = false, returnFocus, className, children, footer }: DialogProps): React.JSX.Element {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
+  const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const reduced = usePrefersReducedMotion();
   const modal = usePanelModal();
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const returnFocusRef = useRef(returnFocus);
   returnFocusRef.current = returnFocus;
+
+  const keys = usePanelKeys();
+  useEffect(() => (open && keys ? keys.useEscape(() => {
+    if (!closeRef.current) return false;
+    closeRef.current();
+    return true;
+  }) : undefined), [open, keys]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -48,7 +59,8 @@ export function Dialog({ open, title, icon: Icon, onClose, closeLabel, closeOnBa
     const wanted = element?.querySelector<HTMLElement>('[autofocus]');
     (wanted ?? element)?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || handledByAnotherControl(event) || !closeRef.current) return;
+      // A select with its list open closes that first.
+      if (event.key !== 'Escape' || handledByAnotherControl(event) || !closeRef.current || (event.target as Element | null)?.matches('[role="combobox"][aria-expanded="true"]')) return;
       event.preventDefault();
       event.stopPropagation();
       closeRef.current();
@@ -59,7 +71,8 @@ export function Dialog({ open, title, icon: Icon, onClose, closeLabel, closeOnBa
     const around = element?.closest('.asi-panel, .asi-book-window, .asi-screen-book');
     const onKeyAround = (event: KeyboardEvent): void => {
       const target = event.target as Node | null;
-      if (event.key !== 'Escape' || !closeRef.current || !element || element.contains(target)) return;
+      // A select's list lies beside the dialog in its layer, and closes by itself.
+      if (event.key !== 'Escape' || !closeRef.current || !element || element.parentElement?.contains(target)) return;
       if (target !== doc?.body && !around?.contains(target)) return;
       event.preventDefault();
       event.stopPropagation();
@@ -80,6 +93,7 @@ export function Dialog({ open, title, icon: Icon, onClose, closeLabel, closeOnBa
     <AnimatePresence>
       {open && (
         <motion.div
+          ref={setLayer}
           className="asi-dialog-layer"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -107,7 +121,7 @@ export function Dialog({ open, title, icon: Icon, onClose, closeLabel, closeOnBa
               </h2>
               {onClose && <CloseButton onClick={onClose} {...(closeLabel ? { 'aria-label': closeLabel } : {})} />}
             </header>
-            <div className={`asi-dialog__body ${SCROLL_AREA}`}>{children}</div>
+            <div className={`asi-dialog__body ${SCROLL_AREA}`}><DialogLayer value={layer}>{children}</DialogLayer></div>
             {footer && <footer className="asi-dialog__foot">{footer}</footer>}
           </motion.div>
         </motion.div>

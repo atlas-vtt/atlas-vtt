@@ -19,6 +19,8 @@ import { canCopyItems } from '../platform/clipboardWrites';
 import { desktopOnly, isDesktopApp } from '../platform/desktopOnly';
 import { vaultBasePath } from '../platform/vaultBasePath';
 import { mimeTypeIn, takesExtension } from '../utils/assetFormats';
+import { addCreateMapItem } from '../import/createMapsFromImages';
+import type { GlobalAssetManagerService } from './GlobalAssetManagerService';
 
 /** An image overlay in the player window. */
 interface ImageDisplay {
@@ -61,7 +63,7 @@ export class ImageDisplayService {
   private stopFollowingDocuments: (() => void) | null = null;
   private readonly stopFollowingWindow: () => void;
 
-  constructor(app: App) {
+  constructor(app: App, private readonly assetManager: Pick<GlobalAssetManagerService, 'open'>) {
     this.app = app;
     ImageDisplayService.instance = this;
     this.boundHandleContextMenu = this.handleContextMenu.bind(this);
@@ -92,8 +94,10 @@ export class ImageDisplayService {
       if (file instanceof TFile && this.isImageFile(file)) {
         this.addImageDisplayMenuItem(menu, file);
       }
+      addCreateMapItem(menu, this.app, this.assetManager, [file]);
     });
     this.contextMenuEventRefs.push(fileMenuRef);
+    this.contextMenuEventRefs.push(this.app.workspace.on('files-menu', (menu, files) => addCreateMapItem(menu, this.app, this.assetManager, files)));
 
     // Register for link context menu (unofficial Obsidian event)
     const linkMenuRef = this.app.workspace.on('link-menu', (menu, linktext, sourcePath) => {
@@ -101,6 +105,7 @@ export class ImageDisplayService {
       if (file instanceof TFile && this.isImageFile(file)) {
         this.addImageDisplayMenuItem(menu, file);
       }
+      if (file) addCreateMapItem(menu, this.app, this.assetManager, [file]);
     });
     this.contextMenuEventRefs.push(linkMenuRef);
 
@@ -190,6 +195,7 @@ export class ImageDisplayService {
   /** Atlas' entries in Obsidian's menu for an image in a note: show it to the players, copy it, open it outside Obsidian. */
   private addImageMenuItems(menu: Menu, file: TFile, imgElement: HTMLImageElement): void {
     this.addImageDisplayMenuItem(menu, file);
+    addCreateMapItem(menu, this.app, this.assetManager, [file]);
     if (canCopyItems()) {
       menu.addItem((item) => {
         item.setTitle(t('image.copy')).setIcon('copy').onClick(() => this.copyImageToClipboard(imgElement));

@@ -10,33 +10,30 @@ afterEach(() => {
 });
 
 describe('the tokens beside a book\'s pages', () => {
-  it('are all of the book\'s at first, or those of the pages in view, as the switch over them says, and one off the page leads to its page', async () => {
+  it('are all of the book\'s whatever pages are in view, and one opened leads to its page', async () => {
     const rig = await openTokenBook();
     const panel = mountPanel(rig);
     const { host } = panel;
     await panel.settle();
     panel.click(host.querySelector('.asi-reader-tools button'));
     await panel.settle();
-    const names = (): string[] => [...host.querySelectorAll<HTMLInputElement>('.asi-token-row input')].map((input) => input.value);
-    const tabs = (): Element[] => [...host.querySelectorAll('.asi-token-tabs [role="radio"]')];
-    const next = (): Element | null => host.querySelector(`[aria-label="${t('book.next')}"]`);
-    expect(host.querySelector('.asi-book-strip__empty')?.textContent).toBe(t('book.strip.noTokens'));
+    const names = (): string[] => [...host.querySelectorAll<HTMLTextAreaElement>('.asi-token-cell__name')].map((input) => input.value);
+    expect(host.querySelector('.asi-token-empty__says > span')?.textContent).toBe(t('book.strip.noTokens'));
     panel.drag(host.querySelector('.asi-token-layer'), [20, 20], [80, 80]);
     await panel.settle();
-    panel.click(next());
+    panel.click(host.querySelector(`[aria-label="${t('book.next')}"]`));
     await panel.settle();
-    expect(names()).toEqual([drawnName(rig.job, 0)]);
     panel.drag(host.querySelector('.asi-token-layer'), [100, 100], [160, 160]);
     await panel.settle();
-    // The book opens on its first page alone, then shows two; the whole book's list comes first, and is the one shown.
-    expect([tabs().map((option) => option.textContent), tabs().map((option) => option.getAttribute('aria-checked')), names()]).toEqual([[t('book.tokens.all'), t('book.tokens.onPages')], ['true', 'false'], [drawnName(rig.job, 0), drawnName(rig.job, 1)]]);
-    expect(host.querySelector('.asi-token-side')?.getAttribute('aria-label')).toBe(t('book.strip.allTokensLabel'));
-    // The token of the page in view has no way to its page; the other's picture is that way.
-    const ways = [...host.querySelectorAll('.asi-token-row')].map((row) => row.querySelector<HTMLButtonElement>('.asi-token-row__show:not(:disabled)')?.getAttribute('aria-label') ?? null);
-    expect(ways).toEqual([t('book.token.show', { page: 1 }), null]);
-    panel.click(tabs()[1]);
+    expect([names(), host.querySelector('.asi-token-side')?.getAttribute('aria-label')]).toEqual([[drawnName(rig.job, 0), drawnName(rig.job, 1)], t('book.strip.allTokensLabel')]);
+    panel.click(host.querySelector('.asi-token-cell__open'));
+    const way = (): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>('.asi-back-bar button:last-of-type');
+    expect([host.querySelector<HTMLTextAreaElement>('.asi-open-token__name')?.value, way()?.disabled]).toEqual([drawnName(rig.job, 0), false]);
+    panel.click(way());
     await panel.settle();
-    expect(names()).toEqual([drawnName(rig.job, 1)]);
+    expect(way()?.disabled).toBe(true);
+    panel.click(host.querySelector('.asi-back-bar__back'));
+    expect([host.querySelector('.asi-open-token'), names().length]).toEqual([null, 2]);
     panel.unmount();
     await rig.sessions.dispose();
   });
@@ -50,10 +47,10 @@ describe('the tokens beside a book\'s pages', () => {
     await panel.settle();
     panel.drag(host.querySelector('.asi-token-layer'), [20, 20], [80, 80]);
     await panel.settle();
-    const name = (): HTMLInputElement => host.querySelector<HTMLInputElement>('.asi-token-row input')!;
+    const name = (): HTMLTextAreaElement => host.querySelector<HTMLTextAreaElement>('.asi-token-cell__name')!;
     const type = async (text: string): Promise<void> => {
       name().focus();
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(name(), text);
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(name(), text);
       name().dispatchEvent(new Event('input', { bubbles: true }));
       await panel.settle();
     };
@@ -74,7 +71,7 @@ describe('the tokens beside a book\'s pages', () => {
     await rig.sessions.dispose();
   });
 
-  it('mounts only the rows near the viewport when listing many tokens in All', async () => {
+  it('mounts only the cells near the viewport of many tokens', async () => {
     const rig = await openTokenBook();
     const panel = mountPanel(rig);
     const { host } = panel;
@@ -83,17 +80,14 @@ describe('the tokens beside a book\'s pages', () => {
     await panel.settle();
     const work = rig.job.open();
     act(() => {
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 600; i++) {
         work.book.edit({ type: 'addToken', crop: { page: i % 4, rect: [10, 10, 90, 90] }, name: `Token ${i + 1}` });
       }
     });
     await panel.settle();
-    const allTab = host.querySelectorAll('.asi-token-tabs [role="radio"]')[1];
-    panel.click(allTab);
-    await panel.settle();
-    const mounted = host.querySelectorAll('.asi-token-row').length;
+    const mounted = host.querySelectorAll('.asi-token-cell').length;
     expect(mounted).toBeGreaterThan(0);
-    expect(mounted).toBeLessThan(20);
+    expect(mounted).toBeLessThan(300);
     panel.unmount();
     await rig.sessions.dispose();
   });

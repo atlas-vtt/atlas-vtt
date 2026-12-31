@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { declarations } from '../support/stylesheet';
 
-describe('the statblock the strip shows', () => {
-  it('keeps All right at the strip\'s top over the sheet scrolled under it, where it can be pressed', () => {
-    expect(declarations('.asi-importer .asi-book-statblock__head')).toEqual(expect.arrayContaining(['position: sticky', 'top: 0', 'background: var(--background-primary)']));
+describe('a list and what is open in its place', () => {
+  it('lie on each other, and the one that is away takes no room, no press and no key', () => {
+    expect(declarations('.asi-importer .asi-side-stage__side')).toContain('grid-area: 1/1');
+    expect(declarations('.asi-importer .asi-side-stage__side[data-away]')).toEqual(expect.arrayContaining(['visibility: hidden', 'pointer-events: none']));
   });
 });
 
-describe('a statblock\'s box on a page', () => {
-  it('offers its art only while the pointer has come over it and lights it, not to a page shown under a pointer that stood still or to a hover on the strip', () => {
-    expect(declarations('.asi-importer .asi-book-box[data-hovered]:hover .asi-book-box__actions')).toEqual(expect.arrayContaining(['opacity: 1', 'pointer-events: auto']));
-    expect(declarations('.asi-importer .asi-book-box:hover .asi-book-box__actions')).toEqual([]);
+describe('a statblock\'s frame on a page', () => {
+  it('leaves the print under it readable where the statblock is not ticked, as every one found starts', () => {
+    expect(declarations('.asi-importer .asi-book-box:not([data-included])').filter((each) => each.startsWith('background') || each.startsWith('opacity'))).toEqual([]);
   });
 });

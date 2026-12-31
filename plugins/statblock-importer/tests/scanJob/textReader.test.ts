@@ -52,7 +52,7 @@ describe('the text reader', () => {
     const { pages } = await textPages(bytes);
     const outcome = await readerWith().read(pages, new AbortController().signal, progress(), null);
     if (!outcome) throw new Error('No layout was known.');
-    expect([outcome.reader, outcome.template, outcome.complete]).toEqual([{ reader: 'text', version: 2 }, 'builtin:cairn-creature', true]);
+    expect([outcome.reader, outcome.template, outcome.complete]).toEqual([{ reader: 'text', version: 3 }, 'builtin:cairn-creature', true]);
     expect(outcome.statblocks.map((statblock) => statblock.fields.name)).toEqual(drawn.map((statblock) => statblock.name));
     expect(outcome.statblocks.map(hp)).toEqual(drawn.map((_, at) => 4 + at));
     for (const [at, statblock] of outcome.statblocks.entries()) {
@@ -71,7 +71,7 @@ describe('the text reader', () => {
     expect(read?.statblocks.map((statblock) => statblock.fields.name)).toEqual(drawn.map((statblock) => statblock.name));
     expect(read?.statblocks.map(hp)).toEqual(drawn.map((_, at) => 7 + at));
     const rules = await readerWith().read((await textPages(bytes)).pages, new AbortController().signal, progress(), null);
-    expect([rules?.reader, rules?.complete]).toEqual([{ reader: 'text', version: 2 }, true]);
+    expect([rules?.reader, rules?.complete]).toEqual([{ reader: 'text', version: 3 }, true]);
     expect(rules?.statblocks.map((statblock) => statblock.fields.name)).toEqual(drawn.map((statblock) => statblock.name));
     expect(rules?.statblocks.map(hp)).toEqual(drawn.map((_, at) => 7 + at));
   });
@@ -154,7 +154,7 @@ describe('the text reader', () => {
       stop.abort();
       return pages.worker.call(...args).then(() => Promise.reject(new Error('Cancelled.')));
     } } } as typeof pages;
-    expect(await readerWith().read(stopping, stop.signal, progress(checkpoints), null)).toEqual({ reader: { reader: 'text', version: 2 }, template: null, statblocks: [], complete: false });
+    expect(await readerWith().read(stopping, stop.signal, progress(checkpoints), null)).toEqual({ reader: { reader: 'text', version: 3 }, template: null, statblocks: [], complete: false });
     await readerWith().read(pages, new AbortController().signal, progress(checkpoints), null);
     expect(checkpoints).toEqual([]);
   });

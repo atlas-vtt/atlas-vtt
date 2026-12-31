@@ -1,6 +1,7 @@
 import { GM_AUTHOR, MAX_SPEAKER_NAME, shownLine, type AssetRef } from '../protocol/index.ts';
 import type { TokenEntity } from '../../types';
-import { ASSET_USES, type AssetStoring } from './assets/assetUses.ts';
+import { readArtRef } from './artRefs.ts';
+import type { AssetStoring } from './assets/assetUses.ts';
 import { tokenLabel } from './atlasView.ts';
 import type { SpokenAs } from './log/TableLog.ts';
 import { ringColour } from './scenePicture.ts';
@@ -54,7 +55,7 @@ export class LogSpeakers {
   private refOf(path: string): Promise<AssetRef | null> {
     let ref = this.art.get(path);
     if (ref === undefined) {
-      ref = this.readImage(path).then((image) => (image === null || this.stored === undefined ? null : this.stored.refOf(image.bytes, image.mime, ASSET_USES.art, path))).catch(() => null);
+      ref = readArtRef(path, this.readImage, this.stored).catch(() => null);
       this.art.set(path, ref);
     }
     return ref;

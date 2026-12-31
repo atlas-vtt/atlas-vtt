@@ -20,6 +20,8 @@ export interface VaultNote {
   /** Its properties as a save would have written them, without the picture (`tidyProperties`). */
   readonly properties: NoteProperties;
   readonly image: string | null;
+  /** The vault has the picture its `image` names, so it can be the statblock's art. */
+  readonly pictured: boolean;
   /** Its text is still as the save that recorded it wrote it. */
   readonly asWritten: boolean;
 }
@@ -63,9 +65,11 @@ function adoptNote(statblock: DraftStatblock, file: WrittenFile, note: VaultNote
       else target[key] = value;
     }
   }
-  const pictured = withNoteArt(statblock, file, note.image);
+  // A picture the vault does not have says nothing yet: a path still being typed, or a picture that is gone.
+  const image = note.image === null || note.pictured || file.image === undefined ? note.image : file.image;
+  const pictured = withNoteArt(statblock, file, image);
   const nextStatblock = fieldsChanged ? { ...pictured, fields } : pictured;
-  const nextFile = file.base === undefined || baseMoved || note.image !== file.image ? { ...file, base: nextBase, image: note.image } : file;
+  const nextFile = file.base === undefined || baseMoved || image !== file.image ? { ...file, base: nextBase, image } : file;
   return { statblock: nextStatblock, file: nextFile };
 }
 
@@ -94,8 +98,7 @@ function movedPath(path: string, from: string, to: string): string | null {
 
 /**
  * The draft after a file or folder moved in the vault: every path it records under it follows (the
- * files saves wrote, the pictures of the library's tokens, vault art, chosen tokens' pictures and the
- * notes' folder), so the next save writes where the files are now. A note still names the picture a
+ * files saves wrote, the pictures of the library's tokens, vault art and the notes' folder), so the next save writes where the files are now. A note still names the picture a
  * save set, and the next save names the moved one in it.
  */
 export function movePaths(draft: BookDraft, from: string, to: string): BookDraft {
@@ -115,13 +118,9 @@ export function movePaths(draft: BookDraft, from: string, to: string): BookDraft
   });
   const statblocks = draft.statblocks.map((statblock) => {
     const { art } = statblock;
-    if (art?.kind === 'library') {
-      const imagePath = move(art.imagePath);
-      return imagePath === art.imagePath ? statblock : { ...statblock, art: { ...art, imagePath } };
-    }
     if (art?.kind !== 'vault') return statblock;
     const path = move(art.path);
-    return path === art.path ? statblock : { ...statblock, art: { kind: 'vault', path } as const };
+    return path === art.path ? statblock : { ...statblock, art: { ...art, path } };
   });
   const folder = move(draft.folder);
   return changed ? { ...draft, saved, library, statblocks, folder } : draft;

@@ -14,6 +14,10 @@
   overscroll-behavior: auto;
 }
 
+/// The crosshair beside a value (`FieldFix`), and its distance from it.
+$fix-button: 18px;
+$fix-gap: $spacing-xs;
+
 // A plugin's doubt beside the value it is about (`FieldMark`): the warning colour of the pane's own
 // marks, small enough to sit in a line of the card or a Table's cell without moving its text.
 .atlas-vtt-plugin.atlas-sb-values-sheet {
@@ -75,11 +79,18 @@
     cursor: help;
   }
 
+  // Room at the card's edges for the crosshair of a value that ends there: the card cuts off what reaches beyond it.
+  .atlas-statblock-body {
+    padding: $spacing-xl;
+  }
+
   // The crosshair that points at a value in the plugin's source: drawn only while its block is under
-  // the pointer, so a card of many values is not covered in buttons.
+  // the pointer, so a card of many values is not covered in buttons. It stands beside its value without
+  // room of its own: rows that moved as it showed took the press meant for the row before.
   .atlas-sb-field-fix {
+    position: absolute;
     display: none;
-    margin-inline-start: $spacing-xs;
+    margin-inline-start: $fix-gap;
     vertical-align: middle;
     line-height: 1;
   }
@@ -94,12 +105,23 @@
     }
   }
 
+  .atlas-sb-pane-slot--blocks {
+    position: relative;
+
+    .atlas-sb-field-fix {
+      inset-block-start: 0;
+      // In the card's margin: over the block it would cover the table's last heading.
+      inset-inline-end: -($fix-button + $fix-gap);
+      margin-inline-start: 0;
+    }
+  }
+
   .atlas-sb-field-fix__button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
+    width: $fix-button;
+    height: $fix-button;
     padding: 0;
     border: none;
     border-radius: $radius-s;

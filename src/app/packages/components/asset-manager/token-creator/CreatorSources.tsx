@@ -9,7 +9,10 @@ import { t } from '../../../../i18n';
 
 interface CreatorSourcesProps {
   mode: CreatorMode;
+  /** Offers one picture in place of an edited token's, not images to add. */
   isEditing: boolean;
+  /** Why no picture can be added now, where one cannot. */
+  off?: string | undefined;
   source: CreatorSource;
   onSourceChange: (source: CreatorSource) => void;
   disabled: boolean;
@@ -18,7 +21,7 @@ interface CreatorSourcesProps {
 }
 
 /** Where the images come from, a row each: the file picker, or a list that opens in place of the previews. */
-export function CreatorSources({ mode, isEditing, source, onSourceChange, disabled, formats, onFiles }: CreatorSourcesProps): React.JSX.Element {
+export function CreatorSources({ mode, isEditing, off, source, onSourceChange, disabled, formats, onFiles }: CreatorSourcesProps): React.JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
@@ -36,8 +39,8 @@ export function CreatorSources({ mode, isEditing, source, onSourceChange, disabl
 
   return (
     <div className="atlas-token-creator__sources">
-      <LabelTooltip label={formats.label} describe>
-        <button type="button" className="atlas-token-creator__source" disabled={disabled} onClick={() => { if (!isEditing) onSourceChange('images'); inputRef.current?.click(); }}>
+      <LabelTooltip label={off ?? formats.label} describe>
+        <button type="button" className={cn('atlas-token-creator__source', off && 'atlas-off')} disabled={disabled} aria-disabled={off ? true : undefined} onClick={() => { if (off) return; if (!isEditing) onSourceChange('images'); inputRef.current?.click(); }}>
           {isEditing ? <ImageUp /> : <Upload />}
           <span>{isEditing ? t('creator.replaceImage') : t('creator.fromComputer')}</span>
         </button>

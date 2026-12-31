@@ -1,10 +1,11 @@
 import type { BookLine } from '../../../src/detect/detectTypes';
+import { sameParts } from '../../../src/scanJob/book/ground';
 import type { ReadStatblock } from '../../../src/scanJob/scanJobTypes';
-import { sameStatblock, withAnswer, withBox, withoutFixes, withPart, type BookTeaching, type Growing } from '../../../src/teach/bookTeaching';
+import { withAnswer, withFrame, withoutFixes, type BookTeaching } from '../../../src/teach/bookTeaching';
 import type { BoxedStatblock } from '../../../src/textReader/teach/boxes/boxTypes';
 import { statblockOverlap } from '../../../src/textReader/teach/boxes/recordParts';
 import type { TextTeaching } from '../../../src/textReader/teach/teachBook';
-import { allRight, dragRight, fixValue, right, slip } from './fixSteps';
+import { allRight, dragRight, fixValue, readFrame, right, slip } from './fixSteps';
 import type { InventedBook, TruthStatblock } from './inventedBooks';
 import { aboutOf, foundIn, type Fixed } from './ruleCheck';
 import { pick, type Random } from './seeded';
@@ -21,7 +22,6 @@ export { pick, seeded, type Random } from './seeded';
 export interface Step {
   readonly label: string;
   readonly teaching: BookTeaching;
-  readonly growing: Growing | null;
   /** The truth statblock the step is about; `null` for a frame around none. */
   readonly about: number | null;
   /** The step takes something taught back: a take-back, or a fix in place of one of the same field on the same statblock. */
@@ -33,7 +33,6 @@ export interface Step {
 export interface Session {
   readonly book: InventedBook;
   readonly teaching: BookTeaching;
-  readonly growing: Growing | null;
   readonly reply: TextTeaching;
   /** The statblocks the user sees now. */
   readonly shown: readonly ReadStatblock[];
@@ -47,8 +46,8 @@ export interface Session {
 const boxOf = (truth: TruthStatblock): BoxedStatblock => ({ parts: [{ page: truth.page, rect: truth.box }] });
 const named = (session: Session, at: number | null): string => (at === null ? 'no statblock' : (session.book.truth[at]?.name ?? `#${at}`));
 
-function step(session: Session, label: string, teaching: BookTeaching, about: number | null, growing: Growing | null = session.growing, takenBack = false): Step | null {
-  return teaching === session.teaching ? null : { label, teaching, growing, about, takenBack };
+function step(session: Session, label: string, teaching: BookTeaching, about: number | null): Step | null {
+  return teaching === session.teaching ? null : { label, teaching, about, takenBack: false };
 }
 
 function answer(session: Session): Step | null {
@@ -57,10 +56,15 @@ function answer(session: Session): Step | null {
   const candidate: BoxedStatblock = { parts: next.parts };
   const about = aboutOf(session.book, candidate);
   const truth = about === null ? null : session.book.truth[about];
-  if (!truth) return step(session, 'no to the question about a frame around no statblock', withAnswer(session.teaching, { candidate, verdict: 'no' }).teaching, null, null);
-  if (statblockOverlap(candidate, boxOf(truth)) >= 0.5) return step(session, `yes to the question about ${truth.name}`, withAnswer(session.teaching, { candidate, verdict: 'yes' }).teaching, about, null);
-  const taught = withAnswer(session.teaching, { candidate, verdict: 'adjust', to: boxOf(truth) });
-  return step(session, `a new box for ${truth.name} in answer to the question`, taught.teaching, about, taught.growing);
+  if (!truth) return step(session, 'no to the question about a frame around no statblock', withAnswer(session.teaching, { candidate, verdict: 'no' }), null);
+  if (statblockOverlap(candidate, boxOf(truth)) >= 0.5) return step(session, `yes to the question about ${truth.name}`, withAnswer(session.teaching, { candidate, verdict: 'yes' }), about);
+  const taught = withFrame(session.teaching, candidate, boxOf(truth));
+  return step(session, `a new box for ${truth.name} in answer to the question`, taught, about);
+}
+
+/** The frame truth statblock `at` stands in on the screen, which a box around it takes over; `null` where none does. */
+function shownAs(session: Session, at: number): BoxedStatblock | null {
+  return session.shown.map(readFrame).find((frame) => aboutOf(session.book, frame) === at) ?? null;
 }
 
 function missed(session: Session): number[] {
@@ -72,8 +76,8 @@ function box(session: Session, random: Random): Step | null {
   const at = pick(random, missed(session));
   const truth = at === undefined ? undefined : session.book.truth[at];
   if (at === undefined || !truth) return null;
-  const taught = withBox(session.teaching, { page: truth.page, rect: truth.box });
-  return step(session, `a box around ${truth.name}, which the reading missed`, taught.teaching, at, taught.growing);
+  const taught = withFrame(session.teaching, null, boxOf(truth));
+  return step(session, `a box around ${truth.name}, which the reading missed`, taught, at);
 }
 
 /** A statblock found already boxed again a little larger, as a user who forgot boxing or confirming it does: most often one boxed or confirmed. */
@@ -85,8 +89,8 @@ function rebox(session: Session, random: Random): Step | null {
   const truth = at === undefined ? undefined : session.book.truth[at];
   if (at === undefined || !truth) return null;
   const [x0, y0, x1, y1] = truth.box;
-  const boxed = withBox(session.teaching, { page: truth.page, rect: [x0 - 2, y0 - 2, x1 + 2, y1 + 2] });
-  return step(session, `a box again around ${truth.name}, found already`, boxed.teaching, at, boxed.growing);
+  const boxed = withFrame(session.teaching, shownAs(session, at), { parts: [{ page: truth.page, rect: [x0 - 2, y0 - 2, x1 + 2, y1 + 2] }] });
+  return step(session, `a box again around ${truth.name}, found already`, boxed, at);
 }
 
 /** A statblock the user has not boxed yet boxed as its upper half, then its lower half added as a second part: two steps. */
@@ -99,12 +103,12 @@ function split(session: Session, random: Random): Step[] {
   if (at === undefined || !truth) return [];
   const [x0, y0, x1, y1] = truth.box;
   const middle = (y0 + y1) / 2;
-  const first = withBox(session.teaching, { page: truth.page, rect: [x0, y0, x1, middle] });
-  if (first.teaching === session.teaching) return [];
-  const second = withPart(first.teaching, first.growing, { page: truth.page, rect: [x0, middle, x1, y1] });
+  const upper: BoxedStatblock = { parts: [{ page: truth.page, rect: [x0, y0, x1, middle] }] };
+  const first = withFrame(session.teaching, shownAs(session, at), upper);
+  const second = withFrame(first, upper, { parts: [...upper.parts, { page: truth.page, rect: [x0, middle, x1, y1] }] });
   return [
-    { label: `the upper half of ${truth.name} boxed`, teaching: first.teaching, growing: first.growing, about: at, takenBack: false },
-    { label: `its lower half added as a second part`, teaching: second.teaching, growing: second.growing, about: at, takenBack: false },
+    { label: `the upper half of ${truth.name} boxed`, teaching: first, about: at, takenBack: false },
+    { label: `its lower half added as a second part`, teaching: second, about: at, takenBack: false },
   ];
 }
 
@@ -116,7 +120,7 @@ export function takeBacks(session: Session): { readonly label: string; readonly 
     ...teaching.boxes.map((each) => ({ label: `took back the box around ${named(session, frameOf(each))}`, teaching: { ...teaching, boxes: teaching.boxes.filter((other) => other !== each) }, about: frameOf(each) })),
     ...teaching.answers.map((each) => ({ label: `took back the ${each.verdict} about ${named(session, frameOf(each.verdict === 'adjust' ? each.to : each.candidate))}`, teaching: { ...teaching, answers: teaching.answers.filter((other) => other !== each) }, about: frameOf(each.verdict === 'adjust' ? each.to : each.candidate) })),
     ...(teaching.fixes ?? []).filter((each) => each.value.kind !== 'right').map((each) => ({ label: `took back the ${each.value.kind} fix of ${each.key} of ${named(session, frameOf(each.statblock))}`, teaching: withoutFixes(teaching, (other) => other === each), about: frameOf(each.statblock) })),
-    ...confirmed(teaching).map((frame) => ({ label: `took back what was confirmed of ${named(session, frameOf(frame))}`, teaching: withoutFixes(teaching, (other) => other.value.kind === 'right' && sameStatblock(other.statblock, frame)), about: frameOf(frame) })),
+    ...confirmed(teaching).map((frame) => ({ label: `took back what was confirmed of ${named(session, frameOf(frame))}`, teaching: withoutFixes(teaching, (other) => other.value.kind === 'right' && sameParts(other.statblock, frame)), about: frameOf(frame) })),
   ];
 }
 
@@ -129,7 +133,7 @@ function confirmed(teaching: BookTeaching): BoxedStatblock[] {
 
 function takeBack(session: Session, random: Random): Step | null {
   const chosen = pick(random, takeBacks(session));
-  return chosen ? { ...chosen, growing: null, takenBack: true } : null;
+  return chosen ? { ...chosen, takenBack: true } : null;
 }
 
 const one = (made: Step | null): Step[] => (made ? [made] : []);

@@ -124,9 +124,9 @@ export class SoundPlayer {
     this.graph.setLocalLevels(levels);
   }
 
-  /** Keys of the sounds a voice is waiting for: the bytes are still on their way or could not be had. */
-  waitingKeys(): string[] {
-    return [...new Set([...this.voices.values()].flatMap((voice) => voice.waitingKeys))];
+  /** A voice may need its copy back before it runs out of decoded audio and the listener hears a wait. */
+  waitingKeys(forWhat: 'playback' | 'copy' = 'playback'): string[] {
+    return [...new Set([...this.voices.values()].flatMap((voice) => voice.waitingKeys(forWhat === 'copy')))];
   }
 
   /** Reads a sound's bytes anew from now on: its copy, made while it played, is stored. */

@@ -5,6 +5,8 @@ import './over-arc.scss';
 
 interface OverArcHandlesProps {
   arc: OverArc;
+  /** A drag of a handle, or a press of a key on it, begins. */
+  onBegin: () => void;
   /** At every step of a drag or a key. */
   onChange: (arc: OverArc) => void;
 }
@@ -43,7 +45,7 @@ const point = (degrees: number): { x: number; y: number } => {
  * Where a token's art comes over its ring, as an arc around the ring to take hold of: a handle at each end widens it,
  * the one in its middle turns it. Drawn together, the ends close the arc all the way round. Lies over the token's own square (its parent's box).
  */
-export function OverArcHandles({ arc, onChange }: OverArcHandlesProps): React.JSX.Element {
+export function OverArcHandles({ arc, onBegin, onChange }: OverArcHandlesProps): React.JSX.Element {
   const root = useRef<HTMLDivElement>(null);
   const full = isFullTurn(arc);
   // Of a full turn the ends meet: their handles stand beside each other there, each still to be taken back.
@@ -65,6 +67,7 @@ export function OverArcHandles({ arc, onChange }: OverArcHandlesProps): React.JS
     // The way gone so far, step by step: past half a turn the direction alone no longer says which way it went.
     let last = directionOf(event);
     let gone = 0;
+    onBegin();
     const move = (next: PointerEvent): void => {
       const direction = directionOf(next);
       gone += between(last, direction);
@@ -106,6 +109,7 @@ export function OverArcHandles({ arc, onChange }: OverArcHandlesProps): React.JS
               if (!step) return;
               event.preventDefault();
               event.stopPropagation();
+              onBegin();
               onChange(steppedArc(arc, handle, step));
             }}
           />

@@ -13,10 +13,10 @@ import { readShare, type KeptReading } from '../scanJob/reading/keptReading';
 export type BookProgress =
   /** Opened to read, and never searched for statblocks. */
   | { readonly kind: 'unread' }
-  /** Read, and waiting for its template to be chosen; a book that held no statblock stays, so the user sees it and forgets it themselves. */
-  | { readonly kind: 'read'; readonly found: number }
+  /** Read through, with no statblock drawn yet. */
+  | { readonly kind: 'read' }
   /** Its reading stopped partway; `share` from 0 to 1. */
-  | { readonly kind: 'stopped'; readonly share: number; readonly found: number }
+  | { readonly kind: 'stopped'; readonly share: number }
   | { readonly kind: 'draft'; readonly statblocks: number; readonly withArt: number; readonly save: SaveState };
 
 export interface BookEntry {
@@ -44,9 +44,9 @@ export function draftProgress(draft: BookDraft): BookProgress {
 export function sameProgress(a: BookProgress, b: BookProgress): boolean {
   if (a.kind !== b.kind) return false;
   switch (a.kind) {
-    case 'unread': return true;
-    case 'read': return b.kind === 'read' && a.found === b.found;
-    case 'stopped': return b.kind === 'stopped' && a.share === b.share && a.found === b.found;
+    case 'unread':
+    case 'read': return true;
+    case 'stopped': return b.kind === 'stopped' && a.share === b.share;
     case 'draft': return b.kind === 'draft' && a.statblocks === b.statblocks && a.withArt === b.withArt && a.save === b.save;
   }
 }
@@ -54,8 +54,7 @@ export function sameProgress(a: BookProgress, b: BookProgress): boolean {
 /** A reading says how far the book came only while it has no draft, whose statblocks are the book's then. */
 export function readingProgress(reading: KeptReading, before: BookProgress | null): BookProgress {
   if (before?.kind === 'draft') return before;
-  const found = reading.statblocks.length;
-  return reading.progress.kind === 'complete' ? { kind: 'read', found } : { kind: 'stopped', share: readShare(reading), found };
+  return reading.progress.kind === 'complete' ? { kind: 'read' } : { kind: 'stopped', share: readShare(reading) };
 }
 
 /** The parts of a book's files an entry is first made from: an install from before the entries, or a crash before one was kept. */
@@ -93,11 +92,10 @@ function progressOf(value: unknown): BookProgress | null {
   if (!isPlainRecord(value)) return null;
   switch (value.kind) {
     case 'unread':
-      return { kind: 'unread' };
     case 'read':
-      return isCount(value.found) ? { kind: 'read', found: value.found } : null;
+      return { kind: value.kind };
     case 'stopped':
-      return isCount(value.found) && isTime(value.share) ? { kind: 'stopped', share: Math.min(1, Math.max(0, value.share)), found: value.found } : null;
+      return isTime(value.share) ? { kind: 'stopped', share: Math.min(1, Math.max(0, value.share)) } : null;
     case 'draft': {
       const save = SAVE_STATES.find((each) => each === value.save);
       return isCount(value.statblocks) && isCount(value.withArt) && save ? { kind: 'draft', statblocks: value.statblocks, withArt: value.withArt, save } : null;

@@ -30,7 +30,7 @@ function shownMenu(): string[] | null {
 
 function service(): InstanceType<typeof ImageDisplayService> {
   const { app } = createInMemoryApp({ files: { [ART]: '' } });
-  const images = new ImageDisplayService(app);
+  const images = new ImageDisplayService(app, { open: () => {} });
   images.registerContextMenu();
   return images;
 }
@@ -50,7 +50,7 @@ describe('the image menu on a note in Reading view', () => {
 
     expect(prevented).toBe(true);
     expect(obsidianOpened).toBe(false);
-    expect(shownMenu()).toContain('Display on player view');
+    expect(shownMenu()).toEqual(expect.arrayContaining(['Display on player view', 'Create Atlas map from image']));
     images.destroy();
   });
 

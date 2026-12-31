@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawPortrait, PORTRAIT_PROPERTIES, type PortraitLook } from '../../../src/app/tokenLooks/portraitLayout';
+import { drawPortrait, PORTRAIT_PROPERTIES, type PortraitLook, type PortraitFit } from '../../../src/app/tokenLooks/portraitLayout';
 import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
 import { IRON_RING_ID, shownBuiltInRing } from '../../../src/app/tokenLooks/builtInRings';
 import type { LookedToken } from '../../../src/app/tokenLooks/resolveLook';
@@ -24,6 +24,10 @@ describe('a portrait of a token', () => {
     // White is no colour, as on the map
     expect(drawPortrait(look({ ringColor: '#ffffff' }), 'art.webp').ringColour).toBeNull();
     expect(drawPortrait(look({ showRing: false }), 'art.webp')).toEqual({ framed: false, classes: [], style: {}, ringColour: null, wholeArt: false, ghost: null, effects: [] });
+  });
+
+  it('wears iron by its address on a creator\'s card, which restyles at every step of a zoom', () => {
+    expect(drawPortrait(look({}), 'art.webp', 'token', true).style['--atlas-look-ring-image']).toBe('url("builtin:atlas:iron")');
   });
 
   it('wears a built-in ring other than iron by its picture, dyed on a grey copy', () => {
@@ -75,6 +79,21 @@ describe('a portrait of a token', () => {
     const classesAt = (scale: number): readonly string[] => drawPortrait(look({ look: { ring: 'ring_sun', over: 'top', art: { picture: 'wolf.webp', scale, x: 0, y: 0 } } }, { ring_sun: own() }), null, 'ring').classes;
     expect(classesAt(1.3)).not.toContain('atlas-token-portrait--faded');
     expect(classesAt(3)).toContain('atlas-token-portrait--faded');
+  });
+
+  it('never makes a token small for art that reaches far over its ring: a silhouette fades it out, a card shows it past its edge', () => {
+    /** How wide the ring is in the portrait, in percent of it, and whether the portrait fades out at its edge. */
+    const ringOf = (scale: number, fit: PortraitFit): [number, boolean] => {
+      const { style, classes } = drawPortrait(look({ look: { over: { at: 40, width: 200 }, art: { picture: 'wolf.webp', scale, x: 0, y: scale / 8 } } }), null, fit);
+      const [, right, , left] = (style['--atlas-look-ring'] ?? '0% 0% 0% 0%').split(' ').map(parseFloat) as [number, number, number, number];
+      return [Math.round(100 - left - right), classes.includes('atlas-token-portrait--faded')];
+    };
+    // Up to the room a ring's tile has all of it is shown, as ever.
+    expect(ringOf(1.1, 'silhouette')).toEqual([87, false]);
+    for (const scale of [2, 3]) {
+      expect(ringOf(scale, 'silhouette')).toEqual([71, true]);
+      expect(ringOf(scale, 'card')).toEqual([100, false]);
+    }
   });
 
   it('fits a custom ring on an asset card even when masked art reaches beyond it', () => {

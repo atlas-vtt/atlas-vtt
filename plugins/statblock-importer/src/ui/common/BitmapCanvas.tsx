@@ -19,13 +19,14 @@ export function isBitmapDrawable(bitmap: PageBitmap): boolean {
   return bitmap.bitmap ? bitmap.bitmap.width > 0 : bitmap.rgba !== null;
 }
 
-/** Draws `bitmap` into `canvas` at its own size; whether it holds the pixels now. */
-export function drawBitmap(canvas: HTMLCanvasElement, bitmap: PageBitmap): boolean {
-  const context = canvas.getContext('2d', { alpha: false });
+/** Draws `bitmap` into `canvas` at its own size, seen through where it is `clear`; whether it holds the pixels now. */
+export function drawBitmap(canvas: HTMLCanvasElement, bitmap: PageBitmap, clear = false): boolean {
+  const context = canvas.getContext('2d', { alpha: clear });
   if (!context || !isBitmapDrawable(bitmap)) return false;
   if (canvas.width !== bitmap.width) canvas.width = bitmap.width;
   if (canvas.height !== bitmap.height) canvas.height = bitmap.height;
   try {
+    if (clear) context.clearRect(0, 0, canvas.width, canvas.height);
     if (bitmap.bitmap) context.drawImage(bitmap.bitmap, 0, 0);
     else if (bitmap.rgba) {
       const view = bitmap.rgba.buffer instanceof ArrayBuffer
@@ -52,6 +53,7 @@ export const BitmapCanvas = React.memo(function BitmapCanvas({
   tone = 'paper',
   pageSize,
   artRects,
+  clear = false,
 }: {
   bitmap: PageBitmap | null;
   className?: string;
@@ -59,6 +61,8 @@ export const BitmapCanvas = React.memo(function BitmapCanvas({
   tone?: PageTone;
   pageSize?: { readonly width: number; readonly height: number };
   artRects?: readonly Rect[];
+  /** The picture may be see-through: what lies under the canvas shows there. The same for the canvas's life. */
+  clear?: boolean;
 }): React.JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null);
   const lastDrawn = useRef<DrawnState | null>(null);
@@ -95,7 +99,7 @@ export const BitmapCanvas = React.memo(function BitmapCanvas({
       return;
     }
     const ok = tone === 'paper'
-      ? drawBitmap(element, bitmap)
+      ? drawBitmap(element, bitmap, clear)
       : drawTonedBitmap(element, bitmap, tone, pageW > 0 && pageH > 0 ? { width: pageW, height: pageH } : undefined, effectiveArt) || drawBitmap(element, bitmap);
     if (ok) {
       element.dataset.drawn = 'true';
@@ -104,7 +108,7 @@ export const BitmapCanvas = React.memo(function BitmapCanvas({
       delete element.dataset.drawn;
       lastDrawn.current = null;
     }
-  }, [bitmap, tone, pageW, pageH, effectiveArt]);
+  }, [bitmap, tone, pageW, pageH, effectiveArt, clear]);
   return (
     <canvas
       ref={canvas}

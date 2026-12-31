@@ -62,9 +62,10 @@ export class WallRenderer {
 
     viewport.addChild(this.container);
 
-    // Redraw while shown; whoever shows it (the wall tool) owns `visible`.
+    // Redraw while shown; whoever shows it (the wall tool) owns `visible`. Only a change of the walls
+    // counts: with thousands of them a redraw takes over 100 ms, and a dragged light writes every move.
     this._unsubscribe = store.subscribe((state, previous) => {
-      if (this.container.visible && levelObjects(state) !== levelObjects(previous)) this.redraw(state);
+      if (this.container.visible && levelObjects(state).walls !== levelObjects(previous).walls) this.redraw(state);
     });
   }
 
@@ -81,7 +82,9 @@ export class WallRenderer {
     this.redraw(state);
   }
 
+  /** The walls to show as selected; the same ones again draw nothing, as when a light is pressed. */
   setSelectedWalls(ids: string[]): void {
+    if (ids.length === this.selectedWallIds.size && ids.every((id) => this.selectedWallIds.has(id))) return;
     this.selectedWallIds = new Set(ids);
     this.forceRedraw();
   }

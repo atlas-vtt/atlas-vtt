@@ -2,6 +2,7 @@
  * The `@` reference being typed in a field, and the text a picked name puts in its place. Pure: no
  * DOM, no statblock.
  */
+import { DIE_BEFORE_REFERENCE } from '../../../tools/rollSyntax';
 
 /** A reference being typed: where its `@` stands, and the path typed after it up to the caret. */
 export interface ReferenceQuery {
@@ -9,8 +10,8 @@ export interface ReferenceQuery {
   readonly typed: string;
 }
 
-/** An `@` that starts a reference (not one inside a word, as in an address) and the path typed after it. */
-const TYPING = /(?:^|[^\w@])@([\w.-]*)$/;
+/** An `@` that starts a reference (not one inside a word, as in an address, but one after a die's `d`, `1d@`) and the path typed after it. */
+const TYPING = new RegExp(String.raw`(?:^|[^\w@]|${DIE_BEFORE_REFERENCE})@([\w.-]*)$`, 'iu');
 /** The rest of a path written right after the caret, which a picked name takes the place of. */
 const PATH_AFTER = /^[\w.-]*/;
 

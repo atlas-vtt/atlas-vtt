@@ -36,7 +36,7 @@ describe('what the release must not hold', () => {
   it('finds a text only extraction shows across every registered locale, and none the release shows too', () => {
     expect(releaseLeftovers(`${CLEAN}const e=${JSON.stringify(extractingTexts['entry.command'])}`)).toHaveLength(1);
     expect(releaseLeftovers(`${CLEAN}const d=${JSON.stringify(deExtracting['entry.command'])}`)).toHaveLength(1);
-    expect(releaseLeftovers(`${CLEAN}const z=${JSON.stringify(zhExtracting['scan.zeroHint'])}`)).toHaveLength(1);
+    expect(releaseLeftovers(`${CLEAN}const z=${JSON.stringify(zhExtracting['list.empty'])}`)).toHaveLength(1);
     expect(releaseLeftovers(`${CLEAN}const e=${JSON.stringify(en['library.findPdf'])}`)).toEqual([]);
   });
 

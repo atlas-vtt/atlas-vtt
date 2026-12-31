@@ -5,7 +5,6 @@
 @use 'kit/mixins' as *;
 @use 'parts/base' as base;
 @use 'parts/shell' as shell;
-@use 'parts/found' as found;
 @use 'parts/review' as review;
 @use 'parts/dialog' as dialog;
 @use 'parts/cheat-sheet' as cheat-sheet;
@@ -18,9 +17,12 @@
 @use 'parts/book-bar' as book-bar;
 @use 'parts/scan-page' as scan-page;
 @use 'parts/teach' as teach;
+@use 'parts/own-print' as own-print;
 @use 'parts/scan-strip' as scan-strip;
 @use 'parts/scan-card' as scan-card;
 @use 'parts/scan-art' as scan-art;
+@use 'parts/scan-list' as scan-list;
+@use 'parts/side-stage' as side-stage;
 @use 'parts/scan-squares' as scan-squares;
 @use 'parts/scan-find' as scan-find;
 @use 'parts/book-find' as book-find;
@@ -31,6 +33,7 @@
 @use 'parts/page-display' as page-display;
 @use 'parts/reader-tools' as reader-tools;
 @use 'parts/tokens-saved' as tokens-saved;
+@use 'parts/cut-out' as cut-out;
 @use 'parts/side-search' as side-search;
 @use 'parts/contents-folds' as contents-folds;
 @use 'parts/side-pages' as side-pages;
@@ -52,7 +55,6 @@
 
 @include base.base;
 @include shell.shell;
-@include found.found;
 @include review.review;
 @include dialog.dialog;
 @include cheat-sheet.cheat-sheet;
@@ -66,9 +68,12 @@
 @include book-bar.book-bar;
 @include scan-page.scan-page;
 @include teach.teach;
+@include own-print.own-print;
 @include scan-strip.scan-strip;
 @include scan-card.scan-card;
 @include scan-art.scan-art;
+@include scan-list.scan-list;
+@include side-stage.side-stage;
 @include scan-squares.scan-squares;
 @include scan-find.scan-find;
 @include book-find.book-find;
@@ -79,6 +84,7 @@
 @include page-display.page-display;
 @include reader-tools.reader-tools;
 @include tokens-saved.tokens-saved;
+@include cut-out.cut-out;
 @include side-search.side-search;
 @include contents-folds.contents-folds;
 @include side-pages.side-pages;

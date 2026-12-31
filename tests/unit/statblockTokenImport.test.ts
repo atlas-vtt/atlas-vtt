@@ -276,7 +276,7 @@ describe('bulk importing recognized statblock notes', () => {
     // Nothing chose a ring for it: it shows its whole art, whatever the default ring is.
     const [token] = await assets.getTokenAssets();
     expect(token).toMatchObject({ showRing: false });
-    expect(token!.look).toBeUndefined();
+    expect(token!.look).toEqual({ depth: true });
     expect(convert.mock.calls.map(([, framed]) => framed)).toEqual([false]);
   });
 

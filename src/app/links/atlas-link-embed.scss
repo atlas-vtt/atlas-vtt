@@ -125,13 +125,8 @@ $embed-caption-height: calc(2 * #{$spacing-m} + 2.6em);
   }
 }
 
-// Atlas' own fills, never Obsidian's button look: the action filled like Atlas' main button, the menu
-// beside it like its secondary one. Two classes outrank Obsidian's `button:not(.clickable-icon)`.
-.atlas-link-embed__caption .atlas-link-embed__primary {
-  @include atlas-accent-fill;
-  box-shadow: none;
-}
-
+// Atlas' own fill, never Obsidian's button look: the menu beside the action is filled like Atlas' secondary
+// button. Two classes outrank Obsidian's `button:not(.clickable-icon)`.
 .atlas-link-embed__caption .atlas-link-embed__more {
   background: var(--interactive-normal);
   color: var(--text-normal);

@@ -3,6 +3,7 @@ import { exploredMemoryOn } from '../../../lighting/sceneLightingOptions';
 import { DEFAULT_LIGHTING_QUALITY, type LightingQuality } from '../../../lighting/lightingQuality';
 import type { UnlitGrid } from '../../../grid/gridLightingMark';
 import { destroyTree } from '../../utils/destroyTree';
+import type { FlickerSample } from '../lightFlicker';
 import { BackBufferHold } from './backBuffer';
 import { createCompositeFilter, NO_BELOW, type BelowPictures, type CompositeFilter, type CompositeStack, type LightingMode } from './compositeFilter';
 import { createEngineWorld, type EngineWorld } from './engineWorld';
@@ -91,6 +92,8 @@ export class LightingEngine {
     this.levelIndex = options.levelIndex ?? 0;
     this.device = new EngineDeviceCheck(renderer);
     this.layer.eventMode = 'none';
+    // PIXI still measures it for the filter, without blending a transparent quad over every sight pixel.
+    this.boundsRect.includeInBuild = false;
     this.layer.addChild(this.boundsRect, this.sightLayers.view);
     renderer.runners.contextChange.add(this.contextListener);
   }
@@ -195,6 +198,21 @@ export class LightingEngine {
   /** Builds what is still to build and redraws the flicker when due; `view` (world px) is where flicker is looked at (`LightingWorld.animate`). */
   animate(now: number, view?: Box): boolean {
     return this.attempt(() => this.currentWorld()?.animate(now, false, view)) ?? false;
+  }
+
+  /** How the flames burn in the picture as it is drawn now, by their light's key; null while all burn steadily. */
+  flames(): ReadonlyMap<string, FlickerSample> | null {
+    return this.world && 'flames' in this.world ? this.world.flames : null;
+  }
+
+  /** The lights the light map shows, by their keys; null where it shows all there are. */
+  shownLights(): ReadonlySet<string> | null {
+    return this.world && 'shown' in this.world ? this.world.shown : null;
+  }
+
+  /** World pixels a texel of the light map is wide. */
+  get texel(): number {
+    return this.world && 'texel' in this.world ? this.world.texel : 1;
   }
 
   busy(): boolean {
@@ -412,11 +430,12 @@ export class LightingEngine {
     this.sightLayers.clear();
   }
 
-  /** PIXI takes the filter area from the children's bounds: keep the whole map covered, and what lies beyond it through the openings. */
+  /** PIXI takes the filter area from the children's bounds: two 1 px corners span the map without rasterizing a full-screen quad. */
   private drawBounds(): void {
     if (!this.world) return;
-    const { width, height } = this.world.bounds;
-    this.boundsRect.clear().rect(0, 0, Math.max(width, this.coverage?.width ?? 0), Math.max(height, this.coverage?.height ?? 0)).fill({ color: 0, alpha: 0 });
+    const [w, h] = [Math.max(this.world.bounds.width, this.coverage?.width ?? 0), Math.max(this.world.bounds.height, this.coverage?.height ?? 0)];
+    const s = Math.min(1, w, h);
+    this.boundsRect.clear().rect(0, 0, s, s).rect(w - s, h - s, s, s).fill({ color: 0, alpha: 0 });
   }
 }
 

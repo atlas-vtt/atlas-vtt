@@ -1,0 +1,178 @@
+// A book read by its own print: the token's numbers over the sheet, each beside its piece of the page, the printed
+// statblock below it, and the question about the words marked on the page.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// A token's number: room for three digits and a sign, or a few dice.
+$token-value: 72px;
+/// How far beyond the frame its edges are held (`_scan-page.scss`: an edge is 12 px wide).
+$held-outside: 12px;
+
+@mixin own-print {
+  .asi-importer {
+    .asi-numbers {
+      @include atlas-flex-col($spacing-xs);
+      padding: 0 $spacing-m $spacing-m;
+    }
+
+    .asi-numbers__title,
+    .asi-print__title {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+      font-weight: $font-weight-medium;
+      line-height: 1.4;
+    }
+
+    // As high with a print and a doubt as without them.
+    .asi-number-row {
+      display: grid;
+      grid-template-columns: minmax(0, 88px) $token-value minmax(0, 1fr) auto;
+      align-items: center;
+      gap: $spacing-s;
+      min-height: var(--input-height);
+    }
+
+    .asi-number-row__label {
+      @include atlas-truncate;
+      font-size: $font-ui-small;
+    }
+
+    .asi-number-row__value {
+      @include atlas-text-input;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .asi-number-row__print {
+      @include atlas-flex-row($spacing-s);
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .asi-number-row__doubt {
+      flex: none;
+      display: inline-flex;
+      color: var(--text-warning);
+
+      svg {
+        width: $icon-s;
+        height: $icon-s;
+      }
+    }
+
+    .asi-number-row__point[aria-pressed='true'] {
+      @include atlas-control-on;
+    }
+
+    // Paper, whatever the theme: it is the page.
+    .asi-print-piece {
+      position: relative;
+      display: block;
+      flex: none;
+      max-width: 100%;
+      overflow: hidden;
+      border-radius: $radius-s;
+      background: white;
+    }
+
+    .asi-print-piece__canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    // Lit as the words of a value are on the page.
+    .asi-print-piece__mark {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: color-mix(in srgb, var(--color-yellow) 45%, transparent);
+      mix-blend-mode: multiply;
+    }
+
+    .asi-print {
+      @include atlas-flex-col($spacing-s);
+      padding: $spacing-m;
+    }
+
+    .asi-print__pages {
+      @include atlas-flex-col($spacing-xs);
+      position: relative;
+      align-items: flex-start;
+      width: 100%;
+      height: auto;
+      padding: 0;
+      border: 0;
+      border-radius: $radius-s;
+      background: transparent;
+      box-shadow: none;
+      cursor: zoom-in;
+    }
+
+    .asi-print__enlarge {
+      @include atlas-elevated-surface;
+      position: absolute;
+      top: $spacing-s;
+      right: $spacing-s;
+      display: none;
+      padding: $spacing-xs;
+      border-radius: $radius-s;
+
+      svg {
+        display: block;
+        width: $icon-s;
+        height: $icon-s;
+      }
+    }
+
+    .asi-print__pages:hover .asi-print__enlarge {
+      display: block;
+    }
+
+    .asi-dialog.asi-print-dialog {
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    .asi-print-dialog__pages {
+      @include atlas-flex-col($spacing-m);
+      align-items: center;
+    }
+
+    // A drag over the words begins at the first letter of a line, right inside the frame: there its edges and corners are
+    // held from outside alone.
+    .asi-book-box[data-words] {
+      .asi-frame-grips__edge {
+        &[data-edge='n'] { top: -$held-outside; }
+        &[data-edge='s'] { bottom: -$held-outside; }
+        &[data-edge='e'] { right: -$held-outside; }
+        &[data-edge='w'] { left: -$held-outside; }
+      }
+
+      .asi-frame-grips__corner {
+        pointer-events: none;
+
+        &::before { pointer-events: auto; }
+      }
+    }
+
+    // Beside the words marked: one row of what they can be, or the label of the value they are.
+    .asi-mark-choice {
+      @include atlas-elevated-surface;
+      @include atlas-flex-row($spacing-xs);
+      flex-wrap: wrap;
+      position: absolute;
+      z-index: 5;
+      width: max-content;
+      max-width: 100%;
+      margin-block: $spacing-s;
+      padding: $surface-inset;
+      border-radius: $surface-radius;
+      white-space: nowrap;
+
+      .asi-value-card__input {
+        width: 160px;
+      }
+    }
+  }
+}

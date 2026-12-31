@@ -69,6 +69,7 @@ describe('the single source of truth table of book keys', () => {
     keys.use((step) => fired.push(`step:${step}`));
     keys.useHistory((dir) => { fired.push(`history:${dir}`); return true; });
     keys.useFind(() => fired.push('find'));
+    keys.useChanges((direction) => fired.push(`change:${direction}`));
     keys.useHandout(() => { fired.push('handout'); return true; });
     keys.useHelp(() => { fired.push('help'); return true; });
     keys.useEscape(() => { fired.push('escape'); return true; });

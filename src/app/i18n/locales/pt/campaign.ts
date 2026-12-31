@@ -4,6 +4,7 @@ export const campaign: Translation = {
   'campaign.nameTaken': 'Outra campanha já tem este nome.',
   'campaign.nameTooLong': 'Use um nome mais curto.',
   'campaign.newerVersion': 'Esta campanha foi salva por uma versão mais nova do Atlas. Atualize o Atlas para alterá-la.',
+  'campaign.unreadableFile': 'O Atlas não conseguiu ler {path}. O arquivo está vazio, danificado ou em uso por outro programa. Reinicie o Obsidian. Se esta mensagem voltar a aparecer, restaure o arquivo de um backup.',
   'campaign.campaigns': 'Campanhas',
   'campaign.new': 'Nova campanha',
   'campaign.search': 'Buscar campanhas',

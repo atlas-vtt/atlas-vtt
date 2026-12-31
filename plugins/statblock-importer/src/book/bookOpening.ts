@@ -43,6 +43,7 @@ export interface PdfOpening {
   readonly sampleText?: boolean;
   /** A vault file as Obsidian sees it now; `null` for a file from outside the vault. */
   readonly stamp: (source: BookSource) => FileStamp | null;
+  readonly unavailable?: (fileName: string) => void;
   readonly unopened: (fileName: string, why: Unopened) => void;
   /** The file of the book with this hash is no longer its PDF. */
   readonly lost?: (sha256: string) => void;
@@ -56,7 +57,8 @@ export async function openPdf(opening: PdfOpening, fileName: string, source: Boo
   const sampleText = opening.sampleText !== false;
   const known = sha256 === null ? Promise.resolve(null) : knownInfo(opening.books.pdfs, sha256, stamp);
   const opened = await openPdfDocument({ workers: opening.workers, file, known, sampleText, unchanged: () => sameStamp(stamp, opening.stamp(source)), missingFile: opening.missingFile, ...(opening.lost ? { lost: opening.lost } : {}), ...(opening.read ? { read: opening.read } : {}) });
-  if (opened && opened.kind !== 'opened') opening.unopened(fileName, unopenedOf(opened));
+  if (!opened) opening.unavailable?.(fileName);
+  else if (opened.kind !== 'opened') opening.unopened(fileName, unopenedOf(opened));
   if (opened?.kind !== 'opened') return null;
   const { document } = opened;
   const matched = sha256 === null || document.info.sha256 === sha256 ? document.info : null;

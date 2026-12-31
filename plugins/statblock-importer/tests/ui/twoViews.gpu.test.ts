@@ -16,7 +16,7 @@ import { BookOverlay, type OverlayImporter } from '../../src/plugin/BookOverlay'
 import { ImporterSettings } from '../../src/plugin/importerSettings';
 import { t } from '../../src/i18n';
 import { atlasWith, memoryAdapter, memoryApp } from '../scanJob/scanFixtures';
-import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
+import { atlasSource, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
 import { atlasStandIn } from '../support/atlasApi';
 import { box } from '../support/bookOnlyPanel';
 import { pageWorkers, THEMES } from '../support/toolBook';
@@ -71,7 +71,6 @@ async function openOverlayBook(): Promise<Rig> {
     atlas: atlasSource(atlas, { app: vault.app }),
     stampOf: () => null,
     unopened: () => undefined,
-    lastSystem: memoryLastSystem(),
     extracts: false,
   });
   const settings = new ImporterSettings({ loadData: () => Promise.resolve({ pageTurnAnimation: false, pageTurnSound: false }), saveData: () => Promise.resolve() });

@@ -36,11 +36,14 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const FONT_FILE = /\.(?:ttf|otf|woff2?|eot)$/i;
 const MISSING_NOTICE = 'no preserved font licence notice';
 
-/** SHA-256 of each font file as its author published it. */
+/** SHA-256 of each font file: Libron's as its author published it, the others' as `woff2_compress` packs the published TTF, whose outlines, metrics and names it keeps. */
 const FONT_HASHES: Record<string, string> = {
-  'src/app/assets/fonts/fantaisie-artistique.ttf': '59339564e6efe55b0403fc14744d0f6a5a31478c87e28dcf67ce27a1494b7f95',
-  'src/app/assets/fonts/oxanium.ttf': '2ce01d946e1e1ffc8d7eecfffbda8623bedd63eaf811a20488c4b69af45babb0',
-  'src/app/assets/fonts/courier-prime.ttf': '72f793376f8e2841656bf21d77a5de010f2929bd6956a22ee848ad0c7eb978af',
+  // The published TTF is 59339564e6efe55b0403fc14744d0f6a5a31478c87e28dcf67ce27a1494b7f95.
+  'src/app/assets/fonts/fantaisie-artistique.woff2': 'bba875b91756026e1f72252ebf4a7712768a45c2e392ad8487b61e26661c80fc',
+  // The published TTF is 2ce01d946e1e1ffc8d7eecfffbda8623bedd63eaf811a20488c4b69af45babb0.
+  'src/app/assets/fonts/oxanium.woff2': '66267d08c833474f57c654dd47514ec15a0d01838134e331baac998a0d10e19f',
+  // The published TTF is 72f793376f8e2841656bf21d77a5de010f2929bd6956a22ee848ad0c7eb978af.
+  'src/app/assets/fonts/courier-prime.woff2': '441a5f8455a4a89b9dcb1cd5086368dc86d8bfba2ca5a5af2655d9a739f2aafc',
   'src/app/assets/fonts/libron-regular.woff2': 'e64c8420f5d21deb3fce8d45a6d9165827067de8c36262922ad5f56e6b0c37f4',
   'src/app/assets/fonts/libron-italic.woff2': '4a663565fdd7ba2705ac9f2a0d112c92bf33010e701a40829ec8d93c1254ead0',
   'src/app/assets/fonts/libron-bold.woff2': '2c904e1af5a98879e7ea11089d7e1812e13574658849b9b1518d438f9379b75e',

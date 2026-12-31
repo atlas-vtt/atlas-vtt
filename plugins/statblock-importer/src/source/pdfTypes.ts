@@ -36,6 +36,11 @@ export interface TextCoverage {
    * before scans were told apart.
    */
   readonly scanned?: readonly number[];
+  /**
+   * Sampled pages whose text is drawn in fonts that say none of its letters: no text to read as it is, and no picture
+   * either. Absent in summaries made before they were told apart.
+   */
+  readonly unlettered?: readonly number[];
 }
 
 export interface PdfDocInfo {
@@ -118,6 +123,8 @@ export interface ImageDraw {
   readonly visible: Rect | null;
   /** An image; a one-bit stencil drawn in a colour (rules, ornaments); one drawn into a mask or a pattern's tile, never seen as itself. */
   readonly kind: 'image' | 'stencil' | 'mask' | 'pattern';
+  /** The book stores it see-through, or draws it through a shape: a figure of its own, no scene in a frame. */
+  readonly masked?: true;
 }
 
 export interface VectorShape {
@@ -137,6 +144,8 @@ export interface PageContent {
   /** Eight numbers per glyph (ul, ur, ll, lr corners), in span order. */
   readonly quads: Float32Array;
   readonly unmapped: readonly UnmappedGlyph[];
+  /** The glyphs, by their place in `quads`, whose letter was read from the picture and is not certain. */
+  readonly unsure?: ReadonlySet<number>;
   readonly images: readonly ImagePlacement[];
   readonly vectors: readonly VectorShape[];
 }

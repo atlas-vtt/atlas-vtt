@@ -184,6 +184,18 @@ $page-shift: clamp(24px, 3cqi, 56px);
     margin-block: auto;
   }
 
+  // Brings the hidden note back, at the edge it stood at; beside the close button where there is one.
+  .atlas-dm-screen-show-note {
+    position: absolute;
+    inset-block: $spacing-l 0;
+    inset-inline-end: var(--atlas-dm-screen-inset);
+    margin-block: auto;
+
+    &:has(~ .atlas-dm-screen-close) {
+      inset-inline-end: calc(var(--atlas-dm-screen-inset) + #{$close-button-size} + #{$spacing-s});
+    }
+  }
+
   .atlas-segmented {
     flex-shrink: 0;
     gap: 2px;
@@ -239,6 +251,51 @@ $page-shift: clamp(24px, 3cqi, 56px);
       &::before {
         transition: none;
       }
+    }
+  }
+}
+
+// A narrow view has no room for the keycaps, and the page control gives way to the buttons at the header's end,
+// whether they show or not, so nothing moves as the note is put away.
+@container atlas-dm-screen (max-width: #{$breakpoint-m}) {
+  .atlas-dm-screen-header .atlas-dm-screen-key {
+    display: none;
+  }
+
+  .atlas-dm-screen-header .atlas-dm-screen-pages {
+    grid-auto-columns: minmax(0, 1fr);
+    max-width: calc(100% - 2 * (#{$touch-target} + #{$spacing-s}));
+  }
+
+  // A long name takes two lines.
+  .atlas-dm-screen-header .atlas-dm-screen-pages .atlas-segmented__option {
+    min-width: 0;
+    padding: 0 $spacing-s;
+    font-size: $font-ui-small;
+    line-height: 1.1;
+    white-space: normal;
+  }
+
+  .atlas-dm-screen-header:has(.atlas-dm-screen-close) {
+    justify-content: flex-start;
+  }
+}
+
+// With Sidekick's button at the header's start the pages take a row of their own under the buttons.
+@container atlas-dm-screen (max-width: #{$breakpoint-m}) {
+  .atlas-dm-screen-header:has(.atlas-gm-screen-control) {
+    justify-content: center;
+    padding-top: calc(#{$spacing-l} + #{$touch-target} + #{$spacing-s});
+
+    .atlas-dm-screen-pages {
+      max-width: 100%;
+    }
+
+    .atlas-gm-screen-control,
+    .atlas-dm-screen-show-note,
+    .atlas-dm-screen-close {
+      inset-block: $spacing-l auto;
+      margin-block: 0;
     }
   }
 }
@@ -371,6 +428,15 @@ $page-shift: clamp(24px, 3cqi, 56px);
     max-width: 100%;
     flex: 1;
   }
+
+  // With the note put away they take the whole row.
+  &:has(+ .atlas-dm-notes-section[hidden]) {
+    max-width: none;
+  }
+}
+
+.atlas-dm-notes-section[hidden] {
+  display: none;
 }
 
 .atlas-dm-statblocks-grid {

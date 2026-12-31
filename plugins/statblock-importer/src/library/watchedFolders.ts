@@ -16,6 +16,7 @@ export interface WatchedFolder {
 /** A file the watch adds no more while it is unchanged: as it was then, and its hash where known (a forgotten book's). */
 export interface PassedOver extends FileStamp {
   readonly sha256?: string;
+  readonly unopened?: true;
 }
 
 /**
@@ -71,8 +72,10 @@ const SHA256 = /^[0-9a-f]{64}$/;
 
 function stampOf(value: unknown): PassedOver | null {
   if (!isPlainRecord(value) || typeof value.path !== 'string' || typeof value.size !== 'number' || typeof value.mtime !== 'number') return null;
-  const { sha256 } = value;
-  return { path: value.path, size: value.size, mtime: value.mtime, ...(typeof sha256 === 'string' && SHA256.test(sha256) ? { sha256 } : {}) };
+  const { path, size, mtime, sha256 } = value;
+  if (typeof sha256 === 'string' && SHA256.test(sha256)) return { path, size, mtime, sha256 };
+  // Older failures include good PDFs the installer could not read. Retry them once, keeping the user's hashed exclusions.
+  return value.unopened === true ? { path, size, mtime, unopened: true } : null;
 }
 
 function folderOfValue(value: unknown): WatchedFolder | null {

@@ -7,7 +7,8 @@ import { lightLevelAt } from '../lightLevels';
 import { LightReaches } from '../lightReaches';
 import { MAX_REFLECTION_SAMPLES, floorLight, reflectedArea, reflectedAt, type ReflectionSampling } from '../reflectedLight';
 import { exploredShapes } from '../exploredShapes';
-import { litPolygons, type LightReach, type SightRegion } from '../sight';
+import { litPolygons, recordedPolygons, type LightReach, type SightRegion } from '../sight';
+import type { Polygon } from '../visibility';
 import { computeVisibility, pointInPolygon } from '../visibility';
 import { visionCone } from '../visionCone';
 import { perceive } from '../perception';
@@ -170,6 +171,19 @@ describe('reflected light', () => {
     const sight = { all: false, regions: [{ tokenId: 'hero', sense: NORMAL_SIGHT, polygon: computeVisibility({ x: 700, y: 300 }, 1000, rooms()), precise: true }] };
     const shapes = exploredShapes(sight as never, { ...DARK }, [reach!]);
     expect(shapes!.polygons.some((polygon) => pointInPolygon({ x: 560, y: 330 }, polygon))).toBe(true);
+  });
+
+  it('is recorded part by part at first, and joined to few outlines, one light a record, only once nothing is dragged', () => {
+    const lights = [torch(300, 250), torch(320, 200, { key: 'lamp' })];
+    const reaches = lights.map((light) => reachesOf([light])[0]!);
+    const partsOf = (reach: LightReach): Polygon[] => reach.reflection!.map((part) => part.polygon);
+    const fans = new Map<Polygon, Point>();
+    // A torch that is carried is recorded once at each place: nothing is joined for it.
+    expect(recordedPolygons(reaches, fans)).toEqual(reaches.flatMap((reach) => [reach.polygon, ...partsOf(reach)]));
+    for (const part of reaches.flatMap((reach) => reach.reflection!)) expect(fans.get(part.polygon)).toBe(part.origin);
+    expect(recordedPolygons(reaches, fans)).toHaveLength(2 + reaches[0]!.reflection!.length + reaches[1]!.reflection!.length);
+    expect(recordedPolygons(reaches, fans, true)).toEqual([...litPolygons(reaches[0]!), reaches[1]!.polygon, ...partsOf(reaches[1]!)]);
+    expect(recordedPolygons(reaches, fans, true)).toEqual(reaches.flatMap(litPolygons));
   });
 });
 

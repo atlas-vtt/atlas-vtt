@@ -188,12 +188,16 @@ export function byPriority(lights: readonly EngineLight[]): readonly EngineLight
   return [...lights].sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0) || Number(!!a.darkness) - Number(!!b.darkness));
 }
 
+/** Whether two lights are drawn alike. */
+export function sameLight(x: EngineLight, y: EngineLight): boolean {
+  if (x === y) return true;
+  return x.key === y.key && x.x === y.x && x.y === y.y && x.bright === y.bright && x.dim === y.dim && x.flame === y.flame
+    && x.intensity === y.intensity && x.animation === y.animation && x.color[0] === y.color[0] && x.color[1] === y.color[1] && x.color[2] === y.color[2]
+    && !!x.darkness === !!y.darkness && (x.priority ?? 0) === (y.priority ?? 0) && sameCone(x.cone, y.cone) && x.edge === y.edge && x.inner === y.inner && x.area === y.area && x.surface === y.surface && x.parts === y.parts && x.reflection === y.reflection && x.moving === y.moving;
+}
+
 /** Whether two lists of lights are drawn alike, light by light. */
 export function sameLights(a: readonly EngineLight[], b: readonly EngineLight[]): boolean {
-  return a.length === b.length && a.every((x, i) => {
-    const y = b[i]!;
-    return x.key === y.key && x.x === y.x && x.y === y.y && x.bright === y.bright && x.dim === y.dim && x.flame === y.flame
-      && x.intensity === y.intensity && x.animation === y.animation && x.color.every((c, j) => c === y.color[j])
-      && !!x.darkness === !!y.darkness && (x.priority ?? 0) === (y.priority ?? 0) && sameCone(x.cone, y.cone) && x.edge === y.edge && x.inner === y.inner && x.area === y.area && x.surface === y.surface && x.parts === y.parts && x.reflection === y.reflection && x.moving === y.moving;
-  });
+  if (a === b) return true;
+  return a.length === b.length && a.every((light, i) => sameLight(light, b[i]!));
 }

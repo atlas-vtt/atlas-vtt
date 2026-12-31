@@ -122,11 +122,14 @@ void main() {
   float atBright = 1.0;
   if (inTile) {
     float d = uIsArea > 0.5 ? max(texelFetch(uDistance, texel, 0).r, 0.0) : distance(vWorld, uLight);
-    vec2 light = lightAt(d);
-    atBright = light.y;
-    direct = light.x * texelFetch(uTile, texel, 0).r;
-    if (uCone.z < 3.14159) direct *= inCone(vWorld - uLight, d);
+    if (d < uDim) {
+      vec2 light = lightAt(d);
+      atBright = light.y;
+      direct = light.x * texelFetch(uTile, texel, 0).r;
+      if (uCone.z < 3.14159) direct *= inCone(vWorld - uLight, d);
+    }
   }
+  if (direct <= 0.0 && spill <= 0.0) discard;
   // The reflection fills the shadows: where the light itself is brighter, it is the light.
   float shown = max(direct, spill);
   finalColor = vec4(uLightColor * shown, dot(uLightColor, LUMA) * max(direct * atBright, spill * uReflectLift));

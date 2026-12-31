@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, ExternalLink, FileText, Replace } from 'lucide-react';
+import { BookOpen, ExternalLink, EyeOff, FileText, Replace } from 'lucide-react';
 import type { App } from 'obsidian';
 import { bookName } from '../../../books/bookTypes';
 import { t } from '../../../i18n';
@@ -14,6 +14,9 @@ interface DMNotePaneProps {
   app: App;
   /** Its page has been shown: until then neither the note nor the picker is mounted. */
   shown: boolean;
+  /** Put away to give the statblocks its room. It stays mounted: a book keeps its page, a note its place. */
+  hidden: boolean;
+  onHide: () => void;
   onNoteFocus: () => void;
   /** Closes the DM screen, then runs `then`: a book opens in its own panel once the screen has gone. */
   onCloseThen: (then: () => void) => void;
@@ -31,7 +34,7 @@ function HeaderAction({ label, onClick, children }: { label: string; onClick: ()
  * Right side of the DM screen's first page: the note linked to this map, or a book, which the registered provider
  * shows in a box of the pane. A linked PDF is the library's book whose PDF lies at that path.
  */
-export function DMNotePane({ app, shown, onNoteFocus, onCloseThen }: DMNotePaneProps): React.JSX.Element {
+export function DMNotePane({ app, shown, hidden, onHide, onNoteFocus, onCloseThen }: DMNotePaneProps): React.JSX.Element {
   const linkedPath = useAtlasStore((state) => state.dmNotePath);
   const setLinkedPath = useAtlasStore((state) => state.setDMNotePath);
   const { provider, books } = useShownBooks(app, shown);
@@ -48,30 +51,33 @@ export function DMNotePane({ app, shown, onNoteFocus, onCloseThen }: DMNotePaneP
   };
 
   return (
-    <div className="atlas-dm-notes-section">
+    <div className="atlas-dm-notes-section" hidden={hidden}>
       <div className="atlas-linked-note-header">
         <Icon className="atlas-linked-note-header-icon" />
         <div className="atlas-linked-note-header-text">
           <h3>{(book && bookName(book)) ?? fileName ?? t('dashboard.linkNote')}</h3>
           <p>{linkedPath ?? t('dashboard.pickNote')}</p>
         </div>
-        {linkedPath && (
-          <div className="atlas-linked-note-actions">
-            {!linkedBook && (
-              <HeaderAction label={t('dashboard.openNote')} onClick={() => runInBackground(app.workspace.openLinkText('', linkedPath, true), `Opening ${linkedPath}`, t('loot.openFailed'))}>
-                <ExternalLink />
-              </HeaderAction>
-            )}
-            {provider && book && (
-              <HeaderAction label={t('am.menu.openBook')} onClick={() => onCloseThen(() => provider.open(book.id))}>
-                <ExternalLink />
-              </HeaderAction>
-            )}
+        <div className="atlas-linked-note-actions">
+          {linkedPath && !linkedBook && (
+            <HeaderAction label={t('dashboard.openNote')} onClick={() => runInBackground(app.workspace.openLinkText('', linkedPath, true), `Opening ${linkedPath}`, t('loot.openFailed'))}>
+              <ExternalLink />
+            </HeaderAction>
+          )}
+          {provider && book && (
+            <HeaderAction label={t('am.menu.openBook')} onClick={() => onCloseThen(() => provider.open(book.id))}>
+              <ExternalLink />
+            </HeaderAction>
+          )}
+          {linkedPath && (
             <HeaderAction label={t('dashboard.linkOther')} onClick={() => setLinkedPath(null)}>
               <Replace />
             </HeaderAction>
-          </div>
-        )}
+          )}
+          <HeaderAction label={linkedBook ? t('dashboard.hideBook') : t('dashboard.hideNote')} onClick={onHide}>
+            <EyeOff />
+          </HeaderAction>
+        </div>
       </div>
       <div className="atlas-dm-notes-content">{shown && body()}</div>
     </div>

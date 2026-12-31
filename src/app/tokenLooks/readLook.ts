@@ -36,6 +36,7 @@ const LOOK_FIELDS: Readonly<Record<keyof TokenLook, (value: unknown) => boolean>
   background: isBackground,
   art: isArt,
   over: isOver,
+  depth: (value) => typeof value === 'boolean',
   effects: Array.isArray,
 };
 

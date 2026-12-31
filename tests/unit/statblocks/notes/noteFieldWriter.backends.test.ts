@@ -165,6 +165,136 @@ describe('NoteFieldWriter flushing, undo and echoes', () => {
     expect(harness.files.get(NOTE)).toContain('hp: 15');
   });
 
+  it('keeps the editor waiting after a failed save and reports it to anyone who needs the file', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT);
+    await writer.flush(NOTE, true);
+    expect(harness.files.get(NOTE)).toContain('hp: 15');
+    harness.close(view);
+    await writer.flush(NOTE, true);
+    expect(harness.app.vault.process).not.toHaveBeenCalled();
+  });
+
+  it('saves an editor that was switched to Reading before its save', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    vi.spyOn(view, 'getMode').mockReturnValue('preview');
+    await writer.flush(NOTE, true);
+    expect(view.save).toHaveBeenCalledOnce();
+    expect(harness.app.vault.process).not.toHaveBeenCalled();
+  });
+
+  it('writes the editor’s patches to disk after a failed save and a close', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    harness.close(view);
+    view.file = null;
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT.replace('hp: 14', 'hp: 15'));
+  });
+
+  it('writes what was typed too after a failed save and a close: the change was made over it', async () => {
+    const view = harness.open(NOTE);
+    view.editor.type(NOTE_TEXT.replace('hp: 14', 'hp: 15'));
+    await writer.write(NOTE, [hp(15, 16)]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    view.editor.type(`${view.editor.getValue()}A last word.\n`);
+    harness.close(view);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(`${NOTE_TEXT.replace('hp: 14', 'hp: 16')}A last word.\n`);
+  });
+
+  it('goes by the file, not by the text Obsidian took for saved before its own save failed', async () => {
+    const view = harness.open(NOTE);
+    view.editor.type(NOTE_TEXT.replace('hp: 14', 'hp: 15'));
+    view.data = view.editor.getValue();
+    await writer.write(NOTE, [hp(15, 16)]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    harness.close(view);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT.replace('hp: 14', 'hp: 16'));
+  });
+
+  it('finds out that the save Obsidian makes as an editor closes failed, before any of its own', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    harness.close(view);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT.replace('hp: 14', 'hp: 15'));
+  });
+
+  it('brings nothing back that was undone in the editor before it closed', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    view.editor.undo();
+    expect(view.editor.getValue()).toBe(NOTE_TEXT);
+    harness.close(view);
+    await writer.flush(NOTE, true);
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT);
+    expect(harness.app.vault.process).not.toHaveBeenCalled();
+  });
+
+  it('keeps a later hand edit and recovers only the other patches the editor took', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [{ op: 'set', path: ['name'], base: 'Marsh Warden', next: 'Bog Warden' }]);
+    await view.save();
+    await writer.write(NOTE, [hp(14, 15), { op: 'set', path: ['ac'], base: 20, next: 21 }]);
+    await writer.patchNow(NOTE, (fields) => [{ op: 'set', path: ['image'], base: fields?.image, next: 'new.webp' }]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    harness.close(view);
+    const edited = NOTE_TEXT.replace('hp: 14', 'hp: 9').replace('ac: 12', 'ac: 20') + 'A new line.\n';
+    harness.files.set(NOTE, edited);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(edited.replace('art/warden.webp', 'new.webp'));
+  });
+
+  it('keeps writes made while the failed save was in flight, in order', async () => {
+    const view = harness.open(NOTE);
+    const held = Promise.withResolvers<void>();
+    view.save.mockReturnValueOnce(held.promise);
+    await writer.write(NOTE, [hp(14, 15)]);
+    const saving = writer.flush(NOTE, true);
+    await vi.advanceTimersByTimeAsync(0);
+    await writer.write(NOTE, [hp(15, 16)]);
+    harness.close(view);
+    view.file = null;
+    held.reject(new Error('disk full'));
+    await expect(saving).rejects.toThrow('disk full');
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toContain('hp: 16');
+  });
+
+  it('lets a receipt through without bringing back a note deleted after a failed save', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    harness.files.delete(NOTE);
+    await writer.flush(NOTE, true);
+    expect(harness.files.has(NOTE)).toBe(false);
+  });
+
   it('flushAll writes pending disk writes without waiting out the window', async () => {
     const outcome = writer.write(NOTE, [hp(14, 15)]);
 

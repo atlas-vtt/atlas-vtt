@@ -14,7 +14,8 @@ export async function readNotes(vault: NoteVault, draft: BookDraft): Promise<Vau
     const text = await vault.read(file.path);
     const frontmatter = text === null ? null : noteFrontmatter(text);
     if (text === null || !frontmatter) return null;
-    return { id: file.of.id, path: file.path, properties: tidyProperties(frontmatter), image: frontmatterImage(frontmatter), asWritten: textFingerprint(text) === file.written };
+    const image = frontmatterImage(frontmatter);
+    return { id: file.of.id, path: file.path, properties: tidyProperties(frontmatter), image, pictured: image !== null && vault.exists(image), asWritten: textFingerprint(text) === file.written };
   }));
   return read.filter((note): note is VaultNote => note !== null);
 }

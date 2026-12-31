@@ -1,23 +1,14 @@
 import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
-import { usePageCount } from '../../panel/PanelContext';
 import { useBookView, useDraft } from './BookContext';
-import type { Paging } from '../../../read/spreads';
-import { shownPages, type PageView } from '../../read/pageView';
+import type { ViewerState } from './viewerState';
 
-export interface StatblocksInView {
-  /** The statblocks of the pages in view, in the order of the book. */
-  readonly statblocks: readonly DraftStatblock[];
-  /** The one the strip shows: the one last hovered while it is in view, else the first. */
-  readonly shown: DraftStatblock | null;
+/** The statblock open in the strip, or the one a part is framed for; `null` while the strip lists them. */
+export function shownOf(all: readonly DraftStatblock[], viewer: Pick<ViewerState, 'shown' | 'tool'>): DraftStatblock | null {
+  const id = (viewer.tool.kind === 'box' ? viewer.tool.partOf : null) ?? viewer.shown;
+  return id === null ? null : all.find((statblock) => statblock.id === id) ?? null;
 }
 
-export function statblocksInView(all: readonly DraftStatblock[], viewer: Pick<PageView, 'page' | keyof Paging> & { readonly shown: string | null }, pageCount: number): StatblocksInView {
-  const pages = new Set(shownPages(viewer, pageCount));
-  const statblocks = all.filter((statblock) => pages.has(statblock.page));
-  return { statblocks, shown: statblocks.find((statblock) => statblock.id === viewer.shown) ?? statblocks[0] ?? null };
-}
-
-export function useStatblocksInView(): StatblocksInView {
+export function useShownStatblock(): DraftStatblock | null {
   const { viewer } = useBookView();
-  return statblocksInView(useDraft().statblocks, viewer, usePageCount());
+  return shownOf(useDraft().statblocks, viewer);
 }

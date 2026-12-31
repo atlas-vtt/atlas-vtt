@@ -1,3 +1,4 @@
+import type { PageArt } from '../cutOut/cutOut';
 import type { Rect } from '../geometry/rect';
 import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import type { ReaderPage } from '../read/readerTypes';
@@ -22,12 +23,16 @@ export interface PdfSource {
    * (`renderPictureShown`); the region on white where none of them is drawn.
    */
   renderRegion(index: number, rect: Rect, scale: number, draws?: readonly number[]): RenderedImage;
+  /** What the page itself says of the figure `framed` in `area` of it, for cutting it out. */
+  pageArt?(index: number, area: Rect, framed: Rect, scale: number, onlyArt?: boolean): PageArt;
   /** Several regions of one page on white, sharing one page parse when the engine supports it. */
   renderRegions?(index: number, regions: readonly { readonly rect: Rect; readonly scale: number }[]): RenderedImage[];
   /** The whole page on white as luminance, `width` pixels wide. */
   renderPageGray(index: number, width: number): GrayImage;
   /** The page's whole text layer, hidden text included, as lines of words in page points. */
   layerLines(index: number): LayerLine[];
+  /** What the page has to be read by. */
+  pageText(index: number): PageText;
   /** What the book's reader draws over the page: its text with a box per character, its links, its matrix from user space. */
   readerPage(index: number, extractText?: boolean): ReaderPage;
   /** The labels the PDF gives its pages, one per page; `null` where it gives none. */
@@ -63,6 +68,9 @@ export interface OpenRequest {
   /** Whether to sample pages for text coverage (needed only when extracting statblocks; defaults to `true`). */
   readonly sampleText?: boolean;
 }
+
+/** Text of its own; glyphs in fonts that say none of their letters; or none: it is one picture, or next to nothing is written on it. */
+export type PageText = 'text' | 'unlettered' | 'none';
 
 /** A page counts as having text when its visible spans hold at least this many letters. */
 export const MIN_PAGE_LETTERS = 20;

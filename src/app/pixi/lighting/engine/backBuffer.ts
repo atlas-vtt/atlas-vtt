@@ -26,6 +26,36 @@ function internalsOf(renderer: WebGLRenderer): BackBufferInternals {
   return renderer.backBuffer as unknown as BackBufferInternals;
 }
 
+const deferred = new WeakSet<WebGLRenderer>();
+
+/**
+ * PIXI 8.23's FilterSystem resolves the entire back buffer before a blend filter's copy
+ * (GlRenderTargetAdaptor.copyToTexture resolves it again) and after drawing the filter
+ * (before the overlays, so the present resolves it again). Only the copy and the present
+ * read those pixels. Leave both alone, and every resolve of a filter's own textures.
+ */
+function deferFilterResolves(renderer: WebGLRenderer): void {
+  const pipe = renderer.renderPipes?.filter;
+  if (!pipe || deferred.has(renderer)) return;
+  deferred.add(renderer);
+  const targets = renderer.renderTarget;
+  const back = internalsOf(renderer);
+  const execute = pipe.execute.bind(pipe);
+  const finish = targets.finishRenderPass.bind(targets);
+  let filtering = 0;
+  targets.finishRenderPass = (): void => {
+    if (filtering === 0 || targets.renderSurface !== back._backBufferTexture) finish();
+  };
+  pipe.execute = (instruction): void => {
+    filtering++;
+    try {
+      execute(instruction);
+    } finally {
+      filtering--;
+    }
+  };
+}
+
 /**
  * Draws the canvas through the back buffer or not, multisampled or not. A back buffer texture
  * that no longer fits is destroyed with its source, so PIXI makes the right one on the next
@@ -66,6 +96,7 @@ export class BackBufferHold {
     const webgl = renderer.name === 'webgl' ? (renderer as WebGLRenderer) : null;
     this.always = webgl?.backBuffer.useBackBuffer ?? false;
     this.antialias = webgl ? internalsOf(webgl)._antialias : false;
+    if (webgl && this.antialias) deferFilterResolves(webgl);
   }
 
   set(on: boolean): void {

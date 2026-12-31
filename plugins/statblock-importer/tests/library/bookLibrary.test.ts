@@ -141,7 +141,7 @@ describe('the library\'s store', () => {
     const library = new BookLibrary({ books, covers: new Covers(books.covers), sessions: noJobs(), vault: () => pdfVault({ 'Moved/Renamed.pdf': 'the book pdf' }), coverOf: async (_sha, data) => data });
     await readings.write({ version: 1, pdf: bookPdf(sha256, 'Deep Dwellers.pdf', 8, { vaultPath: 'Books/Deep Dwellers.pdf', byteLength: 12 }), reader: { reader: 'scan', version: 1 }, template: 'builtin:5e-2024-monster', statblocks: [fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')], skippedPages: [], progress: { kind: 'complete' } });
     library.subscribe(() => undefined);
-    await vi.waitFor(() => expect(library.getSnapshot().books.map((book) => [book.title, book.stage, book.pdf])).toEqual([['Renamed', { kind: 'read', found: 2 }, { kind: 'vault', path: 'Moved/Renamed.pdf' }]]));
+    await vi.waitFor(() => expect(library.getSnapshot().books.map((book) => [book.title, book.stage, book.pdf])).toEqual([['Renamed', { kind: 'read' }, { kind: 'vault', path: 'Moved/Renamed.pdf' }]]));
     expect(await library.whereIs(sha256)).toEqual({ kind: 'vault', path: 'Moved/Renamed.pdf' });
     await library.forget(sha256);
     expect([await readings.read(sha256), library.getSnapshot().books]).toEqual([null, []]);

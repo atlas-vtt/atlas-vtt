@@ -30,6 +30,7 @@ import { exploredGrid } from '../ExploredTexture';
 import type { LightingState } from '../LightingRenderer';
 import { BelowFog } from './BelowFog';
 import { NO_FOG_BUDGET } from '../../../fog/fogCanvasSize';
+import { lightTokens, shadeTokens } from '../../token-renderer/look/depth/sceneLights';
 import { BelowStage } from './BelowStage';
 import { BelowTokens, type BelowTokenLook } from './BelowTokens';
 import { levelRoof, Roof, type RoofLighting } from './Roof';
@@ -117,6 +118,7 @@ export class BelowLevel {
     });
     this.roof = new Roof({ host: deps.roofs, requestRender: this.changed, onReady: deps.onReady, fadeMs: deps.fadeMs, camera: this.camera });
     this.stage = new BelowStage({ map: this.image.layer, liquids: this.liquids?.container, tokens: this.tokens.view, lighting: this.engine.layer, roof: this.roof.layer.view, fog: this.fog.view });
+    shadeTokens(this.stage.world, deps.quality.tokenShadows);
     // Unlit, nothing of the engine is ever drawn.
     if (!deps.lit) this.engine.setEnabled(false);
   }
@@ -199,12 +201,14 @@ export class BelowLevel {
       sightRadius: (state.grid?.size ?? DEFAULT_CELL_SIZE) * 0.5, cellSize: state.grid?.size ?? DEFAULT_CELL_SIZE,
       ...sceneLook(this.deps.unexploredColour ? { ...state.lighting, unexploredColor: this.deps.unexploredColour() } : state.lighting),
     });
+    lightTokens(this.stage.world, { lights: model.lights, walls: model.walls, ambient: state.lighting.ambient, ambientColor: state.lighting.ambientColor, zones: model.zones }, this.engine);
     return { lighting: state.lighting, zones: model.ambient.zones ?? NO_ZONES, bounds, sight: player, tokens: mapTokens(everyLevelObjects(state)) };
   }
 
   /** A scene without lighting: nothing is lit, hidden or remembered; the roof is drawn as its image is (null). */
   private leaveUnlit(state: LightingState, bounds: MapBounds): null {
     this.rule = UNLIT_RULE;
+    lightTokens(this.stage.world, null);
     this.follow([state.grid?.size, bounds.width, bounds.height]);
     return null;
   }

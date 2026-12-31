@@ -48,23 +48,47 @@
     @include atlas-flex-col($gap: 2px);
     padding: $spacing-xs;
     overflow-y: auto;
+    // As wide as its longest option, never narrower than the trigger, so no option is cut short.
+    right: auto;
+    min-width: 100%;
+    width: max-content;
+    max-width: min(360px, 90vw);
+  }
+
+  .asi-select-content--end {
+    left: auto;
+    right: 0;
+    transform-origin: top right;
+  }
+
+  .asi-select-content--up {
+    top: auto;
+    bottom: calc(100% + #{$spacing-xs});
+    transform-origin: bottom left;
+
+    &.asi-select-content--end { transform-origin: bottom right; }
   }
 
   .asi-select-option {
     @include atlas-select-option;
+    // A list taller than its room scrolls; its rows keep their height instead of shrinking to fit.
+    flex-shrink: 0;
   }
 
   .asi-select-group {
-    padding: $spacing-s $spacing-s $spacing-xs;
-    font-size: $font-ui-smaller;
-    color: var(--text-muted);
+    @include atlas-flex-col($gap: 2px);
+    flex-shrink: 0;
 
-    &:first-child { padding-top: $spacing-xs; }
+    // The room above a run sets it apart from the one before, an option without a heading too.
+    &:not(:first-child),
+    & + .asi-select-option { margin-top: $spacing-s; }
   }
 
-  .asi-select-separator {
-    margin: $spacing-xs 0;
-    border-top: 1px solid var(--background-modifier-border);
+  .asi-select-group-label {
+    padding: $spacing-xs $spacing-s;
+    font-size: $font-ui-smaller;
+    font-weight: $font-weight-semibold;
+    color: var(--text-muted);
   }
 
   .asi-select-option-text {
@@ -77,7 +101,7 @@
     flex-shrink: 0;
     width: $icon-xs;
     height: $icon-xs;
-    color: var(--text-normal);
+    color: var(--text-accent);
     opacity: 0;
     transform: scale(0.8);
     transition: opacity $transition-fast $transition-ease, transform $transition-fast $transition-ease;

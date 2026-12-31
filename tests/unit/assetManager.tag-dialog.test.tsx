@@ -29,7 +29,7 @@ function Harness({ onClose, transfer = null }: { onClose: () => void; transfer?:
     crud: {
       isTokenCreatorOpen: false, isMapCreatorOpen: false, isCreateSceneModalOpen: false,
       isMoveModalOpen: false, settingsModalCollectionId: null,
-      inputModalState: { isOpen: false }, setEditingToken: vi.fn(), transfer,
+      inputModalState: { isOpen: false }, setEditingTokens: vi.fn(), transfer,
     } as EffectDeps['crud'],
     tags: { isTagManagerOpen: false } as EffectDeps['tags'],
     statblock: { linkingStatblockAsset: null } as EffectDeps['statblock'],

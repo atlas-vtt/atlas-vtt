@@ -47,7 +47,9 @@ describe('the grid while it is switched off', () => {
     store.setState((state) => ({ objects: { ...state.objects, pins: {
       a: { id: 'a', kind: 'pin', x: 500, y: 300, icon: 'treasure', notePath: 'a.md' },
     } } }));
-    const grid = new GridSystem({ renderer } as unknown as Application, viewport as unknown as Viewport, mapImageViewOf(map), { size: 64, color: 0x000000 });
+    const grid = new GridSystem({ renderer } as unknown as Application, viewport as unknown as Viewport, mapImageViewOf(map), {
+      size: 64, color: 0x000000, cellNumbers: { format: 'column-row', opacity: 0.8 },
+    });
     const target = RenderTexture.create({ width: SIZE, height: SIZE });
     const zoom = (scale: number): void => {
       viewport.scale.set(scale);
@@ -90,7 +92,7 @@ describe('the grid while it is switched off', () => {
     try {
       grid.setEnabled(false);
       grid.setEnabled(true);
-      // The map's top-left corner in the middle of the target, at full size: the grid's padding cell lies outside it
+      // The map starts halfway across the target, so two lines would show outside it if the grid ran past the edges.
       viewport.position.set(SIZE / 2, SIZE / 2);
       renderer.render({ container: viewport, target, clear: true, clearColor: 0x000000 });
       const pixels = readRgba(renderer, target);

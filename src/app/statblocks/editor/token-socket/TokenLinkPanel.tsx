@@ -1,5 +1,7 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
 import type { App, TFile } from 'obsidian';
+import { Crop } from 'lucide-react';
+import { Button } from '../../../packages/components/primitives/button';
 import { CloseButton } from '../../../packages/components/primitives/CloseButton';
 import { SegmentedControl, type SegmentedOption } from '../../../packages/components/primitives/SegmentedControl';
 import { t } from '../../../i18n';
@@ -29,10 +31,11 @@ const FIRST_CHOICE = '.atlas-sb-token-choice[tabindex="0"], .atlas-vault-images_
 /**
  * What the token socket opens: one search, and a tab of the collection's tokens or of the vault's
  * images to take as the art; beside a note also the tokens linked to it and the ring of the token the art is
- * (`NoteTokenRows`). What a choice does is the sink's.
+ * (`NoteTokenRows`), and in a plugin's sheet the plugin's own way to art over them. What a choice does is the sink's.
  */
 export function TokenLinkPanel({ app, sink, onClose, searchRef }: TokenLinkPanelProps): React.JSX.Element {
   const note = sink.kind === 'note' ? sink : null;
+  const pick = sink.kind === 'host' ? sink.pick : null;
   const tokens = useNoteTokens(app, note?.notePath ?? null, sink.collectionId, true);
   const [busy, setBusy] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -85,6 +88,19 @@ export function TokenLinkPanel({ app, sink, onClose, searchRef }: TokenLinkPanel
       </div>
       <div className="atlas-sb-token-panel__body">
         {note && <NoteTokenRows sink={note} tokens={tokens} busy={busy !== null} run={run} />}
+        {pick && (
+          <Button
+            type="button"
+            variant="outline"
+            className="atlas-sb-token-panel__pick"
+            onClick={() => {
+              onClose(false);
+              pick.run();
+            }}
+          >
+            <Crop aria-hidden="true" />{pick.label}
+          </Button>
+        )}
         <div className="atlas-sb-token-panel__controls">
           <input
             ref={searchRef}

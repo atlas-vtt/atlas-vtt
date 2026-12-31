@@ -1,36 +1,24 @@
 import { t } from '../../../i18n';
 import type { FixResult } from '../../../teach/fixResult';
 import type { TeachState } from '../../../teach/teachMachine';
-import type { Tool } from './viewerState';
 
 /** What the bar and the line over the spread say of checking a book. Pure. */
 
 /**
- * The bar's word on checking: how many questions are `left` (`checkQueue.ts`), or that all is checked; while the first
- * step reads the book again, that it does.
+ * The bar's word on checking: how many questions are `left` (`checkQueue.ts`), or while the first step reads the book, that
+ * it does. With none left it says nothing: that the reading doubts nothing does not mean that anyone has looked.
  */
-export function teachBarText(state: TeachState, left: number): string {
-  return state.step > 0 && state.found === null ? t('teach.reading') : checkBarText(left);
-}
+export const teachBarText = (state: TeachState, left: number): string => (state.step > 0 && !state.read ? t('teach.reading') : checkBarText(left));
 
-/** The bar's word on how many questions are left to check, or that all is checked. */
-export function checkBarText(left: number): string {
-  return left === 0 ? t('book.allChecked') : t('book.toCheck', { count: left });
-}
+/** Every word the bar may say of checking, one to a line, which it keeps room for; a count of up to two digits, or of as many as are `left`. */
+export const checkBarRoom = (left: number): string => [t('teach.reading'), t('book.toCheck', { count: Math.max(left, 99) })].join('\n');
 
-/**
- * The line over the spread while teaching: how to box while a box is drawn, then that the book is read again, that
- * every field is checked once its values were checked and no question the bar counts is `left` (`checkQueue.ts`), or
- * else that it is confident, or that a step failed.
- */
-export function teachLine(state: TeachState, tool: Tool, left = 0): { readonly text: string; readonly alert: boolean } | null {
-  if (tool.kind === 'box' && tool.for !== 'add') return { text: t(tool.for === 'adjust' ? 'teach.adjustHint' : 'teach.boxHint'), alert: false };
-  if (state.phase.kind === 'settled' && state.found !== null) {
-    return { text: state.toCheck !== null && left === 0 ? t('book.ready') : t('teach.settled', { count: state.found }), alert: false };
-  }
-  if (state.phase.kind === 'failed') return { text: t('teach.failed', { message: state.phase.message }), alert: true };
-  return null;
-}
+/** The bar's word on how many questions are left to check; nothing with none left. */
+export const checkBarText = (left: number): string => (left > 0 ? t('book.toCheck', { count: left }) : '');
+
+/** The line over the spread while teaching: that a step failed. */
+export const teachLine = ({ phase }: TeachState): { readonly text: string; readonly alert: boolean } | null =>
+  phase.kind === 'failed' ? { text: t('teach.failed', { message: phase.message }), alert: true } : null;
 
 /** What the line says a fix did: `field` the fixed field's label; `own` the fixed statblock's id; `name` the name of the statblock fixed. */
 export interface FixLineText {

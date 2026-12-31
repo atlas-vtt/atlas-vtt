@@ -1,6 +1,8 @@
+import { exifOrientation, transformsRows } from './band/exifOrientation';
+import { readAppSegment, type JpegAppInfo } from './band/jpeg/jpegAppSegments';
 import type { Size } from './imageLayout';
 
-/** JPEG files may put large EXIF blocks before the frame header; beyond this the size stays unknown. */
+/** Read more only where metadata extends beyond the first slice. */
 const HEADER_BYTES = 256 * 1024;
 
 export type ImageFormat = 'png' | 'jpeg' | 'webp' | 'gif' | 'bmp';
@@ -8,9 +10,11 @@ export type ImageFormat = 'png' | 'jpeg' | 'webp' | 'gif' | 'bmp';
 /** What an image's header says about it. */
 export interface ImageHeader extends Size {
   format: ImageFormat;
+  /** An EXIF transform that the browser applies to the stored pixels. */
+  orientation?: number;
 }
 
-type Reader = (bytes: DataView) => Size | null;
+type Reader = (bytes: DataView, partial: boolean) => Omit<ImageHeader, 'format'> | null;
 
 function ascii(bytes: DataView, offset: number, length: number): string {
   let text = '';
@@ -18,9 +22,27 @@ function ascii(bytes: DataView, offset: number, length: number): string {
   return text;
 }
 
-const png: Reader = (bytes) => ascii(bytes, 1, 3) === 'PNG' && ascii(bytes, 12, 4) === 'IHDR' && bytes.byteLength >= 24
-  ? { width: bytes.getUint32(16), height: bytes.getUint32(20) }
-  : null;
+const isPngStart = (bytes: DataView): boolean => ascii(bytes, 1, 3) === 'PNG' && ascii(bytes, 12, 4) === 'IHDR' && bytes.byteLength >= 24;
+
+const png: Reader = (bytes, partial) => {
+  if (!isPngStart(bytes)) return null;
+  const size = { width: bytes.getUint32(16), height: bytes.getUint32(20) };
+  // Chromium reads eXIf before the first IDAT. PNG omits JPEG's six-byte Exif prefix.
+  let offset = 33;
+  while (offset + 8 <= bytes.byteLength) {
+    const type = ascii(bytes, offset + 4, 4);
+    if (type === 'IDAT' || type === 'IEND') return size;
+    const start = offset + 8;
+    const end = start + bytes.getUint32(offset);
+    if (end > bytes.byteLength) break;
+    if (type === 'eXIf') {
+      const orientation = exifOrientation(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), start, end);
+      return transformsRows(orientation) ? { ...size, orientation } : size;
+    }
+    offset = end + 4;
+  }
+  return partial ? null : size;
+};
 
 const gif: Reader = (bytes) => ascii(bytes, 0, 4) === 'GIF8' && bytes.byteLength >= 10
   ? { width: bytes.getUint16(6, true), height: bytes.getUint16(8, true) }
@@ -57,6 +79,7 @@ function isFrameMarker(marker: number): boolean {
 
 const jpeg: Reader = (bytes) => {
   if (bytes.byteLength < 4 || bytes.getUint16(0) !== 0xffd8) return null;
+  const app: JpegAppInfo = { sawJfif: false, adobeTransform: undefined, orientation: undefined };
   let offset = 2;
   while (offset + 9 <= bytes.byteLength) {
     // Stray bytes between segments are skipped, as libjpeg skips them.
@@ -68,11 +91,19 @@ const jpeg: Reader = (bytes) => {
     if (marker === 0xff) {
       offset += 1;
     } else if (isFrameMarker(marker)) {
-      return { width: bytes.getUint16(offset + 7), height: bytes.getUint16(offset + 5) };
+      const { orientation } = app;
+      return {
+        width: bytes.getUint16(offset + 7), height: bytes.getUint16(offset + 5),
+        ...(transformsRows(orientation) && { orientation }),
+      };
     } else if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) {
       offset += 2;
     } else {
-      offset += 2 + bytes.getUint16(offset + 2);
+      const end = offset + 2 + bytes.getUint16(offset + 2);
+      if (marker === 0xe1 && end <= bytes.byteLength) {
+        readAppSegment(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), marker, offset + 4, end, app);
+      }
+      offset = end;
     }
   }
   return null;
@@ -87,10 +118,10 @@ const READERS: ReadonlyArray<readonly [ImageFormat, Reader]> = [['png', png], ['
 export async function imageHeader(blob: Blob): Promise<ImageHeader | null> {
   for (let length = HEADER_BYTES; ; length *= 16) {
     const bytes = new DataView(await blob.slice(0, length).arrayBuffer());
-    const header = headerOf(bytes);
-    // A JPEG's frame header may lie past the metadata a camera or Photoshop writes first: read further until it is found,
-    // or until a slice comes back short, which is the file's end whatever `size` says.
-    if (header || bytes.byteLength < length || length >= blob.size || !isJpegStart(bytes)) return header;
+    // A short slice is the file's end whatever `size` says.
+    const partial = bytes.byteLength === length && !(length >= blob.size);
+    const header = readHeader(bytes, partial);
+    if (header || !partial || (!isJpegStart(bytes) && !isPngStart(bytes))) return header;
   }
 }
 
@@ -98,9 +129,13 @@ const isJpegStart = (bytes: DataView): boolean => bytes.byteLength >= 2 && bytes
 
 /** `imageHeader` of bytes already read, which begin with the image's header. */
 export function headerOf(bytes: DataView): ImageHeader | null {
+  return readHeader(bytes, false);
+}
+
+function readHeader(bytes: DataView, partial: boolean): ImageHeader | null {
   for (const [format, read] of READERS) {
-    const size = read(bytes);
-    if (size) return size.width > 0 && size.height > 0 ? { format, width: size.width, height: size.height } : null;
+    const size = read(bytes, partial);
+    if (size) return size.width > 0 && size.height > 0 ? { format, ...size } : null;
   }
   return null;
 }

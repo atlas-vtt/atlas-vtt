@@ -62,7 +62,7 @@ describe('TesseraStore', () => {
 
   it('treats a manifest of another build, or one from before builds were recorded, as absent and deletes its pyramid', async () => {
     const { store, backend } = harness();
-    for (const build of [undefined, TESSERA_BUILD + 1]) {
+    for (const build of [undefined, 1, TESSERA_BUILD + 1]) {
       await backend.putManifest({ ...source('old'), spec: TESSERA_SPEC, build, complete: true, bytes: 4, lastUsed: 0 });
       await backend.writeTesserae('old', [tessera(0, 0, 0, 4)], (stored) => stored);
       expect(await store.readManifest('old')).toBeNull();
@@ -75,18 +75,18 @@ describe('TesseraStore', () => {
       const { store, backend } = harness(null, format);
       await store.beginPyramid(source('h'));
       const { lastUsed: _lastUsed, ...recipe } = (await backend.getManifest('h'))!;
-      expect(recipe).toEqual({ hash: 'h', width: 2000, height: 1000, decodedScale: 1, spec: 2, build: 1, complete: false, bytes: 0 });
+      expect(recipe).toEqual({ hash: 'h', width: 2000, height: 1000, decodedScale: 1, spec: 2, build: 2, complete: false, bytes: 0 });
       expect(manifestEncoding('webp')).toEqual({});
     }
-    expect(tesseraRecipe('webp')).toBe('2.1');
+    expect(tesseraRecipe('webp')).toBe('2.2');
   });
 
   it('records the encoding of a pyramid of PNG tesserae, made where WebP cannot be encoded', async () => {
     const { store, backend } = harness(null, 'png');
     await store.beginPyramid(source('h'));
-    expect(await backend.getManifest('h')).toMatchObject({ spec: 2, build: 1, encoding: 'png' });
+    expect(await backend.getManifest('h')).toMatchObject({ spec: 2, build: 2, encoding: 'png' });
     expect(manifestEncoding('png')).toEqual({ encoding: 'png' });
-    expect(tesseraRecipe('png')).toBe('2.1.png');
+    expect(tesseraRecipe('png')).toBe('2.2.png');
     expect(await store.writeTesserae('h', [tessera(0, 0, 0, 8)])).toBe(true);
     expect(await store.markComplete('h')).toBe(true);
     expect(await store.readManifest('h')).toMatchObject({ complete: true, bytes: 8, encoding: 'png' });

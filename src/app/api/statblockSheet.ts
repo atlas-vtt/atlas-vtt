@@ -42,14 +42,23 @@ function teller(onChange: unknown): ((values: Values) => void) | null {
   };
 }
 
+/** The plugin's own way to art, a button in the token panel; null where it hands none that can be shown. */
+function hostPick(pick: unknown): HostArt['pick'] {
+  if (!isRecord(pick) || typeof pick.label !== 'string' || pick.label.trim() === '') return null;
+  const run = guarded<[]>(pick.run, 'art pick');
+  return run ? { label: pick.label.trim(), run } : null;
+}
+
 /** The art another plugin handed in: its address, its collection and its call, which throws nothing into Atlas's editing. */
 function hostArt(art: unknown): HostArt | null {
   if (!isRecord(art)) return null;
-  const { src, collectionId, onChoose } = art;
+  const { src, imagePath, collectionId, pick, onChoose } = art;
   if (typeof onChoose !== 'function') return null;
   return {
     src: typeof src === 'string' && src !== '' ? src : null,
+    imagePath: typeof imagePath === 'string' && imagePath !== '' ? imagePath : null,
     collectionId: typeof collectionId === 'string' && collectionId !== '' ? collectionId : null,
+    pick: hostPick(pick),
     onChoose: (choice) => {
       try {
         Reflect.apply(onChoose, undefined, [{ ...choice }]);

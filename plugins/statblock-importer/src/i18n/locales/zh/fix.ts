@@ -10,5 +10,4 @@ export const fix: Translation = {
   'fix.differ': { other: '有 {count} 处与你在 {name} 上的修正不同。' },
   'fix.show': '查看',
   'fix.undo': '撤销',
-  'book.ready': '所有字段均已核对，可以导入。',
 };

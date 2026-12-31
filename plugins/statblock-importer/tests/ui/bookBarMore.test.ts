@@ -58,7 +58,7 @@ describe('the menu of the book bar', () => {
 });
 
 describe('the menu of a narrow book bar', () => {
-  it('holds what the narrow bar takes out of its row: the bookmark, one page or two, the zoom and the ticking', () => {
+  it('holds what the narrow bar takes out of its row: the bookmark, one page or two and the zoom', () => {
     harness = mounted();
     expect(openMenu(harness).map((item) => [item.title, item.disabled])).toEqual([
       ['Game system', false],
@@ -67,11 +67,10 @@ describe('the menu of a narrow book bar', () => {
       ['Zoom out', true],
       ['Zoom in', false],
       ['Fit the pages', true],
-      ['Deselect all', false],
     ]);
   });
 
-  it('bookmarks the spread in view on its first page and turns to a bookmark, zooms, switches the layout and unticks every statblock', () => {
+  it('bookmarks the spread in view on its first page and turns to a bookmark, zooms, and switches the layout', () => {
     harness = mounted();
     choose(harness, 'Bookmark current page');
     expect(openMenu(harness).slice(1, 3).map((item) => item.title)).toEqual(['Remove bookmark', 'p. 4']);
@@ -83,8 +82,5 @@ describe('the menu of a narrow book bar', () => {
     expect(harness.viewer().zoom).toBeCloseTo(MIN_ZOOM * ZOOM_STEP);
     choose(harness, 'One-page layout');
     expect(harness.record().layout).toBe('single');
-    choose(harness, 'Deselect all');
-    expect(harness.edits.at(-1)).toEqual({ type: 'tickAll', included: false });
-    expect(openMenu(harness).at(-1)?.title).toBe('Select all');
   });
 });

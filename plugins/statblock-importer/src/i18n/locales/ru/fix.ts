@@ -11,5 +11,4 @@ export const fix: Translation = {
   'fix.differ': { one: '{count} отличается от вашей правки в «{name}».', few: '{count} отличаются от вашей правки в «{name}».', many: '{count} отличаются от вашей правки в «{name}».', other: '{count} отличается от вашей правки в «{name}».' },
   'fix.show': 'Показать',
   'fix.undo': 'Отменить',
-  'book.ready': 'Все поля проверены. Готово к импорту.',
 };

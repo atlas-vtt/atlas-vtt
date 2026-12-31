@@ -62,8 +62,8 @@ export class LightMap {
   private readonly geometry: Geometry = quadGeometry(this.quad);
   /** The meshes were put in an order of priority: the next draw without a darkness puts them back. */
   private ordered = false;
-  /** World rect holding every non-zero texel from the last draw (null before first full clear). */
-  private dirtyRect: Rect | null = null;
+  /** World rects holding every non-zero texel from the last draw (empty before first full clear). */
+  private dirtyRects: Rect[] = [];
   private clearedOnce = false;
   /** Bound to idle slots, so no slot keeps a tile texture its owner may destroy. */
   private readonly placeholder: RenderTexture = createPlaceholder();
@@ -81,7 +81,7 @@ export class LightMap {
     while (this.darkSlots.length < dark.length) this.darkSlots.push(this.createDarkSlot());
     // The renderer's table of blends is built anew with every context: the light's blend is added again if it went.
     const blend = addKeepMaxBlend(this.renderer);
-    let nextDirty: Rect | null = null;
+    const nextDirty: Rect[] = [];
     this.slots.forEach((slot, i) => {
       const light = shining[i];
       slot.mesh.visible = !!light;
@@ -90,7 +90,7 @@ export class LightMap {
       const u = slot.uniforms.uniforms;
       const { reflection } = light;
       const rect = drawnRect(light);
-      nextDirty = nextDirty ? union(nextDirty, rect) : rect;
+      nextDirty.push(rect);
       slot.rect.set(rect);
       slot.tileOrigin.set([light.tile.rect[0], light.tile.rect[1]]);
       slot.tileTexels.set(light.tile.texels ?? [light.tile.texture.source.pixelWidth, light.tile.texture.source.pixelHeight]);
@@ -123,7 +123,7 @@ export class LightMap {
     // Without a darkness the meshes stay in the order they were made: lights only add up.
     if (dark.length > 0 || this.ordered) this.order(lights, shining, dark);
     this.clearDirty();
-    this.dirtyRect = nextDirty;
+    this.dirtyRects = nextDirty;
     renderInto(this.renderer, this.scene, this.texture);
     for (const slot of this.slots) {
       slot.mesh.shader!.resources.uTile = this.placeholder.source;
@@ -132,7 +132,7 @@ export class LightMap {
     }
   }
 
-  /** Clears only the previous draw's rect via scissor (33× less bandwidth on 1-torch maps); full clear on first draw. */
+  /** Clears only each previous light's rect via scissor instead of their union; full clear on first draw. */
   private clearDirty(): void {
     const gl = glOf(this.renderer);
     if (!this.clearedOnce || !gl) {
@@ -140,19 +140,20 @@ export class LightMap {
       this.renderer.renderTarget.bind({ target: this.texture, clear: true, clearColor: [0, 0, 0, 0] });
       return;
     }
-    if (!this.dirtyRect) return;
+    if (this.dirtyRects.length === 0) return;
     const { pixelWidth, pixelHeight } = this.texture.source;
-    const [x, y, w, h] = this.dirtyRect;
-    const x0 = Math.max(0, Math.floor(x / this.texel) - 2);
-    const y0 = Math.max(0, Math.floor(y / this.texel) - 2);
-    const x1 = Math.min(pixelWidth, Math.ceil((x + w) / this.texel) + 2);
-    const y1 = Math.min(pixelHeight, Math.ceil((y + h) / this.texel) + 2);
-    if (x1 <= x0 || y1 <= y0) return;
     this.renderer.renderTarget.bind({ target: this.texture, clear: false });
     gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(x0, y0, x1 - x0, y1 - y0);
     try {
-      this.renderer.renderTarget.clear(this.texture, true, [0, 0, 0, 0]);
+      for (const [x, y, w, h] of this.dirtyRects) {
+        const x0 = Math.max(0, Math.floor(x / this.texel) - 2);
+        const y0 = Math.max(0, Math.floor(y / this.texel) - 2);
+        const x1 = Math.min(pixelWidth, Math.ceil((x + w) / this.texel) + 2);
+        const y1 = Math.min(pixelHeight, Math.ceil((y + h) / this.texel) + 2);
+        if (x1 <= x0 || y1 <= y0) continue;
+        gl.scissor(x0, y0, x1 - x0, y1 - y0);
+        this.renderer.renderTarget.clear(this.texture, true, [0, 0, 0, 0]);
+      }
     } finally {
       gl.disable(gl.SCISSOR_TEST);
     }

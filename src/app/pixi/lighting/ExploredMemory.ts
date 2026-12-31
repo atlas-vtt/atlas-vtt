@@ -123,7 +123,7 @@ export class ExploredMemory {
     this.waiting = null;
     if (now !== undefined) this.lastStamp = now;
     if (!this.texture || !this.bounds) return;
-    this.texture.add(shapes);
+    this.texture.add(shapes, 1, now === undefined);
     // The decoded mask replaces the texture: what is seen meanwhile must not go with what it replaces.
     // A mask that never decodes keeps the memory from being saved at all; the oldest go past the cap.
     if (!this.ready) this.recordedWhileLoading = [...this.recordedWhileLoading.slice(1 - MAX_RECORDED_WHILE_LOADING), shapes];

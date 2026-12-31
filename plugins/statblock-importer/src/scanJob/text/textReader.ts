@@ -1,3 +1,4 @@
+import type { OwnReading } from '../../ownSchema/bookSchemaRecord';
 import type { ReadingProfile } from '../../profiles/profileTypes';
 import type { OcrTextJson } from '../../textReader/ocr/ocrText';
 import type { TextBookRequest, TextStep } from '../../textReader/readTextBook';
@@ -8,12 +9,11 @@ import type { FitTemplate } from '../templateFit';
 /**
  * The reader of a Book whose pages carry text: the PDF worker that holds the Book open reads it in
  * one request (`../../textReader/readTextBook.ts`), in the layout a reading profile knows or else by
- * the rules alone, and reads nothing of a Book in whose text the rules find no statblock (the route
- * hands that Book to the scan reader). Its reading runs
+ * what the Book prints. Its reading runs
  * through in one go and keeps no checkpoint: a stopped one begins again, as it takes seconds where
  * the recogniser takes minutes. It also teaches a Book: each step reads the Book again through what
  * the user's boxes and answers taught, on the lines the worker keeps of its last reading. A scanned Book is read and
- * taught the same way from the pages our recogniser read, handed in as `ocr`.
+ * taught the same way from the pages our recogniser read, handed in as `ocr`, and so is a pictured page of one with text.
  */
 
 export interface TextSources {
@@ -24,7 +24,7 @@ export interface TextSources {
 }
 
 /** Raised whenever the text is read otherwise. */
-const TEXT_VERSION = 2;
+const TEXT_VERSION = 3;
 const STAMP: ReaderStamp = { reader: 'text', version: TEXT_VERSION };
 
 /** The page the reading is on, its two passes over the pages counted as one reading of the Book. */
@@ -58,21 +58,21 @@ async function withRestarts<T>(ask: (skip: readonly number[], onProgress: (step:
   }
 }
 
-/** The templates the Book is read into: those `only` names that the vault has, else every template; `ocr`: the pages our recogniser read, in place of the PDF's text. */
-async function requestOf(sources: TextSources, only: ReadInto, ocr: OcrTextJson | null): Promise<Omit<TextBookRequest, 'skip'>> {
+/** The templates the Book is read into: those `only` names that the vault has, else every template; `ocr`: the pages our recogniser read, in place of the PDF's text; `own`: how the Book is read by its own print. */
+async function requestOf(sources: TextSources, only: ReadInto, ocr: OcrTextJson | null, own: OwnReading | null): Promise<Omit<TextBookRequest, 'skip'>> {
   const profiles = await sources.profiles();
   const offered = await sources.templates();
   const chosen = only ? offered.filter((template) => only.includes(template.id)) : [];
   const templates = (chosen.length > 0 ? chosen : offered).map((template) => ({ json: template.raw }));
-  return { profiles, templates, ...(ocr ? { ocr } : {}) };
+  return { profiles, templates, ...(ocr ? { ocr } : {}), ...(own ? { own } : {}) };
 }
 
 export function createTextReader(sources: TextSources): TextStatblockReader {
   return {
     version: TEXT_VERSION,
-    async read(pages, signal, progress, only, ocr = null) {
+    async read(pages, signal, progress, only, ocr = null, own = null) {
       try {
-        const request = await requestOf(sources, only, ocr);
+        const request = await requestOf(sources, only, ocr, own);
         const total = pages.pageCount();
         const { read, skipped } = await withRestarts(
           (skip, onProgress) => pages.worker.call({ method: 'read-text', ...request, skip }, { signal, onProgress }),
@@ -81,14 +81,14 @@ export function createTextReader(sources: TextSources): TextStatblockReader {
           },
         );
         for (const page of skipped) if (!pages.skipped.includes(page)) pages.skipped.push(page);
-        return read && { reader: STAMP, template: read.template, statblocks: read.statblocks, complete: true };
+        return read && { reader: STAMP, template: read.template, statblocks: read.statblocks, ...(read.schema ? { schema: read.schema } : {}), complete: true };
       } catch (error: unknown) {
         if (signal.aborted) return { reader: STAMP, template: null, statblocks: [], complete: false };
         throw error;
       }
     },
-    async teach(pages, teaching, signal, only, ocr = null) {
-      const request = await requestOf(sources, only, ocr);
+    async teach(pages, teaching, signal, only, ocr = null, own = null) {
+      const request = await requestOf(sources, only, ocr, own);
       return withRestarts((skip, onProgress) => pages.worker.call({ method: 'teach-text', teaching, ...request, skip }, { signal, onProgress }));
     },
   };

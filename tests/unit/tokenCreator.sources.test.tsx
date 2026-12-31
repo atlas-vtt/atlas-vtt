@@ -62,8 +62,8 @@ it('stages statblocks beside uploads and applies ring and tag edits to the same 
   await waitFor(() => expect(fake.save).toHaveBeenCalled());
   const queued = fake.save.mock.lastCall![0].previews;
   expect(queued.map((p: { name: string; showRing: boolean; look?: object; tags: string[]; statblockPath?: string }) => ({ name: p.name, showRing: p.showRing, look: p.look, tags: p.tags, statblockPath: p.statblockPath }))).toEqual([
-    { name: 'Wolf', showRing: false, look: { ring: null, colour: '#086ddd' }, tags: [], statblockPath: undefined },
-    { name: 'Goblin', showRing: true, look: { ring: 'atlas:iron', colour: '#086ddd' }, tags: ['Enemy'], statblockPath: 'Bestiary/Goblin.md' },
+    { name: 'Wolf', showRing: false, look: { depth: true, ring: null, colour: '#086ddd' }, tags: [], statblockPath: undefined },
+    { name: 'Goblin', showRing: true, look: { depth: true, ring: 'atlas:iron', colour: '#086ddd' }, tags: ['Enemy'], statblockPath: 'Bestiary/Goblin.md' },
   ]);
 });
 
@@ -96,7 +96,7 @@ it('shows the size and zoom the selected cards have, says where they differ, and
 it('preserves edited tags and ring choice when replacing a token image', async () => {
   const { app } = createInMemoryApp();
   app.workspace = { trigger: vi.fn() };
-  const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} editToken={{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: ['Enemy'], showRing: false }} /></AtlasUIContext.Provider>);
+  const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} editTokens={[{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: ['Enemy'], showRing: false }]} /></AtlasUIContext.Provider>);
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['art'], 'Replacement.png', { type: 'image/png' })] } });
   await waitFor(() => expect(container.querySelector('.atlas-token-card__pending')).toBeNull());
   await waitFor(() => expect(screen.getByRole('radio', { name: 'No ring' }).getAttribute('aria-checked')).toBe('true'));
@@ -109,7 +109,7 @@ it.each([
 ])('keeps the token\'s name, $kept, when its art is replaced', async ({ edited, kept }) => {
   const { app } = createInMemoryApp();
   app.workspace = { trigger: vi.fn() };
-  const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} editToken={{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: true }} /></AtlasUIContext.Provider>);
+  const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} editTokens={[{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: true }]} /></AtlasUIContext.Provider>);
   if (edited) fireEvent.change(screen.getByDisplayValue('Goblin'), { target: { value: edited } });
   const replacement = new File(['art'], 'Replacement.png', { type: 'image/png' });
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [replacement] } });
@@ -117,6 +117,8 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: /Update/ }));
   await waitFor(() => expect(fake.save).toHaveBeenCalled());
   expect(fake.save.mock.lastCall![0].previews).toEqual([expect.objectContaining({ name: kept, file: replacement })]);
+  // It is no new token: flat before, it stays flat.
+  expect(fake.save.mock.lastCall![0].previews[0].look).toBeUndefined();
 });
 
 it('Escape dismisses the layout menu before closing the importer over an active map', async () => {

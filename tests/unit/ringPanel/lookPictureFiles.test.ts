@@ -58,7 +58,7 @@ async function create(b: Bench, previews: TokenPreview[]): Promise<Record<string
 async function edit(b: Bench, token: TokenAsset, changes: Partial<TokenPreview>): Promise<TokenAsset> {
   const editToken: EditTokenInput = { id: token.id, name: token.name, imageUrl: 'app://art', imagePath: token.imagePath, tags: [], showRing: true, look: token.look };
   const preview: TokenPreview = { ...card(token.name), id: token.id, file: null, imageScale: 0.8, look: token.look, storedRing: true, ...changes };
-  await saveTokenPreviews({ app: b.vault.app, assetService: b.assets, mode: 'token', previews: [preview], collection: 'Fen', tags: [], editToken, waitForOptimized: async () => converted });
+  await saveTokenPreviews({ app: b.vault.app, assetService: b.assets, mode: 'token', previews: [preview], collection: 'Fen', tags: [], editTokens: [editToken], waitForOptimized: async () => converted });
   return (await b.assets.getAssetById(token.id)) as TokenAsset;
 }
 
@@ -114,13 +114,7 @@ describe('an edit of a library token', () => {
     const b = await bench();
     const { Goblin } = await create(b, [card('Goblin')]);
     const before = assetFiles(b);
-    const update = b.assets.updateAsset.bind(b.assets);
-    let calls = 0;
-    vi.spyOn(b.assets, 'updateAsset').mockImplementation(async (...args) => {
-      // The record's name goes through; the look, after the picture was stored, fails.
-      if (++calls === 2) throw new Error('The index could not be written');
-      return update(...args);
-    });
+    vi.spyOn(b.assets, 'updateAsset').mockRejectedValueOnce(new Error('The index could not be written'));
 
     await expect(edit(b, Goblin!, { look: { ...Goblin!.look, background: { picture: held('cave') } } })).rejects.toThrow('could not be written');
 

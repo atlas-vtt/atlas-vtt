@@ -205,10 +205,10 @@ describe('a roll as the player window shows it', () => {
     expect(prepared.result.source?.abilityName).toBe('Canary Ability');
   });
 
-  it('names a token the GM\'s map leaves unnamed with a placeholder, keeping portrait and ability', () => {
+  it('leaves out the name of a token the GM\'s map leaves unnamed, keeping portrait and ability', () => {
     const unnamed = { ...wolf, mapShowsNameplates: false };
     const prepared = rollForPlayers(rawRoll(), origin, sceneShowing(unnamed), view);
-    expect(prepared.sourcePresentation).toEqual({ name: 'Unknown Creature', avatar: { src: 'app://vault/tokens/wolf.webp', showRing: true, ringColor: '#aa0000' } });
+    expect(prepared.sourcePresentation).toEqual({ name: null, avatar: { src: 'app://vault/tokens/wolf.webp', showRing: true, ringColor: '#aa0000' } });
     expect(prepared.result.source?.abilityName).toBe('Canary Ability');
     expect(JSON.stringify(prepared)).not.toContain('Wolf');
     // A token that shows its own nameplate is named on a map that shows none

@@ -55,7 +55,7 @@ const token = (id: string, name: string, imagePath: string, collection: string, 
 store.tokens = [
   token('hag', 'Bog Hag', HAG_ART, 'campaign'),
   token('warden', 'Marsh Warden', 'Art/warden.webp', 'campaign', { statblockPath: WARDEN_NOTE }),
-  token('lich', 'Lich', 'Art/lich.webp', 'books'),
+  token('lich', 'Lich', 'Art/lich.webp', 'books', { showRing: false }),
 ];
 const FILES = { [HAG_ART]: '', 'Art/warden.webp': '', 'Art/lich.webp': '', 'Art/plain.png': '' };
 
@@ -198,6 +198,33 @@ describe('statblocks.sheet', () => {
     fireEvent.click(trash(host)!);
     expect(onChoose).toHaveBeenCalledWith({ kind: 'remove' });
     expect(panel()).toBeNull();
+  });
+
+  it('offers the plugin\'s own way to art over the panel\'s choices, which closes the panel', async () => {
+    const run = vi.fn();
+    const { dialog } = await withPanel({ pick: { label: 'Pick art from the book', run } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Pick art from the book' }));
+    await settle();
+    expect([run.mock.calls.length, panel()]).toEqual([1, null]);
+  });
+
+  it('shows no button for a way to art without a label', async () => {
+    const { dialog } = await withPanel({ pick: { label: ' ', run: vi.fn() } });
+    expect(dialog.querySelector('.atlas-sb-token-panel__pick')).toBeNull();
+  });
+
+  it('draws the art of a library token with that token\'s look, once the plugin names its file', async () => {
+    const { api, host } = setup();
+    const props = (imagePath?: string): StatblockSheetProps => ({ template: ART_TEMPLATE_VALUE, values: VALUES, onChange: vi.fn(), art: { src: 'blob:hag', onChoose: vi.fn(), ...(imagePath ? { imagePath } : {}) } });
+    let sheet!: ReturnType<AtlasApi['statblocks']['sheet']>;
+    const framed = (): boolean => !socket(host)!.querySelector('.atlas-token-portrait')!.classList.contains('atlas-token-portrait--unframed');
+    const given = async (imagePath?: string): Promise<boolean> => {
+      act(() => { sheet.update(props(imagePath)); });
+      await settle();
+      return framed();
+    };
+    act(() => { sheet = api.statblocks.sheet(host, props()); });
+    expect([await given(), await given('Art/lich.webp'), await given('Art/plain.png')]).toEqual([true, false, true]);
   });
 
   it('keeps the socket inert without art, and drawing when the plugin\'s onChoose throws', async () => {

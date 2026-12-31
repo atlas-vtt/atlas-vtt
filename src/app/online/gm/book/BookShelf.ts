@@ -1,3 +1,4 @@
+import type { TFile } from 'obsidian';
 import type { BookChange } from './campaignBookSource.ts';
 import { EMPTY_BOOK, isEmptyBook, type StoredBook } from './bookStore.ts';
 
@@ -8,12 +9,20 @@ export const UNPLACED_PREFIX = 'token:';
 export interface BookSource {
   /** A character's book as it is kept; undefined for none. */
   read(characterId: string): StoredBook | undefined;
+  /** Whether this source can keep a book now, before a write that must reach disk. */
+  keeps?(characterId: string): boolean;
   /** Keeps a character's book (an empty one takes it away). False when it cannot be kept, as when no campaign is played or its file is of a later format. */
   write(characterId: string, book: StoredBook): boolean;
   /** Calls `listener` after every change of a book it keeps, whoever made it; returns the way to stop. A source without it is changed by its shelf alone. */
   onChange?(listener: (change: BookChange) => void): () => void;
   /** Writes every change that still waits; a source without it lets none wait. */
   flush?(): void;
+  /** Books that must reach disk in the same write. */
+  together?(keys: readonly string[]): void;
+  /** Save a note or scene before the book remembers the write into it. */
+  beforeSave?(key: string, path: string, save: () => Promise<void>, file?: TFile): void;
+  /** Settles once this book is on disk. */
+  written?(key: string): Promise<void>;
 }
 
 /**
@@ -25,7 +34,7 @@ export interface BookSource {
 export class BookShelf {
   private readonly memory = new Map<string, StoredBook>();
 
-  constructor(private readonly source: BookSource = { read: () => undefined, write: () => false }) {}
+  constructor(private readonly source: BookSource = { read: () => undefined, write: () => false, keeps: () => false }) {}
 
   /** A character's book; an empty one while nothing was written into it. */
   of(characterId: string): StoredBook {
@@ -50,6 +59,24 @@ export class BookShelf {
   /** Writes down now what the source would write a moment later. */
   writeDown(): void {
     this.source.flush?.();
+  }
+
+  /** Only a source that cannot take the book holds a waiting write back. */
+  keeps(characterId: string): boolean {
+    return !characterId.startsWith(UNPLACED_PREFIX) && this.source.keeps?.(characterId) !== false;
+  }
+
+  together(keys: readonly string[]): void {
+    this.source.together?.(keys);
+  }
+
+  beforeSave(key: string, target: string | TFile, save: () => Promise<void>): void {
+    if (typeof target === 'string') this.source.beforeSave?.(key, target, save);
+    else this.source.beforeSave?.(key, target.path, save, target);
+  }
+
+  written(key: string): Promise<void> {
+    return this.source.written?.(key) ?? Promise.resolve();
   }
 
   /** Keeps a character's book as it is now. */

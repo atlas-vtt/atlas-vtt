@@ -47,7 +47,8 @@ export interface AssetRefsDeps {
 export const segmentsKey = (key: string, codecVersion: number): string => `${key}/segments/${codecVersion}`;
 
 /** A pyramid's id is worked out of the image's hash with its tile spec, so it is never the id of the image itself. */
-export const pyramidKey = (hash: string, spec: number): string => `${hash}/tiles/${spec}`;
+export const pyramidKey = (hash: string, spec: number, correctedOrientation = false): string =>
+  `${hash}/tiles/${spec}${correctedOrientation ? '/oriented' : ''}`;
 
 /** The references players are handed (`AssetStoring`), and the assets of the scenes open beside the presented one. */
 export class AssetRefs implements AssetStoring {
@@ -146,10 +147,11 @@ export class AssetRefs implements AssetStoring {
   private async pyramid(hash: string, bytes: Uint8Array<ArrayBuffer>, mime: string, path: string, handed: boolean, offFloor?: MapStanding): Promise<AssetRef | undefined> {
     const { pyramids } = this.deps;
     if (pyramids === undefined || this.deps.tilesRefused() || !pyramids.drawable(hash)) return undefined;
-    const shape = await headerPyramid(bytes);
-    if (shape === null) return undefined;
-    const pyramid = pyramids.make(hash, path, shape, offFloor);
-    const id = await this.deps.register({ key: pyramidKey(hash, TESSERA_SPEC), hash, size: pyramid.bytes, mime, use: { kind: 'tiles', rank: pyramidRank(offFloor ?? 'presented', false) }, source: { pyramid }, handed });
+    const header = await headerPyramid(bytes);
+    if (header === null) return undefined;
+    const pyramid = pyramids.make(hash, path, header.shape, offFloor);
+    const key = pyramidKey(hash, TESSERA_SPEC, header.correctedOrientation);
+    const id = await this.deps.register({ key, hash, size: pyramid.bytes, mime, use: { kind: 'tiles', rank: pyramidRank(offFloor ?? 'presented', false) }, source: { pyramid }, handed });
     return id === undefined ? undefined : { hash, size: pyramid.bytes, mime, id, tiles: true };
   }
 }

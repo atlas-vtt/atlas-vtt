@@ -1,3 +1,4 @@
+import { everythingIn } from './bookSaveSupport';
 import { describe, expect, it } from 'vitest';
 import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
@@ -39,6 +40,8 @@ describe('a draft read back', () => {
   });
 
   it('reads art chosen from the vault, and art of a draft written before that as a square of its page', () => {
+    const token = draftReducer(draft(), { type: 'setArt', id: 'statblock-3', art: { kind: 'vault', path: 'Art/Goblin.png', token: 'old1' } });
+    expect(parseDraft(JSON.stringify(draftFile(token)), 'f00d')?.statblocks).toEqual(token.statblocks);
     const written = draftReducer(draft(), { type: 'setArt', id: 'statblock-3', art: { kind: 'vault', path: 'Art/Goblin.png' } });
     expect(parseDraft(JSON.stringify(draftFile(written)), 'f00d')?.statblocks.map((statblock) => statblock.art)).toEqual([{ kind: 'crop', crop: { page: 1, rect: [20, 30, 120, 130] } }, { kind: 'vault', path: 'Art/Goblin.png' }]);
     const older = JSON.parse(JSON.stringify(draftFile(written))) as { statblocks: Record<string, unknown>[] };
@@ -50,18 +53,22 @@ describe('a draft read back', () => {
     }
   });
 
-  it('reads back a token chosen from Atlas\'s library as art, and the record that keeps it the user\'s', () => {
-    const chosen = { of: { kind: 'art', id: 'statblock-3' }, tokenId: 'old1', imagePath: 'atlas-vtt/assets/Goblin.png', made: { art: 'library|old1', name: 'Goblin', statblockPath: 'Bestiary/Goblin.md' }, chosen: true } as const;
-    const written = ([
-      { type: 'setArt', id: 'statblock-3', art: { kind: 'library', tokenId: 'old1', imagePath: 'atlas-vtt/assets/Goblin.png', linksNote: false } },
-      { type: 'recordSaved', saved: draft().saved, library: [...draft().library, chosen] },
-    ] satisfies DraftAction[]).reduce(draftReducer, draft());
-    expect(parseDraft(JSON.stringify(draftFile(written)), 'f00d')).toEqual(written);
-    const broken = JSON.parse(JSON.stringify(draftFile(written))) as { statblocks: Record<string, unknown>[] };
-    for (const art of [{ kind: 'library', tokenId: 'old1', imagePath: 'a.png' }, { kind: 'library', tokenId: '', imagePath: 'a.png', linksNote: true }, { kind: 'library', tokenId: 'old1', linksNote: true }]) {
-      if (broken.statblocks[1]) broken.statblocks[1].art = art;
-      expect(parseDraft(JSON.stringify(broken), 'f00d'), JSON.stringify(art)).toBeNull();
-    }
+  it('reads a token taken over from Atlas\'s library before as its picture alone, and forgets that token, which is the user\'s', () => {
+    const file = JSON.parse(JSON.stringify(draftFile(draft()))) as { statblocks: Record<string, unknown>[]; library: unknown[] };
+    const own = [...file.library];
+    Object.assign(file.statblocks[1] ?? {}, { art: { kind: 'library', tokenId: 'old1', imagePath: 'atlas-vtt/assets/Goblin.png', linksNote: false } });
+    file.library.push({ of: { kind: 'art', id: 'statblock-3' }, tokenId: 'old1', imagePath: 'atlas-vtt/assets/Goblin.png', made: { art: 'library|old1', name: 'Goblin', statblockPath: 'Bestiary/Goblin.md' }, chosen: true });
+    const read = parseDraft(JSON.stringify(file), 'f00d');
+    expect([read?.statblocks[1]?.art, read?.library]).toEqual([{ kind: 'vault', path: 'atlas-vtt/assets/Goblin.png' }, own]);
+    Object.assign(file.statblocks[1] ?? {}, { art: { kind: 'library', tokenId: 'old1' } });
+    expect(parseDraft(JSON.stringify(file), 'f00d')).toBeNull();
+  });
+
+  it('reads back the statblock a token was drawn for, and that statblocks without art get no token', () => {
+    const written = draftReducer(draftReducer(draft(), { type: 'addToken', name: 'Goblin', crop: { page: 1, rect: [0, 0, 9, 9] }, statblock: 'statblock-3' }), { type: 'chooseInitials', on: false });
+    const read = parseDraft(JSON.stringify(draftFile(written)), 'f00d');
+    expect([read?.tokens.at(-1)?.statblock, read?.initials]).toEqual(['statblock-3', false]);
+    expect(read).toEqual(written);
   });
 
   it('reads back that the vault took a statblock\'s art away, which keeps its token, and drops the mark beside art', () => {
@@ -79,6 +86,8 @@ describe('a draft read back', () => {
     expect(parseDraft(text.replace('"included":true', '"included":"yes"'), 'f00d')).toBeNull();
     expect(parseDraft(text.replace('"createMode":"new"', '"createMode":"maybe"'), 'f00d')).toBeNull();
     expect(parseDraft(text.slice(0, -10), 'f00d')).toBeNull();
+    // The book's own template as a newer version keeps it: read without it, the draft would be written over that.
+    expect(parseDraft(JSON.stringify({ ...JSON.parse(text) as object, schema: { version: 99 } }), 'f00d')).toBeNull();
   });
 });
 
@@ -88,21 +97,20 @@ describe('what a draft knows of its PDF and its save', () => {
 
   it('reads a draft written before the library as one from outside the vault, saving every ticked statblock', () => {
     const older = JSON.parse(JSON.stringify(draftFile(draft()))) as Record<string, unknown> & { pdf: Record<string, unknown> };
-    for (const key of ['saveScope', 'savedContent']) delete older[key];
+    for (const key of ['saveScope', 'imported']) delete older[key];
     older.pdf = { sha256: 'f00d', fileName: 'Deep Dwellers.pdf', pageCount: 8 };
     expect(parseDraft(JSON.stringify(older), 'f00d')).toMatchObject({
       pdf: { sha256: 'f00d', fileName: 'Deep Dwellers.pdf', pageCount: 8, vaultPath: null, byteLength: null, firstPage: null },
       saveScope: 'ticked',
-      savedContent: null,
+      imported: {},
     });
   });
 
   it('reads back where its PDF lies and what to save', () => {
-    const seen = draftReducer({ ...draft(), pdf: PDF }, { type: 'chooseScope', scope: 'art' });
-    const written = draftReducer(seen, { type: 'savedAll', from: seen });
+    const seen = draftReducer({ ...draft(), pdf: PDF }, { type: 'chooseScope', scope: 'tokens' });
+    const written = draftReducer(seen, { type: 'imported', from: seen, finished: everythingIn(seen), at: 1_700_000_000_000 });
     expect(parseDraft(JSON.stringify(draftFile(written)), SHA)).toEqual(written);
-    expect(written).toMatchObject({ saveScope: 'art' });
-    expect(written.savedContent).toEqual(expect.any(String));
+    expect(written).toMatchObject({ saveScope: 'tokens' });
     const odd = { ...written, saveScope: 'some', pdf: { ...PDF, vaultPath: '', firstPage: { width: 0, height: 9 } } };
     expect(parseDraft(JSON.stringify(draftFile(odd as typeof written)), SHA)).toMatchObject({ saveScope: 'ticked', pdf: { vaultPath: null, firstPage: null } });
   });

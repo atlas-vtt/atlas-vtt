@@ -7,7 +7,7 @@
 
 const BUNDLED_FONTS = [
   {
-    font: 'src/app/assets/fonts/fantaisie-artistique.ttf',
+    font: 'src/app/assets/fonts/fantaisie-artistique.woff2',
     licence: 'src/app/assets/fonts/fantaisie-artistique-OFL.txt',
     credit: 'Fantaisie Artistique by George Williams, released under the SIL Open Font License by its author',
     source: 'https://fontforge.org/archive/sfds/toyfonts.html',
@@ -15,13 +15,13 @@ const BUNDLED_FONTS = [
     authorWithoutCopyright: 'George Williams',
   },
   {
-    font: 'src/app/assets/fonts/oxanium.ttf',
+    font: 'src/app/assets/fonts/oxanium.woff2',
     licence: 'src/app/assets/fonts/oxanium-OFL.txt',
     credit: 'Copyright 2019 The Oxanium Project Authors',
     source: 'https://github.com/sevmeyer/oxanium',
   },
   {
-    font: 'src/app/assets/fonts/courier-prime.ttf',
+    font: 'src/app/assets/fonts/courier-prime.woff2',
     licence: 'src/app/assets/fonts/courier-prime-OFL.txt',
     credit: 'Copyright 2015 The Courier Prime Project Authors',
     source: 'https://github.com/quoteunquoteapps/CourierPrime',

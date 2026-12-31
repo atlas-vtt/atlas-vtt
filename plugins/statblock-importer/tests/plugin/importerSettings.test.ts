@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ImporterSettings, parseSettings } from '../../src/plugin/importerSettings';
 import { SIDE_WIDTH } from '../../src/ui/read/sideWidth';
 import { STRIP_WIDTH } from '../../src/ui/scan/book/stripWidth';
@@ -7,7 +7,7 @@ import { NO_WATCH } from '../../src/library/watchedFolders';
 /** Lets the saves asked for go through, one after the other. */
 const saves = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-const BASE = { stripWidth: STRIP_WIDTH.default, sideWidth: SIDE_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH };
+const BASE = { stripWidth: STRIP_WIDTH.default, sideWidth: SIDE_WIDTH.default, openLinksInAtlas: true, pageTurnAnimation: true, pageTurnSound: true, removeBackground: true, watch: NO_WATCH };
 
 describe('the importer\'s settings', () => {
   it('carry a page layout and Zen mode a data file still holds unread, each now the book\'s own', async () => {
@@ -53,23 +53,6 @@ describe('the importer\'s settings', () => {
     expect(saved).toEqual([{ ...BASE, openLinksInAtlas: false }]);
   });
 
-  it('keep the game system the last book was read for, another system too, and none where the data file holds none', async () => {
-    for (const raw of [null, {}, { lastSystem: 7 }, { lastSystem: 'builtin:cairn-creature' }, { lastSystem: { kind: 'system', systemId: '' } }]) expect(parseSettings(raw)).not.toHaveProperty('lastSystem');
-    const system = { kind: 'system', systemId: 'builtin:lantern' } as const;
-    expect([parseSettings({ lastSystem: system }).lastSystem, parseSettings({ lastSystem: { kind: 'another' } }).lastSystem]).toEqual([system, { kind: 'another' }]);
-    const saved: unknown[] = [];
-    const settings = new ImporterSettings({ loadData: () => Promise.resolve({}), saveData: async (data) => void saved.push(data) });
-    await settings.load();
-    settings.setLastSystem(system);
-    settings.setLastSystem({ ...system });
-    settings.setLastSystem({ kind: 'template', templateId: 'builtin:cairn-creature' });
-    await saves();
-    expect(saved).toEqual([
-      { ...BASE, lastSystem: system },
-      { ...BASE, lastSystem: { kind: 'template', templateId: 'builtin:cairn-creature' } },
-    ]);
-  });
-
   it('turn pages with the leaf and the sound unless the data file switches either off, and keep each choice', async () => {
     for (const raw of [null, {}, { pageTurnAnimation: 'off', pageTurnSound: 0 }]) expect(parseSettings(raw)).toMatchObject({ pageTurnAnimation: true, pageTurnSound: true, watch: NO_WATCH });
     expect(parseSettings({ pageTurnAnimation: false, pageTurnSound: false, watch: NO_WATCH })).toMatchObject({ pageTurnAnimation: false, pageTurnSound: false, watch: NO_WATCH });
@@ -89,11 +72,11 @@ describe('the importer\'s settings', () => {
 
 describe('the watched folders in the settings', () => {
   it('are read from the data file as untrusted data: what is no folder or no file is passed over, a folder once', () => {
-    const watch = { folders: [{ path: 'Books', collectionId: 'c1' }, { path: '' }, 'Books', { path: 'Books', collectionId: 'c2' }, { path: 'Shelf', collectionId: 7 }], passedOver: [{ path: 'Books/A.pdf', size: 4, mtime: 9 }, { path: 'Books/B.pdf' }] };
-    expect(parseSettings({ watch }).watch).toEqual({ folders: [{ path: 'Books', collectionId: 'c1' }, { path: 'Shelf', collectionId: null }], passedOver: [{ path: 'Books/A.pdf', size: 4, mtime: 9 }] });
+    const watch = { folders: [{ path: 'Books', collectionId: 'c1' }, { path: '' }, 'Books', { path: 'Books', collectionId: 'c2' }, { path: 'Shelf', collectionId: 7 }], passedOver: [{ path: 'Books/A.pdf', size: 4, mtime: 9, unopened: true }, { path: 'Books/B.pdf' }] };
+    expect(parseSettings({ watch }).watch).toEqual({ folders: [{ path: 'Books', collectionId: 'c1' }, { path: 'Shelf', collectionId: null }], passedOver: [{ path: 'Books/A.pdf', size: 4, mtime: 9, unopened: true }] });
     for (const raw of [null, { watch: 'Books' }, { watch: { folders: 'Books' } }]) expect(parseSettings(raw).watch).toEqual(NO_WATCH);
     const sha256 = 'a'.repeat(64);
-    expect(parseSettings({ watch: { folders: [], passedOver: [{ path: 'A.pdf', size: 4, mtime: 9, sha256 }, { path: 'B.pdf', size: 4, mtime: 9, sha256: 'abc' }] } }).watch.passedOver).toEqual([{ path: 'A.pdf', size: 4, mtime: 9, sha256 }, { path: 'B.pdf', size: 4, mtime: 9 }]);
+    expect(parseSettings({ watch: { folders: [], passedOver: [{ path: 'A.pdf', size: 4, mtime: 9, sha256 }, { path: 'B.pdf', size: 4, mtime: 9, sha256: 'abc' }] } }).watch.passedOver).toEqual([{ path: 'A.pdf', size: 4, mtime: 9, sha256 }]);
   });
 
   it('are kept as linked, moved and unlinked, a folder linked again taking its new collection, and what one passed over going with it', async () => {
@@ -111,5 +94,16 @@ describe('the watched folders in the settings', () => {
     await saves();
     // The first change is saved at once, and the ones made while it was written once it was.
     expect([settings.getSnapshot().watch, saved.length, saved.at(-1)]).toEqual([NO_WATCH, 2, expect.objectContaining({ watch: NO_WATCH })]);
+  });
+
+  it('remove the background of a square drawn unless it was last kept, and hold the choice', async () => {
+    const saved: unknown[] = [];
+    const settings = new ImporterSettings({ loadData: () => Promise.resolve({ removeBackground: 'perhaps' }), saveData: async (data: unknown) => void saved.push(data) });
+    await settings.load();
+    const first = settings.getSnapshot().removeBackground;
+    settings.setRemoveBackground(false);
+    settings.setRemoveBackground(false);
+    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    expect([first, parseSettings(saved[0]).removeBackground]).toEqual([true, false]);
   });
 });

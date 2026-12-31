@@ -25,6 +25,9 @@ const PLAIN: Readonly<Record<PlainKind, MessageKey>> = {
   'added-by-hand': 'book.flag.addedByHand',
   'box-unread': 'book.flag.boxUnread',
   'box-not-read': 'book.flag.boxNotRead',
+  'box-of-two': 'print.doubt.two',
+  'box-short': 'print.doubt.short',
+  'page-pictured': 'print.doubt.pictured',
 };
 
 const SECTIONS: Readonly<Record<string, MessageKey>> = {
@@ -44,6 +47,19 @@ const DETAILED: Readonly<Record<DetailKind, (detail: string) => string>> = {
   'table-rows': () => t('scan.flag.tableRows'),
   'field-check': (key) => t('scan.flag.fieldCheck', { field: labelFromKey(key) }),
   'field-misfit': (key) => t('scan.flag.fieldMisfit', { field: labelFromKey(key) }),
+  'print-letters': () => t('print.doubt.letters'),
+  'print-number': () => t('print.doubt.number'),
+  'print-cut': () => t('print.doubt.cut'),
+  'print-mixed': () => t('print.doubt.mixed'),
+  'print-unlike': () => t('print.doubt.unlike'),
+  'print-name': () => t('print.doubt.name'),
+  'print-empty': () => t('print.doubt.empty'),
+  'print-drawn': () => t('print.doubt.drawn'),
+  'print-check': () => t('print.doubt.check'),
+  'token-twice': () => t('print.doubt.tokenTwice'),
+  'token-none': () => t('print.doubt.tokenNone'),
+  'token-sign': () => t('print.doubt.tokenSign'),
+  'token-unsure': () => t('print.doubt.tokenUnsure'),
 };
 
 const ABILITY: Readonly<Record<AbilityKind, MessageKey>> = {

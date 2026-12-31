@@ -27,6 +27,13 @@ export function barWidgets(resources: readonly ResourceDefinition[]): { hpBar: b
 }
 
 /**
+ * The switches of a collection that never stored its default widgets: HP shows and the secondary bar is hidden, as a
+ * new map always did. Stored widgets are taken as they are, since a flag missing there can be a bar the GM switched
+ * off: older presets dropped flags that were off.
+ */
+export const UNSET_BAR_WIDGETS: Readonly<Record<string, boolean>> = { hpBar: true, stressBar: false };
+
+/**
  * `widgets` after the collection's resources changed from `before` to `after`: a bar whose
  * resource was added is on for new scenes, one whose resource went is off. A resource
  * that stays keeps the switch the collection had.
@@ -66,12 +73,11 @@ export function barsToShowOnScenes(
 
 /**
  * What a new scene hides of the two bars: those the collection's default widgets do not
- * switch on. A collection that never set its default widgets shows HP and hides the
- * secondary bar, as a new map always did.
+ * switch on.
  */
 export function hiddenOnNewScenes(defaultWidgets: Record<string, boolean> | undefined): string[] {
-  if (!defaultWidgets) return [STRESS_RESOURCE.key];
-  return BAR_WIDGETS.filter(([widget]) => !defaultWidgets[widget]).map(([, key]) => key);
+  const widgets = defaultWidgets ?? UNSET_BAR_WIDGETS;
+  return BAR_WIDGETS.filter(([widget]) => !widgets[widget]).map(([, key]) => key);
 }
 
 /** The keys in the hidden list of token settings as they are in memory. */

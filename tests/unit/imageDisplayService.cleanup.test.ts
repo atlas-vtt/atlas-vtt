@@ -98,11 +98,13 @@ describe('ImageDisplayService cleanup', () => {
 
   test('unregisters workspace menu hooks on destroy', () => {
     const fileMenuRef = { id: 'file-menu' };
+    const filesMenuRef = { id: 'files-menu' };
     const linkMenuRef = { id: 'link-menu' };
     const editorMenuRef = { id: 'editor-menu' };
     const on = vi
       .fn()
       .mockReturnValueOnce(fileMenuRef)
+      .mockReturnValueOnce(filesMenuRef)
       .mockReturnValueOnce(linkMenuRef)
       .mockReturnValueOnce(editorMenuRef);
     const offref = vi.fn();
@@ -117,6 +119,7 @@ describe('ImageDisplayService cleanup', () => {
     service.destroy();
 
     expect(offref).toHaveBeenCalledWith(fileMenuRef);
+    expect(offref).toHaveBeenCalledWith(filesMenuRef);
     expect(offref).toHaveBeenCalledWith(linkMenuRef);
     expect(offref).toHaveBeenCalledWith(editorMenuRef);
   });

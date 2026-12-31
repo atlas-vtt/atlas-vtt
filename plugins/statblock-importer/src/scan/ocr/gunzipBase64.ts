@@ -1,7 +1,8 @@
 /** Base64 characters decoded per task; a multiple of four, so every slice decodes on its own. */
 const SLICE = 1 << 20;
 
-function nextTask(): Promise<void> {
+/** A turn of this thread's other work, without the four milliseconds nested timers wait. */
+export function nextTask(): Promise<void> {
   return new Promise((resolve) => {
     const channel = new MessageChannel();
     channel.port1.onmessage = (): void => {

@@ -12,6 +12,7 @@ export interface PanelValue {
   readonly colour: string | null;
   readonly background: LookBackground | null | undefined;
   readonly over: boolean;
+  readonly depth: boolean;
 }
 
 /** One thing the GM touched in the panel; only it changes on every token the panel is open for. */
@@ -23,6 +24,8 @@ export type PanelChange =
   | { readonly vellum: Vellum }
   /** Art over the ring, or none; a token that had some keeps where it comes out. */
   | { readonly over: boolean }
+  /** Drawn with depth, or flat. */
+  | { readonly depth: boolean }
   /** Where the art comes over the ring. */
   | { readonly arc: OverArc };
 
@@ -60,6 +63,7 @@ export function panelValueOf(look: TokenLook | undefined, showRing: boolean | un
     colour: liveColour ?? look?.colour ?? null,
     background: look?.background,
     over: look?.over !== undefined && look.over !== null,
+    depth: look?.depth === true,
   };
 }
 
@@ -99,6 +103,11 @@ export function lookWith(look: TokenLook | undefined, change: PanelChange, below
     else delete next.over;
   }
   if ('arc' in change) next.over = change.arc;
+  if ('depth' in change) {
+    if (change.depth) next.depth = true;
+    else if (below?.depth) next.depth = false;
+    else delete next.depth;
+  }
   return Object.keys(next).length > 0 ? next : undefined;
 }
 

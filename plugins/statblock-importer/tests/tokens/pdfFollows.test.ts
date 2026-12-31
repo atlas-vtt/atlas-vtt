@@ -11,7 +11,7 @@ import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
 import type { WorkerRequest } from '../../src/worker/protocol';
 import { bytes, pdfVault } from '../library/librarySupport';
 import { atlasWith, memoryApp } from '../scanJob/scanFixtures';
-import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
+import { atlasSource, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
 import { info } from '../support/jobFixtures';
 import { pdfApp } from '../support/importerRig';
 import { unloadAfterTest } from '../support/unloadAfterTest';
@@ -51,7 +51,7 @@ async function importerOver(files: Record<string, string>) {
   const app = pdfApp(pdfs, async (path) => bytes(pdfs.get(path) ?? ''));
   const books = storeOn();
   const atlas = atlasSource(atlasWith({ views: { overlayHost: async () => null } }), { app: memoryApp().app });
-  const sessions = new BookSessions({ app, workers: hashingWorkers(), ...TEXTS, books, atlas, stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), extracts: false });
+  const sessions = new BookSessions({ app, workers: hashingWorkers(), ...TEXTS, books, atlas, stampOf: () => null, unopened: () => undefined, extracts: false });
   const covers = new Covers(books.covers);
   const library = new BookLibrary({ books, covers, sessions, vault: () => vault, coverOf: async (_sha, data) => data });
   await library.load();

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { App } from 'obsidian';
 import type { AssetService } from '../../../../services/AssetService';
-import { forgetUnsettledPreviews, hasUnsettledPreviews, runningCreatorSave, settleCreatorDraft } from './creatorDraft';
+import { forgetUnsettledPreviews, hasUnsettledPreviews, runningCreatorSave, settleCreatorDraft, type DraftOwner } from './creatorDraft';
 import { standingsOf } from './draftStanding';
 import type { CreatorMode } from './types';
 
@@ -27,29 +27,29 @@ export interface SettledDraft {
   forget: (ids: readonly string[]) => void;
 }
 
-function phaseAfterSave(mode: CreatorMode): DraftPhase {
-  return hasUnsettledPreviews(mode) ? 'checking' : 'settled';
+function phaseAfterSave(owner: DraftOwner): DraftPhase {
+  return hasUnsettledPreviews(owner) ? 'checking' : 'settled';
 }
 
 /**
  * Settles the draft a creating creator opens with against the saves of the creators of its kind before it, and
- * the previews its own saves leave in doubt. `removeSaved` takes out the previews the library stored.
+ * the previews its own saves leave in doubt, kept as `owner`'s. `removeSaved` takes out the previews the library stored.
  */
-export function useSettledDraft(mode: CreatorMode, creating: boolean, { app, assetService, failed }: DraftLibrary, removeSaved: (ids: readonly string[]) => void): SettledDraft {
+export function useSettledDraft(mode: CreatorMode, creating: boolean, { app, assetService, failed }: DraftLibrary, removeSaved: (ids: readonly string[]) => void, owner: DraftOwner = mode): SettledDraft {
   const [earlierSave] = useState(() => (creating ? runningCreatorSave(mode) : undefined));
-  const [phase, setPhase] = useState<DraftPhase>(() => (!creating ? 'settled' : earlierSave ? 'waiting' : phaseAfterSave(mode)));
+  const [phase, setPhase] = useState<DraftPhase>(() => (!creating ? 'settled' : earlierSave ? 'waiting' : phaseAfterSave(owner)));
 
   const ask = useCallback(async (): Promise<{ next: DraftPhase; stored: number }> => {
-    const stored = await settleCreatorDraft(mode, (waiting) => standingsOf(app, assetService, waiting), removeSaved);
-    return { next: hasUnsettledPreviews(mode) ? 'unknown' : 'settled', stored };
-  }, [mode, app, assetService, removeSaved]);
+    const stored = await settleCreatorDraft(owner, (waiting) => standingsOf(app, assetService, waiting), removeSaved);
+    return { next: hasUnsettledPreviews(owner) ? 'unknown' : 'settled', stored };
+  }, [owner, app, assetService, removeSaved]);
 
   useEffect(() => {
     if (phase !== 'waiting') return undefined;
     let mounted = true;
-    void earlierSave?.then(() => { if (mounted) setPhase(phaseAfterSave(mode)); });
+    void earlierSave?.then(() => { if (mounted) setPhase(phaseAfterSave(owner)); });
     return () => { mounted = false; };
-  }, [phase, earlierSave, mode]);
+  }, [phase, earlierSave, owner]);
 
   useEffect(() => {
     if (phase !== 'checking' || (!assetService && !failed)) return undefined;
@@ -64,8 +64,8 @@ export function useSettledDraft(mode: CreatorMode, creating: boolean, { app, ass
     return stored;
   }, [ask]);
   const forget = useCallback((ids: readonly string[]): void => {
-    forgetUnsettledPreviews(mode, ids);
-    if (!hasUnsettledPreviews(mode)) setPhase(current => (current === 'unknown' ? 'settled' : current));
-  }, [mode]);
+    forgetUnsettledPreviews(owner, ids);
+    if (!hasUnsettledPreviews(owner)) setPhase(current => (current === 'unknown' ? 'settled' : current));
+  }, [owner]);
   return { phase, settle, forget };
 }

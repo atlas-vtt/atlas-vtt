@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findRepeating, isOffPage, isRepeating, lineKey, linesApart, lineShape, type LinePlace } from '../../src/normalise/pageNoise';
+import { findRepeating, isOffPage, isRepeating, keptInFlow, lineKey, linesApart, lineShape, type LinePlace } from '../../src/normalise/pageNoise';
 
 const BODY = 'Body|9|000000|';
 
@@ -76,5 +76,25 @@ describe('page noise', () => {
     const pages = book(10, (page) => (page < 2 ? [place('Rare header', 0.1, 0.3, 0.02)] : []));
     expect(findRepeating(pages, new Set())).toEqual([]);
     expect(findRepeating(book(2, () => [place('x', 0, 1, 0)]), new Set())).toEqual([]);
+  });
+});
+
+describe('lines that repeat inside a text', () => {
+  const line = (x: number, y: number): { bbox: [number, number, number, number] } => ({ bbox: [x, y, x + 100, y + 10] });
+  const page = [line(40, 400), line(40, 412), line(40, 424), line(300, 400), line(300, 412), line(40, 780)];
+
+  it('are kept where their stack says other things from page to page', () => {
+    expect(keptInFlow(page, [false, true, true, true, true, true], 800)).toEqual([false, true, true, false, false, false]);
+  });
+
+  it('are kept where they stand a little further in, or centred under the others', () => {
+    const wide = (x0: number, x1: number, y: number): { readonly bbox: readonly [number, number, number, number] } => ({ bbox: [x0, y, x1, y + 10] });
+    expect(keptInFlow([wide(60, 240, 160), wide(64, 180, 172), wide(68, 200, 184)], [false, true, true], 800)).toEqual([false, true, true]);
+    expect(keptInFlow([wide(60, 240, 160), wide(120, 180, 172)], [false, true], 800)).toEqual([false, true]);
+    expect(keptInFlow([wide(60, 240, 160), wide(100, 400, 172)], [false, true], 800)).toEqual([false, false]);
+  });
+
+  it('are none where the stack repeats as a whole, or stands at the foot of the page', () => {
+    expect(keptInFlow([line(40, 400), line(40, 412), line(40, 770), line(40, 782)], [true, true, false, true], 800)).toEqual([false, false, false, false]);
   });
 });

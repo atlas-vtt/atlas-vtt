@@ -1,22 +1,15 @@
 import { DEFAULT_ROOM, type Mood, type MusicRepeat, type RoomId, type SoundInfo, type SoundRecord, type TableSound } from '../sound/soundTypes';
-import { applySoonest, readyToJoin } from './libraryMix';
+import { applySoonest } from './libraryMix';
 import type { DirectorMoods } from './directorDeps';
 import { addLayer, withCurrentInfos, setLayerLevel, setLayerMuted, setLayerReverb, setMusicLevel, setMusicMuted, setMusicReverb, setRoom, stopAll } from './liveEdits';
 import { mixDiffersFrom } from './mixChange';
 import { bringBack, editPausedMusic, pauseMusic, resumeMusic, stopEverything } from './musicPause';
 import { musicPosition, nextTrack, playTrack, previousTrack, seekMusic, skipTrack, soundingTrack } from './musicList';
-import { addTrack, clearComing, dropLayer, dropWaitingTrack, EMPTY_MIX, joinReady, mixAsMood, moveTrack, pressMood, removeTrack, setRepeat, setShuffle, withoutSoonest, type ActiveMood, type SoundMix } from './soundMix';
+import { addTrack, clearComing, dropLayer, dropWaitingTrack, EMPTY_MIX, mixAsMood, moveTrack, pressMood, removeTrack, setRepeat, setShuffle, withoutSoonest, withWaitingTracks, type ActiveMood } from './soundMix';
 import type { SoundOutput } from './soundOutput';
 import type { SoundShelf } from './soundShelf';
 import type { SoundTable } from './soundTable';
 import { isPlaying, type MoodMix } from './tableSound';
-
-function withWaitingTracks(mix: SoundMix, ids: readonly string[]): SoundMix {
-  const repeat = mix.table.music?.repeat;
-  const base = mix.waitingMusic ?? { tracks: [], shuffle: mix.table.music?.shuffle ?? false, levelDb: mix.table.music?.gainDb ?? 0, ...(repeat && { repeat }) };
-  const tracks = [...base.tracks, ...ids.filter((id) => !base.tracks.includes(id))];
-  return tracks.length === 0 ? mix : { ...mix, waitingMusic: { ...base, tracks } };
-}
 
 export interface MixDeskHost {
   isOn(): boolean;
@@ -46,7 +39,6 @@ export class MixDesk {
     this.table.commit(pressMood(this.table.mix, mood, active, this.shelf.readyOf(records), (id) => this.shelf.has(id), now, leadMs));
   }
 
-  /** Brings in what waits for its copy, as far as copies have come. */
   /** The table's sounds as their copies say now: a copy made while it played grows, and ends whole. */
   followCopies(): void {
     const { table } = this.table.mix;
@@ -58,27 +50,11 @@ export class MixDesk {
   }
 
   joinWaiting(): void {
-    const mix = this.withoutGiveUps(this.table.mix);
-    const { waitingLayers, waitingMusic, soonest } = mix;
-    if (waitingLayers.length === 0 && !waitingMusic && !soonest) return;
-    const ready = this.shelf.readyOf([...this.waitingIds(), ...(soonest?.sounds ?? [])].flatMap((id) => this.shelf.recordOf(id) ?? []));
-    const timing = this.table.timing();
-    this.table.commit(applySoonest(joinReady(mix, readyToJoin(mix, ready), timing), ready, timing));
+    this.table.joinWaiting();
   }
 
-  /** A selection waits for its first only while that can come: one refused or gone gives way to the next. */
-  private withoutGiveUps(mix: SoundMix): SoundMix {
-    return (mix.soonest?.sounds ?? []).reduce((held, id) => (this.shelf.mayCome(id) ? held : withoutSoonest(held, id)), mix);
-  }
-
-  /** Asks again for what waits, once a file may have come. */
   requestWaiting(): void {
-    this.shelf.request(this.waitingIds().flatMap((id) => this.shelf.recordOf(id) ?? []), true);
-  }
-
-  private waitingIds(): string[] {
-    const { waitingLayers, waitingMusic } = this.table.mix;
-    return [...waitingLayers.map((layer) => layer.sound), ...(waitingMusic?.tracks ?? [])];
+    this.table.requestWaiting();
   }
 
   /** Stop all, or Bring back what it held; the table stays silenced (on the wire too) while stopped. */

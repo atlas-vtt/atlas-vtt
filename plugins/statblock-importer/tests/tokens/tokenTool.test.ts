@@ -46,7 +46,7 @@ describe('a book in a build that extracts no statblocks', () => {
     // The tool draws on the reader's pages; its list stands in its own panel at the right, with its count and Import at
     // its foot, and the side panel stays.
     const panelOf = host.querySelector('.asi-reader-end.asi-token-side');
-    expect([tools[0]?.getAttribute('aria-pressed'), host.querySelector('.asi-reader-page .asi-token-layer')?.getAttribute('data-drawing'), panelOf !== null, panelOf?.querySelector('.asi-token-foot .asi-token-count')?.textContent, panelOf?.querySelector('.asi-token-foot .asi-book-bar__import') !== null, host.querySelector('.asi-reader-side') !== null]).toEqual(['true', 'crop', true, t('tokens.count', { count: 0 }), true, true]);
+    expect([tools[0]?.getAttribute('aria-pressed'), host.querySelector('.asi-reader-page .asi-token-layer')?.getAttribute('data-drawing'), panelOf !== null, panelOf?.querySelector('.asi-token-foot .asi-token-count')?.textContent, panelOf?.querySelector('.asi-token-foot .asi-book-bar__import') !== null, host.querySelector('.asi-reader-side') !== null]).toEqual(['true', 'crop', true, t('list.count', { count: 0 }), true, true]);
     expect(buttonNamed(host, t('book.next')) !== undefined).toBe(true);
     expect(host.querySelectorAll('.asi-book-bar__mode, .asi-book-bar__add, .asi-book-bar__tick-all, .asi-book-bar__more, .asi-book-bar__teach, .asi-header__recognition, .asi-find-start, .asi-book-box, .asi-book-card').length).toBe(0);
 
@@ -57,7 +57,7 @@ describe('a book in a build that extracts no statblocks', () => {
 
     panel.drag(host.querySelector('.asi-token-layer'), [20, 20], [200, 300]);
     await panel.settle();
-    const name = host.querySelector<HTMLInputElement>('.asi-token-row input');
+    const name = host.querySelector<HTMLTextAreaElement>('.asi-token-cell__name');
     expect(name?.value).toBe(drawnName(rig.job, 1));
     panel.type(name, 'Gnoll');
     await panel.settle();

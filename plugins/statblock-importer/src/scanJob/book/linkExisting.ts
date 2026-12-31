@@ -39,7 +39,9 @@ function linkedBase(statblock: DraftStatblock, note: FolderNote, unnamed: string
 }
 
 function linkedNote(statblock: DraftStatblock, note: FolderNote, unnamed: string): WrittenFile {
-  return { of: { kind: 'note', id: statblock.id }, path: note.path, written: LINKED, made: LINKED, image: note.image, base: linkedBase(statblock, note, unnamed) };
+  // A picture the vault does not have is no art, and the note keeps naming it: it may still come, or be a link.
+  const image = statblock.art === null && !note.pictured ? null : note.image;
+  return { of: { kind: 'note', id: statblock.id }, path: note.path, written: LINKED, made: LINKED, image, base: linkedBase(statblock, note, unnamed) };
 }
 
 /** The token as it is now: a save changes only the parts the draft asks otherwise for, so its own picture is never drawn again. */
@@ -58,7 +60,7 @@ export function linkExisting(draft: BookDraft, matches: Matches, unnamed: string
     if (match.note) {
       saved.set(fileKey({ kind: 'note', id: statblock.id }), linkedNote(statblock, match.note, unnamed));
       // A statblock without art shows the note's picture, which its token is made from.
-      if (statblock.art === null && match.note.image !== null) statblocks.set(statblock.id, withArt(statblock, { kind: 'vault', path: match.note.image }));
+      if (statblock.art === null && match.note.image !== null && match.note.pictured) statblocks.set(statblock.id, withArt(statblock, { kind: 'vault', path: match.note.image }));
     }
     if (match.token) library.set(fileKey({ kind: 'art', id: statblock.id }), linkedToken({ kind: 'art', id: statblock.id }, match.token));
   }
@@ -70,4 +72,17 @@ export function leaveOut(draft: BookDraft, matches: Matches): BookDraft {
   if (matches.length === 0) return draft;
   const statblocks = new Set(matches.map((match) => match.id));
   return { ...draft, statblocks: draft.statblocks.map((statblock) => (statblocks.has(statblock.id) ? { ...statblock, included: false } : statblock)) };
+}
+
+/**
+ * The draft without what earlier imports recorded of statblocks and tokens it no longer has: their notes, tokens and
+ * pictures are the user's from then on, and one the draft makes anew finds them by their name (`existingMatches`). The
+ * library's token of a square taken out of the book stays recorded: no other square has its id, and a step back that
+ * brings the square again finds it imported.
+ */
+export function withoutGone(draft: BookDraft): BookDraft {
+  const there = new Set([...draft.statblocks.map(({ id }) => id), ...draft.tokens.map(({ id }) => id)]);
+  const has = ({ of }: { readonly of: WrittenFile['of'] }): boolean => of.kind === 'template' || there.has(of.id);
+  const kept = (token: LibraryToken): boolean => token.of.kind === 'token' || has(token);
+  return draft.saved.every(has) && draft.library.every(kept) ? draft : { ...draft, saved: draft.saved.filter(has), library: draft.library.filter(kept) };
 }

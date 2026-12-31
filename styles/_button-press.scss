@@ -13,7 +13,8 @@
 // Atlas buttons are buttons with an `atlas-` class, and buttons inside an element with one, except in
 // Obsidian's own content Atlas shows (a note rendered in a preview, an embedded editor), which keeps
 // Obsidian's look. Colour swatches keep their fill, since it is the colour being chosen (they press
-// by scale; a dice colour's d20 too), and a text link has no surface to tint. A row whose body is one button beside
+// by scale; a dice colour's d20 too), and a text link has no surface to tint. A statblock's token socket is round and
+// washes its art itself. A row whose body is one button beside
 // controls of its own is pressed whole where that button is pressed, while each control takes the tint alone: a saved
 // roll's card (its roll), a sound root in the library's rail (its name) and a composer's head in the starter music
 // panel (its fold). An inventory's item is pressed whole wherever its line is, and stays so while its card is open.
@@ -33,6 +34,7 @@
       .atlas-accent-swatch,
       .atlas-dice-colour-strip__option,
       .atlas-dice-presets__roll,
+      .atlas-sb-token-socket,
       .atlas-sound-lib__root-name,
       .atlas-sound-packs__toggle,
       .atlas-inventory-item__open

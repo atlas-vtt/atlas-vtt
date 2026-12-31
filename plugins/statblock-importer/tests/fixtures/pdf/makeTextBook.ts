@@ -35,6 +35,8 @@ export type TextLine = string | { readonly label: string; readonly text: string;
 export interface TextStatblock {
   readonly name: string;
   readonly lines: readonly TextLine[];
+  /** Its lines from this one on stand at the top of the next column, or of the next page. */
+  readonly breaksAt?: number;
 }
 
 /** Where a statblock was drawn: its page and the box around its lines, in page points from the top left. */
@@ -42,6 +44,8 @@ export interface DrawnStatblock {
   readonly name: string;
   readonly page: number;
   readonly box: readonly [number, number, number, number];
+  /** Where it goes on, for one that breaks. */
+  readonly rest?: Omit<DrawnStatblock, 'name' | 'rest'>;
 }
 
 function wrap(text: string, font: PDFFont, size: number): string[] {
@@ -72,24 +76,33 @@ export async function makeTextBook(layout: TextBookLayout, statblocks: readonly 
   let writer = new PageWriter(doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]), 0);
   let column = 0;
   let top = TOP;
+  const turn = (): void => {
+    column += 1;
+    top = TOP;
+    if (column < COLUMNS.length) return;
+    writer = new PageWriter(doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]), writer.index + 1);
+    column = 0;
+  };
   for (const statblock of statblocks) {
     const body = statblock.lines.flatMap((line): TextLine[] => (typeof line === 'string' ? wrap(line, bodyFont, layout.bodySize) : [line]));
     const labelled = (label: string, text: string): number => labelFont.widthOfTextAtSize(`${label} `, layout.bodySize) + bodyFont.widthOfTextAtSize(text, layout.bodySize);
     const widthOf = (line: TextLine): number => (typeof line === 'string' ? bodyFont.widthOfTextAtSize(line, layout.bodySize) : labelled(line.label, line.text) + (line.then ? labelled(` ${line.then.label}`, line.then.text) : 0));
     const height = layout.nameSize * 1.4 + body.length * leading;
-    if (top + height > BOTTOM) {
-      column += 1;
-      top = TOP;
-      if (column >= COLUMNS.length) {
-        writer = new PageWriter(doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]), writer.index + 1);
-        column = 0;
-      }
-    }
-    const x = COLUMNS[column] ?? COLUMNS[0];
+    if (top + height > BOTTOM) turn();
+    let x = COLUMNS[column] ?? COLUMNS[0];
     let baseline = top + layout.nameSize;
-    const right = Math.max(writer.text(x, baseline, statblock.name, nameFont, layout.nameSize, layout.nameColour), ...body.map((line) => x + widthOf(line)));
+    const upper = body.slice(0, statblock.breaksAt);
+    const right = Math.max(writer.text(x, baseline, statblock.name, nameFont, layout.nameSize, layout.nameColour), ...upper.map((line) => x + widthOf(line)));
     baseline += layout.nameSize * 0.4;
-    for (const line of body) {
+    let box: DrawnStatblock['box'] | null = null;
+    const { index: page } = writer;
+    for (const [at, line] of body.entries()) {
+      if (at === statblock.breaksAt) {
+        box = [x, top, right, baseline + layout.bodySize * 0.3];
+        turn();
+        x = COLUMNS[column] ?? COLUMNS[0];
+        baseline = top;
+      }
       baseline += leading;
       if (typeof line === 'string') writer.text(x, baseline, line, bodyFont, layout.bodySize);
       else {
@@ -97,7 +110,8 @@ export async function makeTextBook(layout: TextBookLayout, statblocks: readonly 
         if (line.then) writer.text(writer.text(end, baseline, ` ${line.then.label} `, labelFont, layout.bodySize), baseline, line.then.text, bodyFont, layout.bodySize);
       }
     }
-    drawn.push({ name: statblock.name, page: writer.index, box: [x, top, right, baseline + layout.bodySize * 0.3] });
+    const last = { page: writer.index, box: [x, top, box ? Math.max(...body.slice(statblock.breaksAt).map((line) => x + widthOf(line))) : right, baseline + layout.bodySize * 0.3] } as const;
+    drawn.push({ name: statblock.name, ...(box ? { page, box, rest: last } : last) });
     top = baseline + GAP;
   }
   return { bytes: await doc.save(), drawn };

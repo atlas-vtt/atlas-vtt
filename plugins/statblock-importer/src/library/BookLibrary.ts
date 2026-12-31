@@ -108,12 +108,16 @@ export class BookLibrary {
     return this.places.lookAgain(sha256, ticket);
   }
 
-  /** The book's PDF lies at `path` (a vault PDF the user picked has its hash); resolves whether the book took it: a forgotten book stays so. */
   /** The user handed in the book's PDF from outside the vault, which has none: the book is held from there in this session. */
   heldOutside(sha256: string): void {
     this.places.heldOutside(sha256);
   }
 
+  onPdfRetry(sha256: string, retry: () => void): () => void {
+    return this.places.onRetry(sha256, retry);
+  }
+
+  /** The book's PDF lies at `path` (a vault PDF the user picked has its hash); resolves whether the book took it: a forgotten book stays so. */
   found(sha256: string, path: string, ticket: Ticket = this.lives.ticket()): Promise<boolean> {
     return this.places.found(sha256, path, ticket);
   }
@@ -201,9 +205,9 @@ export class BookLibrary {
     return lost.length === 1 ? lost[0]?.sha256 ?? null : null;
   }
 
-  /** A file or folder moved in the vault: every book whose draft records it follows. */
-  moved(from: string, to: string): Promise<void> {
-    return this.moves.moved(from, to);
+  /** A file or folder moved in the vault: every book whose draft records it follows, and so does where a note came from. */
+  async moved(from: string, to: string): Promise<void> {
+    await Promise.all([this.moves.moved(from, to), this.deps.books.origins.moved(from, to)]);
   }
 
   /** Writes any deferred catalogue update now, such as when a book panel closes. */

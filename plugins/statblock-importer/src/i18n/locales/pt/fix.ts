@@ -10,5 +10,4 @@ export const fix = {
   'fix.differ': { one: '{count} difere da sua correção em {name}.', other: '{count} diferem da sua correção em {name}.' },
   'fix.show': 'Mostrar',
   'fix.undo': 'Desfazer',
-  'book.ready': 'Todos os campos conferidos. Pronto para importar.',
 } satisfies Translation;

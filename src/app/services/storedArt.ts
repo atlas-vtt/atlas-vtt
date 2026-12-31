@@ -5,6 +5,8 @@ import { lookPictureName, storedArtExtension, uniqueStoredName } from './assetIm
 import { GLOBAL_ASSETS_DIR } from './assetPaths';
 import { AssetRegistrationUncertainError } from './assetRegistrationRecovery';
 import type { AssetThumbnailService } from './AssetThumbnailService';
+import { sameBytes } from '../utils/sameBytes';
+import { inFileTurn } from './fileTurns';
 
 /** Records registered with one save of the asset index: 6,000 tokens saved one by one wrote about 20 GB. */
 export const REGISTER_BATCH = 100;
@@ -161,13 +163,23 @@ async function writeNamedAssetFile(app: App, fileName: string, data: ArrayBuffer
 export interface ReplacingArt extends Required<Pick<NewArt, 'name' | 'bytes' | 'thumbnail'>>, Pick<NewArt, 'keptName'> {
   /** The stored art written over; where it is gone, the art is stored as new art. */
   storedPath: string | undefined;
+  /** What the stored art must still hold (null: be gone), or nothing is written and `StoredArtChanged` thrown; left out, whatever it holds is written over. */
+  replaces?: ArrayBuffer | null;
+}
+
+/** The stored art holds other bytes than the ones that were to be replaced: someone stored other art meanwhile. */
+export class StoredArtChanged extends Error {
+  constructor(path: string) {
+    super(`${path} holds other art by now.`);
+    this.name = 'StoredArtChanged';
+  }
 }
 
 /**
  * Writes `art` over the asset's stored art, with a thumbnail for the path it ends at, then runs
  * `record`, which names both in the asset's record and returns the thumbnail it named before. That
  * one is discarded only after, and only where it is another: a record that failed to save still
- * names it.
+ * names it. Art and thumbnail of one file are written in turn (`inFileTurn`): two that replace it at once leave a pair.
  */
 export async function replaceStoredArt(
   app: App,
@@ -175,10 +187,15 @@ export async function replaceStoredArt(
   art: ReplacingArt,
   record: (stored: StoredArt) => Promise<string | undefined>,
 ): Promise<void> {
-  const imagePath = await overwriteStoredImage(app, art.storedPath, art.bytes, art.keptName)
-    ?? await writeAssetFile(app, art.name, art.bytes, storedArtExtension(art.bytes, art.keptName));
-  const thumbnailPath = await thumbnails.tryThumbnailForImage(imagePath, art.thumbnail);
-  const previous = await record({ imagePath, ...(thumbnailPath && { thumbnailPath }) });
+  const write = async (): Promise<StoredArt> => {
+    const imagePath = await overwriteStoredImage(app, art.storedPath, art.bytes, art.keptName, art.replaces)
+      ?? await writeAssetFile(app, art.name, art.bytes, storedArtExtension(art.bytes, art.keptName));
+    const thumbnailPath = await thumbnails.tryThumbnailForImage(imagePath, art.thumbnail);
+    return { imagePath, ...(thumbnailPath && { thumbnailPath }) };
+  };
+  const stored = await (art.storedPath === undefined ? write() : inFileTurn(art.storedPath, write));
+  const { thumbnailPath } = stored;
+  const previous = await record(stored);
   if (previous && previous !== thumbnailPath) await thumbnails.tryDiscard(previous);
 }
 
@@ -195,21 +212,22 @@ const RESTORED_BYTES = 64 * 1024 * 1024;
  * and opens the file by its new name, which must not hold the old bytes then. A rename that
  * fails puts the old bytes back, so the old name never keeps art its extension does not name.
  * `keptName` is the name of the file whose bytes `data` are, where they were kept as they came.
+ * `replaces` are the bytes the file must still hold (`ReplacingArt`).
  */
-export async function overwriteStoredImage(app: App, imagePath: string | undefined, data: ArrayBuffer, keptName?: string): Promise<string | null> {
+export async function overwriteStoredImage(app: App, imagePath: string | undefined, data: ArrayBuffer, keptName?: string, replaces?: ArrayBuffer | null): Promise<string | null> {
   const file = imagePath ? app.vault.getAbstractFileByPath(imagePath) : null;
   if (!(file instanceof TFile)) return null;
   // Read before the first wait: a rename changes the path of this very handle.
   const from = file.path;
   const extension = storedArtExtension(data, keptName);
-  if (sameExtension(file.extension, extension)) {
-    await app.vault.modifyBinary(file, data);
-    return from;
-  }
+  const renames = !sameExtension(file.extension, extension);
+  const before = replaces !== undefined || (renames && file.stat.size <= RESTORED_BYTES) ? await app.vault.readBinary(file) : null;
+  // Obsidian compares and writes in one step only for text: nothing is waited for between this and the write.
+  if (replaces !== undefined && !(replaces && before && sameBytes(new Uint8Array(before), new Uint8Array(replaces)))) throw new StoredArtChanged(from);
+  await app.vault.modifyBinary(file, data);
+  if (!renames) return from;
   const stem = from.slice(0, from.length - file.extension.length - 1);
   const path = app.vault.getAbstractFileByPath(`${stem}.${extension}`) ? `${stem}_${Date.now()}.${extension}` : `${stem}.${extension}`;
-  const before = file.stat.size <= RESTORED_BYTES ? await app.vault.readBinary(file) : null;
-  await app.vault.modifyBinary(file, data);
   try {
     await app.fileManager.renameFile(file, path);
   } catch (error) {

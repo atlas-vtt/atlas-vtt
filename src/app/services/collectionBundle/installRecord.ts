@@ -1,4 +1,5 @@
 import type { App } from 'obsidian';
+import { createKept, processKept } from '../../plugin/cutWrites';
 import { ensureFolder } from '../../plugin/vaultFolders';
 import { ATLAS_VTT_DIR, collectionFolderPath } from '../assetPaths';
 import type { CollectionMetadata } from '../AssetService';
@@ -144,10 +145,10 @@ export async function writeInstallRecord(app: App, record: InstallRecord): Promi
   const content = JSON.stringify(record);
   const file = app.vault.getFileByPath(path);
   if (file) {
-    await app.vault.process(file, () => content);
+    await processKept(app, file, () => content);
   } else {
     await ensureFolder(app, collectionFolderPath(record.collectionId));
-    await app.vault.create(path, content);
+    await createKept(app, path, content);
   }
 }
 

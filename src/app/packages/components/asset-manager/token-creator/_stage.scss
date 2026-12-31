@@ -1,0 +1,49 @@
+@use '../../../../../../styles/tokens' as *;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Token Creator – The card whose overflow area is being set
+// ═══════════════════════════════════════════════════════════════════════════
+// Among several cards, the one with its handles out grows out of the grid until it fills the pane: erasing stray art and
+// setting the arc is fine work (`useOverflowStage`, which moves it). The others stand back until it is in its place again.
+
+// The card without its well: the name, the size and the zoom, with the gaps and the padding round them.
+$rows: calc(5 * #{$surface-inset} + 3 * var(--input-height));
+
+.atlas-token-creator__window--rings > .atlas-token-creator__previews:not(.atlas-empty) {
+  // The card asks the height the pane has.
+  container: atlas-creator-pane / size;
+
+  &:has(.atlas-token-card--staged) {
+    overflow: hidden;
+  }
+}
+
+.atlas-token-creator__cell {
+  min-width: 0;
+}
+
+.atlas-token-creator__grid--staged .atlas-token-card:not(.atlas-token-card--staged) {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.atlas-token-card--staged {
+  --atlas-stage-rows: #{$rows};
+  position: absolute;
+  z-index: 1;
+  // Over what the pane shows of its rows: its content box, from where this row starts.
+  inset-inline: 0;
+  top: calc(var(--atlas-stage-top) + #{$spacing-l});
+  bottom: calc(100% - var(--atlas-stage-top) - #{$spacing-l} - 100cqb);
+  width: min(100%, 100cqb - var(--atlas-stage-rows) + 2 * #{$surface-inset});
+  height: fit-content;
+  margin: auto;
+
+  &:has(.atlas-token-card__tags) {
+    --atlas-stage-rows: calc(#{$rows} + 1.5 * #{$font-ui-smaller} + #{$surface-inset});
+  }
+
+  &.atlas-selected {
+    background: color-mix(in oklch, var(--interactive-accent) 10%, var(--background-primary));
+  }
+}

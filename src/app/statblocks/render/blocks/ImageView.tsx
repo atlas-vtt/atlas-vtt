@@ -1,7 +1,7 @@
 import React from 'react';
-import { TokenLookPortrait } from '../../../packages/components/shared/TokenLookPortrait';
 import type { ImageBlock } from '../../model/templateTypes';
 import { valueText } from '../../values/valueText';
+import { StatblockTokenArt } from '../shared/StatblockTokenArt';
 import { linkedTokenArt, statblockImageSrc, statblockImageToken } from '../shared/statblockImage';
 import { useSheet } from '../sheetContext';
 import { StandIn } from '../values/ValueText';
@@ -16,7 +16,7 @@ function ImageContent({ block, display }: BlockViewProps<ImageBlock>): React.JSX
   const art = state.token?.art;
   const name = valueText(state.reader('name'));
   if (art) {
-    return <TokenLookPortrait className="atlas-sb-token-image" src={art.src} alt={name} token={art.token} />;
+    return <StatblockTokenArt src={art.src} alt={name} token={art.token} />;
   }
 
   const raw = valueText(state.reader(block.field));
@@ -28,7 +28,7 @@ function ImageContent({ block, display }: BlockViewProps<ImageBlock>): React.JSX
   if (block.shape === 'token') {
     // Art that is a token's is framed as that token is, so the statblock and the map agree.
     const token = linked?.token ?? (app ? statblockImageToken(app, raw, sourcePath) : null);
-    return <TokenLookPortrait className="atlas-sb-token-image" src={src} alt={name} token={libraryTokenSubject(token)} />;
+    return <StatblockTokenArt src={src} alt={name} token={libraryTokenSubject(token)} />;
   }
   return <img className="atlas-sb-portrait-image" src={src} alt={name} draggable={false} decoding="async" />;
 }

@@ -1,4 +1,10 @@
-import { isRecord, PLAYER_ID_PATTERN, TABLE_CODE_PATTERN } from '../../protocol/index.ts';
+import type { App } from 'obsidian';
+import { CampaignPlayers } from '../../../campaigns/players/CampaignPlayers';
+import { linkOf, readPlayers } from '../../../campaigns/players/playersFile';
+import { onTokensDeleted } from '../../../services/tokenDeletes';
+import { runInBackground } from '../../../utils/backgroundTask';
+import { characterTagOf } from './characterSheet.ts';
+import { isCharacterTag, isRecord, PLAYER_ID_PATTERN, TABLE_CODE_PATTERN } from '../../protocol/index.ts';
 import { companionTimers, every, type Timers } from '../companionTimers.ts';
 import type { Http } from '../../../account/http.ts';
 import { obsidianHttp } from '../../../account/obsidianHttp.ts';
@@ -9,6 +15,7 @@ import { BookRoutes, type BookAccount } from './bookRoutes.ts';
 export interface BookDelete {
   readonly code: string;
   readonly player?: string;
+  readonly characterTag?: string;
 }
 
 /** How often deletions the server has not taken are asked for again. */
@@ -22,6 +29,10 @@ export function readBookDeletes(value: unknown): BookDelete[] {
   return value.flatMap((entry): BookDelete[] => {
     if (!isRecord(entry) || typeof entry.code !== 'string' || !TABLE_CODE_PATTERN.test(entry.code)) return [];
     if (entry.player !== undefined && (typeof entry.player !== 'string' || !PLAYER_ID_PATTERN.test(entry.player))) return [];
+    if (entry.characterTag !== undefined) {
+      if (typeof entry.player !== 'string' || !isCharacterTag(entry.characterTag)) return [];
+      return [{ code: entry.code, player: entry.player, characterTag: entry.characterTag }];
+    }
     return [{ code: entry.code, ...(typeof entry.player === 'string' && { player: entry.player }) }];
   }).slice(-MAX_DELETES);
 }
@@ -52,6 +63,19 @@ export class BookDeletes {
     void this.retry();
   }
 
+  character(code: string, player: string, characterTag: string, remove: boolean): void {
+    const list = this.store.read();
+    const matches = (entry: BookDelete): boolean => entry.code === code && entry.player === player && entry.characterTag === characterTag;
+    if (!remove) {
+      if (list.some(matches)) this.store.write(list.filter((entry) => !matches(entry)));
+      return;
+    }
+    const covered = list.some((entry) => entry.code === code && entry.characterTag === undefined && (entry.player === undefined || entry.player === player));
+    if (covered || list.some(matches)) return;
+    this.store.write([...list, { code, player, characterTag }].slice(-MAX_DELETES));
+    void this.retry();
+  }
+
   /** Asks the server for every deletion it has not taken, one after the other. */
   async retry(): Promise<void> {
     this.again = this.trying;
@@ -59,7 +83,8 @@ export class BookDeletes {
     this.trying = true;
     try {
       for (const wanted of this.store.read()) {
-        if (await this.routes.remove(wanted.code, wanted.player)) this.store.write(this.store.read().filter((kept) => kept !== wanted));
+        if (!this.store.read().includes(wanted)) continue;
+        if (await this.routes.remove(wanted.code, wanted.player, wanted.characterTag)) this.store.write(this.store.read().filter((kept) => kept !== wanted));
       }
     } finally {
       this.trying = false;
@@ -73,6 +98,29 @@ let current: BookDeletes | null = null;
 /** Deletes a player's saved book at the table of `code`, or every book saved there; nothing where no code is given or online play is not loaded. */
 export function forgetSavedBooks(code: string | null, player?: string): void {
   if (code !== null) current?.add(code, player);
+}
+
+export function characterOwnerChanged(code: string | null, id: string, before?: string, after?: string): void {
+  if (code === null || !current) return;
+  const tag = characterTagOf(code, id);
+  if (after !== undefined) current.character(code, after, tag, false);
+  if (before !== undefined && before !== after) current.character(code, before, tag, true);
+}
+
+export function followCharacterDeletes(app: App): () => void {
+  return onTokensDeleted(app, (ids) => {
+    const files = CampaignPlayers.forApp(app);
+    if (!files) return;
+    runInBackground(files.whenLoaded().then(() => {
+      for (const file of files.entries()) {
+        const code = linkOf(file);
+        if (code === null) continue;
+        for (const player of readPlayers(file)) {
+          for (const id of player.characters) if (ids.has(id)) characterOwnerChanged(code, id, player.id);
+        }
+      }
+    }), 'Removing deleted characters from saved sheets');
+  });
 }
 
 /** Makes the deletions `store` keeps this device's, asked of Atlas's table server with `account` now and every `DELETE_AGAIN_MS`; returns what stops that. */

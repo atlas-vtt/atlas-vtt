@@ -18,7 +18,12 @@ interface TokenCreatorRailProps {
   source: CreatorSource;
   onSourceChange: (source: CreatorSource) => void;
   sourceDisabled: boolean;
-  isEditing: boolean;
+  /** The library's tokens are edited, one alone or several; null while creating. */
+  editing: 'one' | 'several' | null;
+  /** The cards are a plugin's: no others are added to them. */
+  handed: boolean;
+  /** It is clear which edited token a new picture would be for. */
+  replaceable: boolean;
   previews: TokenPreviewsApi;
   /** The previews its lower half changes: the selected ones, none while they are out of view or not known yet. */
   chosen: readonly TokenPreview[];
@@ -42,18 +47,33 @@ interface TokenCreatorRailProps {
  * in the column comes and goes.
  */
 export function TokenCreatorRail(props: TokenCreatorRailProps): React.JSX.Element {
-  const { mode, isEditing, previews, chosen } = props;
+  const { mode, editing, previews, chosen } = props;
   const off = chosen.length === 0;
+  const one = editing === 'one';
+  const sources = (
+    <CreatorSources
+      mode={mode}
+      isEditing={editing !== null}
+      off={editing !== null && !off && !props.replaceable ? t('creator.token.selectOne') : undefined}
+      source={props.source}
+      onSourceChange={props.onSourceChange}
+      disabled={props.sourceDisabled || (editing === 'several' && off)}
+      formats={props.formats}
+      onFiles={props.onFiles}
+    />
+  );
   return (
     // A plain group, not a landmark: the window behind already has the page's one sidebar (axe landmark-unique).
-    <div className={cn('atlas-token-creator__rail', isEditing && 'atlas-token-creator__rail--edit')} inert={props.sourceDisabled}>
-      <section className="atlas-token-creator__group">
-        {!isEditing && <div className="atlas-token-creator__group-title">{t('creator.addImages')}</div>}
-        <CreatorSources mode={mode} isEditing={isEditing} source={props.source} onSourceChange={props.onSourceChange} disabled={props.sourceDisabled} formats={props.formats} onFiles={props.onFiles} />
-      </section>
+    <div className={cn('atlas-token-creator__rail', one && 'atlas-token-creator__rail--edit')} inert={props.sourceDisabled}>
+      {editing !== 'several' && !props.handed && (
+        <section className="atlas-token-creator__group">
+          {!one && <div className="atlas-token-creator__group-title">{t('creator.addImages')}</div>}
+          {sources}
+        </section>
+      )}
 
       <section className="atlas-token-creator__group">
-        {!isEditing && <div className="atlas-token-creator__group-title">{t(`creator.${mode}.groupAll`)}</div>}
+        {!one && <div className="atlas-token-creator__group-title">{t(`creator.${mode}.groupAll`)}</div>}
         <div className="atlas-token-creator__field">
           <div className="atlas-token-creator__label">{t('creator.collection')}</div>
           <CollectionSelect value={props.collection} options={props.collections} onChange={props.onCollectionChange} />
@@ -63,7 +83,8 @@ export function TokenCreatorRail(props: TokenCreatorRailProps): React.JSX.Elemen
 
       <LabelTooltip label={t(`creator.${mode}.selectFirst`)} describe suppressed={!off} side="right">
         <section className={cn('atlas-token-creator__group', off && 'atlas-token-creator__group--off')} aria-disabled={off || undefined}>
-          {!isEditing && <div className="atlas-token-creator__group-title">{t(`creator.${mode}.groupSelected`)}</div>}
+          {!one && <div className="atlas-token-creator__group-title">{t(`creator.${mode}.groupSelected`)}</div>}
+          {editing === 'several' && sources}
           {mode === 'token' && <SelectedCrop chosen={chosen} previews={previews} />}
           <TagPicker available={props.availableTags} selected={off ? [] : props.selectedTags} onToggle={props.onToggleTag} onCreate={props.onCreateTag} disabled={off || props.tagsDisabled} />
         </section>

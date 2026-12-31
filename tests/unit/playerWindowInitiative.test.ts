@@ -173,7 +173,8 @@ describe('player initiative panel', () => {
     // A token the GM's map does not name goes unnamed for players too
     store.setState({ tokenSettings: { ...MAP_NAMES, showNameplates: false } });
     expect(panel()?.textContent).not.toContain('Hero');
-    expect(panel()?.textContent).toContain('Unknown Creature');
+    expect(panel()?.querySelector('.atlas-initiative-card')).not.toBeNull();
+    expect(panel()?.querySelector('.atlas-initiative-card__name')).toBeNull();
     store.setState({ tokenSettings: MAP_NAMES });
     expect(panel()?.textContent).toContain('Hero');
     const objects = store.getState().objects;

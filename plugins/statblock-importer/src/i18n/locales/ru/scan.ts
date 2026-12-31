@@ -5,5 +5,5 @@ export const scan: Translation = {
   'scan.opening': 'Открытие {file}…',
   'scan.page': 'Страница {page} из {total}',
   'scan.fit.lackMore': { one: 'ещё {count}', few: 'ещё {count}', many: 'ещё {count}', other: 'ещё {count}' },
-  'scan.undo.hint': 'Удалённые файлы попадут в корзину. Файлы, изменённые вами позже, и шаблон останутся.',
+  'scan.undo.hint': 'Удалённые файлы попадут в корзину. Всё, что вы изменили позже, и шаблон останутся.',
 };

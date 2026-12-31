@@ -2,23 +2,27 @@ import { App, TFile } from 'obsidian';
 import { AssetRegistrationUncertainError } from '../../../../services/assetRegistrationRecovery';
 import { withStatblockImportLock } from '../../../../services/statblockImportLock';
 import { requireResolvedBestiary, statblockImportCandidate, statblockLookup, type StatblockLookup } from '../../../../services/statblockImportCandidates';
-import { AssetService, type NewAsset } from '../../../../services/AssetService';
+import { AssetService, type Asset, type NewAsset } from '../../../../services/AssetService';
 import { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
+import { registeredTagNames } from '../../../../services/registeredTags';
 import { t } from '../../../../i18n';
 import { ArtBatch, REGISTER_BATCH } from '../../../../services/storedArt';
 import { keptArtOf, takesVideo } from './creatorKeptArt';
 import { convertWholeArt, type WholeArt } from '../../../../ringPanel/wholeArt';
 import { cardArt } from '../../../../ringPanel/cardArt';
 import { takeBack } from '../../../../ringPanel/backgroundPicture';
+import { whileHeld } from '../../../../ringPanel/heldPictures';
+import { picturesOfLooks } from '../../../../tokenLooks/lookPictures';
 import { HeldBatchPictures } from './heldBatchPictures';
 import { cardVellumSave, paintSavedVellum, withoutLookBackground, writePaintedVellum, type PaintedSavedVellum } from '../../../../ringPanel/vellum/savedVellum';
 import { isAnimatedImageFile } from '../../../../imageProcessing/animatedImages';
 import type { LookArt, LookBackground, TokenLook } from '../../../../tokenLooks/lookTypes';
 import { vellumWaits } from '../../../../tokenLooks/lookVellum';
 import { prepareSaveImage, type SaveImageContext } from './prepareSaveImages';
-import { saveEditedPreview } from './saveEditedPreview';
+import { SAVE_BYTES, SAVE_CONCURRENCY } from './saveLimits';
+import { saveEditedPreviews } from './saveEditedPreviews';
 import { cardFramed, ringDefaultsOf } from '../../../../ringPanel/cardFrame';
-import type { EditTokenInput, TokenPreview } from './types';
+import type { CreatedCard, EditTokenInput, TokenPreview } from './types';
 import type { UnsettledPreview } from './creatorDraft';
 import type { PreparedSaveLookup } from './preparedSave';
 import type { SavedToken } from './tokenStatblocks';
@@ -29,26 +33,31 @@ import { inPool } from '../../../../utils/inPool';
 import { primaryPath } from '../../../../services/vault-sync/assetFiles';
 import { REFRESH_ASSETS } from '../../../../services/assetEvents';
 
-/** Previews converted, painted and written side by side within a batch: bounds memory and vault I/O. */
-const SAVE_CONCURRENCY = 6;
-/** Bytes of the uploads being saved at one time. */
-const SAVE_BYTES = 64 * 1024 * 1024;
-
 export interface SaveTokenPreviewsOptions extends SaveImageContext {
   app: App;
   assetService: AssetService;
   previews: TokenPreview[];
   collection: string;
+  /** Edited assets stay each in the collection it is in, whatever `collection` says. */
+  staysInCollection?: boolean;
   tags: string[];
-  editToken?: EditTokenInput | null;
+  /** The assets edited, each by the preview with its id; left out, every preview becomes a new asset. */
+  editTokens?: readonly EditTokenInput[] | null;
   /** New tokens become player characters; an edited token keeps what it is. */
   playerCharacters?: boolean;
+  /**
+   * The cards come from a plugin, which hears of the tokens made of them. A note they link may still be to come, and
+   * their tags new to the collection.
+   */
+  onCreated?: ((created: readonly CreatedCard[]) => void) | undefined;
   /** Pre-computed artifacts (whole art, settled crops, stored vellum) ready to reuse when still current. */
   preparedSave?: PreparedSaveLookup | undefined;
   /** Called with every batch of previews once their assets are registered. */
   onSaved?: (ids: string[]) => void;
   /** Called with the tokens of every batch once they are registered (the Statblocks row makes their notes). */
   onTokensSaved?: (tokens: SavedToken[]) => void;
+  /** Called with the library ids of the maps of every batch once they are registered. */
+  onMapsSaved?: (ids: string[]) => void;
   /** Called with the previews of a batch whose save may or may not have registered them, before that error reaches the caller. */
   onUnsettled?: (previews: UnsettledPreview[]) => void;
   /** Called once per preview as it is saved or fails, with the count so far and the number being saved. */
@@ -79,37 +88,42 @@ async function checkStatblock(app: App, preview: TokenPreview, lookup: Statblock
 }
 
 /**
- * Persists every preview as an asset. In edit mode the single preview updates
- * the existing asset and replaces its image when one was uploaded or the crop changed.
+ * Persists every preview as an asset. In edit mode each preview updates its
+ * existing asset instead (`saveEditedPreviews`).
  * Returns the number of previews that were saved.
  */
 export async function saveTokenPreviews(options: SaveTokenPreviewsOptions): Promise<number> {
-  return options.previews.some(p => p.statblockPath)
+  // Edited cards leave no draft that would hold their pictures once their creator closes.
+  if (options.editTokens) return whileHeld(() => picturesOfLooks(options.previews), () => savePreviews(options));
+  return checksStatblocks(options)
     ? withStatblockImportLock(options.app, () => savePreviews(options))
     : savePreviews(options);
 }
 
+const checksStatblocks = ({ previews, onCreated }: SaveTokenPreviewsOptions): boolean => !onCreated && previews.some(p => p.statblockPath);
+
 async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> {
-  const { app, assetService, mode, previews, collection, tags, editToken } = options;
+  const { app, assetService, mode, previews, collection, tags, editTokens } = options;
   const destinations = await assetService.getCollections();
   const destination = destinations.find(c => c.id === collection) ?? destinations.find(c => c.name === collection);
   if (!destination) throw new Error('The destination collection no longer exists. Choose another collection.');
   const thumbnails = AssetThumbnailService.getInstance(app, assetService);
   const defaults = ringDefaultsOf(app);
   const framed = (preview: TokenPreview): boolean => mode === 'token' && cardFramed(preview, defaults);
-  const hasStatblocks = previews.some(p => p.statblockPath);
+  const hasStatblocks = checksStatblocks(options);
   if (hasStatblocks) await assetService.refreshMetadata();
 
-  if (editToken) {
-    const preview = previews[0];
-    if (!preview) return 0;
-    return saveEditedPreview({ ...options, thumbnails, editToken, preview, collectionId: destination.id, framed: framed(preview) });
-  }
+  if (editTokens) return saveEditedPreviews({ ...options, thumbnails, editTokens, collectionId: options.staysInCollection ? null : destination.id, framed });
 
   // Built once: every preview of this save links a different note, so the tokens it adds never change another's check.
   const lookup = hasStatblocks
     ? statblockLookup(await assetService.getTokenAssets(), requireResolvedBestiary(), { collection: destination.id, collections: destinations })
     : null;
+  const tagNames = options.onCreated && !options.signal?.aborted ? await registeredTagNames(assetService, destination.id, 'tokens', previews.flatMap(p => p.tags ?? tags)) : null;
+  const tagsOf = (preview: TokenPreview): string[] => {
+    const own = preview.tags ?? tags;
+    return tagNames ? [...new Set(own.flatMap(tag => tagNames.get(tag) ?? []))] : own;
+  };
   const conversion = new AbortController();
   const stopConversion = (): void => conversion.abort();
   options.signal?.addEventListener('abort', stopConversion, { once: true });
@@ -125,8 +139,9 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const register = async (): Promise<void> => {
     const written = batch.pending;
     if (written.length === 0) return;
+    let assets: readonly Asset[];
     try {
-      await batch.register((items) => assetService.addAssets(items.map(w => w.asset)));
+      assets = await batch.register((items) => assetService.addAssets(items.map(w => w.asset)));
     } catch (error) {
       if (error instanceof AssetRegistrationUncertainError) {
         options.onUnsettled?.(written.map(({ id, art }) => {
@@ -145,6 +160,8 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
       if (asset.type === 'map') prebuildMosaicCanvasAt(app, asset.mapFilePath);
     }
     options.onSaved?.(written.map(w => w.id));
+    options.onMapsSaved?.(assets.flatMap(({ id, type }) => (type === 'map' ? [id] : [])));
+    options.onCreated?.(written.flatMap(({ id }, at) => { const token = assets[at]; return token?.type === 'token' ? [{ id, token }] : []; }));
     options.onTokensSaved?.(written.flatMap(({ asset }) => (asset.type === 'token' ? [{ name: asset.name, imagePath: asset.imagePath, statblockPath: asset.statblockPath }] : [])));
   };
 
@@ -235,14 +252,15 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
           ? (() => { const rest = withoutLookBackground(chosenLook); return vellumBackground ? { ...rest, background: vellumBackground } : rest; })()
           : (vellumWaits(chosenLook?.background) ? withoutLookBackground(chosenLook) : chosenLook))
         : undefined;
-      const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };
+      const metadata = { collection: destination.id, tags: tagsOf(preview), ...(thumbnailPath && { thumbnailPath }) };
       const asset: NewAsset = mode === 'map'
         ? { type: 'map', name: preview.name, mapFilePath: imagePath, ...metadata }
         : {
           type: 'token', showRing: isFramed, name: preview.name, imagePath, ...(look && { look }),
           ...(preview.size !== undefined && { size: preview.size }),
           ...(preview.statblockPath ? { statblockPath: preview.statblockPath } : {}),
-          ...(options.playerCharacters && { playerCharacter: true as const }), ...metadata,
+          ...(preview.key !== undefined && { key: preview.key }),
+          ...((options.playerCharacters || preview.playerCharacter) && { playerCharacter: true as const }), ...metadata,
         };
       return { id: preview.id, asset, art: imagePath };
     } catch (error) {

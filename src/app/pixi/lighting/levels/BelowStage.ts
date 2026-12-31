@@ -1,5 +1,6 @@
 import { Container, type Matrix, type Renderer, type RenderTexture } from 'pixi.js';
 import { hasPendingChanges } from '../../RenderScheduler';
+import { seenFromAbove } from '../../token-renderer/look/depth/eye';
 import { destroyTree } from '../../utils/destroyTree';
 
 /** Over the map, beneath the tokens, as on the view's own stage (`MAP_LAYER_Z.liquids`). */
@@ -32,7 +33,8 @@ export interface BelowParts {
  */
 export class BelowStage {
   readonly root = new Container({ label: 'level-below', isRenderGroup: true });
-  private readonly world = new Container({ label: 'level-below-world', sortableChildren: true });
+  /** The level in its own coordinates, moved by the snapshot's camera. */
+  readonly world = new Container({ label: 'level-below-world', sortableChildren: true });
 
   constructor(parts: BelowParts) {
     parts.map.zIndex = 0;
@@ -46,6 +48,7 @@ export class BelowStage {
     parts.fog.zIndex = FOG_Z;
     this.world.addChild(parts.map, parts.tokens, parts.lighting, parts.roof, parts.fog);
     this.root.addChild(this.world);
+    seenFromAbove(this.root);
   }
 
   /** Whether something in the stage changed since its last render. */
