@@ -12,6 +12,7 @@ import { sha256 } from '../../utils/hashing';
 import { COLLECTION_FIELDS, type InstallRecord, type InstalledItem } from './installRecord';
 import type { PlanItemInput } from './importPlan';
 import { planImportPaths, remapPaths } from './pathRemap';
+import { withoutPluginKey } from './pluginKeys';
 import { isHiddenVaultPath, listHiddenFiles, readVaultBinary } from '../../utils/hiddenVaultFiles';
 import { systemPresetsOf } from '../mapCollectionRules';
 import { templateIdMap, withSettingsTemplates, type PlannedTemplate, type TemplateIdMap } from '../../statblocks/bundles/bundleTemplateIds';
@@ -72,7 +73,7 @@ interface ImportInputs {
 
 /** The record the import stores for a bundle asset: paths and ids rewritten, filed under the target collection. */
 export function installedAsset(asset: Asset, targets: ImportTargets): Asset {
-  return { ...remapPaths(asset, targets.rewrites), id: targets.assetIds.get(asset.id) ?? asset.id, collection: targets.collectionId };
+  return { ...remapPaths(withoutPluginKey(asset), targets.rewrites), id: targets.assetIds.get(asset.id) ?? asset.id, collection: targets.collectionId };
 }
 
 /** Asset fields naming files that deleting the asset trashes; an import must never point them outside Atlas's folder. */
