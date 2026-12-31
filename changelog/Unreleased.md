@@ -1,40 +1,42 @@
 ## New
 
-- **3D tokens** — Art stands out of its ring as you pan, zoom or move the token, and torches light the token and any ring from their side with shadows that move. New tokens start in 3D; for the ones you have, set Depth to 3D in the ring options. Graphics Settings turns 3D on or off for all tokens and sets the quality of their shadows.
+**3D tokens**
+- Token art stands out of its ring and throws shadows that move with the lights on the map
+- New tokens start in 3D, the ones you have stay flat until you change them
+- **Graphics Settings**: turn 3D tokens on or off and sets the quality of their shadows
+
+**General**
+- **Atlas VTT - Books:** Cut creatures out of PDF pages as tokens, without background or text (comes with Books update)
+- **Edit token:** Select several tokens and edit them all at once
+- **Plugin API:** Plugins can open the token creator and editor, and make tokens player characters ([docs](https://atlas-vtt.dev/docs/api)). Partly contributed by young-george
+
+## Atlas Online
+
+- **3D tokens:** Players see tokens in 3D too
+- **Between sessions:** Changes players make to their sheet are kept on the server until the next session, on all their devices
 
 ## Improved
 
-- **Maps from your images** — Right-click one or more images in the file explorer to create Atlas maps from them. Contributed by young-george.
-- **DM screen** — Hide the note or book beside the statblocks to give them the whole screen. Contributed by young-george.
-- **Statblock rolls** — A value can set a die's size: `1d@dex` rolls a d8 when Dexterity is 8. Contributed by jorgegomzar.
-- **Character sheets** — Changes made between sessions are now saved on the server until the next session starts.
-- **Dynamic lighting** — Maps with torches run faster, most of all on weaker graphics and with many tokens.
-- **Edit token** — Select several tokens and edit them all at once.
-- **Token zoom** — Zooming a token's art in Create tokens and Edit token keeps what is in the middle of the ring there.
-- **Overflow area** — In Create tokens, Set overflow area shows that token large, with everything that reaches over the ring in view, so stray art is easy to erase, and small again once you press it again. Scroll to zoom in while you erase: the eraser gets finer the closer you are. Undo and redo work there too.
-- **Sharper 3D tokens** — The art of 3D tokens keeps more of its fine detail on the map.
-- **Starter tokens** — All 155 tokens now have vellum backgrounds, artwork that reaches over the ring, and 3D switched on. Tokens already in your collection stay as you left them.
+- **Starter tokens:** All 155 now have a 3D effect
+- **Maps from images:** Create maps from images in the file explorer. Contributed by young-george
+- **DM screen:** Hide the note or book to give the statblocks the whole screen. Contributed by young-george
+- **Statblock rolls:** A value can set a die's size, such as `1d@dex`. Contributed by jorgegomzar
+- **Dynamic lighting:** Faster on maps with torches, most of all on weaker graphics
+- **Create tokens:** Multiple refinements to zooming and to the overflow area
 
 ## Fixed
 
-- **Character sheets** — Deleting a character, or giving it to someone else, now removes its sheet from the old player right away.
-- **Overflow in lists and statblocks** — Tokens whose art reaches far over the ring no longer look tiny in lists, and a statblock shows its token as it stands on the map.
-- **Campaigns** — A crash while Atlas saves no longer makes a campaign disappear from your list.
-- **Maps** — A crash while Atlas saves no longer leaves a map empty.
-- **Campaign files** — Atlas now tells you when it cannot read a file of a campaign.
-- **Vault check** — Atlas no longer mistakes a campaign's file for a missing scene or encounter.
-- **Maps** — Pictures saved with a rotation no longer open as shuffled pieces.
-- **Edit token** — A token keeps its picture and its crop when you edit it.
-- **Health bars** — Saving Collection settings no longer hides them on new scenes.
-- **Shortcuts** — Ctrl+Z and the other map keys no longer stop working beside notes or plugins that contain a menu.
-- **Initiative and dice rolls** — A creature whose nameplate is off shows players its picture alone, no longer "Unknown Creature".
-- **Lights** — Dragging a light with the lighting tool is smooth on maps with many walls.
-- **Sounds** — A sound plays again as soon as its missing file is back.
-- **Universal VTT** — When Atlas cannot read a map you dropped, it now points you to the file picker.
+- **Saving:** A crash while Atlas saves can no longer empty a map or remove a campaign
+- **Tokens:** Editing a token keeps its picture and crop
+- **Token lists:** Tokens with a lot of overflow no longer look tiny in lists and statblocks
+- **Maps:** Pictures saved with a rotation no longer open as shuffled pieces
+- **Lights:** Dragging a light is smooth on maps with many walls
+- **Health bars:** Saving collection settings no longer hides them on new scenes
+- **Initiative and dice:** Players no longer see "Unknown Creature" for creatures without a nameplate or where it's hidden
 
 ## Atlas Online Fixes
 
-- **Music** — Plays through in Firefox instead of stopping after two seconds.
-- **Animated tokens** — Players see a token's picture even when its video cannot play.
-- **Graphics** — The table comes back by itself when a player's browser briefly loses its graphics.
-- **Fog of war** — Hidden areas no longer flash up when a player's graphics come back.
+- **Character sheets:** Deleting or reassigning a character removes its sheet from the previous player
+- **Music:** Plays through in Firefox instead of stopping after two seconds
+- **Animated tokens:** Players see a token's picture even when its video cannot play
+- **Graphics:** The table comes back by itself when a browser loses its graphics, without showing what fog hides
