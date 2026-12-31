@@ -7,19 +7,22 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { codeFromStrings, networkCalls, unscopedSelectors } from '../../vite/bundleChecks.mts';
 import { releaseLeftovers } from '../../vite/releaseLeftovers.mts';
 
-/** Builds the companion as it ships (production) and checks what the bundle holds. */
+/** Builds the companion with everything it can do, for production, and checks what the bundle holds. */
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const out = mkdtempSync(path.join(tmpdir(), 'asi-build-'));
 
 describe('the built companion', () => {
   beforeAll(async () => {
-    const previous = process.env.NODE_ENV;
+    const previous = { mode: process.env.NODE_ENV, extracts: process.env.ASI_EXTRACTS };
     process.env.NODE_ENV = 'production';
+    // The release workflow builds without extraction and sets that for its tests too.
+    delete process.env.ASI_EXTRACTS;
     try {
       await build({ configFile: path.join(ROOT, 'vite.config.mts'), logLevel: 'error', build: { outDir: out } });
     } finally {
-      process.env.NODE_ENV = previous;
+      process.env.NODE_ENV = previous.mode;
+      if (previous.extracts !== undefined) process.env.ASI_EXTRACTS = previous.extracts;
     }
   }, 120_000);
   afterAll(() => rmSync(out, { recursive: true, force: true }));
