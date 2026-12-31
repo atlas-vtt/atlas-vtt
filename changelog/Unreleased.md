@@ -4,6 +4,9 @@
 
 ## Improved
 
+- **Maps from your images** — Right-click one or more images in the file explorer to create Atlas maps from them. Contributed by young-george.
+- **DM screen** — Hide the note or book beside the statblocks to give them the whole screen. Contributed by young-george.
+- **Statblock rolls** — A value can set a die's size: `1d@dex` rolls a d8 when Dexterity is 8. Contributed by jorgegomzar.
 - **Character sheets** — Changes made between sessions are now saved on the server until the next session starts.
 - **Dynamic lighting** — Maps with torches run faster, most of all on weaker graphics and with many tokens.
 - **Edit token** — Select several tokens and edit them all at once.
