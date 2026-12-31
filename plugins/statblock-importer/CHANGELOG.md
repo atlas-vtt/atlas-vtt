@@ -1,20 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
-- **Token creator** cuts creatures out of their page: click one, or drag a square around it, and only the figure is left, without background and text. Click it again for another reading. It all runs on your device.
-- Token squares now grow from the middle of the creature, where you start to drag. Hold Alt (Option on a Mac) to draw from a corner.
-- **Touch up** adds or erases parts of a figure with a brush, and **Keep background** takes the square as printed.
-- Tokens get the name the book prints for a creature, where it is certain.
-- **Import** opens Atlas's token creator with your new tokens, where you choose names, ring, background, Overflow and 3D. They are in your library once you press Create there, and the asset manager shows them (needs the next version of Atlas VTT).
-- Tokens show as a grid, those still to import above those already **Imported**. Click one to see it large.
-- **Import** takes only what is new or changed. **Import again** shows on tokens you deleted since.
-- **Undo import** keeps the tokens you changed in Atlas since.
-- Drop-down lists look as they do in Atlas, show long lists whole and open over the dialog they are in.
-- PDFs import and open again on older Obsidian installers, and PDFs that were skipped before are tried once more.
-- Books says so when it cannot read a PDF, and opens it by itself once the file is there.
-- Pressing Escape while you draw a token square no longer leaves a token behind.
-- Two-digit bonuses such as +16 can be rolled in books that print them with a hidden space.
+- **Token creator:** Click a creature to cut it out of its page, without background or text
+- **Touch up:** Add or erase parts of a figure with a brush, or keep the background as printed
+- **Names:** Tokens get the name the book prints for a creature, where it is certain
+- **Import:** Opens Atlas's token creator with your new tokens (needs Atlas VTT 0.26.0)
+- **Token list:** Updated UI for what gets imported
+- **Undo import:** Keeps the tokens you changed in Atlas since
+- **PDFs:** Open again on older Obsidian installers, and Books says when it cannot read one
+- **Dice rolls:** Two-digit bonuses such as `+16` can be rolled in books that print them with a hidden space
 
 ## 0.1.5
 
