@@ -38,6 +38,9 @@ export interface PyramidPublishingPorts {
   offerSoon(): void;
 }
 
+/** How long unvisited floors wait for looked-at floors to register before staging anyway (e.g. a missing map file). */
+const REST_STAGE_WAIT_MS = 200;
+
 /**
  * The map pyramids of one table's publisher: each made when a map is handed or offered (`make`), built
  * in the order of who looks at it (`PyramidBuilds`), ranked by its floor's standing (`floorMaps`: the
@@ -51,6 +54,9 @@ export class PyramidPublishing {
   private standings = new Map<string, MapStanding>();
   /** The maps of floors nobody stands on that were offered once. */
   private readonly offered = new Set<string>();
+  /** Unvisited floor maps held until every looked-at floor has been noted, so they never beat it to the tile worker. */
+  private readonly pendingRest = new Set<string>();
+  private restTimer: number | undefined;
 
   constructor(private readonly ports: PyramidPublishingPorts) {
     this.builds = new PyramidBuilds({ build: (path) => ports.source.build(path), timers: ports.timers });
@@ -92,11 +98,16 @@ export class PyramidPublishing {
     const path = pyramid?.path ?? entry.map;
     if (path === undefined) return;
     const standing = this.standings.get(path) ?? (entry.handed ? (pyramid?.offFloor ?? 'presented') : 'staged');
-    if (pyramid === null) return void (entry.rank = pyramidRank(standing, false));
+    if (pyramid === null) {
+      entry.rank = pyramidRank(standing, false);
+      if (this.pendingRest.size > 0 && !this.hasUnnotedLooked()) this.flushRest();
+      return;
+    }
     pyramid.standing = standing;
     this.rank(entry);
     if (entry.state === 'new' || entry.state === 'offered' || entry.state === 'queued' || entry.state === 'uploading') pyramid.start();
     this.builds.pump();
+    if (this.pendingRest.size > 0 && !this.hasUnnotedLooked()) this.flushRest();
   }
 
   /** A pyramid's rank as its standing and progress say. */
@@ -150,7 +161,40 @@ export class PyramidPublishing {
     }
     this.builds.pump();
     this.ports.ready();
-    const fresh = [...next].filter(([path, standing]) => standing === 'rest' && !this.offered.has(path)).map(([path]) => path);
+    for (const [path, standing] of next) {
+      if (standing === 'rest' && !this.offered.has(path)) this.pendingRest.add(path);
+    }
+    this.scheduleRest();
+  }
+
+  private hasUnnotedLooked(): boolean {
+    const noted = new Set<string>();
+    for (const entry of this.ports.entries()) {
+      const path = entryPyramid(entry)?.path ?? entry.map;
+      if (path !== undefined) noted.add(path);
+    }
+    for (const [path, standing] of this.standings) {
+      if ((standing === 'presented' || standing === 'watched') && !noted.has(path)) return true;
+    }
+    return false;
+  }
+
+  private scheduleRest(): void {
+    if (this.pendingRest.size === 0) return;
+    if (!this.hasUnnotedLooked()) return this.flushRest();
+    if (this.restTimer !== undefined) return;
+    this.restTimer = this.ports.timers.setTimer(() => {
+      this.restTimer = undefined;
+      this.flushRest();
+    }, REST_STAGE_WAIT_MS);
+  }
+
+  private flushRest(): void {
+    if (this.restTimer !== undefined) this.ports.timers.clearTimer(this.restTimer);
+    this.restTimer = undefined;
+    if (this.pendingRest.size === 0) return;
+    const fresh = [...this.pendingRest].filter((path) => this.standings.get(path) === 'rest' && !this.offered.has(path));
+    this.pendingRest.clear();
     for (const path of fresh) this.offered.add(path);
     const rest = fresh.flatMap((path) => {
       const mime = imageMimeType(path);
@@ -160,6 +204,9 @@ export class PyramidPublishing {
   }
 
   stop(): void {
+    if (this.restTimer !== undefined) this.ports.timers.clearTimer(this.restTimer);
+    this.restTimer = undefined;
+    this.pendingRest.clear();
     this.builds.stop();
     for (const entry of this.ports.entries()) entryPyramid(entry)?.stop();
   }
