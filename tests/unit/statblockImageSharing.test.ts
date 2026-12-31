@@ -34,6 +34,15 @@ describe('which images on Atlas UI can be shown to the players', () => {
     expect(statblockImageAt(name)).toBeNull();
   });
 
+  it('takes the picture of the box that holds it, which a press on art behind the words lands on', () => {
+    const { portraitImage, picture, name } = statblockCard(document.body.createDiv());
+    const box = name.parentElement!.createDiv({ cls: 'atlas-sb-portrait' });
+    box.append(portraitImage.closest('.atlas-token-portrait')!);
+    const block = name.parentElement!.createDiv({ cls: 'atlas-sb-item', attr: { 'data-block': 'image' } });
+    block.append(picture);
+    expect([statblockImageAt(box), statblockImageAt(block), statblockImageAt(name.parentElement!)]).toEqual([portraitImage, picture, null]);
+  });
+
   it('leaves Atlas\' own images alone outside a statblock', () => {
     const card = document.body.createDiv({ cls: 'atlas-asset-card' });
     const portrait = card.createDiv({ cls: 'atlas-token-portrait' });
