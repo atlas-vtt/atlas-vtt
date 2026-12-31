@@ -93,6 +93,12 @@ uniform vec4 uTakes[${MAX_THROWN}];
 /** How the token is tinted and faded: by its own render group, and by all around that. */
 uniform vec4 uColor, uWorldColorAlpha;
 
+/**
+ * Whether the token has a ring. Always asked by this: Windows translates shaders by Microsoft's compiler, which runs out
+ * of stack and takes the whole graphics process with it where \`uHas.x < 0.5\` is asked under \`uHas.x > 0.5\`.
+ */
+bool hasRing() { return uHas.x > 0.5; }
+
 const float LOW = ${glsl(RELIEF.low)}, HIGH = ${glsl(RELIEF.high)}, FLOOR = ${glsl(FLOOR)}, WALL = ${glsl(WALL)};
 /** Without a ring the figure stands on the map: its heights begin a little over it. */
 const float STAND = 0.26, BODY = ${glsl(RELIEF.body)}, GROUND = ${glsl(GROUND)};
@@ -124,7 +130,7 @@ float bodyAt(vec2 p) { return textureLod(uBody, clamp(within(uArtBox, p), 0.0, 1
 
 float heightAt(vec2 p) {
   float body = bodyAt(p);
-  if (uHas.x < 0.5) return STAND * (0.35 + body);
+  if (!hasRing()) return STAND * (0.35 + body);
   // Art that stays within its ring rises freely in the middle, and no higher than the ring's top where the ring cuts it.
   if (uArc.y == 0.0) return mix(LOW, min(1.0, uRim.z / ${glsl(WITHIN.wide)}) * mix(${glsl(WITHIN.high)}, ${glsl(WITHIN.rim)}, smoothstep(${glsl(WITHIN.from)}, 1.0, length(p - uRim.xy) / uRim.z)), body);
   float d2 = dot(p, p);
@@ -137,11 +143,14 @@ float heightAt(vec2 p) {
   return mix(LOW, HIGH, (1.0 - BODY) * lean + BODY * body);
 }
 
+/** The picture of the slice at p, where it has one. */
+float sliceAt(vec2 p) { return textureGrad(uSlice, clamp(within(uArtBox, p), 0.0, 1.0), dx / uArtBox.zw, dy / uArtBox.zw).a; }
+
 /** Whether the art at p comes over the ring where it meets it. */
 float freed(vec2 p) {
-  if (uHas.x < 0.5) return 1.0;
+  if (!hasRing()) return 1.0;
   if (uArc.y == 0.0) return 0.0;
-  if (uArc.z > 0.5) return textureGrad(uSlice, clamp(within(uArtBox, p), 0.0, 1.0), dx / uArtBox.zw, dy / uArtBox.zw).a;
+  if (uArc.z > 0.5) return sliceAt(p);
   return 1.0 - past(p, -3.0, 0.0);
 }
 

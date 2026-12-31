@@ -4,7 +4,7 @@ import { SHADOW_GLSL } from './shadowGlsl';
 /** How dark the map is at vAt in the token's shade. */
 export const MAP_SHADE_GLSL = `
 float mapShade() {
-  bool ringed = uHas.x > 0.5;
+  bool ringed = hasRing();
   // The map lies as deep as the ring is high.
   vec2 ground = vAt + (ringed ? WALL : 0.0) * vLean;
   // Out on the map more and more other light comes round the token, and what stands beside it hides less in its shade.

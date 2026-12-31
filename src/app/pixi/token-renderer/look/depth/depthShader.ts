@@ -71,7 +71,7 @@ ${SHAPE_GLSL}
 ${SHADOW_GLSL}${whole ? MAP_SHADE_GLSL : ''}
 /** How much of the art at p, seen here, lies over the ring: further in there is no ring for it to lie over. A painted mask is meant as painted. */
 float slice(vec2 p) {
-  if (uHas.x < 0.5) return 1.0;
+  if (!hasRing()) return 1.0;
   return freed(p) * (uArc.z > 1.5 ? 1.0 : smoothstep(0.80, 0.92, length(vAt - uRim.xy) / uMeets));
 }
 
@@ -82,7 +82,7 @@ void main() {
   pixel = max(length(dx), length(dy));
 
   float hole = openAt(vAt, pixel);
-  bool ringed = uHas.x > 0.5;
+  bool ringed = hasRing();
   bool open = !ringed || length(vAt - uRim.xy) < uClear;
 
   vec2 pA = vAt - LOW * vLean;
@@ -92,13 +92,11 @@ void main() {
   // Outside the overflow arc (or without overflow) the ring sits in front of the art, so an opaque ring occludes it completely.
   bool mayBeAbove = !ringed || (uArc.y > 0.0 && inArtBox && (uArc.z > 1.5 || length(vAt - uRim.xy) > 0.80 * uMeets) && (uArc.z > 0.5 || !segmentPastArc(pA, pB, vArcCos.z)));
 
-  vec4 ring = vec4(0.0);
-  if (!open && !mayBeAbove) {
-    ring = drawnRing();
-    if (ring.a >= 0.996) {
-      finalColor = ring * uColor * uWorldColorAlpha;
-      return;
-    }
+  // Drawn at this one place: Windows compiles it anew for each place that calls it, and it is half of the shader.
+  vec4 ring = open ? vec4(0.0) : drawnRing();
+  if (!mayBeAbove && ring.a >= 0.996) {
+    finalColor = ring * uColor * uWorldColorAlpha;
+    return;
   }
 
   bool inArt = inArtBox && (mayBeAbove || hole > 0.0);
@@ -124,7 +122,6 @@ void main() {
   if (art.a <= 0.0) above = 0.0;
 
   float seen = 1.0 - art.a * mix(hole, 1.0, above);
-  if (!open && mayBeAbove && above * art.a < 0.996) ring = drawnRing();
 
   // Under the ring: the background sunk in the opening, with the shade of the art and of the rim on it, and past it the shadows on the map.
   vec4 below = vec4(0.0);
