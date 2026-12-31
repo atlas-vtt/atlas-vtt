@@ -3,7 +3,7 @@
 **3D tokens**
 - Token art stands out of its ring and throws shadows that move with the lights on the map
 - New tokens start in 3D, the ones you have stay flat until you change them
-- **Graphics Settings**: turn 3D tokens on or off and sets the quality of their shadows
+- **Graphics Settings**: turn 3D tokens on or off and set the quality of their shadows
 
 **General**
 - **Atlas VTT - Books:** Cut creatures out of PDF pages as tokens, without background or text (comes with Books update)
