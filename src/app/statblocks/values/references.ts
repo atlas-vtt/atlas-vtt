@@ -10,8 +10,14 @@
 export type FieldLookup = (path: string) => unknown;
 
 const REFERENCE = /@([A-Za-z_](?:[\w-]*\w)?(?:\.\w(?:[\w-]*\w)?)*)/y;
-/** What makes the text after a number a dice term: `d6`, `d%`, `dF`, after spaces or none. */
-export const DICE_AFTER = /^[ \t]*[dD](?:\d|%|[fF](?![A-Za-z]))/;
+/** What makes the text after a number a dice term: `d6`, `d%`, `dF`, or a die whose size is a reference (`d@dex`), after spaces or none. */
+export const DICE_AFTER = /^[ \t]*[dD](?:\d|%|[fF](?![A-Za-z])|@[A-Za-z_])/;
+
+/**
+ * What makes the text before an `@` a die whose size the reference gives: a `d` that no letter
+ * comes before (`1d@dex`, `d@dex`), so a die's `d` reads as no word's last letter (`mid@x`).
+ */
+export const DIE_BEFORE = /(?:^|[^\p{L}_])[dD]$/u;
 
 /** A reference found, and what the statblock holds at it. */
 export interface Reference {

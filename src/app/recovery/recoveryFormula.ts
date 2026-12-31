@@ -38,8 +38,6 @@ const SPACES = /^[ \t]*/;
 
 /** The text before a reference that stands for a die's faces: `1d@hd`. */
 const FACES_BEFORE = /(?:^|[^A-Za-z\d])\d{0,3}[dD]$/;
-/** The text after a reference that counts dice whose faces are a reference too: `@level d@hd`. */
-const FACES_AFTER = /^[ \t]*[dD]@/;
 /** One die or several and nothing else, as a field for hit dice holds them. */
 const DICE_ONLY = /^\s*(\d{0,3})[dD](\d{1,4})\s*$/;
 
@@ -95,7 +93,7 @@ function substitute(formula: string, lookup: FieldLookup): Substitution {
     const value = wholeNumber(reference.value);
     if (faces || value === undefined) return { ok: false, problem: { kind: 'not-whole', field: reference.field } };
     const rest = formula.slice(reference.end);
-    const count = DICE_AFTER.test(rest) || FACES_AFTER.test(rest);
+    const count = DICE_AFTER.test(rest);
     if (count ? value < 0 || value > MAX_DICE_COUNT : Math.abs(value) > MAX_CONSTANT) {
       return { ok: false, problem: { kind: 'limits', field: reference.field } };
     }
