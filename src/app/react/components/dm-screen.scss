@@ -281,6 +281,25 @@ $page-shift: clamp(24px, 3cqi, 56px);
   }
 }
 
+// With Sidekick's button at the header's start the pages take a row of their own under the buttons.
+@container atlas-dm-screen (max-width: #{$breakpoint-s}) {
+  .atlas-dm-screen-header:has(.atlas-gm-screen-control) {
+    justify-content: center;
+    padding-top: calc(#{$spacing-l} + #{$touch-target} + #{$spacing-s});
+
+    .atlas-dm-screen-pages {
+      max-width: 100%;
+    }
+
+    .atlas-gm-screen-control,
+    .atlas-dm-screen-show-note,
+    .atlas-dm-screen-close {
+      inset-block: $spacing-l auto;
+      margin-block: 0;
+    }
+  }
+}
+
 // The keys that change pages, beside the control as a game shows its shoulder buttons: a keycap
 // with depth, as tall as the control's options.
 .atlas-dm-screen-key {

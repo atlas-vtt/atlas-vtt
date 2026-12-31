@@ -24,13 +24,13 @@
  * A roll may end with `adv` or `dis` after a space (`1d20+5 adv`, `ATK: +4 dis`), which its formula
  * keeps last for the dice tool to roll with the dice set's rule for that side (`writtenAdvantage.ts`).
  *
- * A roll joined to a `@` reference by operators, brackets and spaces alone (`2d6 + @int`,
- * `@level d6`) is part of one that cannot be made: text is read once its references that name a
- * number are filled in, so one left names none, and the roll beside it rolls nothing. So does one
- * joined to a die whose size is such a reference (`1d8 + 1d@int`). An `@` inside
- * a word (an address) is none.
+ * A roll that is part of a formula with a `@` reference still in it rolls nothing (`2d6 + @int`, `@level d6`,
+ * `1d8 + (2 + 1d@int)`): text is read once its references that name a number are filled in, so one left names
+ * none (`brokenRolls.ts`). An `@` inside a word (an address) is none.
  */
+import { brokenSpans } from './brokenRolls';
 import { parseFormula } from './parseFormula';
+import { DIE, ENDS, LABEL } from './rollSyntax';
 import { writtenSide } from './writtenAdvantage';
 
 /** A piece of a text: words, or a roll written in it with the formula a click on it rolls. */
@@ -40,19 +40,9 @@ export interface RollPiece {
   readonly formula: string | null;
 }
 
-/** Nothing of a word or a number stands right before a roll, nor right after any of its terms ("1.2d6", "2d6.5"). */
+/** Nothing of a word or a number stands right before a roll ("1.2d6"), nor right after any of its terms (`ENDS`). */
 const OPENS = String.raw`(?<![\p{L}\p{N}_]|\d\.)`;
-const ENDS = String.raw`(?![\p{L}\p{N}_]|\.\d)`;
 
-/** Dice with their modifiers, in the order the parser reads them: reroll, explode (not a single bare `!`), keep or drop, count. */
-const DIE = [
-  String.raw`\d*d(?:\d+|%|f)`,
-  String.raw`(?:r[or]?(?:(?:<=|>=|<|>)?\d+)?)?`,
-  String.raw`(?:!!(?:\d+|i)?|!(?:\d+|i)|xo?(?:>=?\d+)?)?`,
-  String.raw`(?:[kd][hl]?\d*)?`,
-  String.raw`(?:(?:c[sf](?:>=|<=|[<>=])|>=|<=)\d+)?`,
-].join('');
-const LABEL = String.raw`(?:\[[\p{L}\p{N} '\-]{1,24}\])?`;
 const DIE_TERM = `${DIE}${LABEL}${ENDS}`;
 const TERM = String.raw`(?:${DIE}|\d+(?!\.\d))${LABEL}${ENDS}`;
 const SIGN = '[+\\-−]';
@@ -64,13 +54,6 @@ const ROLLS = new RegExp(
   String.raw`${OPENS}(?:(?:ATK|Attack)[ \t]*:[ \t]*${SIGN}${TERM}|${SIGN}${TERM}|${DIE_TERM})(?:${OPERATOR}${TERM})*${SIDE}`,
   'giu',
 );
-
-/** A reference still written, alone or as a die's size (`1d@dex`), in no word. */
-const REFERENCE = String.raw`(?<![\p{L}\p{M}\p{N}_.])(?:\d*d)?@[a-z_]`;
-const JOINS = String.raw`[\s()+\-−–*/×]*`;
-const REFERENCE_AFTER = new RegExp(`^${JOINS}${REFERENCE}`, 'iu');
-/** With its label, and the numbers that stand between it and the roll: `1d@dex[DEX] + 2 + 1d8`. */
-const REFERENCE_BEFORE = new RegExp(String.raw`${REFERENCE}[\w.-]*${LABEL}(?:${OPERATOR}\d+${LABEL}${ENDS})*${JOINS}$`, 'iu');
 
 /** A roll as written, spelled as the parser reads it: no label, a plain minus and times, `+ -` as `-`. */
 function spelled(written: string): string {
@@ -111,12 +94,15 @@ function scanned(text: string): RollPiece[] {
     if (last && last.formula === null) pieces[pieces.length - 1] = { text: last.text + part, formula: null };
     else pieces.push({ text: part, formula: null });
   };
+  const broken = brokenSpans(text);
+  let next = 0;
   let at = 0;
   for (const found of text.matchAll(ROLLS)) {
     if (found.index > at) words(text.slice(at, found.index));
     const end = found.index + found[0].length;
-    const joined = REFERENCE_AFTER.test(text.slice(end)) || REFERENCE_BEFORE.test(text.slice(0, found.index));
-    const formula = joined ? null : writtenRoll(found[0]);
+    while (next < broken.length && broken[next]!.to <= found.index) next += 1;
+    const isBroken = next < broken.length && broken[next]!.from < end;
+    const formula = isBroken ? null : writtenRoll(found[0]);
     if (formula === null) words(found[0]);
     else pieces.push({ text: found[0], formula });
     at = end;

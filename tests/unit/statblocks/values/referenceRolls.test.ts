@@ -51,6 +51,10 @@ describe('the rolls of a text with references', () => {
     for (const broken of ['1d@level + 1d@luck', '1d@luck + 1d@level', '1d@luck[DEX] + 2 + 1d@level', '1d8 + 1d@int.mod', '1d@int.mod + 1d8', '2d6 + d@luck']) {
       expect(rolls(broken), broken).toEqual([]);
     }
+    for (const broken of ['1d@level + (2 + 1d@luck)', '1d@luck!! + 1d@level', '1d@int.mod + (2 + 1d@level)', '(1d@level + 2) * 3 - 1d@luck', '1d@luck/2 + 1d@level', '1d@level−1d@luck']) {
+      expect(rolls(broken), broken).toEqual([]);
+    }
+    expect(rolls('1d@level + (2 + 1d@luck), then 1d6')).toEqual([{ formula: '1d6', named: null }]);
     expect(rolls('1d@level + 1d@luck, then 1d6')).toEqual([{ formula: '1d6', named: null }]);
     expect(rolls('ask mid@luck, 1d6')).toEqual([{ formula: '1d6', named: null }]);
   });

@@ -128,7 +128,7 @@ describe('values written with references', () => {
   it('are kept as typed in a Dice or Number field when they read as one', () => {
     expect(coerce('dice', '2d6 + @str.mod')).toEqual({ ok: true, value: '2d6 + @str.mod' });
     expect(coerce('dice', '@level d6')).toEqual({ ok: true, value: '@level d6' });
-    for (const value of ['1d@level + 1', '@level d@dex', '@leveld@dex', '99d6 + @level d6']) expect(coerce('dice', value)).toEqual({ ok: true, value });
+    for (const value of ['1d@level + 1', '@level d@dex', '@leveld@dex', '99d6 + @level d6', '1d@dex-1d@str', '1d@dex - 1d@str', '@str-d@dex']) expect(coerce('dice', value)).toEqual({ ok: true, value });
     expect(coerce('number', '10 + @dex.mod')).toEqual({ ok: true, value: '10 + @dex.mod' });
     expect(coerce('number', 'fast @dex').ok).toBe(false);
   });

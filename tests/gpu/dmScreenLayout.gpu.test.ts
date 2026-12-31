@@ -81,7 +81,10 @@ describe('the DM screen beside open sidebars', () => {
     expect(statblocks.top - control.bottom).toBeCloseTo(16, 0);
   });
 
-  it.each([[320, 'Statblocks'], [320, 'Bloques de estadísticas'], [390, 'Bloques de estadísticas'], [640, 'Statblocks']])('under a finger, keeps the pages clear of the buttons that show the note and close the screen, in a view %i px wide (%s)', async (width, label) => {
+  it.each([
+    [320, 'Statblocks', ''], [320, 'Bloques de estadísticas', ''], [390, 'Bloques de estadísticas', ''], [640, 'Statblocks', ''],
+    [320, 'Statblocks', 'Sidekick'], [390, 'Bloques de estadísticas', 'Sidekick'], [600, 'Statblocks', 'Sidekick'],
+  ])('under a finger, gives every button of the header its own press, in a view %i px wide (%s, %s)', async (width, label, sidekick) => {
     document.body.setAttribute('data-atlas-pointer', 'coarse');
     await openIn({ width, height: 800 }, { left: 0, width });
     const screen = document.querySelector<HTMLElement>('.atlas-dm-screen')!;
@@ -89,17 +92,21 @@ describe('the DM screen beside open sidebars', () => {
     const header = document.createElement('div');
     header.className = 'atlas-dm-screen-header';
     header.innerHTML = `
+      ${sidekick && `<div class="atlas-gm-screen-control"><button class="btn btn--ghost atlas-gm-screen-control__button"><svg class="atlas-gm-screen-control__icon"></svg><span>${sidekick}</span></button></div>`}
       <kbd class="atlas-dm-screen-key"></kbd>
       <div class="atlas-segmented atlas-dm-screen-pages"><button class="btn atlas-segmented__option atlas-active">${label}</button><button class="btn atlas-segmented__option">Sound</button></div>
       <kbd class="atlas-dm-screen-key"></kbd>
       <button class="btn btn--secondary btn--icon atlas-dm-screen-show-note"></button>
       <button class="atlas-close-btn atlas-dm-screen-close"></button>`;
     screen.prepend(header);
-    const [pages, show, close] = ['.atlas-dm-screen-pages', '.atlas-dm-screen-show-note', '.atlas-dm-screen-close'].map(boxOf) as [DOMRect, DOMRect, DOMRect];
-    expect(pages.left).toBeGreaterThanOrEqual(0);
-    expect(pages.right).toBeLessThanOrEqual(show.left);
-    expect(show.right).toBeLessThanOrEqual(close.left);
-    expect(close.right).toBeLessThanOrEqual(width);
+    const buttons = [...header.querySelectorAll('button')];
+    for (const button of buttons) {
+      const { left, right, top, bottom } = button.getBoundingClientRect();
+      expect(left, button.className).toBeGreaterThanOrEqual(0);
+      expect(right, button.className).toBeLessThanOrEqual(width);
+      const [middle, height] = [(left + right) / 2, (top + bottom) / 2];
+      for (const x of [left + 3, middle, right - 3]) expect(document.elementFromPoint(x, height)?.closest('button'), `${button.className} at ${x}`).toBe(button);
+    }
   });
 
   it('keeps the panes side by side within a pane narrowed by sidebars', async () => {
