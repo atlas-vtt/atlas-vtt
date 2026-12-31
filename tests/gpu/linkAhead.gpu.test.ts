@@ -1,10 +1,22 @@
 import { WebGLRenderer } from 'pixi.js';
 import { expect, it, vi } from 'vitest';
-import { depthProgram } from '../../src/app/pixi/token-renderer/look/depth/depthPrograms';
-import { compilesSlowly, linkAhead, namesDirect3D } from '../../src/app/pixi/token-renderer/look/depth/linkAhead';
+import { depthPasses, depthProgram } from '../../src/app/pixi/token-renderer/look/depth/depthPrograms';
+import { compilesSlowly, linkAhead, linkOutlines, namesDirect3D, releaseLinkContext } from '../../src/app/pixi/token-renderer/look/depth/linkAhead';
 
 it.each(['mapped', 'combined', 'live'] as const)('links the programs of 3D tokens in the background, %s outlines', async (outlines) => {
   expect(await linkAhead(outlines)).toBe(true);
+});
+
+it('reports main (body + shadow) ready alongside whole, and skips unused passes for live', async () => {
+  expect(depthPasses('live')).toEqual(['whole']);
+  expect(depthPasses('mapped')).toEqual(['body', 'shadow', 'whole']);
+  const stages: [string, boolean][] = [];
+  try {
+    expect(await linkOutlines('mapped', (stage, ok) => { stages.push([stage, ok]); })).toBe('linked');
+  } finally {
+    releaseLinkContext();
+  }
+  expect(stages).toEqual([['main', true], ['whole', true]]);
 });
 
 it('says no where a shader does not compile, and leaves the view its own context', async () => {

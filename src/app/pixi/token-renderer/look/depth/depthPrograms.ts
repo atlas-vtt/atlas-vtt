@@ -7,7 +7,6 @@ import type { Outlines } from './placeGlsl';
 
 /** What a mesh of a token draws: all of it, or its body and its shadow on the map apart. */
 export type DepthPass = 'whole' | 'body' | 'shadow';
-const PASSES: readonly DepthPass[] = ['body', 'shadow', 'whole'];
 
 const programs = new Map<string, GlProgram>();
 
@@ -16,8 +15,12 @@ function sourceOf(pass: DepthPass, outlines: Outlines): EngineShaderSource {
   return { vertex, fragment, name: `atlas-token-${pass}-${outlines}` };
 }
 
-/** The shaders of every program that draws tokens whose outlines are read as `outlines` says. */
-export const depthSources = (outlines: Outlines): EngineShaderSource[] => PASSES.map((pass) => sourceOf(pass, outlines));
+/** The passes `outlines` ever draws: still tokens draw body and shadow apart, or whole when see-through; moving ones only whole. */
+export const depthPasses = (outlines: Outlines): readonly DepthPass[] => (outlines === 'live' ? ['whole'] : ['body', 'shadow', 'whole']);
+
+/** The shaders of the passes `outlines` draws, or of `passes` where only a subset is asked for. */
+export const depthSources = (outlines: Outlines, passes: readonly DepthPass[] = depthPasses(outlines)): EngineShaderSource[] =>
+  passes.map((pass) => sourceOf(pass, outlines));
 
 /** The program that draws `pass` of tokens whose outlines are read as `outlines` says, compiled as the first of them is drawn. */
 export function depthProgram(pass: DepthPass, outlines: Outlines): GlProgram {
