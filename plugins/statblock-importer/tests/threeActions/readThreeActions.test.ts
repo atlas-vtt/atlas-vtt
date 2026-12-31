@@ -44,6 +44,24 @@ const DEEDS: readonly Runs[] = [
 ];
 
 describe('a creature', () => {
+  it('reads a printed list as a list, each entry with one bullet', () => {
+    const lines = printed(page([...HEAD, ...DEFENCES, [bold('Speed'), plain('25 feet')], [bold('Reed Song'), plain('It picks one.')], [plain('\u00b7'), bold('Low'), plain('Sleep.')], [plain('\u00b7 High Fear.')]]));
+    const listed = lines.map((line) => ({ ...line, bullet: line.text.startsWith('\u00b7') }));
+    expect(readThreeActions(listed)?.fields.offensive_abilities).toMatchObject([{ name: 'Reed Song', desc: 'It picks one.\n- Low Sleep.\n- High Fear.' }]);
+  });
+
+  it('keeps the number its line of Hit Points gives an ability that is printed without one', () => {
+    const { fields } = read([...HEAD, ...DEFENCES.slice(0, 2), [bold('HP'), plain('45, deep mending 25')], [bold('Deep Mending'), plain('It ends in dry air.')], ...DEEDS]);
+    expect(fields.defensive_abilities).toEqual([{ name: 'All-around vision', desc: '(page 9)' }, { name: 'Deep Mending', desc: 'It ends in dry air.' }]);
+    expect(fields.save_notes).toContain('deep mending 25');
+  });
+
+  it('is read as far as it goes where a page ends before its defences, and asks for the rest', () => {
+    const { template, fields, flags } = read(HEAD);
+    expect([template, fields.name, fields.level, fields.perception]).toEqual([CREATURE_TEMPLATE, 'Marsh Lurker', 3, 9]);
+    expect(flags).toEqual(expect.arrayContaining(['field-check:ac', 'field-check:hp', 'field-check:speed']));
+  });
+
   it('is read into the creature template, each ability in the part of the statblock it is printed in', () => {
     const { template, fields, flags } = read([...HEAD, ...DEFENCES, ...DEEDS]);
     expect(template).toBe(CREATURE_TEMPLATE);

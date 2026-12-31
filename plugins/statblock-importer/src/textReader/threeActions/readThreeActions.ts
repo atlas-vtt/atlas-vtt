@@ -25,10 +25,11 @@ export interface GrammarReading {
   readonly regions: (page: number) => FieldRegions | undefined;
 }
 
-/** The items only such a statblock has together. */
-function isCreature({ items }: StatblockItems): boolean {
+/** The items only such a statblock has together; under a creature's name with its level Perception is enough, where a page ends before the rest. */
+function isCreature({ items }: StatblockItems, kind: string | null): boolean {
   const armour = items.find(({ name }) => name === 'AC');
-  return items.some(({ name }) => name === 'Perception') && armour !== undefined && /\bFort\b.*\bRef\b.*\bWill\b/s.test(armour.body.text);
+  return items.some(({ name }) => name === 'Perception')
+    && (kind === 'creature' || (armour !== undefined && /\bFort\b.*\bRef\b.*\bWill\b/s.test(armour.body.text)));
 }
 
 const isHazard = (kind: string | null): boolean => kind !== null && kind !== 'creature';
@@ -38,7 +39,7 @@ export function readThreeActions(lines: readonly BookLine[]): GrammarReading | n
   // A hazard may be all prose: then nothing under its head opens an item.
   const found = statblockItems(lines) ?? { head: lines, items: [] };
   const head = readHead(found.head);
-  const creature = isCreature(found);
+  const creature = isCreature(found, head.kind);
   if (!creature && !isHazard(head.kind)) return null;
   const values = new ReadValues();
   values.put('name', titleCase(head.name.text), head.name);

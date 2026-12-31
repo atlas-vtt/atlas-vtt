@@ -14,6 +14,8 @@ const ALWAYS = ['level', 'perception', 'attributes', 'ac', 'fort', 'ref', 'will'
 
 type Section = 'interaction_abilities' | 'defensive_abilities' | 'offensive_abilities';
 
+const ENDS_IN_NUMBER = / \d+$/;
+
 /** An ability's name without the number it is printed with ("fast healing 5"). */
 const bare = (name: string): string => normKey(name.replace(/\(.*$/s, '')).replace(/ \d+$/, '');
 
@@ -38,11 +40,13 @@ export function readCreature(values: ReadValues, items: readonly StatItem[]): vo
     else if (isSpells(item)) values.entry('spellcasting', spellsOf(item), body);
     else abilities.push({ section, item });
   }
-  const own = new Set(items.map(({ name }) => bare(name)));
+  const own = new Map(items.map(({ name }) => [bare(name), name]));
   for (const mention of beside.named) {
     const entry = namedOnly(mention);
-    // An ability with a text of its own says more there than its name on this line does.
-    if (!own.has(bare(entry.name))) values.entry('defensive_abilities', entry, mention);
+    const printed = own.get(bare(entry.name));
+    // An ability with a text of its own says more there than its name on this line does, but for the number only this line gives.
+    if (printed === undefined) values.entry('defensive_abilities', entry, mention);
+    else if (ENDS_IN_NUMBER.test(entry.name) && !/\d/.test(printed)) beside.notes.push(mention.text);
   }
   for (const { section: list, item } of abilities) values.entry(list, abilityOf(item, list !== 'interaction_abilities'), item.body);
   if (beside.notes.length > 0) values.put('save_notes', beside.notes.join('; '));

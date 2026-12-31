@@ -22,7 +22,7 @@ const JOIN_GAP_EM = 0.15;
 /** Copies of a span within this many points are one span drawn twice (shadowed ledes). */
 const DUPLICATE_PT = 3;
 const SYMBOL_FONT = /dingbat|symbol|wingding|zapf|medulla/i;
-const BULLET_START = /^[\u2022\u25cf\u25aa\u25a0\u00b7\u2219\u25e6\u2023*\u00bb]\s*/;
+export const BULLET_START = /^[\u2022\u25cf\u25aa\u25a0\u00b7\u2219\u25e6\u2023*\u00bb]\s*/;
 
 export function artBoxesOf(content: Pick<PageContent, 'images' | 'width' | 'height'>): Rect[] {
   const page = Math.max(1, content.width * content.height);

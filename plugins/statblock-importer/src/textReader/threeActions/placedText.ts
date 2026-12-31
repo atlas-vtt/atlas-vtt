@@ -1,4 +1,4 @@
-import { joinSpans } from '../../detect/bookPages';
+import { BULLET_START, joinSpans } from '../../detect/bookPages';
 import type { BookLine, LineSpan } from '../../detect/detectTypes';
 import { spanText } from '../../detect/textNorm';
 import { unionRect, type Rect } from '../../geometry/rect';
@@ -58,6 +58,13 @@ class Writer {
   }
 }
 
+/** The line's words. Where it starts anew the break says what its printed bullet did. */
+function wordsOf({ spans }: BookLine, anew: boolean): LineSpan[] {
+  const [first, ...rest] = spans.filter(visible);
+  if (!first) return [];
+  return [anew ? { ...first, text: first.text.replace(BULLET_START, '') } : first, ...rest].filter(visible);
+}
+
 /** `lines` as one text; `breaks`: how a line starts anew ("- "), `null` where it goes on with the one before. */
 export function placedText(lines: readonly BookLine[], breaks: (line: BookLine) => string | null = () => null): PlacedText {
   const writer = new Writer();
@@ -68,7 +75,7 @@ export function placedText(lines: readonly BookLine[], breaks: (line: BookLine) 
     else if (before?.endHyphen === 'join') writer.dropHyphen();
     else if (before && before.endHyphen === null) writer.space();
     let last: LineSpan | null = null;
-    for (const span of line.spans.filter(visible)) {
+    for (const span of wordsOf(line, open !== null)) {
       if (last && joinSpans([last, span]).length > last.text.trim().length + span.text.trim().length) writer.space();
       writer.write(span, line);
       last = span;
