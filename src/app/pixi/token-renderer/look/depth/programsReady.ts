@@ -9,13 +9,16 @@ const heard = new Set<() => void>();
 let line: Promise<void> = Promise.resolve();
 let pending = 0;
 let crashed = false;
+/** Sets asked for a second time after the browser took the context away, for sleep say: a third time would be a crash of theirs. */
+const askedAgain = new Set<Outlines>();
+/** How long the browser gets to have its graphics back, in milliseconds. */
+const ASK_AGAIN_MS = 3000;
 
 const notify = (): void => { for (const hear of heard) hear(); };
 
 function ask(outlines: Outlines): void {
-  if (crashed || mainStates.has(outlines)) return;
-  mainStates.set(outlines, 'linking');
-  wholeStates.set(outlines, 'linking');
+  if (crashed || (mainStates.has(outlines) && wholeStates.has(outlines))) return;
+  for (const states of [mainStates, wholeStates]) if (!states.has(outlines)) states.set(outlines, 'linking');
   pending++;
   line = line.then(async () => {
     if (crashed) {
@@ -40,9 +43,15 @@ function ask(outlines: Outlines): void {
       if (wholeStates.get(outlines) === 'linking') wholeStates.set(outlines, 'refused');
       notify();
     } else if (outcome === 'retry' || outcome === 'unavailable') {
-      // Transient loss (sleep, background tab, context limit): stay flat for now and allow a retry rather than freezing or refusing forever.
-      if (mainStates.get(outlines) === 'linking') mainStates.delete(outlines);
-      if (wholeStates.get(outlines) === 'linking') wholeStates.delete(outlines);
+      // Sleep, a hidden window or too many contexts: once more by itself, as no token may be drawn anew that would ask.
+      const last = askedAgain.has(outlines);
+      for (const states of [mainStates, wholeStates]) if (last && states.get(outlines) === 'linking') states.set(outlines, 'refused');
+      if (last) return;
+      askedAgain.add(outlines);
+      window.setTimeout(() => {
+        for (const states of [mainStates, wholeStates]) if (states.get(outlines) === 'linking') states.delete(outlines);
+        ask(outlines);
+      }, ASK_AGAIN_MS);
     }
   }).finally(() => {
     pending--;
@@ -54,6 +63,9 @@ function queue(outlines: Outlines): void {
   ask(outlines);
   for (const other of ['mapped', 'combined', 'live'] as const) ask(other);
 }
+
+/** Whether `warmDepthPrograms` has nothing to do any more. */
+export const programsWarm = (outlines: Outlines): boolean => mainStates.has(outlines) || !compilesSlowly();
 
 /** Starts compiling `outlines` (and the remaining sets after it) in the background on slow-compiling devices. */
 export function warmDepthPrograms(outlines: Outlines): void {

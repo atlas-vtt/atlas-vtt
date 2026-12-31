@@ -127,25 +127,64 @@ describe('a browser that compiles the shaders of 3D tokens slowly', () => {
     expect(browser.released).toBe(1);
   });
 
-  it('retries after a transient context loss (sleep/hidden) or unavailable context instead of refusing forever or turning 3D prematurely', async () => {
-    const { deep, shade } = await token();
+  it('asks once more by itself after the browser took the context away, and not a third time', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { deep } = await token();
+      const settle = async (): Promise<void> => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+      const asked = (): string[] => browser.asked.map(({ outlines }) => outlines);
+      await settle();
+      for (const outcome of ['retry', 'linked', 'unavailable'] as const) {
+        const cur = browser.asked.at(-1)!;
+        if (outcome === 'linked') for (const stage of ['main', 'whole'] as const) cur.onStage?.(stage, true);
+        cur.finish(outcome);
+        await settle();
+      }
+      expect(asked()).toEqual(['mapped', 'combined', 'live']);
+      expect(deep()).toBe(false);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(asked()).toEqual(['mapped', 'combined', 'live', 'mapped']);
+      for (const stage of ['main', 'whole'] as const) browser.asked[3]!.onStage?.(stage, true);
+      browser.asked[3]!.finish('linked');
+      await settle();
+      expect(deep()).toBe(true);
+      browser.asked[4]!.finish('retry');
+      await settle();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(asked()).toHaveLength(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('turns the other tokens 3D where one cannot be drawn', async () => {
+    const { shadeTokens } = await import('../../../src/app/pixi/token-renderer/look/depth/sceneLights');
+    const { watchFlatShadows } = await import('../../../src/app/pixi/token-renderer/look/depth/sceneLights');
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const broken = watchFlatShadows(new Container(), () => { if (browser.asked.length > 0) throw new Error('broken token'); });
+    const { deep } = await token();
     await vi.waitFor(() => expect(browser.asked).toHaveLength(1));
-    browser.asked[0]!.finish('retry');
-    await flush();
-    expect(deep()).toBe(false);
-    // Finish combined & live with unavailable so queue drains.
-    browser.asked[1]!.finish('unavailable');
-    await flush();
-    browser.asked[2]!.finish('unavailable');
-    await flush();
-    expect(deep()).toBe(false);
-    // Switching quality triggers a fresh attempt (combined first, then mapped).
-    shade('medium');
-    shade('fine');
-    await vi.waitFor(() => expect(browser.asked).toHaveLength(4));
-    await answer(true); // combined
-    await answer(true); // mapped
+    await answer(true);
     expect(deep()).toBe(true);
+    expect(said).toHaveBeenCalled();
+    broken.stop();
+    said.mockRestore();
+    shadeTokens(new Container(), 'fine');
+  });
+
+  it('looks through a scene for 3D tokens only until their programs are on the way, and nowhere else', async () => {
+    const { warmSceneDepth } = await import('../../../src/app/pixi/token-renderer/look/depth/sceneLights');
+    let looked = 0;
+    const tokens = { *[Symbol.iterator]() { looked++; yield { kind: 'token', id: 'a', imagePath: 'a.png', look: { depth: true } } as never; } };
+    const { deep } = await token();
+    expect(deep()).toBe(false);
+    warmSceneDepth(new Container(), tokens);
+    expect(looked).toBe(0);
+    vi.resetModules();
+    browser.slow = false;
+    const elsewhere = await import('../../../src/app/pixi/token-renderer/look/depth/sceneLights');
+    elsewhere.warmSceneDepth(new Container(), tokens);
+    expect(looked).toBe(0);
   });
 
   it('gets the programs of the chosen quality first, and is flat again until those of another are there', async () => {

@@ -1,5 +1,5 @@
 import { getDomHost } from '../../../../host/dom';
-import { describeShaderFailures, shaderLinkFailures, startShaderLinks, type ShaderFailure, type ShaderLinks } from '../../../lighting/engine/shaderCheck';
+import { contextAnswers, describeShaderFailures, shaderLinkFailures, startShaderLinks, type ShaderFailure, type ShaderLinks } from '../../../lighting/engine/shaderCheck';
 import { rendererName } from '../../../utils/rendererName';
 import { depthPasses, depthSources } from './depthPrograms';
 import type { Outlines } from './placeGlsl';
@@ -92,12 +92,15 @@ export async function linkOutlines(outlines: Outlines, onStage?: (stage: LinkSta
   let wholeDone = wholeLinks.length === 0;
   const failures: ShaderFailure[] = [];
   let lastTick = Date.now();
+  // Chromium says so only later where its graphics process died: until then every link fails, with no word from the driver.
+  let gone = false;
+  const died = (found: readonly ShaderFailure[]): boolean => (gone = gl.isContextLost() || (found.length > 0 && !contextAnswers(gl)));
   try {
     while (!gl.isContextLost()) {
       if (!mainDone && allCompleted(gl, parallel, mainLinks)) {
         mainDone = true;
         const found = shaderLinkFailures({ gl, links: mainLinks });
-        if (gl.isContextLost()) break;
+        if (died(found)) break;
         failures.push(...found);
         const ok = found.length === 0;
         onStage?.('main', ok);
@@ -109,7 +112,7 @@ export async function linkOutlines(outlines: Outlines, onStage?: (stage: LinkSta
       if (mainDone && !wholeDone && allCompleted(gl, parallel, wholeLinks)) {
         wholeDone = true;
         const found = shaderLinkFailures({ gl, links: wholeLinks });
-        if (gl.isContextLost()) break;
+        if (died(found)) break;
         failures.push(...found);
         onStage?.('whole', found.length === 0);
         break;
@@ -119,7 +122,7 @@ export async function linkOutlines(outlines: Outlines, onStage?: (stage: LinkSta
       if (now - lastTick > SLEEP_GAP_MS) slept = true;
       lastTick = now;
     }
-    if (gl.isContextLost()) {
+    if (gone || gl.isContextLost()) {
       releaseLinkContext();
       if (hid || slept) return 'retry';
       console.error('Atlas: tokens are drawn flat, the graphics process stopped while compiling 3D token shaders.');

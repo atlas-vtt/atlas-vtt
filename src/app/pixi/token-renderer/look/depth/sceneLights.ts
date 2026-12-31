@@ -4,7 +4,7 @@ import type { FlickerSample } from '../../../lighting/lightFlicker';
 import type { LightingQualitySource, TokenShadows } from '../../../../lighting/lightingQuality';
 import { lookSource, type LookSubject } from '../../../../tokenLooks/lookSource';
 import type { SceneLights } from './lamps';
-import { onProgramsReady, programsReady, warmDepthPrograms } from './programsReady';
+import { onProgramsReady, programsReady, programsWarm, warmDepthPrograms } from './programsReady';
 
 /** What draws a scene's light, as far as its tokens ask it. */
 export interface LightPicture {
@@ -101,7 +101,12 @@ async function drainReadyWatchers(): Promise<void> {
       const [watcher] = readyPending;
       readyPending.delete(watcher!);
       if (!shadowWatchers.has(watcher!)) continue;
-      watcher!();
+      try {
+        watcher!();
+      } catch (error) {
+        // One token that cannot be drawn keeps no other from its depth.
+        console.error('[Token looks] A token could not be drawn in 3D:', error);
+      }
       if (readyPending.size > 0 && performance.now() - began >= SLICE_MS) {
         tellRedraws();
         await nextFrame();
@@ -124,12 +129,21 @@ export const throwsOne = (level: TokenShadows | null): boolean => level === 'med
 
 /** Starts compiling the 3D token programs for `container`'s shadow quality in the background before its tokens finish loading. */
 export function warmSceneTokens(container: Container): void {
+  const outlines = outlinesOver(container);
+  if (outlines) warmDepthPrograms(outlines);
+}
+
+/** How the outlines of still tokens under `container` are read at its shadow quality; null where they are drawn flat. */
+function outlinesOver(container: Container): 'mapped' | 'combined' | null {
   const level = hasShadowsOver(container) ? shadowsOver(container) : latest;
-  if (level !== 'off') warmDepthPrograms(throwsOne(level) ? 'combined' : 'mapped');
+  return level === 'off' ? null : throwsOne(level) ? 'combined' : 'mapped';
 }
 
 /** Starts compiling 3D token shaders ahead when any token of `tokens` has depth on, before its art finishes loading. */
 export function warmSceneDepth(container: Container, tokens: Iterable<LookSubject>): void {
+  // Asked at every change of the scene's tokens: nothing to look for once the programs are on their way.
+  const outlines = outlinesOver(container);
+  if (!outlines || programsWarm(outlines)) return;
   for (const token of tokens) {
     if (lookSource.shownLook(token).depth) {
       warmSceneTokens(container);
