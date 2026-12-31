@@ -22,6 +22,7 @@ import { vaultFileSize } from '../../utils/hiddenVaultFiles';
 import { t } from '../../i18n';
 import { missingRings, packRings, travellingRings } from './ringExport';
 import type { LookCarry } from './carriedLooks';
+import { withoutPluginKey } from './pluginKeys';
 import type { TokenAsset } from '../AssetService';
 
 /**
@@ -224,7 +225,7 @@ export async function exportCollectionBundle(
     exportedAt,
     collection,
     release: { kind: choice.kind === 'share' ? 'share' : 'release', ...(notes ? { notes } : {}) },
-    assets: selected.assets.map((asset) => remapPaths(asset, origin.names)),
+    assets: selected.assets.map((asset) => remapPaths(withoutPluginKey(asset), origin.names)),
     files,
     ...(rings.rings.length > 0 && { rings: rings.rings }),
   };
