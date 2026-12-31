@@ -27,13 +27,6 @@ function layOut(): void {
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(1000);
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(PAGE_BOX);
   Object.defineProperty(HTMLElement.prototype, 'win', { configurable: true, get: () => window });
-  // Obsidian's way to set an element's CSS variables.
-  Object.defineProperty(HTMLElement.prototype, 'setCssProps', {
-    configurable: true,
-    value(this: HTMLElement, props: Record<string, string>): void {
-      for (const [name, value] of Object.entries(props)) this.style.setProperty(name, value);
-    },
-  });
   vi.stubGlobal('ResizeObserver', class {
     observe(): void {}
     disconnect(): void {}
