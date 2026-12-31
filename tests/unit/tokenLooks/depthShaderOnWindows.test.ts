@@ -30,3 +30,7 @@ it.each(SHADERS)('holds no uniform against one number both ways: %s', (_name, sh
 it.each(OUTLINES)('draws the ring at one place, as Windows compiles it anew for each, with %s outlines', (outlines) => {
   for (const whole of [true, false]) expect(code(depthFragment(outlines, whole)).match(/(?<!vec4 )drawnRing\(\)/g)).toHaveLength(1);
 });
+
+it.each(OUTLINES)('asks for shadows at one place, as Windows compiles lightLeft anew for each, with %s outlines', (outlines) => {
+  for (const whole of [true, false]) expect(code(depthFragment(outlines, whole)).match(/(?<!vec3 )lightLeft\(/g)).toHaveLength(1);
+});

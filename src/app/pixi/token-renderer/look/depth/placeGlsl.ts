@@ -158,13 +158,25 @@ float freed(vec2 p) {
 /** The places a blur reads around a point, turned off the axes so the texels of the copy it reads never line up with them. */
 const vec2 AROUND[4] = vec2[4](vec2(0.62, 0.26), vec2(-0.26, 0.62), vec2(-0.62, -0.26), vec2(0.26, -0.62));
 
-/** How far p lies in what cuts the art and the background, 0 to 1 over \`soft\` radii either side of its edge. */
-float openAt(vec2 p, float soft) {
-  if (uOpening.z > 0.0) return 1.0 - smoothstep(-soft, soft, length(p - uOpening.xy) - uOpening.z);
+/** How far p lies in what cuts the art and the background at this pixel. */
+float openExact(vec2 p) {
+  if (uOpening.z > 0.0) return 1.0 - smoothstep(-pixel, pixel, length(p - uOpening.xy) - uOpening.z);
   vec2 uv = within(uShapeBox, p);
-  if (soft <= pixel) return textureGrad(uShape, uv, dx / uShapeBox.zw, dy / uShapeBox.zw).a * inside(uv, pixel / uShapeBox.zw);
+  return textureGrad(uShape, uv, dx / uShapeBox.zw, dy / uShapeBox.zw).a * inside(uv, pixel / uShapeBox.zw);
+}
+
+/** How far p lies in what cuts the art and the background, softened over \`soft\` radii either side of its edge. */
+float openSoft(vec2 p, float soft) {
+  if (uOpening.z > 0.0) return 1.0 - smoothstep(-soft, soft, length(p - uOpening.xy) - uOpening.z);
+  vec2 inv = 1.0 / uShapeBox.zw;
+  vec2 uv = (p - uShapeBox.xy) * inv;
+  vec2 edge = pixel * inv;
+  vec2 step = soft * inv;
   float sum = 0.0;
-  for (int i = 0; i < 4; i++) sum += textureLod(uShape, uv + AROUND[i] * soft / uShapeBox.zw, 0.0).a * inside(uv + AROUND[i] * soft / uShapeBox.zw, pixel / uShapeBox.zw);
+  for (int i = 0; i < 4; i++) {
+    vec2 at = uv + AROUND[i] * step;
+    sum += textureLod(uShape, at, 0.0).a * inside(at, edge);
+  }
   return 0.25 * sum;
 }
 

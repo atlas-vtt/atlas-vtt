@@ -13,6 +13,7 @@ import { stubLayout } from '../mocks/jsdomLayout';
 
 stubLayout({ width: 800, height: 600 });
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.restoreAllMocks();
 });
@@ -155,7 +156,8 @@ describe('statblock list portraits', () => {
     expect(disposeSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('asks for no portrait of rows it is flung past, and for those it stops at', async () => {
+  it('asks for no portrait of rows it is flung past, and for those it stops at', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
     const files: Record<string, string> = {};
     const rows: StatblockImportCandidate[] = Array.from({ length: 200 }, (_, i) => {
       const img = `Art/pic-${i}.png`;
@@ -166,19 +168,27 @@ describe('statblock list portraits', () => {
     const load = vi.fn(() => new Promise<string | null>(() => undefined));
     const thumbnails = { load, peek: () => undefined, hold: () => () => undefined, reprioritize: vi.fn(), dispose: vi.fn() } as unknown as VaultImageThumbnails;
     const scrollElement = createScrollHost();
-    render(<StatblockList app={app} rows={rows} selected={new Set()} queued={new Set()} disabled={false} scrollElement={scrollElement} thumbnails={thumbnails} onToggle={vi.fn()} />);
-    await waitFor(() => expect(load).toHaveBeenCalled());
-    const asked = (): string[] => (load.mock.calls as unknown as [TFile][]).map(([file]) => file.path);
-    for (let top = 1000; top <= 8000; top += 1000) {
-      await act(async () => {
-        scrollElement.scrollTop = top;
-        fireEvent.scroll(scrollElement);
-        await new Promise((resolve) => setTimeout(resolve, 12));
+    try {
+      render(<StatblockList app={app} rows={rows} selected={new Set()} queued={new Set()} disabled={false} scrollElement={scrollElement} thumbnails={thumbnails} onToggle={vi.fn()} />);
+      expect(load).toHaveBeenCalled();
+      const asked = (): string[] => (load.mock.calls as unknown as [TFile][]).map(([file]) => file.path);
+      // Fake timers drive both `performance.now()` and `requestAnimationFrame` in `useScrollMotion` so CPU load cannot slip a frame between fling steps.
+      for (let top = 1000; top <= 8000; top += 1000) {
+        act(() => {
+          scrollElement.scrollTop = top;
+          fireEvent.scroll(scrollElement);
+          vi.advanceTimersByTime(12);
+        });
+      }
+      // Once scrolling stops, advancing past the stillness window clears `fastScrolling` on the next frame.
+      act(() => {
+        vi.advanceTimersByTime(120);
       });
+      expect(asked()).toContain('Art/pic-110.png');
+      // Rows between the start and the stop, under the pointer for a moment each
+      expect(asked().filter((path) => ['Art/pic-60.png', 'Art/pic-70.png', 'Art/pic-80.png'].includes(path))).toEqual([]);
+    } finally {
+      scrollElement.remove();
     }
-    await waitFor(() => expect(asked()).toContain('Art/pic-110.png'));
-    // Rows between the start and the stop, under the pointer for a moment each
-    expect(asked().filter((path) => ['Art/pic-60.png', 'Art/pic-70.png', 'Art/pic-80.png'].includes(path))).toEqual([]);
-    scrollElement.remove();
   });
 });

@@ -111,8 +111,11 @@ export class GlobalAssetManagerService {
       return;
     }
     this.render(root, false, () => {
-      root.unmount();
-      container?.remove();
+      // AnimatePresence fires onExitComplete while React is still committing; unmount after the commit finishes.
+      queueMicrotask(() => {
+        root.unmount();
+        container?.remove();
+      });
     });
   }
 

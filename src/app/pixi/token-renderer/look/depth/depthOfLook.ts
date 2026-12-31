@@ -7,6 +7,8 @@ import { withSmallerCopies } from '../LookMotion';
 import { backgroundFill, overFill, ringFill, type PartInputs } from '../partFills';
 import { depthPart, showsDepth, type DepthParts } from './depthPart';
 import type { PaintedAt } from './paintedShade';
+import { programsReady } from './programsReady';
+import { shadeOf } from './shadeMaps';
 
 type OverPart = Extract<LookLayout['parts'][number], { part: 'over' }>;
 
@@ -72,9 +74,17 @@ function partsOf(layout: LookLayout, at: PartInputs, moves: boolean): DepthParts
 
 /**
  * The look drawn with depth: one part in place of its background, art, ring and the art over the ring. Null where the
- * look is flat, and where it cannot be drawn so (yet): its flat parts stand in.
+ * look is flat, and where it cannot be drawn so (yet): its flat parts stand in. When a picture's pixels cannot be read,
+ * `depthPart` falls back to live sampling; `onNeedsLive` lets the caller wait for the `live` program instead of stalling.
  */
-export function depthOfLook(layout: LookLayout, at: PartInputs, moves: boolean): DrawnPart | null {
+export function depthOfLook(layout: LookLayout, at: PartInputs, moves: boolean, onNeedsLive?: () => void): DrawnPart | null {
   const parts = at.look.depth ? partsOf(layout, at, moves) : null;
-  return parts && showsDepth(parts) ? depthPart(parts) : null;
+  if (!parts || !showsDepth(parts)) return null;
+  const mapped = !parts.moves && shadeOf(parts.art.texture.source, parts.art.box) !== null
+    && (!parts.ring || (!parts.ring.moves && shadeOf(parts.ring.texture.source, parts.ring.box) !== null));
+  if (!mapped && !programsReady('live')) {
+    onNeedsLive?.();
+    return null;
+  }
+  return depthPart(parts);
 }

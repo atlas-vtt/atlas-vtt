@@ -3,7 +3,7 @@ import type { FlickerSample } from '../../../lighting/lightFlicker';
 import { shapesFrom, type Place } from './carriedLight';
 import { Reaches } from './lampReach';
 import { DAYLIGHT, LAMP_HEIGHT, LAMP_RISE, lightOn, MAX_LAMPS, type Lamp, type SceneLights, type TokenLight } from './lamps';
-import { sceneOver, visibleLights } from './sceneLights';
+import { sceneOver, throwsOne, visibleLights } from './sceneLights';
 import { MAX_THROWN, thrownBy } from './thrownShadows';
 import type { TokenShadows } from '../../../../lighting/lightingQuality';
 
@@ -75,7 +75,7 @@ export class LampUniforms {
 
   /** Follows the setting, so a lamp entering or leaving the scene never triggers shader compilation. */
   get combined(): boolean {
-    return this.level === 'medium' || this.level === 'coarse';
+    return throwsOne(this.level);
   }
 
   /** Reads the light on `view`, the token's own, for the picture about to be drawn. */

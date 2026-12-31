@@ -8,7 +8,7 @@ const FAST_SCROLL_MIN_STEP_PX = 60;
 /**
  * Tracks scroll direction and whether the user is flinging past cards faster than thumbnails can finish.
  * Requires two consecutive fast scroll steps so a single instant jump starts loading at once,
- * and resumes on the next animation frame where `scrollTop` stops moving.
+ * and resumes on the first animation frame after `scrollTop` has been still for `FAST_SCROLL_WINDOW_MS`.
  */
 export function useScrollMotion(scrollElement: HTMLElement | null): { fastScrolling: boolean; direction: 1 | -1 } {
   const [fastScrolling, setFastScrolling] = useState(false);
@@ -43,7 +43,8 @@ export function useScrollMotion(scrollElement: HTMLElement | null): { fastScroll
         frameId = null;
         if (!fastRef.current) return;
         const currentTop = scrollElement.scrollTop;
-        if (currentTop === checkedTop) {
+        // Same-frame and high-refresh rAF ticks fire between fast scroll events; wait a full fast-scroll window of stillness before resuming.
+        if (currentTop === checkedTop && performance.now() - lastTime >= FAST_SCROLL_WINDOW_MS) {
           stopFast();
           return;
         }
