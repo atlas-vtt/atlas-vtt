@@ -12,6 +12,7 @@ import { template } from '../unit/statblocks/template-editor/editorKit';
 import { builtInRingPicture, IRON_RING_ID, shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 import { installLookSource } from '../../src/app/tokenLooks/lookSource';
 import { resolveShownLook } from '../../src/app/tokenLooks/resolveLook';
+import { statblockImageAt } from '../../src/app/services/statblockImageTarget';
 import { THEME, frames, px } from './sidePanesHarness';
 
 // Dice links reach the map view and the token link service, whose Node `events` has no browser build.
@@ -44,9 +45,11 @@ function hiding(...parts: HeaderPartId[]): StatblockTemplate {
   return parts.reduce((current, part) => setHeaderPartHidden(current, part, true), TEMPLATE);
 }
 
-async function drawn(shown: StatblockTemplate, token?: StatblockTokenContext): Promise<HTMLElement> {
-  const host = document.body.createDiv({ cls: 'atlas-vtt-plugin' });
-  host.style.width = '480px';
+/** `holder`: the class of the box the card stands in, a floating preview's. */
+async function drawn(shown: StatblockTemplate, token?: StatblockTokenContext, holder = ''): Promise<HTMLElement> {
+  const outer = document.body.createDiv({ cls: 'atlas-vtt-plugin' });
+  outer.style.width = '480px';
+  const host = (holder ? outer.createDiv({ cls: holder }) : outer).createDiv({ cls: 'atlas-fantasy-statblock' });
   render(h(StatblockSheet, { template: shown, name: 'Header', fields: VALUES, variant: 'full', token }), { container: host });
   await act(async () => { await frames(2); });
   return host.querySelector<HTMLElement>('.atlas-sb-header')!;
@@ -112,6 +115,18 @@ describe('the statblock header', () => {
     expect(Math.abs(hp.top - name.bottom - gap)).toBeLessThanOrEqual(TOLERANCE);
     const text = header.querySelector('.atlas-sb-header__text')!.getBoundingClientRect();
     expect(Math.abs(text.bottom - hp.bottom)).toBeLessThanOrEqual(TOLERANCE);
+  });
+
+  it.each(['atlas-statblock-preview-window', 'statblock-hover-preview', ''])('shows its token over the ground of what holds it (%s)', async (holder) => {
+    const header = await drawn(TEMPLATE, undefined, holder);
+    const portrait = header.querySelector<HTMLElement>('.atlas-sb-token-image')!;
+    const { left, top, width, height } = portrait.getBoundingClientRect();
+    const [over] = document.elementsFromPoint(left + width / 2, top + height / 2).filter((element) => portrait.contains(element) || getComputedStyle(element).backgroundColor !== 'rgba(0, 0, 0, 0)');
+    expect(portrait.contains(over!), over?.className).toBe(true);
+    // Behind the words, a press on it lands on the block that holds it: its menu is the picture's all the same.
+    const pressed = document.elementFromPoint(left + width / 2, top + height / 2)!;
+    expect(statblockImageAt(pressed), pressed.className).toBe(portrait.querySelector('img'));
+    expect(statblockImageAt(header.querySelector('[data-block-id="header-name"]')!)).toBeNull();
   });
 
   it('shows a token as it stands on the map: its ring as wide as without art over it, that art reaching past it behind the words', async () => {
