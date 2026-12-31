@@ -301,6 +301,31 @@ describe('a save of character values that failed', () => {
     expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 15 } } } } });
   });
 
+  it('is told while the value that replaced it is still on its way, and then fails too', async () => {
+    const party = device();
+    await party.ready;
+    const view = party.openView();
+    const [ayla] = view.getState().addTokens([placed('pc-ayla', 20)]);
+    await party.sync.flush();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const gate = Promise.withResolvers<void>();
+    vi.mocked(party.vault.app.vault.process)
+      .mockImplementationOnce(async () => {
+        await gate.promise;
+        throw new Error('ENOSPC');
+      })
+      .mockRejectedValueOnce(new Error('ENOSPC'));
+    party.setHp(view, ayla!, 15);
+    const receipts = [party.sync.written()];
+    party.setHp(view, ayla!, 12);
+    receipts.push(party.sync.written());
+    gate.resolve();
+
+    for (const receipt of await Promise.allSettled(receipts)) expect(receipt.status).toBe('rejected');
+    await expect(party.sync.written()).resolves.toBeUndefined();
+    expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 12 } } } } });
+  });
+
   it('is of no concern once the campaign is not played any more', async () => {
     const { party } = await failedOnce();
     party.play.play(null);

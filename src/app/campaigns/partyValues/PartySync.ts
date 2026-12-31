@@ -186,14 +186,14 @@ export class PartySync {
       if (this.campaignId !== id) return;
       for (const [key, value] of changes) {
         if (!saved && samePartyValue(this.values[key], value)) this.pending.set(key, value);
-        // One that changed since waits with its new value, or reports for itself.
         if (saved || !this.pending.has(key)) this.unsaved.delete(key); else this.unsaved.add(key);
       }
     });
   }
 
   async written(): Promise<void> {
-    await this.flush();
+    // A value changed since may be on its way behind the one that failed.
+    do await this.flush(); while (this.deps.characters.hasUnwritten());
     if (this.unsaved.size > 0) throw new Error('The character values could not be saved.');
   }
 
