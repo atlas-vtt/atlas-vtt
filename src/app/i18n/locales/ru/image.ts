@@ -5,6 +5,7 @@ export const image: Translation = {
   'image.openDefault': 'Открыть в приложении по умолчанию',
   'image.openDefaultMenu': 'Открыть в приложении по умолчанию',
   'image.display': 'Показать игрокам',
+  'image.importMap': 'Создать карту Atlas из изображения',
   'image.copied': 'Изображение скопировано',
   'image.copyFailed': 'Не удалось скопировать изображение',
   'image.windowClosed': 'Окно игроков не открыто. Сначала откройте его.',

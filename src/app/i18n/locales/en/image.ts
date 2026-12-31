@@ -5,6 +5,7 @@ export const image = {
   'image.openDefault': 'Open in default app',
   'image.openDefaultMenu': 'Open in Default App',
   'image.display': 'Display on player view',
+  'image.importMap': 'Create Atlas map from image',
   'image.copied': 'Image copied to clipboard',
   'image.copyFailed': 'Failed to copy image',
   'image.windowClosed': 'Player window is not open. Please open it first.',
