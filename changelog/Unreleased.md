@@ -1,2 +1,2 @@
 ## Fixed
-- Windows: 3D tokens no longer crash the map and turn it white
+- Fixed a bug where 3D token shaders would crash on Windows
