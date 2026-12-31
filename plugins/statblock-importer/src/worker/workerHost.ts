@@ -18,6 +18,7 @@ import { knownProfile, readLayout } from '../textReader/readLayout';
 import { layOutTextBook, type TextBookRequest, type TextPages } from '../textReader/readTextBook';
 import { teachBook } from '../textReader/teach/teachBook';
 import { TeachingBook } from '../textReader/teach/teachingBook';
+import { offersGrammar } from '../textReader/threeActions/grammarFor';
 import { ScanTasks } from './scanTasks';
 import { BUILD_EXTRACTS } from '../plugin/extracts';
 import { BOOK_HANG_MS, HANG_MS, type ErrorKind, type IndexedPageEntry, type OpenResult, type PageBitmap, type PagesWithoutText, type PictureSpec, type WorkerMethod, type WorkerProgress, type WorkerRequest, type WorkerResults } from './protocol';
@@ -60,8 +61,8 @@ export interface HostReply {
   readonly transfer: Transferable[];
 }
 
-/** How the Book is read by its own print; `null` where a profile knows it, or its reading is laid over the scan reader's. */
-const ownReading = (book: TeachingBook, { profiles, own = null }: TextBookRequest): OwnReading | null => (own && knownProfile(profiles, book.facts) === null ? own : null);
+/** How the Book is read by its own print; `null` where a profile or a grammar knows it, or its reading is laid over the scan reader's. */
+const ownReading = (book: TeachingBook, { profiles, templates, own = null }: TextBookRequest): OwnReading | null => (own && !(book.hasGrammar && offersGrammar(templates)) && knownProfile(profiles, book.facts) === null ? own : null);
 
 const KEPT_PAGES = 12;
 /** A build that extracts no statblocks asks its worker for no reading of them, and its worker holds no reader. */
