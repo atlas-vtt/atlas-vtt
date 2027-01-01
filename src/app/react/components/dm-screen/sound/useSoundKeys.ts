@@ -17,8 +17,12 @@ interface SoundKeysOptions {
   rootRef: RefObject<HTMLElement | null>;
   viewId: string | undefined;
   director: SoundDirector;
+  /** The moods the digit keys press: those of the open folder, or all moods while there are no folders. */
   moods: readonly Mood[];
-  moveMood: (mood: Mood, index: number) => void;
+  /** Moves a mood one step among those of its folder; true where it moved. */
+  moveMood: (mood: Mood, step: -1 | 1) => boolean;
+  /** The mood Enter plays; the whole list's next where unset. */
+  nextMood?: () => void;
 }
 
 /** The keys the page shows on its controls, where they are not drawn as keycaps. */
@@ -30,7 +34,7 @@ export const SOUND_KEYS = { pauseMusic: 'Space', skipTrack: shortcutText(['Mod']
  * Space pauses the music and plays it on from there, / goes to the search and Backspace is Stop all (or Bring back). Enter and Space on a focused
  * control are that control's, as a row of the library is, whose list has the arrows and Space too.
  */
-export function useSoundKeys({ active, rootRef, viewId, director, moods, moveMood }: SoundKeysOptions): void {
+export function useSoundKeys({ active, rootRef, viewId, director, moods, moveMood, nextMood }: SoundKeysOptions): void {
   useEffect(() => {
     if (!active) return undefined;
     const handle = (event: KeyboardEvent): void => {
@@ -54,12 +58,9 @@ export function useSoundKeys({ active, rootRef, viewId, director, moods, moveMoo
         const moodId = target?.dataset?.soundMood;
         if (event.altKey) {
           const from = moods.findIndex((mood) => mood.id === moodId);
-          const step = direction === 'left' || direction === 'up' ? -1 : 1;
+          const step: -1 | 1 = direction === 'left' || direction === 'up' ? -1 : 1;
           const mood = moods[from];
-          if (mood && moods[from + step]) {
-            taken();
-            moveMood(mood, from + step);
-          }
+          if (mood && moveMood(mood, step)) taken();
           return;
         }
         // Arrows move no focus on this page (owner, 2026-11-03: it plays like a game): left and right
@@ -90,7 +91,8 @@ export function useSoundKeys({ active, rootRef, viewId, director, moods, moveMoo
       if (event.key === 'Enter' && !isControlTarget(target)) {
         if (event.shiftKey) return;
         taken();
-        director.pressNext();
+        if (nextMood) nextMood();
+        else director.pressNext();
         return;
       }
       if (event.key === ' ' && !isControlTarget(target) && !isWithin(target, '.atlas-sound-lib')) {
@@ -107,5 +109,5 @@ export function useSoundKeys({ active, rootRef, viewId, director, moods, moveMoo
     const win = rootRef.current?.ownerDocument.defaultView ?? window;
     win.addEventListener('keydown', handle, true);
     return () => win.removeEventListener('keydown', handle, true);
-  }, [active, rootRef, viewId, director, moods, moveMood]);
+  }, [active, rootRef, viewId, director, moods, moveMood, nextMood]);
 }

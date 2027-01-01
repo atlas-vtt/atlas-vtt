@@ -2,6 +2,11 @@
   "version": "0.26.3-beta.0",
   "releases": [
     {
+      "version": "0.26.3-beta.0",
+      "title": "Coming in 0.26.3",
+      "markdown": "## New\n\n- **Mood folders:** Open one folder at a time from its own tile, with a cover picture and crest you choose. Numbers 1–9 and 0 press the moods of the open folder."
+    },
+    {
       "version": "0.26.2",
       "date": "2026-12-31",
       "title": "Maintenance release",

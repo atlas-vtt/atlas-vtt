@@ -3,6 +3,7 @@ import { MAX_MOOD_LAYERS, ROOM_IDS } from '../sound/soundTypes';
 import { readRecordText, recordText, type StoredRecord } from '../services/recordFiles/recordLayout';
 import { CHANNEL_DB_RANGE } from '../services/soundSettings';
 import { isFiniteNumber, isRecord } from '../utils/guards';
+import { cleanFolder } from './moodFolders';
 import { readMoodIcon, readMoodTone } from './moodLook';
 
 /** The mood format this version writes. A file with a higher one comes from a newer Atlas: it is read and never rewritten. */
@@ -27,6 +28,9 @@ const readReverb = (value: unknown): { reverb?: number } => (isFiniteNumber(valu
 
 /** A room this version knows; another (a newer Atlas') reads as the default. */
 const readRoom = (value: unknown): RoomId | undefined => ROOM_IDS.find((id) => id === value);
+
+/** A folder name it can read; anything else is no folder. */
+const readFolder = (value: unknown): string | undefined => (typeof value === 'string' ? cleanFolder(value) ?? undefined : undefined);
 
 const isSoundId = (value: unknown): value is string => typeof value === 'string' && value !== '' && value.length <= MOOD_LIMITS.idChars;
 
@@ -77,6 +81,7 @@ export function moodOf(stored: StoredRecord): Mood | null {
   const icon = readMoodIcon(stored.icon);
   const tone = readMoodTone(stored.tone);
   const room = readRoom(stored.room);
+  const folder = readFolder(stored.folder);
   if (typeof name !== 'string' || name.trim() === '' || !isFiniteNumber(order)) return null;
   return {
     id,
@@ -88,5 +93,6 @@ export function moodOf(stored: StoredRecord): Mood | null {
     ...(icon && { icon }),
     ...(tone && { tone }),
     ...(room && { room }),
+    ...(folder && { folder }),
   };
 }

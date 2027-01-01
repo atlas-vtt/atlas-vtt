@@ -3,6 +3,7 @@ import type { StoredRecord } from '../services/recordFiles/recordLayout';
 import type { Mood } from '../sound/soundTypes';
 import { runInBackground } from '../utils/backgroundTask';
 import { isNewerMood, MOOD_FORMAT, moodOf } from './moodFile';
+import { cleanFolder } from './moodFolders';
 import { MoodFiles } from './MoodFiles';
 
 const NO_MOODS: readonly Mood[] = [];
@@ -90,8 +91,10 @@ export class MoodStore {
 
   /** A new mood after the last, with `mix`; written at once. */
   createMood(mix: Omit<Mood, 'id' | 'order'>): Mood {
+    const { folder: named, ...rest } = mix;
+    const folder = named === undefined ? null : cleanFolder(named);
     const last = this.moods().at(-1)?.order ?? 0;
-    const mood: Mood = { ...mix, id: newMoodId(), order: last + 1 };
+    const mood: Mood = { ...rest, ...(folder !== null && { folder }), id: newMoodId(), order: last + 1 };
     this.files.create({ format: MOOD_FORMAT, ...mood }, mood.id);
     return mood;
   }
@@ -100,6 +103,19 @@ export class MoodStore {
   saveMood(mood: Mood): boolean {
     if (this.files.pathOf(mood.id) === null || this.isReadOnly(mood.id)) return false;
     this.files.update(mood.id, (stored) => ({ ...stored, ...mood }));
+    return true;
+  }
+
+  /** Puts a mood in a folder, or under no folder with null. False where the file is a newer Atlas' or gone. */
+  setMoodFolder(id: string, folder: string | null): boolean {
+    if (this.files.pathOf(id) === null || this.isReadOnly(id)) return false;
+    const named = folder === null ? null : cleanFolder(folder);
+    this.files.update(id, (stored) => {
+      const next: StoredRecord = { ...stored };
+      if (named === null) delete next.folder;
+      else next.folder = named;
+      return next;
+    });
     return true;
   }
 

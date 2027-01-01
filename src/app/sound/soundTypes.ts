@@ -62,6 +62,8 @@ export interface Mood {
   tone?: string;
   /** The space its reverb sounds like. Unset is `DEFAULT_ROOM`. */
   room?: RoomId;
+  /** The folder its tile stands under in the Moods grid. Unset is no folder. */
+  folder?: string;
 }
 
 /** Optional field of a scene file, outside `objects`. */
