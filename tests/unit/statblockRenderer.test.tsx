@@ -327,7 +327,7 @@ describe('StatblockRenderer', () => {
 
     const body = container.querySelector('.atlas-statblock-body');
     const portrait = body?.firstElementChild;
-    expect(portrait?.matches('.atlas-token-portrait.atlas-sb-portrait')).toBe(true);
+    expect(portrait?.matches('.atlas-sb-portrait:has(> .atlas-token-portrait)')).toBe(true);
     expect(portrait?.querySelector('img')?.getAttribute('src')).toBe('app://token.png');
     expect(
       portrait?.querySelector<HTMLElement>('.atlas-token-ring')?.style.getPropertyValue('--atlas-token-ring-color'),

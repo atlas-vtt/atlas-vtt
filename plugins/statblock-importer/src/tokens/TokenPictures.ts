@@ -1,3 +1,4 @@
+import { cutKey } from '../cutOut/cutChoice';
 import type { Crop, DraftToken } from '../scanJob/book/bookDraft';
 
 /** A picture held for a token: closed once let go. */
@@ -26,7 +27,7 @@ interface Entry<P> {
   making: { readonly key: string; readonly controller: AbortController } | null;
 }
 
-const keyOf = (crop: Crop, side: number): string => `${crop.page}|${crop.rect.join(',')}|${side}`;
+const keyOf = (crop: Crop, side: number, revision: number): string => `${revision}|${crop.page}|${crop.rect.join(',')}${cutKey(crop.cut)}|${side}`;
 
 /**
  * Each token's picture in the token list, drawn once from the book's pages at the list's size and held for that token:
@@ -42,7 +43,8 @@ export class TokenPictures<P extends HeldPicture = ImageBitmap> {
   private side = FIRST_SIDE;
   private closed = false;
 
-  constructor(private readonly draw: DrawPicture<P>) {}
+  /** `revision`: which layers of the PDF show, by a number. */
+  constructor(private readonly draw: DrawPicture<P>, private readonly revision: () => number = () => 0) {}
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -99,6 +101,15 @@ export class TokenPictures<P extends HeldPicture = ImageBitmap> {
     }
   }
 
+  /** The pages may show otherwise now (`revision`): every picture is drawn again, the one before shown until then. */
+  drawAnew(): void {
+    for (const [id, entry] of this.entries) {
+      const { crop } = entry;
+      entry.crop = null;
+      if (crop) this.ensure(id, crop, false);
+    }
+  }
+
   /** The book closes, or the importer unloads: every picture is let go and none is drawn again. */
   dispose(): void {
     this.closed = true;
@@ -118,7 +129,12 @@ export class TokenPictures<P extends HeldPicture = ImageBitmap> {
     } else if (entry.crop === crop && entry.side === targetSide && (entry.making !== null || (entry.failedKey === null ? entry.key !== null : !fromWant))) {
       return;
     }
-    const key = keyOf(crop, targetSide);
+    const key = keyOf(crop, targetSide, this.revision());
+    if (entry.key === key && entry.making) {
+      // Back to the square whose picture shows: what was being drawn meanwhile would come over it.
+      entry.making.controller.abort();
+      entry.making = null;
+    }
     if (entry.key === key || entry.making?.key === key || (!fromWant && entry.failedKey === key)) {
       entry.crop = crop;
       entry.side = targetSide;

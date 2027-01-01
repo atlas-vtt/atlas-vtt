@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameSystem } from '../../src/atlas/gameSystems';
 import type { CollectionSummary } from '../../src/atlas/atlasLibrary';
-import { bookTemplateOf, collectionSystem, readInto, type ReadingSources } from '../../src/extract/bookSystem';
+import { bookTemplateOf, readInto, type ReadingSources } from '../../src/extract/bookSystem';
 
 const DND: GameSystem = { id: 'builtin:dnd5e', name: 'Fifth age', roles: [{ name: 'Monster', templateId: 'builtin:5e-2024-monster' }, { name: 'NPC', templateId: 'builtin:5e-2024-monster' }] };
 const PF2E: GameSystem = { id: 'builtin:lantern', name: 'Lantern and Blade', roles: [{ name: 'Creature', templateId: 'builtin:pf2e-creature' }, { name: 'Hazard', templateId: 'builtin:pf2e-hazard' }] };
@@ -41,12 +41,5 @@ describe('the game system a book is read for', () => {
     expect(bookTemplateOf(system(PF2E.id), atlas([PF2E]), 'builtin:5e-2024-monster')).toBe('builtin:pf2e-creature');
     expect(bookTemplateOf(system(PF2E.id), atlas([PF2E]), null)).toBe('builtin:pf2e-creature');
     expect([bookTemplateOf({ kind: 'template', templateId: 'ships' }, atlas([PF2E]), 'x'), bookTemplateOf({ kind: 'another' }, atlas([PF2E]), 'x'), bookTemplateOf(null, atlas([PF2E]), 'x')]).toEqual(['ships', null, 'x']);
-  });
-
-  it('takes the system of Atlas\'s default collection, and none where it has none or Atlas cannot say', () => {
-    const collections = () => [{ ...ownKinds(DND.id, null), name: 'Monsters' }, { ...ownKinds(PF2E.id, null), id: 'c2', name: 'Hazards' }, { ...ownKinds(null, null), id: 'c3', name: 'Loose' }];
-    expect(['c2', 'c3', 'gone'].map((id) => collectionSystem({ collections, defaultCollection: () => id }))).toEqual([PF2E.id, null, null]);
-    expect(collectionSystem({ collections: () => { throw new Error('not yet'); }, defaultCollection: () => 'c1' })).toBeNull();
-    expect(collectionSystem(null)).toBeNull();
   });
 });

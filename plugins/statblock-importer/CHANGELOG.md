@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.1
+
+- Updated the token eraser to meet Obsidian’s community plugin rules.
+
+## 0.2.0
+
+- **Token creator:** Click a creature to cut it out of its page, without background or text
+- **Touch up:** Add or erase parts of a figure with a brush, or keep the background as printed
+- **Names:** Tokens get the name the book prints for a creature, where it is certain
+- **Import:** Opens Atlas's token creator with your new tokens (needs Atlas VTT 0.26.0)
+- **Token list:** Updated UI for what gets imported
+- **Undo import:** Keeps the tokens you changed in Atlas since
+- **PDFs:** Open again on older Obsidian installers, and Books says when it cannot read one
+- **Dice rolls:** Two-digit bonuses such as `+16` can be rolled in books that print them with a hidden space
+
 ## 0.1.5
 
 - From Atlas VTT 0.25 on, Atlas's updates window shows Books beside Atlas: what is new in it, and whether a newer version is out.

@@ -37,7 +37,7 @@ describe('the fixes a book was taught', () => {
     const second: FieldFix = { statblock: frame(2), key: 'ac', value: { kind: 'typed', text: '12' } };
     const unfix = vi.fn(async (_drop: (fix: FieldFix) => boolean) => undefined);
     const teacher = { unfix, resume: vi.fn(async () => undefined), seen: vi.fn() };
-    const teach = (fixes: readonly FieldFix[]): Partial<ExtractionState> => ({ teach: { state: { phase: { kind: 'settled' }, step: 1, found: 2, toCheck: 0, fixes: [] }, drawing: null, fixes, result: null } });
+    const teach = (fixes: readonly FieldFix[]): Partial<ExtractionState> => ({ teach: { state: { phase: { kind: 'settled' }, step: 1, read: true, toCheck: 0, fixes: [] }, fixes, corrections: [], result: null } });
     const harness = renderInBook(React.createElement(Bar), draft, null, { template: bookTemplate(draft), ...teach([]) }, 1, SETTINGS, { teacher, teaches: true });
     unloadAfterTest(() => {
       harness.unmount();

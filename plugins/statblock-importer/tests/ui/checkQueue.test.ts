@@ -3,7 +3,7 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { TeachView } from '../../src/extract/extractionState';
 import type { ImporterSettings } from '../../src/plugin/importerSettings';
-import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
+import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import type { TeachState } from '../../src/teach/teachMachine';
 import type { FieldFix } from '../../src/textReader/teach/fixes/fixTypes';
 import { usePageCount } from '../../src/ui/panel/PanelContext';
@@ -13,11 +13,12 @@ import { askedItem, checkItems, checks, emptyItems, nextToCheckPlace } from '../
 import type { ReadingPlace } from '../../src/scanJob/book/nextStatblock';
 import type { StatblockFields } from '../../src/scanJob/scanJobTypes';
 import { useBookView } from '../../src/ui/scan/book/BookContext';
+import { Question } from '../../src/ui/scan/book/Question';
 import { TeachOverlay } from '../../src/ui/scan/book/TeachOverlay';
 import { useTeaching } from '../../src/ui/scan/book/useTeaching';
 import { FieldEditor } from '../../src/ui/scan/book/FieldEditor';
 import { bookTemplate } from '../scanJob/bookSaveSupport';
-import { bookPdf, fiveE } from '../scanJob/scanFixtures';
+import { bookPdf, fiveE, tickedDraftOf } from '../scanJob/scanFixtures';
 import { unloadAfterTest } from '../support/unloadAfterTest';
 import { renderInBook, type BookHarness } from './bookViewHarness';
 
@@ -32,7 +33,7 @@ const OGRE = { parts: [{ page: 4, rect: [36, 72, 300, 400] as const }] };
  */
 function book(): BookDraft {
   const { speed: _speed, ...ogre } = fiveE(4, 'Ogre').fields;
-  const draft = draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [
+  const draft = tickedDraftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [
     fiveE(1, 'Aboleth', { hp: '7d8 (31)' }, ['field-misfit:hp', 'stray:Temper Sullen']),
     fiveE(2, 'Goblin', {}, ['field-check:name']),
     { ...fiveE(4, 'Ogre', {}, ['stray:Song Hums low']), fields: ogre },
@@ -41,19 +42,19 @@ function book(): BookDraft {
 }
 
 function teach(state: Partial<TeachState>): { teach: TeachView } {
-  return { teach: { state: { phase: { kind: 'settled' }, step: 1, found: 3, toCheck: 3, fixes: [], ...state }, drawing: null, fixes: [], result: null } };
+  return { teach: { state: { phase: { kind: 'settled' }, step: 1, read: true, toCheck: 3, fixes: [], ...state }, fixes: [], corrections: [], result: null } };
 }
 
 /** The learner asks about Ogre's speed, which nothing read; it counts three fields of the kind as unsure. */
-const ASKING_OGRE = teach({ phase: { kind: 'asking', question: { kind: 'value', statblock: OGRE, key: 'speed', why: 'empty', certainty: 0 } } });
+const ASKING_OGRE = teach({ phase: { kind: 'asking', question: { statblock: OGRE, key: 'speed', why: 'empty', certainty: 0 } } });
 
 /** The bar, and over each page in view what teaching draws there, as the book view lays them out. */
 function Book(): React.JSX.Element {
-  const { viewer, dispatch } = useBookView();
+  const { viewer } = useBookView();
   const pageCount = usePageCount();
-  useTeaching(viewer, dispatch);
+  useTeaching();
   const pages = shownPages(viewer, pageCount).map((page) => React.createElement(TeachOverlay, { key: page, page, size: SIZE }));
-  return React.createElement(React.Fragment, null, React.createElement(BookBar, { onOptions: () => undefined, onSystem: () => undefined, onUndo: () => undefined }), ...pages);
+  return React.createElement(React.Fragment, null, React.createElement(BookBar, { onOptions: () => undefined, onSystem: () => undefined, onUndo: () => undefined }), ...pages, React.createElement(Question));
 }
 
 function open(asking = ASKING_OGRE, page = 1, draft = book(), beside: React.ReactElement | null = null): { harness: BookHarness; fix: ReturnType<typeof vi.fn> } {
@@ -69,29 +70,6 @@ const said = (harness: BookHarness): string | null => harness.host.querySelector
 const card = (harness: BookHarness): string | null => harness.host.querySelector('.asi-value-card__field')?.textContent ?? null;
 const where = (harness: BookHarness): [number, string | null] => [harness.viewer().page, harness.viewer().shown];
 
-describe('the question whether a box is a statblock', () => {
-  it('stands alone in the view until it is answered: no value\'s card shows on the other page of its spread, where the statblock the strip shows is in doubt', () => {
-    // Aboleth's hit points are in doubt on page 1; teaching asks about a box on page 2, the same spread.
-    const box = { kind: 'statblock', candidate: { parts: [{ page: 2, rect: [320, 420, 580, 700] }], certainty: 0.5 } } as const;
-    const { harness } = open(teach({ phase: { kind: 'asking', question: box } }));
-    const cards = (): (string | null)[] => [...harness.host.querySelectorAll('.asi-teach-card')].map((each) => each.querySelector('.asi-value-card__field, .asi-teach-card__question')?.textContent ?? null);
-    expect([harness.viewer().page, harness.viewer().shown, cards()]).toEqual([2, null, ['Is this a statblock?']]);
-    harness.set(teach({}));
-    expect(cards()).toEqual(['HP']);
-  });
-});
-
-describe('the question whether a box is a statblock, while it is open', () => {
-  it('is where Next to check turns first, before any value in doubt nearer the user, and its card shows there, the view turned to it', () => {
-    // Teaching asks whether Ogre's box on page 4 is a statblock; Aboleth on page 1 and Goblin on page 2 are in doubt.
-    const { harness } = open(teach({ phase: { kind: 'asking', question: { kind: 'statblock', candidate: { ...OGRE, certainty: 0.5 } } }, step: 0 }));
-    harness.click(buttonNamed(harness, 'Next to check'));
-    expect([where(harness), harness.viewer().turn, harness.host.querySelector('.asi-teach-card__question')?.textContent]).toEqual([[4, 'statblock-4'], 4, 'Is this a statblock?']);
-    harness.click(buttonNamed(harness, 'Next to check'));
-    expect(where(harness)).toEqual([4, 'statblock-4']);
-  });
-});
-
 describe('a value the user armed', () => {
   it('lets go of its arming and its card once Next to check turns to another statblock on the same spread, whose card shows and whose answers are its own', () => {
     const draft = book();
@@ -104,7 +82,7 @@ describe('a value the user armed', () => {
     expect([harness.viewer().tool.kind, card(harness)]).toEqual(['point', 'CR']);
     harness.click(buttonNamed(harness, 'Next to check'));
     expect([where(harness), harness.viewer().tool.kind, card(harness)]).toEqual([[2, 'statblock-2'], 'browse', 'Name']);
-    harness.click(buttonNamed(harness, 'Empty'));
+    harness.click(buttonNamed(harness, 'Right'));
     expect((fix.mock.calls.at(-1)?.[0] as FieldFix | undefined)?.statblock.parts[0]?.page).toBe(2);
   });
 });
@@ -134,10 +112,10 @@ describe('what is left to check', () => {
 function fiveInDoubt(): BookDraft {
   const { speed: _speed, ...unread } = fiveE(2, 'Wisp 2').fields;
   const wisps = [1, 2, 3, 4, 5].map((page) => (page === 2 ? { ...fiveE(page, 'Wisp 2'), fields: unread } : fiveE(page, `Wisp ${page}`, {}, ['field-check:name'])));
-  return draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), wisps, CHOICE);
+  return tickedDraftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), wisps, CHOICE);
 }
 
-const asking = (page: number, key: string, why: 'empty' | 'doubt' = 'empty'): TeachState => teach({ phase: { kind: 'asking', question: { kind: 'value', statblock: { parts: [{ page, rect: [36, 72, 300, 400] }] }, key, why, certainty: 0 } } }).teach.state;
+const asking = (page: number, key: string, why: 'empty' | 'doubt' = 'empty'): TeachState => teach({ phase: { kind: 'asking', question: { statblock: { parts: [{ page, rect: [36, 72, 300, 400] }] }, key, why, certainty: 0 } } }).teach.state;
 
 /** Where Next to check turns `presses` times from `at`, nothing answered, after a fix that changed the statblocks `unseen`. */
 function walk(draft: BookDraft, state: TeachState, presses: number, at: ReadingPlace = { page: 0, layout: 'single', firstPagePaired: false, shown: null }, unseen: readonly string[] = []): (string | undefined)[] {
@@ -156,7 +134,7 @@ describe('Next to check', () => {
   it('goes forward through every statblock left, the one teaching asks about at its place, though the question is not answered', () => {
     const draft = fiveInDoubt();
     expect(walk(draft, asking(2, 'speed'), 5)).toEqual(['statblock-1', 'statblock-2', 'statblock-3', 'statblock-4', 'statblock-5']);
-    expect(walk(draft, asking(2, 'speed'), 5, { page: 2, layout: 'single', firstPagePaired: false, shown: null })).toEqual(['statblock-3', 'statblock-4', 'statblock-5', 'statblock-1', 'statblock-2']);
+    expect(walk(draft, asking(2, 'speed'), 5, { page: 2, layout: 'single', firstPagePaired: false, shown: null })).toEqual(['statblock-2', 'statblock-3', 'statblock-4', 'statblock-5', 'statblock-1']);
   });
 
   it('neither counts nor turns to a statblock that is not ticked, though teaching asks about it or a fix changed it', () => {
@@ -171,7 +149,7 @@ describe('Next to check', () => {
 
 describe('what is left to check on a book the scan reader read', () => {
   it('asks nothing about a value the statblock shown holds, and counts a doubt about a value once, however its key is spelt', () => {
-    const draft = draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [fiveE(1, 'Aboleth', {}, ['CHA:doubtful', 'hp-unchecked'])], CHOICE);
+    const draft = tickedDraftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [fiveE(1, 'Aboleth', {}, ['CHA:doubtful', 'hp-unchecked'])], CHOICE);
     const frame = { parts: [{ page: 1, rect: [36, 72, 300, 400] as const }] };
     const unsure = ['stats', 'hit_dice', 'ac'].map((key) => ({ statblock: frame, key, why: 'empty' as const, certainty: 0 }));
     const state = { ...asking(1, 'ac'), unsure };
@@ -182,12 +160,13 @@ describe('what is left to check on a book the scan reader read', () => {
 });
 
 describe('checking a taught book', () => {
-  it('counts each value it will ask about, asks about the statblock shown, and comes to All checked by answering', () => {
+  it('counts each value it will ask about, asks about the statblock shown, and says nothing more once each is answered', () => {
     const { harness, fix } = open();
     // Aboleth's hit points, Goblin's name and Ogre's speed; the lines no field took are no question.
     expect(said(harness)).toBe('3 to check');
-    // The view stays where the user is, and the card asks about the statblock the strip shows there.
-    expect(where(harness)[0]).toBe(1);
+    // The view stays where the user is, and nothing is asked over the list; the card asks about the statblock that is open.
+    expect([where(harness), card(harness)]).toEqual([[1, null], null]);
+    harness.open('statblock-1');
     expect(card(harness)).toBe('HP');
 
     // Next to check goes forward from where the user is: to Goblin, then to Ogre, whose speed teaching asks about.
@@ -211,18 +190,19 @@ describe('checking a taught book', () => {
     harness.click(buttonNamed(harness, 'Next to check'));
     expect([where(harness), card(harness)]).toEqual([[2, 'statblock-2'], 'Name']);
     harness.click(buttonNamed(harness, 'Right'));
-    expect(said(harness)).toBe('All checked');
+    expect(said(harness)).toBe('');
     expect(buttonNamed(harness, 'Next to check')?.disabled).toBe(true);
   });
 
   it('neither counts nor turns to a value the statblock\'s template has no field for, and asks about a real doubt of that statblock instead', () => {
     // Goblin is in doubt only about a morale, Ogre about its hit points and a morale; teaching asks about Ogre's morale.
-    const draft = draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [
+    const draft = tickedDraftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [
       fiveE(1, 'Aboleth', { hp: '7d8 (31)' }, ['field-misfit:hp']),
       fiveE(2, 'Goblin', {}, ['field-check:morale']),
       fiveE(4, 'Ogre', {}, ['field-check:hp', 'field-check:morale']),
     ], CHOICE);
-    const { harness } = open(teach({ phase: { kind: 'asking', question: { kind: 'value', statblock: OGRE, key: 'morale', why: 'doubt', certainty: 0 } } }), 1, draft);
+    const { harness } = open(teach({ phase: { kind: 'asking', question: { statblock: OGRE, key: 'morale', why: 'doubt', certainty: 0 } } }), 1, draft);
+    harness.open('statblock-1');
     expect([said(harness), card(harness)]).toEqual(['2 to check', 'HP']);
     harness.click(buttonNamed(harness, 'Next to check'));
     expect([where(harness), card(harness)]).toEqual([[4, 'statblock-4'], 'HP']);

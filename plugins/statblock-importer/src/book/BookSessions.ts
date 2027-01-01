@@ -1,8 +1,10 @@
+import type { CutClient } from '../cutOut/work/CutClient';
+import { CutOuts } from '../cutOut/work/CutOuts';
 import type { Shelf } from '../shelf/Shelf';
 import type { App } from 'obsidian';
 import type { AtlasSource } from '../atlas/atlas';
 import { readingShare, type BookStatus } from './bookStatus';
-import { storedSystem, type LastSystem } from '../extract/bookSystem';
+import { storedSystem } from '../extract/bookSystem';
 import { Extraction } from '../extract/Extraction';
 import type { PdfDocument, PdfWorkers } from './pdfDocument';
 import type { FileStamp } from '../library/knownPdfs';
@@ -11,9 +13,8 @@ import { BookReading } from '../scanJob/reading/bookReading';
 import { routedReader } from '../scanJob/reading/readingRoute';
 import type { StatblockReaders } from '../scanJob/reading/statblockReader';
 import { BookSession } from './BookSession';
-import { BookRecognition, type RunRecogniser } from '../scanJob/recognition/bookRecognition';
-import type { PdfDocInfo } from '../source/pdfTypes';
-import { renderHelpers } from './workerScanPages';
+import type { RunRecogniser } from '../scanJob/recognition/bookRecognition';
+import { recognitionsOf } from './bookRecognitions';
 import type { BookSource } from './bookSource';
 import { BookLives, type Hold, type Ticket } from './BookLives';
 import { keepBook, openPdf, readKept, type KeptBook, type OpenedPdf, type Unopened } from './bookOpening';
@@ -44,7 +45,7 @@ export type { Unopened } from './bookOpening';
 export interface ProbeAdd {
   /** The collection a book new to the library is added to: it is there from the first. `null` leaves it where Atlas puts it. */
   readonly collectionId: string | null;
-  /** Says why the PDF could not be added, in place of why it could not be opened. */
+  readonly unavailable?: (fileName: string) => void;
   readonly unopened?: (fileName: string, why: Unopened) => void;
   /** Hears how many of the PDF's bytes its opening hashed, of `total`. */
   readonly read?: (bytes: number, total: number) => void;
@@ -54,6 +55,8 @@ export interface ProbeAdd {
 export interface SessionsParts {
   readonly app: App;
   readonly workers: PdfWorkers;
+  /** Cuts figures out of the books' pages; without it every square is taken as printed. */
+  readonly cutter?: Pick<CutClient, 'ask' | 'point'>;
   readonly unnamed: string;
   readonly unnamedToken: string;
   readonly missingFile: string;
@@ -64,8 +67,6 @@ export interface SessionsParts {
   readonly stampOf: (path: string) => FileStamp | null;
   /** Says why a PDF could not be opened. */
   readonly unopened: (fileName: string, why: Unopened) => void;
-  /** The game system the last book was read for, which the next book is offered first. */
-  readonly lastSystem: LastSystem;
   /** The library's books as a search reaches them all, once the importer has made it. */
   readonly shelf?: () => Shelf | null;
 }
@@ -75,7 +76,7 @@ interface ExtractingSessions extends SessionsParts {
   readonly extracts?: true;
   /** The readers, made when the first job needs one. */
   readonly readers: () => StatblockReaders;
-  /** Our recogniser of whole pages, for one recognition of a scanned book's pages; without it a scanned book is never taught. */
+  /** Our recogniser of whole pages, for one recognition of a book's pictured pages; without it a scanned book is never taught. */
   readonly recogniser?: () => RunRecogniser;
 }
 
@@ -144,26 +145,25 @@ export class BookSessions {
   }
 
   /**
-   * Opens the PDF to see what it is: a job for every PDF with pages, one whose text may not be copied only to read
-   * (`BookSession.extractable`); `null` for a file that cannot be opened, which `unopened` is told of, and for one whose
-   * hash is not `sha256` where that is asked for. Once its PDF is open the rest runs in the book's life: a book this
-   * session has a job for gets that job; else what was kept of it is read, its records are kept, and only then is its
-   * job added. A forget of the book asked for after `ticket`, or the importer unloading, drops what has not started and
-   * lets the PDF go.
+   * Opens any PDF with pages, including those that forbid copying. Once its hash is known, the job is reused or
+   * created within the book's life. A later forget or unload drops the opening and releases its document.
    */
   async probe(fileName: string, source: BookSource, file: () => Promise<PdfFileInput | null>, sha256: string | null = null, ticket: Ticket = this.lives.ticket(), add: ProbeAdd | null = null): Promise<BookSession | null> {
     try {
       const { workers, books, missingFile } = this.deps;
       const unopened = add?.unopened ?? this.deps.unopened;
       const lost = (book: string): void => this.losses.forEach((listener) => listener(book));
-      const opened = await openPdf({ workers, books, missingFile, unopened, lost, ...(add?.read ? { read: add.read } : {}), sampleText: this.extracts, stamp: (from) => this.stamp(from) }, fileName, source, file, sha256);
+      const opened = await openPdf({ workers, books, missingFile, ...add, unopened, lost, sampleText: this.extracts, stamp: (from) => this.stamp(from) }, fileName, source, file, sha256);
       if (!opened) return null;
       return await this.lives.run(opened.info.sha256, ticket, (hold) => this.opened(fileName, source, opened, hold, add?.collectionId ?? null), () => {
         opened.document.close();
         return null;
       });
     } catch (error: unknown) {
-      if (!stoppedTask(error)) console.error('[Atlas Books] The PDF could not be looked at', error);
+      if (!stoppedTask(error)) {
+        console.error('[Atlas Books] The PDF could not be looked at', error);
+        add?.unavailable?.(fileName);
+      }
       return null;
     }
   }
@@ -229,12 +229,14 @@ export class BookSessions {
 
   private jobOf(fileName: string, source: BookSource, { document, info, pdf }: OpenedPdf, { readable, keptReading, keptDraft, reader }: KeptBook): BookSession {
     const { books } = this.deps;
-    const system = storedSystem(books, pdf, this.deps.lastSystem);
+    const system = storedSystem(books, pdf);
+    const cutOuts = this.deps.cutter ? new CutOuts(document, this.deps.cutter) : null;
     const parts = {
       sessionId: newSessionId(),
       fileName,
       source,
       document,
+      cutOuts,
       extractable: readable !== null,
       system,
       scannedFor: () => (readable === 'scan' ? this.statblockReaders().scan.template : null),
@@ -248,17 +250,17 @@ export class BookSessions {
     if (!BUILD_EXTRACTS || !this.extracts) {
       // What a build that extracts kept of the book's reading stays on disk as it is; its draft keeps its statblocks.
       const { app, atlas, unnamed, unnamedToken } = this.deps;
-      const tokens = (): TokenWork => new TokenWork({ app, document, pdf, draft: keptDraft, collectionId: books.entry(pdf.sha256)?.collectionId ?? null, drafts: books.drafts, atlas, unnamed, unnamedToken });
+      const tokens = (): TokenWork => new TokenWork({ app, document, cutOuts, pdf, draft: keptDraft, collectionId: books.entry(pdf.sha256)?.collectionId ?? null, drafts: books.drafts, atlas, unnamed, unnamedToken });
       return new BookSession({ ...parts, scannedFor: () => null, tokens, extracted: keptDraft !== null });
     }
     const extraction = (): Extraction => {
-      const recognition = readable === 'scan' ? this.recognitionOf(document, info) : null;
+      const { recognition, pictured } = recognitionsOf(readable, { document, info, files: books.recognitions, recogniser: this.deps.recogniser });
       // A book only to read never reads its pages for statblocks: the scan reader stands in for the reader it lacks.
-      const statblockReader = routedReader(readable ?? 'scan', this.statblockReaders(), recognition);
+      const statblockReader = routedReader(readable ?? 'scan', this.statblockReaders(), recognition, pictured);
       const reading = new BookReading({ reader: statblockReader, files: books.readings, pdf, kept: keptReading });
       const { app, atlas, unnamed, unnamedToken } = this.deps;
       const bookCollection = (): string | null => books.entry(pdf.sha256)?.collectionId ?? null;
-      return new Extraction({ app, document, pdf, reader: statblockReader, reading, extractable: readable !== null, draft: keptDraft, drafts: books.drafts, teachings: books.teachings, atlas, unnamed, unnamedToken, system, bookCollection, recognition });
+      return new Extraction({ app, document, cutOuts, pdf, reader: statblockReader, reading, extractable: readable !== null, draft: keptDraft, drafts: books.drafts, teachings: books.teachings, origins: books.origins, atlas, unnamed, unnamedToken, system, bookCollection, recognition, pictured });
     };
     return new BookSession({ ...parts, extraction, extracted: keptReading !== null || keptDraft !== null });
   }
@@ -267,20 +269,6 @@ export class BookSessions {
   private statblockReaders(): StatblockReaders {
     if (!this.makeReaders) throw new Error('This build reads no statblocks.');
     return this.readers ??= this.makeReaders();
-  }
-
-  /** A scanned book's pages recognised by our recogniser, drawn by its own PDF workers. */
-  private recognitionOf(document: PdfDocument, info: PdfDocInfo): BookRecognition | null {
-    const { recogniser } = this.deps;
-    if (!recogniser) return null;
-    return new BookRecognition({
-      sha256: info.sha256,
-      pageCount: info.pageCount,
-      pageWidth: (page) => info.pages[page]?.width ?? 1,
-      files: this.deps.books.recognitions,
-      pages: (signal, use) => document.readPages(signal, renderHelpers(), (pages) => use((page, width) => pages.renderGray(page, width))),
-      recogniser,
-    });
   }
 
   private stamp(source: BookSource): FileStamp | null {

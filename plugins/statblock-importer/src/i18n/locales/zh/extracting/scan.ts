@@ -1,13 +1,11 @@
 import type { Translation } from '../../../types';
 
 export const scan: Translation = {
-  'scan.names': '目前已读取的数据卡',
+  'scan.preparing': '正在准备这本书',
   'scan.stopped': '读取已停止在第 {page} / {total} 页。',
-  'scan.useRead': { other: '继续处理这 {count} 张数据卡' },
   'scan.readAgain': '重新读取',
   'scan.readOn': '从第 {page} 页继续读取',
   'scan.fit.loading': '正在检查你的模板',
-  'scan.zeroHint': '在页面上框选一张数据卡，导入器便会读取它。',
   'scan.flag.abilityDoubtful': '无法根据调整值确认 {ability}。',
   'scan.flag.abilityAmbiguous': '{ability} 也可能是另一个数字。',
   'scan.flag.tableRows': '未能完整识别属性值表格。',

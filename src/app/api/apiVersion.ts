@@ -12,4 +12,4 @@ export const API_VERSION: ApiVersion = Object.freeze({ major: 0, minor: 3 });
  * it works with (`CompanionSignIn.needsApi`), never an exact one. A break, if there ever is one, raises the major past 1,
  * and `API_VERSION`'s with it: Books 0.1.3 and 0.1.4 read that one alone.
  */
-export const CURRENT_API: ApiVersion = Object.freeze({ major: 0, minor: 4 });
+export const CURRENT_API: ApiVersion = Object.freeze({ major: 0, minor: 5 });

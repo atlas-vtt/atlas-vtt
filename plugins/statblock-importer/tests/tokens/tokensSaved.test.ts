@@ -58,10 +58,15 @@ describe('the token panel after an import', () => {
     await panel.settle();
     expect([rig.job.tokens?.store.getState().step, panel.host.querySelector('.asi-token-side .asi-token-list') !== null, panel.host.querySelector('.asi-token-side .asi-book-bar__import') !== null]).toEqual(['book', true, true]);
 
-    // Importing again with nothing changed skips the progress card and tells the end notice directly.
+    // With everything imported Import does nothing and says why; asked for again, a token that is as it was skips the progress card and tells the end notice directly.
     const sawProgress: boolean[] = [];
     const unsub = work.store.subscribe((state) => { if (state.saving.kind === 'saving') sawProgress.push(true); });
-    panel.click(panel.host.querySelector('.asi-book-bar__import button'));
+    const importButton = (): HTMLElement | null => panel.host.querySelector('.asi-book-bar__import button');
+    panel.click(importButton());
+    expect([importButton()?.getAttribute('aria-disabled'), work.store.getState().step]).toEqual(['true', 'book']);
+    act(() => work.book.edit({ type: 'again', kind: 'token', id: work.store.getState().draft?.tokens[0]?.id ?? '' }));
+    await panel.settle();
+    panel.click(importButton());
     await vi.waitFor(() => expect(work.store.getState().step).toBe('saved'));
     unsub();
     await panel.settle();
@@ -69,7 +74,7 @@ describe('the token panel after an import', () => {
       [], [t('book.saved.nothing')], [t('book.saved.nothing')],
     ]);
 
-    // Adding two new tokens reports both the newly imported tokens and the 14 unchanged tokens under the title.
+    // Two new tokens are all the next import tells of: those imported before are no part of it.
     panel.click([...panel.host.querySelectorAll('.asi-token-side button')].find((each) => each.textContent === t('tokens.saved.done')));
     await panel.settle();
     act(() => {
@@ -83,7 +88,6 @@ describe('the token panel after an import', () => {
     expect(texts(panel.host.querySelector('.asi-tokens-saved'), 'h2, p')).toEqual([
       t('book.saved.tokensTitle', { count: 2 }),
       t('book.saved.collection', { count: 2, collection: 'Monsters' }),
-      t('book.saved.unchanged', { count: 14 }),
     ]);
 
     panel.unmount();

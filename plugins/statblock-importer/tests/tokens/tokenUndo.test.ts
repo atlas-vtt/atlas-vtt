@@ -37,7 +37,7 @@ describe('Undo import of tokens imported again', () => {
     panel.click(undoButton(dialog?.closest('[role="dialog"]') ?? document.body));
     await vi.waitFor(() => expect(books.atlas.held.has(made ?? '')).toBe(false));
     await panel.settle();
-    expect([books.atlas.held.get(changed ?? '')?.picture, books.atlas.held.get(changed ?? '')?.name, books.atlas.calls.slice(sent)]).toEqual(['painted in Atlas', 'Grim', [`remove ${made}`]]);
+    expect([books.atlas.held.get(changed ?? '')?.picture, books.atlas.held.get(changed ?? '')?.name, books.atlas.calls.slice(sent).filter((call) => !call.startsWith('list'))]).toEqual(['painted in Atlas', 'Grim', [`remove ${made}`]]);
     expect([tiedIds(work), panel.host.querySelector('.asi-book-status')?.textContent]).toEqual([[changed], [t('tokens.undone'), t('book.undoneTokens', { count: 1 }), t('book.undoneKeptTokens', { count: 1 })].join(' ')]);
     // The book's record is what it last handed over: importing again sends nothing for that token.
     work.book.reopen();

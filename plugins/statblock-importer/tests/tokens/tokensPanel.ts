@@ -40,7 +40,7 @@ export interface MountedPanel {
   /** A drag on a page from one point to another, in the page's pixels on screen. */
   readonly drag: (page: Element | null | undefined, from: readonly [number, number], to: readonly [number, number]) => void;
   /** Types `text` into a field, as the user does. */
-  readonly type: (input: HTMLInputElement | null | undefined, text: string) => void;
+  readonly type: (input: HTMLInputElement | HTMLTextAreaElement | null | undefined, text: string) => void;
   readonly settle: () => Promise<void>;
   readonly unmount: () => void;
   /** An arrow key or Space pressed on `target`, bound as the overlay binds the book's keys: whether the book took it. */
@@ -51,7 +51,7 @@ export interface MountedPanel {
  * The book of `rig` in its panel, as `BookPage` shows it: its header and the reader, laid out on a wide screen;
  * `parts` of its panel are what the test reads or counts.
  */
-export function mountPanel(rig: Pick<TokenBookRig, 'job'> & { readonly vault: Pick<TokenBookRig['vault'], 'app'> }, parts: Partial<Pick<Panel, 'hold' | 'collectionId'>> = {}): MountedPanel {
+export function mountPanel(rig: Pick<TokenBookRig, 'job'> & { readonly vault: Pick<TokenBookRig['vault'], 'app'> }, parts: Partial<Pick<Panel, 'hold' | 'collectionId' | 'close'>> = {}): MountedPanel {
   const layout = [
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null),
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1600),
@@ -62,6 +62,7 @@ export function mountPanel(rig: Pick<TokenBookRig, 'job'> & { readonly vault: Pi
   Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined });
   vi.stubGlobal('ResizeObserver', class {
     observe(): void {}
+    unobserve(): void {}
     disconnect(): void {}
   });
   const settings = new ImporterSettings({ loadData: () => Promise.resolve(null), saveData: () => Promise.resolve() });
@@ -107,7 +108,8 @@ export function mountPanel(rig: Pick<TokenBookRig, 'job'> & { readonly vault: Pi
     },
     type: (input, text) => act(() => {
       if (!input) return;
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, text);
+      const field = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+      Object.getOwnPropertyDescriptor(field.prototype, 'value')?.set?.call(input, text);
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }),
     settle: () => act(async () => {

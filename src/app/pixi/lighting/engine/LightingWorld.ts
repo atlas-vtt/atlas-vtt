@@ -51,6 +51,10 @@ export class LightingWorld {
   private readonly reflections: ReflectionTiles;
   private readonly pacer: GpuPacer;
   private readonly flicker = new LightFlicker();
+  /** How the flames burn in the light map as it is drawn, by their light's key; null while all are drawn steady. */
+  flames: ReadonlyMap<string, FlickerSample> | null = null;
+  /** The lights the light map shows, by their keys: one that is walled in all around has no picture. The same set while they stay. */
+  shown: ReadonlySet<string> = new Set();
   private walls: readonly WallSegment[] | null = null;
   private lights: readonly EngineLight[] = [];
   private albedo: Texture | null = null;
@@ -318,7 +322,7 @@ export class LightingWorld {
 
   /** Draws the light map, each light as `sample` has it; what was drawn, by light, in order. */
   private drawLightMap(sample: (light: EngineLight) => FlickerSample): Map<string, DrawnLight | DrawnDarkness> {
-    const tiles = this.tiles.tiles();
+    const [tiles, flames] = [this.tiles.tiles(), new Map<string, FlickerSample>()];
     const drawn = new Map<string, DrawnLight | DrawnDarkness>();
     for (const light of byPriority(this.lights)) {
       if (light.darkness) {
@@ -327,11 +331,14 @@ export class LightingWorld {
       }
       const tile = tiles.get(light.key);
       if (!tile) continue;
-      const { intensity, radiusScale } = sample(light);
+      const flame = sample(light);
+      if (flame !== STEADY) flames.set(light.key, flame);
       // Flicker breathes the bright radius only: where a light ends is where the rules end it.
-      drawn.set(light.key, { tile, bright: light.bright * radiusScale, dim: light.dim, color: light.color, intensity: light.intensity * intensity, cone: light.cone, edge: light.edge, inner: light.inner, reflection: this.reflections.get(light.key) });
+      drawn.set(light.key, { tile, bright: light.bright * flame.radiusScale, dim: light.dim, color: light.color, intensity: light.intensity * flame.intensity, cone: light.cone, edge: light.edge, inner: light.inner, reflection: this.reflections.get(light.key) });
     }
     this.lightMap.draw([...drawn.values()]);
+    this.flames = flames.size > 0 ? flames : null;
+    if (drawn.size !== this.shown.size || [...drawn.keys()].some((key) => !this.shown.has(key))) this.shown = new Set(drawn.keys());
     return drawn;
   }
 }

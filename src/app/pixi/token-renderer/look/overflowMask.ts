@@ -4,13 +4,17 @@ import type { LookBox } from '../../../tokenLooks/lookLayout';
 import { isFullTurn, SOFT_END, type ArcCut } from '../../../tokenLooks/overArc';
 import type { Composition } from './composedPictures';
 
+/** The side the mask is drawn at, and for strokes narrower than two of its pixels: as large as art is kept. */
+const [PLAIN_SIDE, FINE_SIDE] = [512, 1024];
+const FINE_RADIUS = (2 * ART_UNITS) / PLAIN_SIDE;
+
 /** Only a hand-trimmed arc needs a mask texture. Its soft ends and inner fade match the portrait's gradients. */
 export function overflowMask({ arc, none, full }: ArcCut, frame: LookBox): Composition {
   const longest = Math.max(frame.width, frame.height);
   const geometry = [frame.x, frame.y, frame.width, frame.height, none, full].map(value => (value / longest).toFixed(5));
   return {
     key: `overflow|${geometry.join(',')}|${JSON.stringify(arc)}`,
-    frame, resolution: 512, cutter: null,
+    frame, resolution: (arc.erasures ?? []).some(([radius = 0]) => radius < FINE_RADIUS) ? FINE_SIDE : PLAIN_SIDE, cutter: null,
     picture(ctx, width, height) {
       const side = Math.max(width, height);
       const scale = side / longest;

@@ -20,14 +20,14 @@ const ways = () => ({ readAgain: vi.fn(), reveal: vi.fn(), find: vi.fn() });
 describe('a book as Atlas shows it', () => {
   it('says the library\'s line, and how far a reading has come only while it runs', () => {
     const pdf = { kind: 'vault', path: 'Books/A.pdf' } as const;
-    expect(bookStatus({ stage: { kind: 'reading', share: 0.426, found: 3 }, unopened: false, pdf })).toEqual({ line: 'Reading · 43 %', progress: 0.426 });
+    expect(bookStatus({ stage: { kind: 'reading', share: 0.426 }, unopened: false, pdf })).toEqual({ line: 'Reading · 43 %', progress: 0.426 });
     expect(bookStatus({ stage: { kind: 'draft', statblocks: 48, withArt: 10, save: 'changed' }, unopened: false, pdf })).toEqual({ line: '48 statblocks · 10 with art · Changes since importing', progress: null });
   });
 
   it('says a book added and not opened since is new, in a build that extracts statblocks and in one that does not', () => {
     const pdf = { kind: 'session' } as const;
-    expect(bookStatus({ stage: { kind: 'unread' }, unopened: true, pdf })).toEqual({ line: 'Not searched for statblocks', progress: null, unopened: true });
-    expect(bookStatus({ stage: { kind: 'reading', share: 0.5, found: 1 }, unopened: true, pdf }, false)).toEqual({ line: '', progress: null, unopened: true });
+    expect(bookStatus({ stage: { kind: 'unread' }, unopened: true, pdf })).toEqual({ line: 'No statblocks yet', progress: null, unopened: true });
+    expect(bookStatus({ stage: { kind: 'reading', share: 0.5 }, unopened: true, pdf }, false)).toEqual({ line: '', progress: null, unopened: true });
     expect(bookStatus({ stage: { kind: 'unread' }, unopened: false, pdf }, false)).toEqual({ line: '', progress: null });
   });
 
@@ -39,13 +39,13 @@ describe('a book as Atlas shows it', () => {
 
   it('offers Read again only without a draft, Show PDF in vault while it is there, Find PDF while it is missing', () => {
     const titles = (stage: LibraryBook['stage'], pdf: LibraryBook['pdf']): string[] => bookMenu({ stage, pdf }, ways()).map((item) => item.title);
-    expect(titles({ kind: 'read', found: 3 }, { kind: 'vault', path: 'Books/A.pdf' })).toEqual(['Read again', 'Show PDF in vault']);
-    expect(titles({ kind: 'read', found: 0 }, { kind: 'session' })).toEqual(['Read again']);
+    expect(titles({ kind: 'read' }, { kind: 'vault', path: 'Books/A.pdf' })).toEqual(['Read again', 'Show PDF in vault']);
+    expect(titles({ kind: 'read' }, { kind: 'session' })).toEqual(['Read again']);
     expect(titles({ kind: 'draft', statblocks: 3, withArt: 0, save: 'unsaved' }, { kind: 'vault', path: 'Books/A.pdf' })).toEqual(['Show PDF in vault']);
-    expect(titles({ kind: 'stopped', share: 0.5, found: 1 }, { kind: 'missing' })).toEqual(['Find PDF']);
+    expect(titles({ kind: 'stopped', share: 0.5 }, { kind: 'missing' })).toEqual(['Find PDF']);
 
     const taken = ways();
-    bookMenu({ stage: { kind: 'read', found: 3 }, pdf: { kind: 'vault', path: 'Books/A.pdf' } }, taken).forEach((item) => item.run());
+    bookMenu({ stage: { kind: 'read' }, pdf: { kind: 'vault', path: 'Books/A.pdf' } }, taken).forEach((item) => item.run());
     expect([taken.readAgain.mock.calls.length, taken.reveal.mock.calls]).toEqual([1, [['Books/A.pdf']]]);
   });
 });

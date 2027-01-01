@@ -28,11 +28,13 @@ describe('a token\'s picture in the list', () => {
     await panel.settle();
     panel.drag(host.querySelector('.asi-token-layer'), [100, 100], [160, 160]);
     await panel.settle();
-    const pictures = (): Element[] => [...host.querySelectorAll('.asi-token-row canvas')];
+    const pictures = (): Element[] => [...host.querySelectorAll('.asi-token-cell canvas')];
     const before = pictures();
     const asked = vi.spyOn(rig.job.document, 'pageImage');
     for (let round = 0; round < 3; round++) {
-      panel.click(host.querySelector('.asi-token-row__show:not(:disabled)'));
+      panel.click(host.querySelector(`[aria-label="${t('book.previous')}"]`));
+      await panel.settle();
+      panel.click(host.querySelector(`[aria-label="${t('book.next')}"]`));
       await panel.settle();
     }
     const after = pictures();

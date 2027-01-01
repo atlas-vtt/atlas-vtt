@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { parseDoubt, plainDoubt } from '../../src/scanJob/doubtKind';
-import { draftOf, includedCount, readStatblocks, type BookDraft } from '../../src/scanJob/book/bookDraft';
-import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
+import { draftOf, readStatblocks, type BookDraft } from '../../src/scanJob/book/bookDraft';
+import { boxStatblock, draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { changedKeys, fieldsOf } from '../../src/scanJob/book/fieldChanges';
 import { rectFrom, squareFrom, viewCount, viewOf, viewPages, viewSlots, type Paging } from '../../src/read/spreads';
 import { shownDoubts } from '../../src/scanJob/book/doubts';
 import { nextStatblock, type ReadingPlace, type StatblockPlace } from '../../src/scanJob/book/nextStatblock';
-import { bookPdf, fiveE } from './scanFixtures';
+import { newId } from '../../src/scanJob/book/ownWork';
+import type { BoxReading } from '../../src/scanJob/reading/statblockReader';
+import type { Rect } from '../../src/geometry/rect';
+import { bookPdf, fiveE, tickedDraftOf } from './scanFixtures';
 import { PAIRED, SINGLE, SPREAD } from '../support/paging';
 
 const PDF = bookPdf('abc', 'Deep Dwellers.pdf', 9);
@@ -15,12 +18,19 @@ const CHOICE = { templateId: 'builtin:5e-2024-monster', createMode: 'with', fold
 /** The next ticked statblock with a doubt shown, as the screen turns to it. */
 const nextDoubt = (draft: BookDraft, at: ReadingPlace): StatblockPlace | null => nextStatblock(draft, at, (statblock) => statblock.included && shownDoubts(statblock).length > 0);
 
-function book(): BookDraft {
-  return draftOf(PDF, [fiveE(1, 'Aboleth', {}, ['CHA:doubtful']), fiveE(4, 'Goblin'), fiveE(7, 'Ogre', {}, ['hp-unchecked'])], CHOICE);
+const FOUND = [fiveE(1, 'Aboleth', {}, ['CHA:doubtful']), fiveE(4, 'Goblin'), fiveE(7, 'Ogre', {}, ['hp-unchecked'])];
+
+function book(ticked = true): BookDraft {
+  return (ticked ? tickedDraftOf : draftOf)(PDF, FOUND, CHOICE);
 }
 
 function apply(draft: BookDraft, ...actions: DraftAction[]): BookDraft {
   return actions.reduce(draftReducer, draft);
+}
+
+/** A box drawn at `rect` around a statblock of its own, `id`, and read by itself. */
+function drawn(page: number, rect: Rect, id: string, reading: BoxReading = { fields: {}, doubts: [] }): DraftAction[] {
+  return [{ type: 'box', id, frame: { parts: [{ page, rect }] } }, { type: 'teach', statblocks: [...FOUND, boxStatblock(id, { page, rect }, reading)], template: null }];
 }
 
 describe('the spreads of a book', () => {
@@ -61,12 +71,13 @@ describe('the spreads of a book', () => {
     const draft = book();
     const pageOf = (from: BookDraft, page: number, paging: Paging): number | undefined => nextDoubt(from, { page, ...paging, shown: null })?.page;
     expect(pageOf(draft, 0, SPREAD)).toBe(1);
-    expect(pageOf(draft, 2, SPREAD)).toBe(7);
-    expect(pageOf(draft, 7, SPREAD)).toBe(1);
-    expect(pageOf(draft, 1, SINGLE)).toBe(7);
-    // The second page stands beside the first: its statblock is in view, and the next in doubt is the one after it.
-    expect(pageOf(draft, 0, PAIRED)).toBe(7);
-    expect(pageOf(apply(draft, { type: 'addStatblock', page: 2, rect: [300, 60, 560, 500], reading: { fields: {}, doubts: [] } }), 1, SINGLE)).toBe(2);
+    expect(pageOf(draft, 3, SPREAD)).toBe(7);
+    // One in view that is not open yet is the next.
+    expect(pageOf(draft, 2, SPREAD)).toBe(1);
+    expect(pageOf(draft, 7, SPREAD)).toBe(7);
+    expect(pageOf(draft, 1, SINGLE)).toBe(1);
+    expect(pageOf(draft, 0, PAIRED)).toBe(1);
+    expect(pageOf(apply(draft, ...drawn(2, [300, 60, 560, 500], 'added-1')), 2, SINGLE)).toBe(2);
     const unticked = apply(draft, { type: 'toggle', id: 'statblock-7' }, { type: 'toggle', id: 'statblock-1' });
     expect(nextDoubt(unticked, { page: 0, ...SPREAD, shown: null })).toBeNull();
   });
@@ -74,7 +85,7 @@ describe('the spreads of a book', () => {
   it('goes from the statblock shown to the next in doubt on its own page, whether or not the shown one is in doubt', () => {
     // several statblocks on one page, the one shown without a doubt and before one with a doubt
     const onePage = [fiveE(1, 'Mage', {}, ['hp-unchecked']), fiveE(2, 'Knight'), fiveE(3, 'Archmage', {}, ['hp-unchecked']), fiveE(4, 'Assassin', {}, ['hp-unchecked'])];
-    const draft = draftOf(PDF, onePage.map((statblock, index) => ({ ...statblock, page: index === 3 ? 5 : 3 })), CHOICE);
+    const draft = tickedDraftOf(PDF, onePage.map((statblock, index) => ({ ...statblock, page: index === 3 ? 5 : 3 })), CHOICE);
     expect(nextDoubt(draft, { page: 3, ...SPREAD, shown: 'statblock-2' })?.statblockId).toBe('statblock-3');
     expect(nextDoubt(draft, { page: 3, ...SPREAD, shown: 'statblock-1' })?.statblockId).toBe('statblock-3');
     expect(nextDoubt(draft, { page: 3, ...SPREAD, shown: 'statblock-3' })?.statblockId).toBe('statblock-4');
@@ -106,18 +117,17 @@ describe('a box drawn around a statblock', () => {
 });
 
 describe('a draft of a book', () => {
-  it('starts with every statblock ticked, its values as read, and nothing saved', () => {
-    const draft = book();
-    expect(includedCount(draft)).toBe(3);
-    expect(draft.statblocks.map((statblock) => [statblock.included, statblock.art, statblock.fields === statblock.read])).toEqual([[true, null, true], [true, null, true], [true, null, true]]);
+  it('starts with no statblock ticked, its values as read, and nothing saved', () => {
+    const draft = book(false);
+    expect(draft.statblocks.map((statblock) => [statblock.included, statblock.art, statblock.fields === statblock.read])).toEqual([[false, null, true], [false, null, true], [false, null, true]]);
     expect([draft.tokens, draft.saved]).toEqual([[], []]);
     expect(readStatblocks(draft).map((statblock) => statblock.fields.name)).toEqual(['Aboleth', 'Goblin', 'Ogre']);
   });
 
   it('ticks and unticks a statblock', () => {
     const draft = apply(book(), { type: 'toggle', id: 'statblock-4' });
-    expect(includedCount(draft)).toBe(2);
-    expect(includedCount(apply(draft, { type: 'toggle', id: 'statblock-4' }))).toBe(3);
+    const ticked = (of: BookDraft): boolean[] => of.statblocks.map(({ included }) => included);
+    expect([ticked(draft), ticked(apply(draft, { type: 'toggle', id: 'statblock-4' }))]).toEqual([[true, false, true], [true, true, true]]);
   });
 
   it('changes a value, keeps the value as read, and resets it', () => {
@@ -182,14 +192,22 @@ describe('a draft of a book', () => {
 
   it('adds a statblock read from a box drawn by hand, ticked, in the book\'s order, with a doubt that says so', () => {
     const reading = { fields: { name: 'Gnoll', ac: 15 }, doubts: [parseDoubt('hp-unchecked')] };
-    const draft = apply(book(), { type: 'addStatblock', page: 4, rect: [300, 60, 560, 400], reading });
+    const draft = apply(book(), ...drawn(4, [320, 60, 560, 400], 'added-1', reading));
     expect(draft.statblocks.map((statblock) => statblock.id)).toEqual(['statblock-1', 'statblock-4', 'added-1', 'statblock-7']);
-    expect(draft.statblocks[2]).toEqual({ id: 'added-1', page: 4, rect: [300, 60, 560, 400], read: reading.fields, fields: reading.fields, doubts: [plainDoubt('added-by-hand'), parseDoubt('hp-unchecked')], included: true, art: null, templateId: null });
+    expect(draft.statblocks[2]).toEqual({ id: 'added-1', page: 4, rect: [320, 60, 560, 400], read: reading.fields, fields: reading.fields, doubts: [plainDoubt('added-by-hand'), parseDoubt('hp-unchecked')], included: true, boxed: true, art: null, templateId: null });
     // Left of the column the page's statblock stands in, or above it there: before it.
-    const left = apply(draft, { type: 'addStatblock', page: 4, rect: [10, 500, 30, 700], reading: { fields: {}, doubts: [] } });
-    const above = apply(left, { type: 'addStatblock', page: 7, rect: [40, 10, 300, 60], reading: { fields: {}, doubts: [] } });
+    const left = apply(draft, ...drawn(4, [10, 500, 30, 700], 'added-2'));
+    const above = apply(left, ...drawn(7, [40, 10, 300, 60], 'added-3'));
     expect(above.statblocks.map((statblock) => statblock.id)).toEqual(['statblock-1', 'added-2', 'statblock-4', 'added-1', 'added-3', 'statblock-7']);
-    expect(apply(book(), { type: 'addStatblock', page: 8, rect: [0, 0, 50, 50], reading }).statblocks.at(-1)?.id).toBe('added-1');
+  });
+
+  it('gives a new statblock an id by where it starts, which no other and no record of an import has', () => {
+    const at = { parts: [{ page: 7, rect: [40.4, 10, 300, 60] }] } as const;
+    const once = apply(book(), { type: 'box', id: newId(book(), at), frame: at });
+    expect(once.statblocks.map((statblock) => statblock.id)).toContain('at-8-40-10');
+    expect(newId(once, at)).toBe('at-8-40-10-2');
+    const recorded: BookDraft = { ...book(), saved: [{ of: { kind: 'note', id: 'at-8-40-10' }, path: 'Deep Dwellers/Gnoll.md', written: 'w', made: 'm' }] };
+    expect(newId(recorded, at)).toBe('at-8-40-10-2');
   });
 
   it('sets a statblock\'s art from a page or from the vault, and removes it', () => {
@@ -207,7 +225,8 @@ describe('a draft of a book', () => {
     const renamed = apply(two, { type: 'renameToken', id: 't1', name: 'Wolf' }, { type: 'removeToken', id: 't2' });
     expect(renamed.tokens.map((token) => [token.id, token.name])).toEqual([['t1', 'Wolf']]);
     const third = apply(renamed, { type: 'addToken', name: 'Bat', crop });
-    expect(third.tokens.map((token) => token.id)).toEqual(['t1', 't2']);
+    // No id is given twice: going back a step may bring the removed token back.
+    expect(third.tokens.map((token) => token.id)).toEqual(['t1', 't3']);
     expect(apply(apply(two, { type: 'removeToken', id: 't1' }), { type: 'addToken', name: 'Bat', crop }).tokens.map((token) => token.id)).toEqual(['t2', 't3']);
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { draftOf, readStatblocks } from '../../src/scanJob/book/bookDraft';
 import { draftFile, parseDraft } from '../../src/scanJob/book/draftParse';
-import { draftReducer } from '../../src/scanJob/book/draftReducer';
+import { boxStatblock, draftReducer } from '../../src/scanJob/book/draftReducer';
 import { parseRegions, regionOf, type FieldRegions } from '../../src/scanJob/fieldRegions';
 import { keptReadingFile, parseKeptReading, type KeptReading } from '../../src/scanJob/reading/keptReading';
 import { bookPdf, fiveE } from './scanFixtures';
@@ -29,7 +29,7 @@ describe('where a statblock\'s values were read', () => {
 
   it('stays with a statblock read from a box drawn by hand', () => {
     const draft = draftOf(bookPdf(SHA, 'Deep Dwellers.pdf', 9), [], CHOICE);
-    const added = draftReducer(draft, { type: 'addStatblock', page: 2, rect: [30, 40, 300, 500], reading: { fields: { name: 'Kraken' }, doubts: [], regions: REGIONS } });
+    const added = draftReducer(draftReducer(draft, { type: 'box', id: 'added-1', frame: { parts: [{ page: 2, rect: [30, 40, 300, 500] }] } }), { type: 'teach', template: null, statblocks: [boxStatblock('added-1', { page: 2, rect: [30, 40, 300, 500] }, { fields: { name: 'Kraken' }, doubts: [], regions: REGIONS })] });
     expect(added.statblocks[0]?.regions).toEqual(REGIONS);
   });
 

@@ -8,7 +8,7 @@ import type { CampaignPlay } from '../campaignPlay';
 import { onPlayedCampaignChange } from '../playedCampaign';
 import type { CharacterFiles } from './CharacterFiles';
 import { changesBetween, withChanges, type PartyChangeMap } from './partyChanges';
-import type { PartyValues } from './partyKeys';
+import { samePartyValue, type PartyValues } from './partyKeys';
 import { PartyCharacters, type PartyCharactersDeps } from './PartyCharacters';
 import { PartyFiles, type PartyCampaigns } from './PartyFiles';
 import type { PartyContext } from './partyReconcile';
@@ -71,6 +71,8 @@ export class PartySync {
   private campaignId: string | null = null;
   private values: PartyValues = {};
   private timer: number | null = null;
+  /** The values whose last save failed: every receipt hears of them until each is on disk. */
+  private readonly unsaved = new Set<string>();
 
   private readonly files: PartyFiles;
   private readonly party: PartyCharacters;
@@ -173,8 +175,26 @@ export class PartySync {
 
   /** Writes what waits for the file now; settles once it is on disk. */
   flush(): Promise<void> {
-    if (this.campaignId !== null) this.writePending(this.campaignId);
+    this.startSave();
     return this.deps.characters.flush();
+  }
+
+  /** Starts saving ahead of the receipt. A failed save keeps the changes that still apply for the next try. */
+  startSave(): void {
+    const id = this.campaignId;
+    if (id !== null) this.writePending(id, (saved, changes) => {
+      if (this.campaignId !== id) return;
+      for (const [key, value] of changes) {
+        if (!saved && samePartyValue(this.values[key], value)) this.pending.set(key, value);
+        if (saved || !this.pending.has(key)) this.unsaved.delete(key); else this.unsaved.add(key);
+      }
+    });
+  }
+
+  async written(): Promise<void> {
+    await this.flush();
+    while (this.deps.characters.hasUnwritten()) await this.deps.characters.flush(); // A newer value may be behind the one that failed.
+    if (this.unsaved.size > 0) throw new Error('The character values could not be saved.');
   }
 
   destroy(): void {
@@ -220,19 +240,20 @@ export class PartySync {
     if (campaignId === null) return;
     this.campaignId = null;
     this.values = {};
+    this.unsaved.clear();
     for (const { reconciler } of this.views.values()) reconciler.setContext(null);
     this.writePending(campaignId);
     this.changed();
   }
 
   /** Hands what waits to the campaign's file now. */
-  private writePending(campaignId: string): void {
+  private writePending(campaignId: string, report?: (saved: boolean, changes: PartyChangeMap) => void): void {
     if (this.timer !== null) window.clearTimeout(this.timer);
     this.timer = null;
     if (this.pending.size === 0) return;
     const changes = new Map(this.pending);
     this.pending.clear();
-    this.files.write(campaignId, changes);
+    this.files.write(campaignId, changes, report && ((saved) => report(saved, changes)));
   }
 
   /** The file changed (here or on another device): its values reach the views, except where this device has changes waiting. */

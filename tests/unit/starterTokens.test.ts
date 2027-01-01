@@ -28,6 +28,7 @@ it('adds every starter token to the default collection, tagged as a class', asyn
   for (const token of tokens) {
     expect(token.tags).toEqual(['Class']);
     expect(token.showRing).toBe(true);
+    expect(token.look).toEqual({ depth: true });
     expect(vault.files.has(token.imagePath)).toBe(true);
   }
   expect((await assets.getCollectionTags(collection, 'tokens')).map((tag) => tag.name)).toEqual(['Class']);

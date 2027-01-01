@@ -444,7 +444,7 @@ describe('a Universal VTT file that is refused', () => {
     const file = uvttFile(cryptFile());
     file.text = (): Promise<string> => Promise.reject(new Error('NotReadableError'));
 
-    expect(problemOf(await importUvttFile(b.deps, file, COLLECTION))).toBe('The file could not be imported.');
+    expect(problemOf(await importUvttFile(b.deps, file, COLLECTION))).toBe('Atlas could not read the file. Try selecting it with the file picker.');
   });
 });
 

@@ -76,6 +76,17 @@ export function BookShell({ inbox }: { inbox: PlaceInbox }): React.JSX.Element {
     });
   }, [job, extracts, choices]);
   useEffect(() => inbox.subscribe(() => setActive(null)), [inbox]);
+  // After the cut worker shuts down for 90 s of idleness, re-warm it once on the first pointer move over a page while a cut tool is open.
+  useEffect(() => {
+    const cutOuts = job.cutOuts;
+    const element = root.current;
+    if (!cutOuts || !element || (active !== 'tokens' && active !== 'statblocks')) return undefined;
+    const onMove = (event: PointerEvent): void => {
+      if (cutOuts.needsWake() && (event.target as Element | null)?.closest('.asi-book-page')) cutOuts.wake();
+    };
+    element.addEventListener('pointermove', onMove, { passive: true });
+    return () => element.removeEventListener('pointermove', onMove);
+  }, [job, active]);
 
   // One view of the book has a tool on at a time: in another, the tools say so and stay off.
   const elsewhere = useToolElsewhere(job, view?.number ?? 1, active !== null);

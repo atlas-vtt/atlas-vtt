@@ -5,6 +5,7 @@ import type { OverArc } from '../tokenLooks/overArc';
 import { layOutLook } from '../tokenLooks/lookLayout';
 import { PORTRAIT_FOOTPRINT, type PortraitLook } from '../tokenLooks/portraitLayout';
 import { t } from '../i18n';
+import { useImageSize } from './creatorCards';
 import { OverflowEditor } from './OverflowEditor';
 
 interface AdjustOverProps {
@@ -21,14 +22,16 @@ export function AdjustOver({ look, art, arc, onDone }: AdjustOverProps): React.J
   const [draft, setDraft] = useState(arc);
   const source = look.shown.art;
   const own = !source.picture && layOutLook(look.shown, PORTRAIT_FOOTPRINT, { width: 1, height: 1 }).parts.find(part => part.part === 'art');
+  // Square until it is known: that is as far as the art can reach.
+  const size = useImageSize((source.picture && look.pictureUrl(source.picture)) ?? art ?? '') ?? { width: 1, height: 1 };
   const shown = { ...look, shown: { ...look.shown, over: { kind: 'arc' as const, arc: draft } } };
   return (
     <div className="atlas-adjust-over">
       <div className="atlas-adjust-opening__title">{t('ringPanel.arcAdjust')}</div>
       <div className="atlas-adjust-over__stage">
         <div className="atlas-adjust-over__token">
-          <TokenPortrait src={art} look={shown} alt="" fit="token" ghost />
-          <OverflowEditor art={own ? { ...source, scale: own.box.width } : source} arc={draft} onChange={setDraft} />
+          <TokenPortrait src={art} look={shown} alt="" fit="token" ghost depth />
+          <OverflowEditor art={own ? { ...source, scale: own.box.width } : source} size={size} arc={draft} onChange={setDraft} />
         </div>
       </div>
       <div className="atlas-adjust-opening__actions">

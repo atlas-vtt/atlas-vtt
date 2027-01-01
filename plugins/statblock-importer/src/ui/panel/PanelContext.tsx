@@ -70,6 +70,9 @@ export interface PanelView {
 
 const PanelContext = createContext<Panel | null>(null);
 
+/** The keys of the book's panel; `null` outside one. */
+export const usePanelKeys = (): ScanKeys | null => useContext(PanelContext)?.keys ?? null;
+
 export function PanelProvider({ value, children }: { value: Panel; children: React.ReactNode }): React.JSX.Element {
   return <PanelContext.Provider value={value}>{children}</PanelContext.Provider>;
 }

@@ -13,7 +13,7 @@ import type { ViewerState } from './viewerState';
  * The spread takes the focus as `focusKey` changes: a tool picked from a menu or Atlas's sheet leaves it there, where the
  * arrow keys and Space stay the control's, so the pages turn while the square is looked for.
  */
-export function BookPages({ viewer, focusKey }: { viewer: ViewerState; focusKey: string | null }): React.JSX.Element {
+export function BookPages({ viewer, focusKey, onUndo }: { viewer: ViewerState; focusKey: string | null; onUndo: () => void }): React.JSX.Element {
   const { settings } = usePanel();
   const stripWidth = useSyncExternalStore(settings.subscribe, () => settings.getSnapshot().stripWidth);
   const grid = useRef<HTMLDivElement>(null);
@@ -24,7 +24,7 @@ export function BookPages({ viewer, focusKey }: { viewer: ViewerState; focusKey:
         <StatusLine viewer={viewer} />
         <StripResizeHandle grid={grid} width={stripWidth} onResize={(width) => settings.setStripWidth(width)} />
       </div>
-      <Strip />
+      <Strip onUndo={onUndo} />
     </div>
   );
 }

@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TFolder } from 'obsidian';
 import { CampaignFiles } from '../../../../src/app/campaigns/CampaignFiles';
 import { CAMPAIGNS_FOLDER } from '../../../../src/app/campaigns/campaignPaths';
 import { CampaignBooks } from '../../../../src/app/campaigns/players/CampaignBooks';
+import { withBook } from '../../../../src/app/campaigns/players/booksFile';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { BOOK_WRITE_MS, BoundBookSource, CampaignBookSource, campaignBookSource } from '../../../../src/app/online/gm/book/campaignBookSource.ts';
 import { PartyShare } from '../../../../src/app/online/gm/book/PartyShare.ts';
-import { PARTY_BOOK } from '../../../../src/app/online/gm/book/partyMoves.ts';
+import { moveItems, PARTY_BOOK } from '../../../../src/app/online/gm/book/partyMoves.ts';
 import type { BookItem } from '../../../../src/app/online/protocol/index.ts';
 import { carryBooksOver } from '../../../../src/app/online/gm/book/legacyBooks.ts';
 import { EMPTY_BOOK, type StoredBook } from '../../../../src/app/online/gm/book/bookStore.ts';
@@ -165,6 +167,47 @@ describe('the books of the campaign being played', () => {
     expect(shelf.of(PARTY_BOOK).items.map(({ name }) => name)).toEqual(['Horn', 'Banner']);
   });
 
+  it('keeps both sides of successive handovers together while one character’s note cannot be saved', async () => {
+    const { vault, books } = await device();
+    const timers = fakeTimers();
+    const source = new CampaignBookSource(books, 'c1', () => timers);
+    const bound = new BoundBookSource();
+    bound.bind(source);
+    const shelf = new BookShelf(bound);
+    const horn = { id: id(1), name: 'Horn', type: null, rarity: null, tone: null, price: null, description: null, properties: [], at: 1 };
+    source.replace([['mira', { ...EMPTY_BOOK, items: [horn] }]]);
+    await books.flush();
+    shelf.keep('mira', { ...shelf.of('mira'), notes: bookWith(2).notes });
+    const save = vi.fn<() => Promise<void>>().mockRejectedValueOnce(new Error('disk full')).mockResolvedValue(undefined);
+    shelf.beforeSave('mira', 'Mira.md', save);
+    const moved = moveItems(shelf.of('mira'), shelf.of('bram'), [horn.id], 3);
+    if (typeof moved === 'string') throw new Error(moved);
+    source.replace([['mira', moved.from], ['bram', moved.to]]);
+    await expect(shelf.written('mira')).rejects.toThrow();
+    new PartyShare({ send: () => undefined, clock: () => 4, playersOf: () => [], sendBook: () => undefined }, shelf).move('ana', 'bram', { t: 'book-party-give', items: [horn.id], count: 1 });
+    source.replace([['other', bookWith(5)]]);
+    await books.flush();
+    expect(fileBooks(vault)).toMatchObject({ mira: { items: [{ name: 'Horn' }] }, other: { notes: [{ id: id(5) }] } });
+    expect(fileBooks(vault)[PARTY_BOOK]).toBeUndefined();
+    expect(fileBooks(vault).bram).toBeUndefined();
+    timers.advance(BOOK_WRITE_MS);
+    await shelf.written('mira');
+    expect(fileBooks(vault)).toMatchObject({ mira: { items: [] }, [PARTY_BOOK]: { items: [{ name: 'Horn' }] } });
+    expect(fileBooks(vault).bram).toBeUndefined();
+  });
+
+  it('ends a handover when its save lands, even if a later edit of one book is still waiting', async () => {
+    const { vault, books } = await device();
+    const source = new CampaignBookSource(books, 'c1', fakeTimers);
+    source.replace([['mira', bookWith(1)], ['bram', bookWith(2)]]);
+    source.write('mira', bookWith(3));
+    source.beforeSave('mira', 'Mira.md', async () => { throw new Error('disk full'); });
+    await books.flush();
+    source.replace([['bram', bookWith(4)]]);
+    await books.flush();
+    expect(fileBooks(vault)).toMatchObject({ mira: { notes: [{ id: id(1) }] }, bram: { notes: [{ id: id(4) }] } });
+  });
+
   it('stay in memory while no campaign is bound, or its file is of a later format', async () => {
     const later = `${JSON.stringify({ format: 2, campaignId: 'c1', books: {} })}\n`;
     const { vault, books } = await device({ [`${FOLDER}/campaign.json`]: campaignText, [PATH]: later });
@@ -198,6 +241,40 @@ describe('the books of the campaign being played', () => {
     const old = { Cairn: { 'art/a.webp': bookWith(2) } };
     expect(await carryBooksOver(old, tokens, books, 'nowhere')).toBeNull();
     expect(await carryBooksOver({}, tokens, books, 'nowhere')).toEqual({});
+  });
+
+  it('follow their campaign\'s folder renamed while changes wait to be written', async () => {
+    const { vault, books } = await device({ [`${FOLDER}/campaign.json`]: campaignText, [PATH]: `${JSON.stringify({ format: 1, campaignId: 'c1', books: {} })}\n` });
+    const folder = `${CAMPAIGNS_FOLDER}/Witherwood`;
+    const reports: boolean[] = [];
+    books.change('c1', (stored) => withBook(stored, 'lib-a', bookWith(1)), (saved) => reports.push(saved));
+    books.change('c1', (stored) => withBook(stored, 'lib-a', bookWith(2)), (saved) => reports.push(saved));
+    for (const name of ['campaign.json', 'books.json']) {
+      vault.files.set(`${folder}/${name}`, vault.files.get(`${FOLDER}/${name}`)!);
+      vault.files.delete(`${FOLDER}/${name}`);
+    }
+    vault.emit('rename', new TFolder(folder), FOLDER);
+    await books.flush();
+
+    expect(reports).toEqual([true, true]);
+    const moved = JSON.parse(vault.files.get(`${folder}/books.json`)!) as { books: Record<string, StoredBook> };
+    expect(moved.books['lib-a']?.notes.map((note) => note.id)).toEqual([id(2)]);
+    expect(vault.files.has(PATH)).toBe(false);
+  });
+
+  it('are created in their campaign\'s folder renamed before the first write ran', async () => {
+    const { vault, books } = await device();
+    const folder = `${CAMPAIGNS_FOLDER}/Witherwood`;
+    const reports: boolean[] = [];
+    books.change('c1', (stored) => withBook(stored, 'lib-a', bookWith(1)), (saved) => reports.push(saved));
+    vault.files.set(`${folder}/campaign.json`, vault.files.get(`${FOLDER}/campaign.json`)!);
+    vault.files.delete(`${FOLDER}/campaign.json`);
+    vault.emit('rename', new TFolder(folder), FOLDER);
+    await books.flush();
+
+    expect(reports).toEqual([true]);
+    expect(Object.keys((JSON.parse(vault.files.get(`${folder}/books.json`)!) as { books: object }).books)).toEqual(['lib-a']);
+    expect(vault.files.has(PATH)).toBe(false);
   });
 
   it('keep everything when the write fails or the file is of a later format', async () => {

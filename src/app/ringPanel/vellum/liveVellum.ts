@@ -21,10 +21,10 @@ export interface LiveVellumToken {
 }
 
 /** The box a ring gives vellum: built-in rings all fill the token's own disc. */
-const boxOf = (ring: ShownRing | null): unknown => (ring === null ? null : ring.builtIn ? 'built-in' : [ring.opening, ring.span, ring.aspect, ring.shape]);
+export const vellumBoxOf = (ring: ShownRing | null): unknown => (ring === null ? null : ring.builtIn ? 'built-in' : [ring.opening, ring.span, ring.aspect, ring.shape]);
 
 /** What of a shown look a vellum is painted for: the box its ring gives it and where the art lies in it. */
-const frameOf = (shown: ShownLook): string => JSON.stringify([boxOf(shown.ring), shown.art]);
+const frameOf = (shown: ShownLook): string => JSON.stringify([vellumBoxOf(shown.ring), shown.art]);
 
 /**
  * The vellum `token` asks for: one still to be made (chosen, or come by itself where it is automatic and a ring shows),

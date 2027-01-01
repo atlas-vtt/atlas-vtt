@@ -28,6 +28,8 @@ $portrait-size: 72px;
 }
 
 .atlas-statblock-body {
+  // Holds the token art that lies behind the text (`.atlas-sb-portrait`, `.atlas-sb-token-image`): over the ground a preview paints here.
+  isolation: isolate;
   // Contains the floated token portrait.
   display: flow-root;
   padding: $spacing-l;
@@ -254,6 +256,11 @@ $portrait-size: 72px;
   float: right;
   width: $portrait-size;
   margin: 0 0 $spacing-m $spacing-m;
+
+  // Art reaches past its ring as far as on the map: under the words beside it, never over them.
+  > .atlas-token-portrait {
+    z-index: -1;
+  }
 }
 
 // The image doubles as the control for assigning a token to the statblock.

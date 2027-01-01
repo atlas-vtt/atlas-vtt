@@ -4,6 +4,7 @@ import { withSeenTogether } from '../../campaigns/players/sightGroups';
 import { withPlayerTokens, withTokenOwners, type TokenAssignments } from '../../campaigns/players/tokenAssignments';
 import { MAX_CAMPAIGN_PLAYERS, samePlayerName, type CampaignSeat, type PlayerInfo } from '../protocol/index.ts';
 import { showNotice } from '../../ui/notice';
+import { characterOwnerChanged } from './savedBooks/bookDeletes.ts';
 import type { CampaignSeats } from './ownership.ts';
 import { t } from '../../i18n';
 
@@ -82,7 +83,12 @@ export class TableSeats implements CampaignSeats {
 
   /** Gives the character to the player, or to nobody (null); tells the GM where the file cannot be written. */
   setOwner(characterId: string, playerId: string | null): void {
-    this.write((stored) => withCharacterOwner(stored, characterId, playerId));
+    const owner = (): string | undefined => this.players().find(({ characters }) => characters.includes(characterId))?.id;
+    const before = owner();
+    if (this.write((stored) => withCharacterOwner(stored, characterId, playerId))) {
+      const after = owner();
+      if (before !== after) characterOwnerChanged(this.link(), characterId, before, after);
+    }
   }
 
   /** Lets `otherId` see together with `playerId` while Shared vision is off, or alone again; tells the GM where the file cannot be written. */

@@ -44,15 +44,16 @@ function openMaps(app: App): OpenMap[] {
 /** The game master's map stores of the open views. */
 export const openMapStores = (app: App): ViewAtlasStore[] => openMaps(app).map((view) => view.getStore());
 
-/** The map file with every token `takes` picks given the ring switch; null when none of them changes. */
-export function mapWithRing(content: string, takes: (token: PlacedRing) => boolean, showRing: boolean): string | null {
+/** The map file with every token `switchOf` matches given its ring switch; null when none of them changes. */
+export function mapWithRings(content: string, switchOf: (token: PlacedRing) => boolean | null): string | null {
   const data: unknown = JSON.parse(content);
   if (!isPersistedMapEnvelope(data)) return null;
   const tokens = data.state?.objects?.tokens as Record<string, PlacedRing> | undefined;
   if (!tokens) return null;
   let changed = false;
   for (const [id, stored] of Object.entries(tokens)) {
-    if (!takes(stored) || (stored.showRing !== false) === showRing) continue;
+    const showRing = switchOf(stored);
+    if (showRing === null || (stored.showRing !== false) === showRing) continue;
     tokens[id] = tokenToFile({ ...tokenFromFile(stored), showRing });
     changed = true;
   }
@@ -78,8 +79,30 @@ export async function setLibraryTokenLook(app: App, asset: RingedToken, look: To
   const stored = await assets.getAssetById(asset.id);
   const before = stored?.type === 'token' ? stored : asset;
   await assets.updateAsset(asset.id, { ...(look !== before.look && { look }), showRing });
-  if ((before.showRing !== false) !== showRing) await setPlacedRingSwitch(app, followersOf(asset.id, assets.loadedTokenAssets()), showRing);
+  if ((before.showRing !== false) !== showRing) await syncPlacedRingSwitches(app, assets, [{ id: asset.id, showRing }]);
   app.workspace.trigger(REFRESH_ASSETS);
+}
+
+/** A library token whose ring switch flipped and must reach its placed copies. */
+export interface TokenRingSwitch {
+  readonly id: string;
+  readonly showRing: boolean;
+}
+
+/** Gives every placed copy of `switches` (with no ring of its own) its new ring switch, reading each open map and map file once. */
+export async function syncPlacedRingSwitches(app: App, assets: AssetService, switches: readonly TokenRingSwitch[]): Promise<void> {
+  if (switches.length === 0) return;
+  const bySwitch = new Map(switches.map(({ id, showRing }) => [id, showRing]));
+  const library = assets.loadedTokenAssets();
+  const byId = new Map(library.map((token) => [token.id, token]));
+  const byArt = new Map<string, TokenAsset>();
+  for (const token of library) if (!byArt.has(token.imagePath)) byArt.set(token.imagePath, token);
+  const switchOf = (token: PlacedRing): boolean | null => {
+    if (token.look?.ring !== undefined || typeof token.imagePath !== 'string') return null;
+    const owner = lookLibraryOf({ assetId: token.assetId, imagePath: token.imagePath }, (named) => byId.get(named), (art) => byArt.get(art));
+    return owner ? bySwitch.get(owner.id) ?? null : null;
+  };
+  await applyPlacedRingSwitches(app, switchOf);
 }
 
 /**
@@ -100,23 +123,17 @@ export async function setLibraryTokenRing(app: App, asset: RingedToken, ring: st
 async function setLibraryTokenSwitch(app: App, asset: RingedToken, showRing: boolean): Promise<void> {
   const assets = AssetService.getInstance(app);
   await assets.updateAsset(asset.id, { showRing });
-  if ((asset.showRing !== false) !== showRing) await setPlacedRingSwitch(app, followersOf(asset.id, assets.loadedTokenAssets()), showRing);
+  if ((asset.showRing !== false) !== showRing) await syncPlacedRingSwitches(app, assets, [{ id: asset.id, showRing }]);
   app.workspace.trigger(REFRESH_ASSETS);
 }
 
-/** Whether a placed token follows the library token `id` (`lookLibraryOf`) and wears no ring of its own. */
-function followersOf(id: string, library: readonly TokenAsset[]): (token: PlacedRing) => boolean {
-  const byId = new Map(library.map((token) => [token.id, token]));
-  const byArt = new Map<string, TokenAsset>();
-  for (const token of library) if (!byArt.has(token.imagePath)) byArt.set(token.imagePath, token);
-  return (token) => token.look?.ring === undefined && typeof token.imagePath === 'string'
-    && lookLibraryOf({ assetId: token.assetId, imagePath: token.imagePath }, (named) => byId.get(named), (art) => byArt.get(art))?.id === id;
-}
-
-/** Gives every placed token `takes` picks the ring switch, on open maps and in map files. */
-async function setPlacedRingSwitch(app: App, takes: (token: PlacedRing) => boolean, showRing: boolean): Promise<void> {
+/** Gives every placed token `switchOf` matches its new ring switch, on open maps and in map files. */
+async function applyPlacedRingSwitches(app: App, switchOf: (token: PlacedRing) => boolean | null): Promise<void> {
   const open = new Set<string>();
-  const switched = (token: PlacedRing): Partial<TokenEntity> | null => (takes(token) && (token.showRing !== false) !== showRing ? { showRing } : null);
+  const switched = (token: PlacedRing): Partial<TokenEntity> | null => {
+    const showRing = switchOf(token);
+    return showRing !== null && (token.showRing !== false) !== showRing ? { showRing } : null;
+  };
   for (const view of openMaps(app)) {
     const store = view.getStore();
     const state = store.getState();
@@ -133,8 +150,8 @@ async function setPlacedRingSwitch(app: App, takes: (token: PlacedRing) => boole
   for (const file of app.vault.getFiles()) {
     if (file.extension !== 'atlasmap' || open.has(file.path)) continue;
     try {
-      if (mapWithRing(await app.vault.read(file), takes, showRing) === null) continue;
-      await app.vault.process(file, (latest) => mapWithRing(latest, takes, showRing) ?? latest);
+      if (mapWithRings(await app.vault.read(file), switchOf) === null) continue;
+      await app.vault.process(file, (latest) => mapWithRings(latest, switchOf) ?? latest);
     } catch (error) {
       console.error(`[Atlas] Could not set the token ring in ${file.path}:`, error);
     }

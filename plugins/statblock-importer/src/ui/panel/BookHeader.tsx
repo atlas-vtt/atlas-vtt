@@ -27,7 +27,6 @@ export function BookHeader({ whole = false, extracts = true, inert = false, show
   // The name gives the tools and the window buttons their room, cut at its end: then its tooltip shows it whole.
   const cut = useTextCut(title, name);
   const phase = useExtractionStateOr((state) => state.phase, NOT_READ);
-  const found = useExtractionStateOr((state) => state.statblocks.length, 0);
   const step = useExtractionStateOr<ScanStep>((state) => state.step, 'reading');
   const reading = phase.kind === 'reading' || phase.kind === 'stopped';
   const progress = reading ? t('scan.page', { page: phase.page, total: phase.total }) : null;
@@ -39,7 +38,6 @@ export function BookHeader({ whole = false, extracts = true, inert = false, show
         {progress && (!whole || step !== 'reading') && (
           <p className="asi-header__meta" role="status">
             <span>{progress}</span>
-            <span>{t('found.countLive', { count: found })}</span>
           </p>
         )}
         {extracts && <RecognitionStatus />}

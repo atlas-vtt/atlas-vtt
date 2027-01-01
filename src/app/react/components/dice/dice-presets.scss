@@ -321,14 +321,6 @@ $item-control: calc(#{$button-height-l} + #{$spacing-s});
   }
 }
 
-// Deleting is told by its colour under the pointer: the error red and a faint red fill.
-.atlas-dice-presets__icon--destructive {
-  @include atlas-hover {
-    background: color-mix(in oklch, var(--color-red) 12%, transparent);
-    color: var(--text-error);
-  }
-}
-
 // The card is the field: name, a hairline, formula and +; one edge, hover and focus for all of it, as the tray's
 // formula bar has. The inputs draw no edge or ring of their own.
 .atlas-dice-presets__form {

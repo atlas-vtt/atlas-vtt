@@ -17,10 +17,10 @@ afterEach(() => {
 });
 
 /** A token drawn and imported with the token tool, over an Atlas with an asset manager (`withManager`); the tabs it was opened on, with the tokens asked for. */
-async function imported(withManager: boolean): Promise<{ readonly opened: string[]; readonly show: () => HTMLButtonElement | null; readonly again: () => Promise<void> }> {
+async function imported(withManager: boolean, editing: { close: () => void } | null = null): Promise<{ readonly opened: string[]; readonly show: () => HTMLButtonElement | null; readonly again: () => Promise<void> }> {
   const opened: string[] = [];
   const vault = memoryApp();
-  const assetManager = withManager ? { openBooks: () => opened.push('books'), openTokens: (ids?: readonly string[]) => opened.push(`tokens ${ids?.join(',') ?? ''}`), close: () => undefined } : null;
+  const assetManager = withManager ? { openBooks: () => opened.push('books'), openTokens: (ids?: readonly string[]) => opened.push(`tokens ${ids?.join(',') ?? ''}`), close: () => undefined, ...(editing ? { editTokens: (ids: readonly string[]) => new Promise<void>((resolve) => { opened.push(`editor ${ids.join(',')}`); editing.close = resolve; }) } : {}) } : null;
   const library = tokenLibrary();
   const rig = { ...await openBook({ library, app: vault.app, assetManager }), library };
   const panel = mountPanel({ job: rig.job, vault });
@@ -36,7 +36,7 @@ async function imported(withManager: boolean): Promise<{ readonly opened: string
   panel.click(document.body.querySelector<HTMLButtonElement>(`.asi-book-save-dialog [aria-label="${t('book.import')}"]`) ?? [...document.body.querySelectorAll<HTMLButtonElement>('.asi-book-save-dialog button')].find((button) => button.textContent === t('book.import')));
   await vi.waitFor(() => expect(rig.library.made).toHaveLength(1));
   await panel.settle();
-  const show = (): HTMLButtonElement | null => [...panel.host.querySelectorAll<HTMLButtonElement>('.asi-token-side button')].find((button) => button.textContent === t('book.saved.showTokens')) ?? null;
+  const show = (): HTMLButtonElement | null => [...panel.host.querySelectorAll<HTMLButtonElement>('.asi-token-side button')].find((button) => button.textContent === t(editing ? 'cut.editTokens' : 'book.saved.showTokens')) ?? null;
   // The token renamed and imported again, which changes it in place.
   const again = async (): Promise<void> => {
     const id = work.store.getState().draft?.tokens[0]?.id ?? '';
@@ -59,5 +59,18 @@ describe('the tokens an import made', () => {
   it('have no way there where Atlas has no asset manager', async () => {
     const book = await imported(false);
     expect(book.show()).toBeNull();
+  });
+
+  it('open in Atlas\'s token editor from the card alone, once at a time', async () => {
+    const editor = { close: (): void => undefined };
+    const book = await imported(true, editor);
+    const atOnce = [...book.opened];
+    act(() => book.show()?.click());
+    // While it is open a press opens no second one.
+    act(() => book.show()?.click());
+    const during = [...book.opened];
+    await act(async () => editor.close());
+    act(() => book.show()?.click());
+    expect([atOnce, during, book.opened]).toEqual([[], ['editor t1'], ['editor t1', 'editor t1']]);
   });
 });

@@ -1,6 +1,7 @@
 import React, { createContext, useContext } from 'react';
 import type { BookDraft, Crop } from '../../../scanJob/book/bookDraft';
 import { useExtractionState } from '../useExtraction';
+import type { CutStage } from '../../cut/cutStage';
 import type { ScanKeys } from '../../read/scanKeys';
 import type { ArtSources } from './artSources';
 import type { WordCache } from './wordCache';
@@ -16,6 +17,8 @@ export interface BookView {
   readonly keys: ScanKeys;
   /** The words of the pages' text layer, which a pointing snaps to. */
   readonly words: WordCache;
+  /** What the view shows of the figures cut out of the book's squares. */
+  readonly stage: CutStage;
 }
 
 const BookViewContext = createContext<BookView | null>(null);

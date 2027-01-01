@@ -18,7 +18,10 @@
   background: var(--background-secondary);
   animation: atlas-token-card-enter 240ms $transition-ease-out both;
   animation-delay: calc(var(--atlas-enter-index, 0) * 30ms);
-  transition: background-color $transition-fast $transition-ease;
+  // Seen or not by whether another card is on the stage (`_stage.scss`).
+  transition: background-color $transition-fast $transition-ease,
+              opacity $transition-normal $transition-ease,
+              visibility $transition-normal;
 
   // Scrolled back into view: it was on screen before, so it appears as it is
   &.atlas-token-card--settled {
@@ -64,6 +67,7 @@
   border-radius: $radius-m;
   background: color-mix(in oklch, var(--mono-0) 14%, var(--background-primary));
   overflow: hidden;
+  contain: layout style paint;
   transition: box-shadow $transition-fast $transition-ease;
 }
 

@@ -9,6 +9,7 @@ import { DashboardView, DASHBOARD_VIEW_TYPE } from './src/app/dashboard-view';
 import { DungeonGeneratorView, DUNGEON_GENERATOR_VIEW_TYPE } from './src/app/dungeon-generator-view';
 import { SoundView, SOUND_VIEW_TYPE } from './src/app/sound-view';
 import { initializeAtlasStorage } from './src/app/atlasStorageInit';
+import { recoverCutWrites } from './src/app/plugin/cutWrites';
 import { t } from './src/app/i18n';
 import { CreatureIndex } from './src/app/creatures/CreatureIndex';
 import { TemplateLibrary } from './src/app/statblocks/library/TemplateLibrary';
@@ -210,6 +211,7 @@ export default class AtlasVTTPlugin extends Plugin {
     const existingInstallation = this.app.vault.adapter.exists('atlas-vtt');
     const storageReady = existingInstallation.then(async () => {
       await initializeAtlasStorage(this.app);
+      await recoverCutWrites(this.app);
       await runStartupMigration(this.app);
     });
     // The user's game system presets are vault files; reading them needs no migration.
@@ -299,7 +301,7 @@ export default class AtlasVTTPlugin extends Plugin {
     this.updates = updates;
     this.addCommand({ id: 'view-changelog', name: t('command.viewChangelog'), callback: () => updates.service.open() });
 
-    this.imageDisplayService = new ImageDisplayService(this.app);
+    this.imageDisplayService = new ImageDisplayService(this.app, this.globalAssetManager);
 
     const account = registerAtlasAccount(this);
     const onlinePlay = registerOnlinePlay(this, account);

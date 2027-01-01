@@ -89,6 +89,7 @@ export const RESOURCE_MAX_GM_LEVEL = 7;
 export const RESOURCE_STEP_GM_LEVEL = 21;
 
 const WHO = /^[0-9a-z]{1,16}$/;
+export const isCharacterSign = (value: unknown): value is string => typeof value === 'string' && WHO.test(value);
 const isValue = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_TOKEN_VALUE;
 
 /** A key a resource may be named by: a string of 1 to `MAX_RESOURCE_KEY` characters, none of them a control character. */
@@ -132,7 +133,7 @@ export function parseBookCharacter(value: unknown): BookCharacter | null | undef
   const resources = parseResources(value.resources);
   const ringOk = value.ring === null || (typeof value.ring === 'string' && HEX_COLOUR.test(value.ring));
   if (name === null || resources === null || !ringOk || (art === null && value.art !== null)) return undefined;
-  const who = typeof value.who === 'string' && WHO.test(value.who) ? { who: value.who } : {};
+  const who = isCharacterSign(value.who) ? { who: value.who } : {};
   const token = value.token === null || (typeof value.token === 'string' && TOKEN_ID_PATTERN.test(value.token)) ? { token: value.token } : {};
   return { ...who, ...token, name, art, ring: value.ring as string | null, resources };
 }

@@ -1,3 +1,4 @@
+import { maskOfImage } from './mupdfBorrowed';
 import type { Font, Image, Matrix, Point, Quad, Rect as MupdfRect, StructuredText } from 'mupdf';
 import type { Rect } from '../geometry/rect';
 import type { FontRef, ImagePlacement, RawSpan, VectorShape } from './pdfTypes';
@@ -9,6 +10,12 @@ import type { FontRef, ImagePlacement, RawSpan, VectorShape } from './pdfTypes';
  */
 
 export const STEXT_OPTIONS = 'preserve-spans,preserve-images,vectors';
+
+/**
+ * For a page whose fonts say no letters: each glyph's number stands for its letter, for of two glyphs near each other that
+ * read the same MuPDF keeps one, as of a word printed twice for bold.
+ */
+export const NAMELESS_STEXT_OPTIONS = `${STEXT_OPTIONS},use-gid-for-unknown-unicode`;
 
 export const REPLACEMENT_CHARACTER = 0xfffd;
 
@@ -165,7 +172,7 @@ export function walkText(stext: StructuredText): TextWalkResult {
 }
 
 function describeImage(image: Image): Pick<ImagePlacement, 'width' | 'height' | 'hasMask' | 'isStencil'> {
-  const mask = image.getMask();
+  const mask = maskOfImage(image);
   try {
     return { width: image.getWidth(), height: image.getHeight(), hasMask: mask !== null, isStencil: image.getImageMask() };
   } finally {

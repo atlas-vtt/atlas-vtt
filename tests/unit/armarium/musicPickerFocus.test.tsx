@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import { MusicSharePicker } from '../../../src/app/armarium/share/MusicSharePicker';
@@ -17,18 +17,19 @@ afterEach(cleanup);
 describe('the music picker opened from the Armarium page', () => {
   it('takes the keyboard from the page\'s frame, also when the frame takes it back after the press', async () => {
     const frame = document.body.createEl('iframe');
-    frame.focus();
-    expect(document.activeElement).toBe(frame);
-    render(<MusicSharePicker app={{} as App} kind="music-album" onPick={vi.fn()} onClose={vi.fn()} />);
-    const search = await screen.findByRole('searchbox');
-    expect(document.activeElement).toBe(search);
+    try {
+      frame.focus();
+      expect(document.activeElement).toBe(frame);
+      render(<MusicSharePicker app={{} as App} kind="music-album" onPick={vi.fn()} onClose={vi.fn()} />);
+      const search = await screen.findByRole('searchbox');
+      // `findByRole` resolves on the DOM mutation before React flushes `useKeyboardFromFrame`'s passive effect.
+      await waitFor(() => expect(document.activeElement).toBe(search));
 
-    frame.focus();
-    await act(async () => {
-      window.dispatchEvent(new FocusEvent('blur'));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    expect(document.activeElement).toBe(search);
-    frame.remove();
+      frame.focus();
+      act(() => { window.dispatchEvent(new FocusEvent('blur')); });
+      await waitFor(() => expect(document.activeElement).toBe(search));
+    } finally {
+      frame.remove();
+    }
   });
 });

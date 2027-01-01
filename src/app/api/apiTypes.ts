@@ -3,6 +3,7 @@ import type { SheetHandle, StatblockSheetProps, TemplateSummary } from './apiShe
 import type { BookProvider, BookSummary, BookUpsert } from './apiBookTypes';
 import type { RingsApi } from './apiRingTypes';
 import type { CompanionsApi } from './apiCompanionTypes';
+import type { AssetManagerApi } from './apiAssetManagerTypes';
 
 export type * from './apiLibraryTypes';
 export type * from './apiLookTypes';
@@ -10,6 +11,7 @@ export type * from './apiRingTypes';
 export type * from './apiSheetTypes';
 export type * from './apiBookTypes';
 export type * from './apiCompanionTypes';
+export type * from './apiAssetManagerTypes';
 
 export interface ApiVersion {
   readonly major: number;
@@ -21,21 +23,6 @@ export type Remove = () => void;
 
 /** Fills `el`, a row of Appearance settings, while the panel shows it; what it returns runs when the panel goes. */
 export type SettingMount = (el: HTMLElement) => (() => void) | void;
-
-/** A tab of the asset manager that `assetManager.open` can open on. */
-export type AssetManagerTabId = 'scenes' | 'maps' | 'encounters' | 'tokens' | 'party' | 'books';
-
-/** What `assetManager.open` shows as the manager opens, over the place it was left at. */
-export interface AssetManagerShow {
-  /**
-   * Library assets (tokens, maps, encounters, scenes) by id: the manager shows the collection that holds the first one it
-   * knows, with those of them in that collection selected and scrolled to, and no search or tag filter hiding them.
-   * Ids it does not know are left out; with none it knows, it opens as without them.
-   */
-  readonly ids?: readonly string[];
-  /** Text for the search field, as the GM would type it. */
-  readonly search?: string;
-}
 
 /** The layer over one Atlas view where plugins put panels of their own. */
 export interface ViewOverlayHost {
@@ -188,7 +175,7 @@ export interface AtlasApi {
     /**
      * Makes a library token as Atlas's token creator does: the art converted and cropped into the
      * ring, written to Atlas's assets folder with a thumbnail, and the token recorded in the
-     * collection. Rejects input that is not a token, and a collection the library does not hold.
+     * collection. With `whole` the GM can move all of the art in Edit token and let it come over the ring. Rejects input that is not a token, and a collection the library does not hold.
      */
     readonly create: (token: NewToken) => Promise<CreatedToken>;
     /**
@@ -224,15 +211,7 @@ export interface AtlasApi {
     /** The library's books, of every provider, once Atlas has read them: an empty list means the library holds none. */
     readonly list: () => Promise<readonly BookSummary[]>;
   };
-  readonly assetManager: {
-    /**
-     * Opens the asset manager over the window on `tab`, or where it was left.
-     * `show` names assets to show selected, or text for its search field.
-     */
-    readonly open: (tab?: AssetManagerTabId, show?: AssetManagerShow) => void;
-    /** Closes the asset manager where it is open. */
-    readonly close: () => void;
-  };
+  readonly assetManager: AssetManagerApi;
   readonly playerView: {
     /**
      * Shows a picture to the players as Atlas's "Display on player view" shows an image of the vault: in the player

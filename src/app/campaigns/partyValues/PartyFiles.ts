@@ -64,15 +64,15 @@ export class PartyFiles {
   }
 
   /** Writes changes into the campaign's characters file, creating it in the campaign's folder. */
-  write(campaignId: string, changes: PartyChangeMap): void {
+  write(campaignId: string, changes: PartyChangeMap, report?: (saved: boolean) => void): void {
     const change = (stored: StoredCharacters): StoredCharacters => withPartyChanges(stored, changes, this.olderReading(campaignId));
     if (this.characters.pathOf(campaignId) !== null) {
-      this.characters.update(campaignId, change);
+      this.characters.update(campaignId, change, report);
       return;
     }
     const campaignPath = this.campaigns.pathOf(campaignId);
-    if (campaignPath === null) return;
-    this.characters.createAt(charactersPathIn(campaignFolderOf(campaignPath)), change(emptyCharacters(campaignId)), change);
+    if (campaignPath === null) return report?.(false);
+    this.characters.createAt(charactersPathIn(campaignFolderOf(campaignPath)), change(emptyCharacters(campaignId)), change, report);
   }
 
   private stored(campaignId: string): StoredCharacters | undefined {

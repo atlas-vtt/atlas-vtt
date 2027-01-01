@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from 'obsidian';
-import { LIGHTING_QUALITY, bouncesOn, isLightingQualityLevel } from '../../src/app/lighting/lightingQuality';
+import { LIGHTING_QUALITY, belowQuality, bouncesOn, isLightingQualityLevel } from '../../src/app/lighting/lightingQuality';
 import { TILE_RAYS, worldTexel } from '../../src/app/lighting/lightingConstants';
 import { LIGHTING_QUALITY_STORAGE_KEY } from '../../src/app/services/deviceSettings';
 import { SettingsService } from '../../src/app/services/SettingsService';
@@ -24,6 +24,16 @@ describe('lighting quality levels', () => {
     expect(worldTexel(large, LIGHTING_QUALITY.high.maxTexels)).toBe(worldTexel(large));
     expect(large.width / worldTexel(large, LIGHTING_QUALITY.balanced.maxTexels)).toBe(2048);
     expect(large.width / worldTexel(large, LIGHTING_QUALITY.saver.maxTexels)).toBe(1024);
+  });
+
+  it('give a floor below no finer token shadows than the view has, and turn it flat only when the choice is off', () => {
+    expect(belowQuality(LIGHTING_QUALITY.high).tokenShadows).toBe('medium');
+    expect(belowQuality({ ...LIGHTING_QUALITY.high, tokenShadows: 'coarse' })).toEqual({ ...belowQuality(LIGHTING_QUALITY.high), tokenShadows: 'coarse' });
+    expect(belowQuality({ ...LIGHTING_QUALITY.high, tokenShadows: 'off' })).toEqual({ ...belowQuality(LIGHTING_QUALITY.high), tokenShadows: 'off' });
+    expect(belowQuality(LIGHTING_QUALITY.balanced)).toEqual({ ...LIGHTING_QUALITY.saver, tokenShadows: 'coarse' });
+    expect(belowQuality({ ...LIGHTING_QUALITY.balanced, tokenShadows: 'off' })).toBe(LIGHTING_QUALITY.saver);
+    expect(belowQuality(LIGHTING_QUALITY.saver)).toBe(LIGHTING_QUALITY.saver);
+    expect(belowQuality({ ...LIGHTING_QUALITY.saver, tokenShadows: 'fine' }).tokenShadows).toBe('coarse');
   });
 
   it('bounce light everywhere at high and on maps up to 6,144 px when balanced', () => {

@@ -45,8 +45,7 @@ it('draws a dotted grid of a gigapixel map as one quad, whatever the view shows 
     await settleGridColor();
     const mesh = lines(grid) as Mesh;
     expect(mesh.geometry.getBuffer('aPosition').data).toHaveLength(8);
-    // The quad is the map with a cell of padding: a 31,622 px map, four million cells, is four corners.
-    expect([...mesh.geometry.getBuffer('aPosition').data]).toEqual([0, 0, SIDE + 16, 0, SIDE + 16, SIDE + 16, 0, SIDE + 16]);
+    expect([...mesh.geometry.getBuffer('aPosition').data]).toEqual([0, 0, SIDE, 0, SIDE, SIDE, 0, SIDE]);
     const before = grid.getGridSprite();
     look({ x: 0, y: 0, width: SIDE, height: SIDE }, 0.05);
     frame();
@@ -60,6 +59,7 @@ it('draws a dotted grid of a gigapixel map as one quad, whatever the view shows 
 
 /** The cell numbers the grid shows, by their text. */
 function shownNumbers(grid: GridSystem): readonly string[] {
+  expect(grid.getGridSprite()!.mask).toBeInstanceOf(Container);
   expect(grid.getGridSprite()!.children.find((child) => child.label === 'cell-numbers')).toBeDefined();
   return grid.cellLabels();
 }

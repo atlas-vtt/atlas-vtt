@@ -5,10 +5,12 @@ import type { UndoResult } from '../scanJob/noteWriter';
 import { safeNoteName, withoutExtension } from '../scanJob/noteNames';
 import { ofBookTemplate, type ReadStatblock } from '../scanJob/scanJobTypes';
 import type { KindTemplates } from '../scanJob/kindTemplates';
+import type { BookSchema } from '../ownSchema/bookSchemaRecord';
 import type { FitTemplate, TemplateFit } from '../scanJob/templateFit';
 import { IDLE_TEACHING, type TeachState } from '../teach/teachMachine';
-import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
 import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
+import type { BookCorrection } from '../ownSchema/bookCorrection';
+import type { CorrectionResult } from '../ownSchema/correctionResult';
 import type { FixResult } from '../teach/fixResult';
 import type { RecognitionState } from '../scanJob/recognition/bookRecognition';
 
@@ -41,17 +43,38 @@ export interface BoxUnderWay extends Crop {
   readonly key: number;
 }
 
-/** Where teaching a Book with text stands, the statblock a part drawn next goes on, the fixes taught and what the last one did. */
+/** Where teaching a Book with text stands, the fixes and corrections taught and what the last one did. */
 export interface TeachView {
   readonly state: TeachState;
-  readonly drawing: BoxedStatblock | null;
   readonly fixes: readonly FieldFix[];
-  readonly result: FixResult | null;
+  /** What the user said of words on the page of a Book read by its own print. */
+  readonly corrections: readonly BookCorrection[];
+  readonly result: FixResult | CorrectionResult | null;
+}
+
+/** A note an import was asked for: `merged`, what changed in the book was added to one that holds more than an import wrote; `kept`, nothing of it was, as the note holds other values there; else written whole. */
+export interface SavedNote {
+  readonly name: string;
+  readonly path: string;
+  /** Atlas's library holds a token linked to it. */
+  readonly token: boolean;
+  readonly how?: 'merged' | 'kept';
+}
+
+/** A ticked statblock an import wrote nothing of: its box holds no text (`empty`), or the user skipped it as the vault has it already. */
+export interface LeftOut {
+  readonly name: string | null;
+  /** Zero-based page it stands on. */
+  readonly page: number;
+  readonly why: 'empty' | 'skipped';
 }
 
 /** What a finished import made or changed; what earlier imports made and it left as it was is not counted. */
 export interface SaveSummary {
   readonly statblocks: number;
+  /** The statblocks' notes, by name, in the order of the book. */
+  readonly notes: readonly SavedNote[];
+  readonly leftOut: readonly LeftOut[];
   /** Pictures of statblocks and tokens written beside the notes. */
   readonly pictures: number;
   readonly tokens: number;
@@ -75,6 +98,8 @@ export interface SaveSummary {
   readonly conflicts: number;
   /** Notes whose picture the user changed in the vault, which the book asks another of: they kept theirs. */
   readonly keptPictures: number;
+  /** Picture files the user changed in the vault, which the book asks otherwise: they stayed; none where absent. */
+  readonly keptFiles?: number;
 }
 
 /** What the last undo took back: files moved to the trash, put back or kept, and tokens taken out of Atlas's library. */
@@ -90,6 +115,8 @@ export interface BookUndo extends UndoResult {
 export interface BookTemplate {
   readonly template: FitTemplate;
   readonly made: boolean;
+  /** It is made of the Book itself: a later import brings its file up to what the Book is read as by then. */
+  readonly own?: true;
 }
 
 /** Which template the notes are created with. */
@@ -104,12 +131,12 @@ export type CreateMode =
 export interface ExtractionState {
   readonly step: ScanStep;
   readonly phase: ScanPhase;
-  /** The statblocks read, in the order of the book; they grow while it is read. */
-  readonly statblocks: readonly ReadStatblock[];
   /** Zero-based pages that could not be read. */
   readonly skippedPages: readonly number[];
   /** The vault's templates; `null` until they are read. */
   readonly templates: readonly FitTemplate[] | null;
+  /** The templates the reading made of the Book itself, before its draft holds them; `null` for a Book read into the vault's. */
+  readonly schema: BookSchema | null;
   /** How the templates hold the statblocks of the book's template, the best first. */
   readonly fits: readonly TemplateFit[];
   /** The template the draft is made with, as chosen for the book; `null` for one made from the book. */
@@ -137,20 +164,20 @@ export interface ExtractionState {
   readonly teach: TeachView;
   /** How far our recogniser got with a scanned Book's pages, which teaching it reads. */
   readonly recognition: RecognitionState;
+  /** The zero-based pages of a Book with text that are pictures, whose words our recogniser read. */
+  readonly pictured: readonly number[];
 }
 
-/** The statblocks the book's template holds: the draft's as read, or the reading's before there is one. */
-export function bookStatblocks(state: Pick<ExtractionState, 'draft' | 'statblocks'>): ReadStatblock[] {
-  return ofBookTemplate(state.draft ? readStatblocks(state.draft) : state.statblocks);
-}
+/** The statblocks the book's template holds: the draft's as read. */
+export const bookStatblocks = ({ draft }: Pick<ExtractionState, 'draft'>): ReadStatblock[] => (draft ? ofBookTemplate(readStatblocks(draft)) : []);
 
 export function initialExtractionState(fileName: string, fallbackFolder: string): ExtractionState {
   return {
     step: 'reading',
     phase: { kind: 'idle' },
-    statblocks: [],
     skippedPages: [],
     templates: null,
+    schema: null,
     fits: [],
     templateId: null,
     folder: safeNoteName(withoutExtension(fileName), fallbackFolder),
@@ -162,7 +189,8 @@ export function initialExtractionState(fileName: string, fallbackFolder: string)
     summary: null,
     undone: null,
     lastImport: null,
-    teach: { state: IDLE_TEACHING, drawing: null, fixes: [], result: null },
+    teach: { state: IDLE_TEACHING, fixes: [], corrections: [], result: null },
     recognition: { kind: 'idle' },
+    pictured: [],
   };
 }

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TokenLibrary } from '../../src/atlas/atlasLibrary';
 import type { LibraryToken } from '../../src/scanJob/book/bookDraft';
 import type { TokenArt } from '../../src/scanJob/book/bookPlan';
+import type { TokenPicture } from '../../src/scanJob/book/libraryTokens';
 import { orderTokenWork, runTokenWork, TOKEN_CONCURRENCY, TOKEN_PREFETCH, type ActiveTokenWork } from '../../src/scanJob/book/saveTokens';
 import { encodeRenderedPicture } from '../../src/worker/encodePicture';
 
@@ -25,6 +26,7 @@ function createWork(id: string, page: number, name = id, x = 20): ActiveTokenWor
       made: { art, name, statblockPath: null },
     },
     targetMade: { art, name, statblockPath: null },
+    key: `key-${id}`,
   };
 }
 
@@ -82,14 +84,14 @@ describe('bulk token import pipeline', () => {
   it('batches same-page crops into one microtask per page and pipelines renders ahead of Atlas writes', async () => {
     // 30 tokens spread across 3 pages in interleaved order (10 per page).
     const work = Array.from({ length: 30 }, (_, index) => createWork(`t${index}`, index % 3, `Token ${index}`));
-    const pendingByPage = new Map<number, ((bytes: ArrayBuffer) => void)[]>();
+    const pendingByPage = new Map<number, ((picture: TokenPicture) => void)[]>();
     const batches: { readonly page: number; readonly size: number }[] = [];
     let activeRenders = 0;
     let peakRenders = 0;
     let activeAtlas = 0;
     let overlapped = false;
 
-    const artPicture = (art: TokenArt): Promise<ArrayBuffer> => {
+    const artPicture = (art: TokenArt): Promise<TokenPicture> => {
       const page = art.kind === 'crop' ? art.crop.page : -1;
       return new Promise((resolve) => {
         let list = pendingByPage.get(page);
@@ -105,7 +107,7 @@ describe('bulk token import pipeline', () => {
             if (activeAtlas > 0) overlapped = true;
             setTimeout(() => {
               activeRenders -= grouped.length;
-              for (const finish of grouped) finish(new ArrayBuffer(32));
+              for (const finish of grouped) finish({ image: new ArrayBuffer(32) });
             }, 8);
           });
         }
@@ -167,9 +169,9 @@ describe('bulk token import pipeline', () => {
     let createCalls = 0;
     let flushes = 0;
 
-    const artPicture = (): Promise<ArrayBuffer> => {
+    const artPicture = (): Promise<TokenPicture> => {
       renderCalls++;
-      if (renderCalls <= 2) return Promise.resolve(new ArrayBuffer(16));
+      if (renderCalls <= 2) return Promise.resolve({ image: new ArrayBuffer(16) });
       return new Promise((_resolve, reject) => {
         pendingRenders.push(() => reject(new Error('worker disposed')));
       });
@@ -220,8 +222,8 @@ describe('bulk token import pipeline', () => {
       createWork('bad-atlas', 0, 'Bad Atlas'),
       createWork('ok2', 0, 'Ok 2'),
     ];
-    const artPicture = (art: TokenArt): Promise<ArrayBuffer> => {
-      if (art.kind === 'crop' && art.crop.rect[0] === 20) return Promise.resolve(new ArrayBuffer(16));
+    const artPicture = (art: TokenArt): Promise<TokenPicture> => {
+      if (art.kind === 'crop' && art.crop.rect[0] === 20) return Promise.resolve({ image: new ArrayBuffer(16) });
       return Promise.reject(new Error('crop failed'));
     };
     work[1] = createWork('bad-render', 0, 'Bad Render', 99);
@@ -263,12 +265,12 @@ describe('bulk token import pipeline', () => {
     const count = TOKEN_CONCURRENCY + 3;
     const work = Array.from({ length: count }, (_, index) => createWork(`g${index}`, index, 'Guard', 10 + index * 10));
     const createdOrder: number[] = [];
-    const artPicture = (art: TokenArt): Promise<ArrayBuffer> => {
+    const artPicture = (art: TokenArt): Promise<TokenPicture> => {
       const page = art.kind === 'crop' ? art.crop.page : 0;
       // Later pages resolve faster than earlier pages.
       const delayMs = (count - page) * 4;
       const bytes = new Uint8Array([page]);
-      return new Promise((resolve) => setTimeout(() => resolve(bytes.buffer), delayMs));
+      return new Promise((resolve) => setTimeout(() => resolve({ image: bytes.buffer }), delayMs));
     };
     const tokens = makeLibrary({
       create: async (token) => {

@@ -11,6 +11,7 @@ import type { BoxAnswer, BoxBook, BoxedStatblock, BoxLearner, BoxLearning } from
 import { boxBookOf } from './boxes/learnFromBoxes';
 import { withTaughtRecords } from './boxes/boxedRecords';
 import type { FixPrefixes } from './fixes/fixTypes';
+import { printsThreeActions } from '../threeActions/readThreeActions';
 import { lineLetters, type Letter } from './fixes/lineLetters';
 
 /** Kinds read with fixed rules kept at once: a step reads each fix's kind as it stood before that fix. */
@@ -30,6 +31,7 @@ const KEPT_GLYPH_PAGES = 8;
  */
 export class TeachingBook {
   private known: BookFacts | null = null;
+  private grammar: boolean | null = null;
   private learnt: BoxBook | null = null;
   private learning: { readonly learner: BoxLearner; readonly key: string; readonly learnt: BoxLearning } | null = null;
   private rules: { readonly key: string; readonly reading: RulesReading } | null = null;
@@ -48,6 +50,12 @@ export class TeachingBook {
   get facts(): BookFacts {
     this.known ??= factsFromDetection(this.laidOut.lines, this.laidOut.detection);
     return this.known;
+  }
+
+  /** It prints statblocks of a grammar the reader knows, whatever its layout. */
+  get hasGrammar(): boolean {
+    this.grammar ??= printsThreeActions(this.laidOut.lines);
+    return this.grammar;
   }
 
   get boxes(): BoxBook {

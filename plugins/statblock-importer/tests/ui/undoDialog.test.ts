@@ -15,7 +15,7 @@ function book(): BookDraft {
 }
 
 /** An Import that only wrote Goblin's note over again. */
-const CHANGED_GOBLIN: ImportUndo = { files: [{ path: GOBLIN, before: { text: 'before' }, binary: false, after: 'w' }], made: [], changed: new Map(), removed: [], before: { saved: [], library: [], savedContent: null } };
+const CHANGED_GOBLIN: ImportUndo = { files: [{ path: GOBLIN, before: { text: 'before' }, binary: false, after: 'w' }], made: [], changed: new Map(), removed: [], stamps: new Map(), before: { saved: [], library: [], imported: {} } };
 
 let view: BookHarness | null = null;
 afterEach(() => view?.unmount());

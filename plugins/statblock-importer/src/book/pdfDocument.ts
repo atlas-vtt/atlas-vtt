@@ -1,3 +1,5 @@
+import type { OcrTextJson } from '../textReader/ocr/ocrText';
+import type { PageArt } from '../cutOut/cutOut';
 import type { Rect } from '../geometry/rect';
 import type { ReaderPage } from '../read/readerTypes';
 import type { LayerLine } from '../scan/scanTypes';
@@ -47,6 +49,10 @@ export interface PdfDocument {
   thumbnailConcurrency?(): number;
   /** A region of a page at `scale` pixels per point, not kept: the caller closes its bitmap. With `draws`, a picture alone (`PagePicture.draws`). */
   regionImage(page: number, rect: Rect, scale: number, draws?: readonly number[]): Promise<PageBitmap>;
+  /** The name printed for the framed figure, where the book makes it clear and permits copying. */
+  figureName?(page: number, rect: Rect, facing: number | null): Promise<string | null>;
+  /** What the page itself says of the figure `framed` in `area` of it, at `scale` pixels per point (`PageArt`). */
+  pageArt?(page: number, area: Rect, framed: Rect, scale: number, onlyArt?: boolean): Promise<PageArt>;
   /** The square `rect` of a page as a PNG at the scan's resolution (or `side` pixels for Atlas tokens), transparent beyond the page; not kept. */
   picture(page: number, rect: Rect, side?: number): Promise<ArrayBuffer>;
   /** Opens helper PDF workers while `use` renders a batch of token pictures across `pagesNeeded` distinct pages. */
@@ -54,7 +60,7 @@ export interface PdfDocument {
   /** A whole page as a PNG `width` pixels wide; not kept. */
   pagePicture(page: number, width: number): Promise<ArrayBuffer>;
   /** The page's text layer, hidden text included, as lines of words in page points. */
-  pageText(page: number): Promise<readonly LayerLine[]>;
+  pageText(page: number, letters?: OcrTextJson | null): Promise<readonly LayerLine[]>;
   /** What the book's reader draws over a page: its characters and links. */
   readerPage(page: number): Promise<ReaderPage>;
   /** The labels the PDF gives its pages, one per page; `null` where it gives none. Asked after the pages' renders. */
@@ -171,17 +177,23 @@ class WorkerPdfDocument implements PdfDocument {
     return draws ? this.ask((client) => client.call({ method: 'render', page, rect, scale, draws }, { lane: 'render' })) : this.draw(page, rect, scale);
   }
 
+  pageArt(page: number, area: Rect, framed: Rect, scale: number, onlyArt?: boolean): Promise<PageArt> {
+    return this.onPictureWorker(page, (client) => client.call({ method: 'page-art', page, area, framed, scale, ...(onlyArt ? { onlyArt: true } : {}) }, { lane: 'render' }));
+  }
+
+  figureName(page: number, rect: Rect, facing: number | null): Promise<string | null> { return this.ask((client) => client.call({ method: 'figure-name', page, rect, facing }, { lane: 'text' })).then(({ name }) => name); }
+
   async picture(page: number, rect: Rect, side?: number): Promise<ArrayBuffer> {
-    if (side === undefined || typeof OffscreenCanvas === 'undefined') {
-      return renderPicture(this.draw, { page, rect }, this.pageSize(page), side);
-    }
+    if (side === undefined || typeof OffscreenCanvas === 'undefined') return renderPicture(this.draw, { page, rect }, this.pageSize(page), side);
     const spec = pictureSpec({ page, rect }, this.pageSize(page), side);
-    const pool = this.pictureWorkers;
-    const worker = pool && pool.length > 0 ? pool[page % pool.length]! : null;
-    const call = (client: PdfWorkerClient): Promise<ArrayBuffer[]> => client.call({ method: 'render-pictures', page, pictures: [spec] }, { lane: 'render' });
-    const [bytes] = await (worker ? (worker === pool![0] ? this.held.answer(worker, call(worker)) : call(worker)) : this.ask(call));
+    const [bytes] = await this.onPictureWorker(page, (client) => client.call({ method: 'render-pictures', page, pictures: [spec] }, { lane: 'render' }));
     if (!bytes) throw new Error('The PDF worker returned no picture.');
     return bytes;
+  }
+
+  private onPictureWorker<T>(page: number, call: (client: PdfWorkerClient) => Promise<T>): Promise<T> {
+    const worker = this.pictureWorkers?.[page % this.pictureWorkers.length];
+    return worker ? (worker === this.pictureWorkers![0] ? this.held.answer(worker, call(worker)) : call(worker)) : this.ask(call);
   }
 
   async withPictureHelpers<T>(pagesNeeded: number, use: () => Promise<T>): Promise<T> {
@@ -191,9 +203,7 @@ class WorkerPdfDocument implements PdfDocument {
     const extra = await openRenderers(helpers, { file: this.source.file, known: () => this.known(), workers: this.source.workers, layers: () => this.layerOverrides });
     if (extra.length === 0) return use();
     this.pictureWorkers = [first, ...extra];
-    try {
-      return await use();
-    } finally {
+    try { return await use(); } finally {
       this.pictureWorkers = null;
       for (const client of extra) this.source.workers.release(client);
     }
@@ -209,7 +219,8 @@ class WorkerPdfDocument implements PdfDocument {
     return renderPng(this.drawBackground, page, null, width / Math.max(1, this.pageSize(page).width));
   }
 
-  pageText(page: number): Promise<readonly LayerLine[]> { return this.ask((client) => client.call({ method: 'scan-layer', page }, { lane: 'analysis' })); }
+  /** `letters`: recognised pages that teach the letters of a Book whose fonts say none. */
+  pageText(page: number, letters: OcrTextJson | null = null): Promise<readonly LayerLine[]> { return this.ask((client) => client.call({ method: 'scan-layer', page, letters }, { lane: 'analysis' })); }
   pageLabels(): Promise<readonly string[] | null> { return this.ask((client) => client.call({ method: 'page-labels' }, { lane: 'index' })); }
   imageDraws(page: number): Promise<readonly ImageDraw[]> { return this.ask((client) => client.call({ method: 'image-draws', page }, { lane: 'text' })); }
   indexPages(pages: readonly number[], signal: AbortSignal, budgetMs = 16): Promise<IndexedPageBatch> { return this.ask((client) => client.call({ method: 'index-pages', pages, budgetMs }, { lane: 'index', signal })); }

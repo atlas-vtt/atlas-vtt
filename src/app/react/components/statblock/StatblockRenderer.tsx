@@ -244,7 +244,9 @@ export function StatblockRenderer({
       >
         <div className="atlas-statblock-body">
           {portrait && (
-            <TokenLookPortrait className="atlas-sb-portrait" src={portrait.src} alt="" token={portrait.token} />
+            <div className="atlas-sb-portrait">
+              <TokenLookPortrait src={portrait.src} alt="" token={portrait.token} fit="card" depth />
+            </div>
           )}
           {blocks.map((item) => (
             <StatblockBlockView

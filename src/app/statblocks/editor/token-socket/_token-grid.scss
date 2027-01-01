@@ -16,6 +16,8 @@
     position: relative;
     @include atlas-flex-col($spacing-xs);
     align-items: center;
+    // A button centres what it holds: beside one with a line more, its art would stand lower.
+    justify-content: flex-start;
     padding: $spacing-xs;
     border-radius: $radius-m;
     color: var(--text-normal);
@@ -78,6 +80,11 @@
     width: $choice-art;
     height: $choice-art;
     flex-shrink: 0;
+
+    // Every ring as large as the next: art over it uses the room round it, and ends before a neighbour or the name.
+    .atlas-token-portrait--over {
+      clip-path: inset(-$spacing-s (-$spacing-m) (-$spacing-xs));
+    }
   }
 
   .atlas-sb-token-choice__tick {

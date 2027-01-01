@@ -8,7 +8,8 @@ import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import type { FieldRegions } from '../../src/scanJob/fieldRegions';
 import { useDraft } from '../../src/ui/scan/book/BookContext';
 import { highlightOn } from '../../src/ui/scan/book/fieldHighlight';
-import { StatblockBox } from '../../src/ui/scan/book/PageOverlays';
+import { StatblockBox } from '../../src/ui/scan/book/StatblockBox';
+import { partsOn } from '../../src/scanJob/book/statblockParts';
 import { Strip } from '../../src/ui/scan/book/Strip';
 import { bookTemplate } from '../scanJob/bookSaveSupport';
 import { bookPdf, fiveE } from '../scanJob/scanFixtures';
@@ -50,13 +51,15 @@ function atlasSheet(): { library: Atlas; last: () => StatblockSheetProps } {
 
 /** The box of the book's statblock, as the page draws it from the draft as it is now. */
 function Box(): React.JSX.Element | null {
-  const statblock = useDraft().statblocks[0];
-  return statblock ? React.createElement(StatblockBox, { statblock, rect: statblock.rect, page: PAGE, main: true }) : null;
+  const part = partsOn(useDraft().statblocks, 1)[0];
+  return part ? React.createElement(StatblockBox, { part, page: PAGE }) : null;
 }
 
 function render(atlas: ReturnType<typeof atlasSheet>): BookHarness {
   const draft = book();
-  return renderInBook(React.createElement(React.Fragment, null, React.createElement(Strip), React.createElement(Box)), draft, atlas.library, { template: bookTemplate(draft) }, 1);
+  const strip = renderInBook(React.createElement(React.Fragment, null, React.createElement(Strip), React.createElement(Box)), draft, atlas.library, { template: bookTemplate(draft) }, 1);
+  strip.open('statblock-1');
+  return strip;
 }
 
 const badge = (view: BookHarness): string | null => view.host.querySelector('.asi-book-box__doubt')?.textContent ?? null;

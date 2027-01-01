@@ -47,7 +47,7 @@ describe('a book\'s tokens in Atlas', () => {
     await sessions.dispose();
   });
 
-  it('stay in Atlas when they are removed from the book, which only ends its tie to them, and another book\'s stay as they are', async () => {
+  it('stay in Atlas when they are removed from the book, which knows them where a step back brings them again, and another book\'s stay as they are', async () => {
     const books = shelf();
     const one = await books.open('a');
     const two = await books.open('c');
@@ -59,7 +59,7 @@ describe('a book\'s tokens in Atlas', () => {
     const [kept, removed] = tiedIds(two.work);
     two.work.book.edit({ type: 'removeToken', id: tokenNamed(two.work, 'Token 2') });
     await two.work.book.save();
-    expect([books.atlas.held.size, books.atlas.calls.filter((call) => call.startsWith('remove')), tiedIds(two.work)]).toEqual([4, [], [kept]]);
+    expect([books.atlas.held.size, books.atlas.calls.filter((call) => call.startsWith('remove')), tiedIds(two.work)]).toEqual([4, [], [kept, removed]]);
     expect([tokensNow(books.atlas, tiedIds(one.work)), removed !== undefined && books.atlas.held.has(removed)]).toEqual([first, true]);
     await Promise.all([one.sessions.dispose(), two.sessions.dispose()]);
   });

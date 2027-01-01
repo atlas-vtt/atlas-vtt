@@ -13,8 +13,7 @@ import { folderTemplates, movedAnchors, scoreText, templateCounts, textReached }
  * The books with a text layer, read on the route the plugin gives them, as a job drives it: the
  * PDFs of `ATLAS_TEXT_PDFS`, else the books of the corpus listing found on this machine, with the
  * built-in templates and the vault templates of `ATLAS_TEXT_TEMPLATES` (the corpus's `templates/`
- * unless named). A book no layout fits goes to the scan reader, which stands in here and only
- * notes that it was asked; the outcome's stamp says which reader read the book. Each book is held to what it reached (`textReading.ts`) and named by the
+ * unless named). The scan reader stands in, and is never asked. Each book is held to what it reached (`textReading.ts`) and named by the
  * start of its hash, never by its title. Skipped where neither folder holds a book.
  */
 
@@ -36,8 +35,7 @@ describe.skipIf(files.length === 0)('books with a text layer, read by the text r
     const started = performance.now();
     const { statblocks, complete, reader: stamp } = await reader.read(pages, new AbortController().signal, { onPage: () => undefined, onFound: () => undefined }, null, null);
     const seconds = ((performance.now() - started) / 1000).toFixed(1);
-    const readBy = stamp.reader;
-    expect(readBy === 'scan').toBe(asked.reads.length > 0);
+    expect([stamp.reader, asked.reads]).toEqual(['text', []]);
     const { clear, families } = doubtSummary(statblocks);
     const { placed, values } = placedValues(statblocks);
     const doubts = statblocks.flatMap((statblock) => statblock.doubts);
@@ -47,7 +45,7 @@ describe.skipIf(files.length === 0)('books with a text layer, read by the text r
     const harness = corpusBook ? harnessBook(corpusBook.id) : null;
     const score = golden && harness ? scoreText(statblocks, golden, harness) : null;
     console.log([
-      `${book}: ${info.pageCount} pages, read by the ${readBy} reader in ${seconds} s: ${statblocks.length} statblocks, ${clear} without a doubt`,
+      `${book}: ${info.pageCount} pages, read in ${seconds} s: ${statblocks.length} statblocks, ${clear} without a doubt`,
       `  statblocks per doubt family: ${JSON.stringify(families)}; ${doubts.filter((doubt) => doubt.paths.length > 0).length}/${doubts.length} doubts on a value; ${placed}/${values} values placed on the page`,
       `  statblocks per template: ${JSON.stringify(templates)}`,
       score ? `  truth: matched ${score.matched}/${score.truths}; fields ${score.right}/${score.fields} = ${((100 * score.right) / Math.max(1, score.fields)).toFixed(2)}%; wrong per key ${JSON.stringify(score.wrong)}; ${score.unseen.length} read wrong in statblocks without a doubt` : '  no truth',
@@ -56,7 +54,6 @@ describe.skipIf(files.length === 0)('books with a text layer, read by the text r
     const bar = textReached(book);
     expect(bar, `${book}: text-lab/reached.json names no numbers for it`).toBeDefined();
     if (!bar) return;
-    expect(readBy).toBe(bar.reader);
     expect(statblocks.length).toBeGreaterThanOrEqual(bar.read);
     expect(clear).toBeGreaterThanOrEqual(bar.unflagged);
     expect(placed / Math.max(1, values)).toBeGreaterThanOrEqual(bar.placed ?? 0);

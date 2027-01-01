@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { templatesFrom } from '../../src/atlas/vaultTemplates';
 import { unionAll } from '../../src/geometry/rect';
-import { boxesOf } from '../../src/scanJob/book/teachMerge';
+import { boxesOf } from '../../src/scanJob/book/ground';
 import { NO_TEACHING, withFix } from '../../src/teach/bookTeaching';
 import { teachBook } from '../../src/textReader/teach/teachBook';
 import { TeachingBook } from '../../src/textReader/teach/teachingBook';

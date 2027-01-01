@@ -10,5 +10,4 @@ export const fix = {
   'fix.differ': { one: '{count} weicht von deiner Korrektur bei {name} ab.', other: '{count} weichen von deiner Korrektur bei {name} ab.' },
   'fix.show': 'Zeigen',
   'fix.undo': 'Rückgängig',
-  'book.ready': 'Jedes Feld geprüft. Bereit zum Importieren.',
 } satisfies Translation;

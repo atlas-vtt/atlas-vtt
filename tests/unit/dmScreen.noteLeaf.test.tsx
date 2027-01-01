@@ -90,4 +90,23 @@ describe('DM screen note', () => {
     render(<DMScreen isOpen onClose={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Close DM screen' })).toBeNull();
   });
+
+  it('puts the note away and brings it back as it was, still mounted', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { container } = render(<DMScreen isOpen onClose={vi.fn()} />);
+    const pane = container.querySelector<HTMLElement>('.atlas-dm-notes-section')!;
+    expect([pane.hidden, screen.queryByRole('button', { name: 'Show note' })]).toEqual([false, null]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide note' }));
+    expect(pane.hidden).toBe(true);
+    // The button pressed is gone: the screen itself holds the keys, so Escape still closes it.
+    expect(document.activeElement).toBe(container.querySelector('.atlas-dm-screen-wrapper'));
+
+    const show = screen.getByRole('button', { name: 'Show note' });
+    show.focus();
+    fireEvent.click(show);
+    expect(container.querySelector('.atlas-dm-notes-section')).toBe(pane);
+    expect(document.activeElement).toBe(container.querySelector('.atlas-dm-screen-wrapper'));
+    expect([pane.hidden, screen.queryByRole('button', { name: 'Show note' })]).toEqual([false, null]);
+  });
 });

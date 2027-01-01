@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { t } from '../../i18n';
-import type { WrittenFile } from '../../scanJob/book/bookDraft';
+import type { SavedRecord } from '../../scanJob/book/bookDraft';
 import { undoPreview } from '../../scanJob/book/importUndo';
 import { Dialog } from '../common/Dialog';
 import { Button } from '../common/primitives';
@@ -9,7 +9,7 @@ import { usePanel } from '../panel/PanelContext';
 import { useHoldKeys } from '../read/useHoldKeys';
 import { useBookWork, useExtractionState } from './useExtraction';
 
-const NONE: readonly WrittenFile[] = [];
+const NONE: SavedRecord = { saved: [], library: [] };
 
 /**
  * Asks before the notes and pictures the last Import made go to the trash, the files it wrote over are put back and the
@@ -18,9 +18,9 @@ const NONE: readonly WrittenFile[] = [];
 export function UndoDialog({ open, onClose, tokensOnly = false }: { open: boolean; onClose: () => void; tokensOnly?: boolean }): React.JSX.Element {
   const work = useBookWork();
   useHoldKeys(usePanel().keys, open);
-  const saved = useExtractionState((state) => state.draft?.saved ?? NONE);
+  const record = useExtractionState((state): SavedRecord => state.draft ?? NONE);
   const lastImport = useExtractionState((state) => state.lastImport);
-  const { notes, pictures, restored, tokens, changedTokens } = lastImport ? undoPreview(lastImport, saved) : { notes: 0, pictures: 0, restored: 0, tokens: 0, changedTokens: 0 };
+  const { notes, pictures, restored, tokens, changedTokens } = lastImport ? undoPreview(lastImport, record) : { notes: 0, pictures: 0, restored: 0, tokens: 0, changedTokens: 0 };
   const [busy, setBusy] = useState(false);
   // Why the last undo could not be done; the dialog stays for another try, and asks anew each time it opens.
   const [failed, setFailed] = useState<string | null>(null);

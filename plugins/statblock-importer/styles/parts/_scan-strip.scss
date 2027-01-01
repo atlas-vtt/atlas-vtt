@@ -14,21 +14,16 @@ $pair-value: 80px;
   .asi-importer {
     .asi-book-strip {
       display: grid;
-      grid-template-rows: minmax(0, 1fr);
       min-width: 0;
       min-height: 0;
       border-inline-start: $border-width-s solid var(--divider-color);
       background: var(--background-primary);
-
-      // The tokens' tabs stand over their list (`_scan-art.scss`).
-      &[data-tokens] {
-        grid-template-rows: auto minmax(0, 1fr);
-      }
     }
 
     // The scrollbar has its room whether or not the strip scrolls, taken out of its padding.
     .asi-book-strip__scroller {
       @include atlas-flex-col($spacing-m);
+      flex: 1 1 0;
       box-sizing: border-box;
       min-height: 0;
       padding: $spacing-m;
@@ -60,25 +55,9 @@ $pair-value: 80px;
       }
     }
 
-    // The statblock shown is Atlas's sheet alone, unframed; an unticked one is dimmed.
-    // All right, at the head of the statblock the strip shows, stays at the strip's top while the sheet scrolls under it.
-    .asi-book-statblock__head {
-      position: sticky;
-      top: 0;
-      z-index: 6;
-      display: flex;
-      justify-content: flex-end;
-      background: var(--background-primary);
-    }
-
     .asi-book-statblock {
       flex: none;
       min-width: 0;
-      transition: opacity $transition-fast $transition-ease;
-
-      &:not([data-included]) {
-        opacity: 0.55;
-      }
     }
 
     .asi-book-card__fields {

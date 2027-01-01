@@ -72,7 +72,7 @@ export const settings = {
   'settings.updates.featureOnly': 'Feature updates only',
   'settings.updates.featureOnlyDesc': 'Show feature releases such as 1.2 and 1.3. Skip patches such as 1.2.1.',
   'settings.updates.heading': 'Updates',
-  'settings.updates.partUpdate': 'Atlas is only partly updated on this device: it runs version {running}, the rest is {installed}. A sync tool left out its large main.js; copy that file from your other device, or from Atlas\'s {installed} release on GitHub, into this vault\'s plugin folder.',
+  'settings.updates.partUpdate': 'Atlas is only partly updated on this device: it runs version {running}, the rest is {installed}. A sync tool left out its largest file; copy that file from your other device, or from Atlas\'s {installed} release on GitHub, into this vault\'s plugin folder.',
   'settings.updates.showAfterUpdates': 'Show after updates',
   'settings.updates.showAfterUpdatesDesc': 'Opens the release notes once after an update.',
   'settings.optionalTabs.heading': 'Optional tabs',

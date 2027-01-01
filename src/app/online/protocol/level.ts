@@ -46,8 +46,10 @@
  *     - an ability or item is posted to the log for the players and the GM it names (`LOG_POST_READERS_GM_LEVEL`: `to` of `log-post` and of the `post` entry).
  *     - a purse holds up to 20 currencies instead of 6 (`PURSE_ROWS_GM_LEVEL`).
  *     - a note or pin is shared with the GM and players by name (`WRITING_READERS_GM_LEVEL`: a list in `book-share`), each reader is sent only what is shared with them, and a page is told the campaign's other players (`book-shared` with `players`).
+ * 22: what players change in their books waits on the relay as a list of writes, and the GM's Atlas takes it from there, at the table and for players who are away (`WAITING_EDITS_GM_LEVEL`) (2026-12-29).
+ *     A player's dice may take a die's size from a reference (`1d@dex`) (2026-12-31).
  */
-export const GM_LEVEL = 21;
+export const GM_LEVEL = 22;
 
 /** The level of a GM that names none: one from before levels, which serves level 1. */
 export const UNNAMED_GM_LEVEL = 1;

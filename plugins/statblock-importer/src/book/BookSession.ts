@@ -1,10 +1,14 @@
 import type { Shelf } from '../shelf/Shelf';
 import type { AtlasSource } from '../atlas/atlas';
 import { bookStatus, sameStatus, UNREAD, type BookStatus } from './bookStatus';
+import type { CutOuts } from '../cutOut/work/CutOuts';
 import type { PdfDocument } from './pdfDocument';
 import type { SystemMemory } from '../extract/bookSystem';
 import type { Extraction } from '../extract/Extraction';
 import type { TokenWork } from '../tokens/TokenWork';
+import type { FrameFinder } from '../cutOut/work/frameAt';
+import { figureNames, type FigureNames } from '../cutOut/names/figureNames';
+import { Figures } from '../tokens/Figures';
 import { TokenPictures } from '../tokens/TokenPictures';
 import { drawTokenPicture } from '../tokens/drawTokenPicture';
 import type { BookWork } from './bookWork';
@@ -28,6 +32,8 @@ interface SessionParts {
   readonly fileName: string;
   readonly source: BookSource;
   readonly document: PdfDocument;
+  /** Cuts the figures out of squares that ask for it; `null` where nothing can. */
+  readonly cutOuts?: CutOuts | null;
   /** The PDF allows its text to be copied, so its statblocks may be read; a book that does not is only read. */
   readonly extractable: boolean;
   /** The game system chosen for the book, and the one offered before it is read. */
@@ -73,6 +79,14 @@ function makesTokens(deps: BookSessionDeps): deps is TokenParts {
 type Attached = { readonly extracts: true; readonly work: Extraction } | { readonly extracts: false; readonly work: TokenWork };
 
 export class BookSession {
+  /** Cuts the figures out of squares that ask for it; `null` where nothing can. */
+  readonly cutOuts: CutOuts | null;
+  /** The same figures as the book's screens show them; `null` where nothing can be cut out. */
+  readonly figures: Figures | null;
+  /** Finds the square a click on a page stands for; `null` where nothing can be cut out. */
+  readonly frames: FrameFinder | null;
+  /** Reads the names the book prints for its figures, over the spreads as they are paired now. */
+  readonly figureNames: FigureNames;
   readonly sessionId: string;
   readonly fileName: string;
   readonly source: BookSource;
@@ -89,6 +103,8 @@ export class BookSession {
   readonly texts: PageTexts;
   /** The token list's pictures, one held per token while the book is open. */
   readonly tokenPictures: TokenPictures;
+  /** No longer follows which layers of the PDF show. */
+  private readonly layers: (() => void) | null;
   /** Background whole-book search index, built in the PDF worker and cached on disk. */
   readonly searchIndex: BookSearchIndex;
   /** The library's books as this book's search reaches them all; `null` where there is no library to search. */
@@ -108,13 +124,19 @@ export class BookSession {
     this.fileName = deps.fileName;
     this.source = deps.source;
     this.document = document;
+    this.cutOuts = deps.cutOuts ?? null;
     this.sha256 = document.info.sha256;
     this.pdf = draftPdfOf(document.info, deps.fileName, deps.source);
     this.atlas = deps.atlas;
     this.system = deps.system;
     this.scannedFor = deps.scannedFor;
     this.texts = new PageTexts((page) => document.pageText(page));
-    this.tokenPictures = new TokenPictures(drawTokenPicture(document));
+    const { cutOuts } = this;
+    this.figures = cutOuts && new Figures((crop) => cutOuts.figure(crop), () => document.renderRevision?.() ?? 0);
+    this.frames = cutOuts;
+    this.figureNames = { nameFor: (page, rect) => figureNames(document, this.reader.store.getState().firstPagePaired === true).nameFor(page, rect) };
+    this.tokenPictures = new TokenPictures(drawTokenPicture(document, this.figures), () => document.renderRevision?.() ?? 0);
+    this.layers = document.subscribeRenders?.(() => this.tokenPictures.drawAnew()) ?? null;
     this.searchIndex = new BookSearchIndex({
       sha256: document.info.sha256,
       pageCount: document.info.pageCount,
@@ -223,7 +245,9 @@ export class BookSession {
   dispose(): Promise<void> {
     this.offWork();
     this.listeners.clear();
+    this.layers?.();
     this.tokenPictures.dispose();
+    this.figures?.dispose();
     this.searchIndex.dispose();
     const written = Promise.all([this.attached?.work.dispose(), this.reader.close()]).then(() => this.deps.onClosed?.());
     this.document.close();

@@ -72,7 +72,7 @@ export const settings: Translation = {
   'settings.updates.notes': 'Versionshinweise',
   'settings.updates.notesDesc': 'Atlas {version} und seine Erweiterungen.',
   'settings.updates.view': 'Ansehen',
-  'settings.updates.partUpdate': 'Atlas ist auf diesem Gerät nur zum Teil aktualisiert: Es läuft Version {running}, der Rest ist {installed}. Ein Sync-Programm hat die große main.js von Atlas ausgelassen; kopiere diese Datei von deinem anderen Gerät oder aus dem Atlas-Release {installed} auf GitHub in den Plugin-Ordner dieses Tresors.',
+  'settings.updates.partUpdate': 'Atlas ist auf diesem Gerät nur zum Teil aktualisiert: Es läuft Version {running}, der Rest ist {installed}. Ein Sync-Programm hat die größte Datei von Atlas ausgelassen; kopiere diese Datei von deinem anderen Gerät oder aus dem Atlas-Release {installed} auf GitHub in den Plugin-Ordner dieses Tresors.',
   'settings.updates.showAfterUpdates': 'Nach Updates zeigen',
   'settings.updates.showAfterUpdatesDesc': 'Öffnet die Versionshinweise einmal nach einem Update.',
   'settings.optionalTabs.heading': 'Optionale Tabs',

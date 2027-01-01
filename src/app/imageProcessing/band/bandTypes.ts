@@ -41,7 +41,7 @@ export type BandUnsupportedReason =
   | 'coding'
   /** CMYK or another component layout the decoder does not read. */
   | 'components'
-  /** A JPEG whose EXIF orientation turns or mirrors it: the stored rows are not the shown rows. */
+  /** An image whose EXIF orientation turns or mirrors it: the stored rows are not the shown rows. */
   | 'orientation'
   /** Not a file of this format, or truncated. */
   | 'corrupt';

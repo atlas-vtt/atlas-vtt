@@ -1,12 +1,17 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { chosenArt } from '../../src/scanJob/book/artChoice';
+import { standInCanvas } from '../support/letterCanvas';
+import type { DraftArt } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { saveStateOf } from '../../src/scanJob/book/saveState';
 import { ART, BAT, book, bytesOf, pictures, propertiesOf, save } from './bookSaveSupport';
 import { bookOver, type BookOver } from './scanBookSupport';
-import { atlasWith, memoryVault, tokenLibrary, type LibraryStandIn, type MemoryVault } from './scanFixtures';
+import { drawnOn, makeExtraction } from './scanJobFixtures';
+import { atlasWith, fiveE, memoryVault, tokenLibrary, type LibraryStandIn, type MemoryVault } from './scanFixtures';
 
 beforeAll(() => {
   vi.stubGlobal('window', globalThis);
+  standInCanvas();
 });
 
 const ABOLETH = 'Bestiary/Aboleth.md';
@@ -57,7 +62,65 @@ describe('an Import of fewer statblocks than an earlier one', () => {
   });
 });
 
+describe('art an Undo import takes away', () => {
+  /** A token of the Book imported and then chosen for a statblock, or its picture named by the statblock's note; the Import taken back. */
+  async function takenBack(art: (token: { readonly id: string; readonly imagePath: string }) => DraftArt | null) {
+    const library = tokenLibrary();
+    const read = [fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')];
+    const { extraction } = makeExtraction(read, 4, { atlas: atlasWith({ tokens: library }) });
+    const [aboleth = '', goblin = ''] = await drawnOn(extraction, read);
+    extraction.book.edit({ type: 'tickAll', included: false });
+    const { book: over, history, store } = extraction;
+    over.edit(IN_MONSTERS);
+    over.edit({ type: 'addToken', name: 'Hero', crop: ART });
+    await over.save();
+    over.reopen();
+    const [token] = await library.list('c1');
+    if (!token) throw new Error('No token was made.');
+    over.edit({ type: 'toggle', id: aboleth });
+    over.edit({ type: 'setArt', id: aboleth, art: art(token) });
+    over.edit({ type: 'toggle', id: goblin });
+    await over.undo();
+    const artNow = (): unknown => store.getState().draft?.statblocks[0]?.art;
+    return { extraction, book: over, history, store, artNow };
+  }
+
+  it.each([
+    ['its token, chosen in Atlas\'s panel', (token: { readonly id: string; readonly imagePath: string }): DraftArt | null => chosenArt({ kind: 'token', tokenId: token.id, imagePath: token.imagePath, name: 'Hero', linkedNote: null })],
+    ['its picture', (token: { readonly id: string; readonly imagePath: string }): DraftArt => ({ kind: 'vault', path: token.imagePath })],
+  ])('is no statblock\'s any more where it was %s, on no step back either, and the next Import is whole', async (_, art) => {
+    const { extraction, book: over, history, store, artNow } = await takenBack(art);
+    expect(artNow()).toBeNull();
+    history.undo();
+    expect(artNow()).toBeNull();
+    await over.save();
+    expect([store.getState().saving, store.getState().step]).toEqual([{ kind: 'idle' }, 'saved']);
+    await extraction.dispose();
+  });
+
+  it('is any other\'s as before', async () => {
+    const { extraction, artNow } = await takenBack(() => ({ kind: 'vault', path: 'Pictures/Mine.png' }));
+    expect(artNow()).toEqual({ kind: 'vault', path: 'Pictures/Mine.png' });
+    await extraction.dispose();
+  });
+});
+
 describe('Undo import', () => {
+  it('forgets where the notes it takes away came from, and no other\'s', async () => {
+    const read = [fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')];
+    const { extraction, books, vault } = makeExtraction(read, 4);
+    await drawnOn(extraction, read);
+    extraction.book.edit({ type: 'setFolder', folder: 'Bestiary' });
+    extraction.book.edit({ type: 'tickAll', included: true });
+    await extraction.book.save();
+    await books.origins.flush();
+    vault.change(ABOLETH, `${vault.files.get(ABOLETH) ?? ''}My own lines.\n`);
+    expect([books.origins.of(ABOLETH), books.origins.of('Bestiary/Goblin.md')]).not.toContain(null);
+    await extraction.book.undo();
+    expect([books.origins.of(ABOLETH) === null, books.origins.of('Bestiary/Goblin.md')]).toEqual([false, null]);
+    await extraction.dispose();
+  });
+
   it('takes back exactly what the last Import did, and puts back the files it wrote over', async () => {
     const over = await importedOnce();
     const draft = over.store.getState().draft;

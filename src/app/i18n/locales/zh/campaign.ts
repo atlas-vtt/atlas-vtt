@@ -4,6 +4,7 @@ export const campaign: Translation = {
   'campaign.nameTaken': '已有同名战役。',
   'campaign.nameTooLong': '请使用更短的名称。',
   'campaign.newerVersion': '此战役由更新版本的 Atlas 保存。请更新 Atlas 后再修改。',
+  'campaign.unreadableFile': 'Atlas 无法读取 {path}。该文件为空、已损坏或正被其他程序占用。请重启 Obsidian。如果此消息再次出现，请从备份中恢复该文件。',
   'campaign.campaigns': '战役',
   'campaign.new': '新建战役',
   'campaign.search': '搜索战役',

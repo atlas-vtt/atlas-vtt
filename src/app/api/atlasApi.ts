@@ -4,6 +4,8 @@ import { bookSummaries, removeBook, setBookProvider, upsertBook } from './apiBoo
 import { bookProvider } from '../books/bookProvider';
 import { BookStore } from '../books/BookStore';
 import { closeAssetManagers, openAssetManagerOn, type OpenAssetManager } from './apiAssetManager';
+import { createTokens } from './apiCreateTokens';
+import { editTokens } from './apiEditTokens';
 import { rollApiDice, type RollOffMap } from './apiDice';
 import { releaseHandoutWatches, showPlayerImage, watchHandouts } from './apiPlayerView';
 import { handoutShown, takeBackHandout } from '../packages/components/player-window-bar/playerHandout';
@@ -17,7 +19,7 @@ import { setTokenColour } from './apiTokenColour';
 import { measureRingPicture } from '../ringPanel/import/ringMeasurer';
 import type { Measure } from '../ringPanel/import/importRings';
 import { RingLibrary } from '../services/rings/RingLibrary';
-import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, CompanionSignIn, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, PlaceOptions, TokenHandle, TokenMenuItem, TokenMove, TokenOverlay } from './apiTypes';
+import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, CompanionSignIn, BookSummary, CollectionSummary, DiceRollOptions, EditedTokens, GameSystemSummary, Remove, SettingMount, TemplateSummary, PlaceOptions, TokenHandle, TokenMadeByGm, TokenMenuItem, TokenMove, TokenOverlay } from './apiTypes';
 import { AtlasUnloaded, type Running } from './apiRunning';
 import { API_VERSION, CURRENT_API } from './apiVersion';
 import { signInCompanion } from './apiCompanions';
@@ -188,6 +190,8 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
     }),
     assetManager: freeze({
       open: whileRunning(running, () => undefined, (_app, tab?: AssetManagerTabId, show?: AssetManagerShow) => openAssetManagerOn(hosts.openAssetManager, tab, show)),
+      createTokens: awaitingWhileRunning(running, (): Promise<readonly (TokenMadeByGm | null)[]> => Promise.resolve([]), createTokens),
+      editTokens: awaitingWhileRunning(running, (): Promise<EditedTokens> => Promise.resolve({ saved: false }), editTokens),
       close: whileRunning(running, () => undefined, closeAssetManagers),
     }),
     playerView: freeze({

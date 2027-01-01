@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Rect } from '../../src/geometry/rect';
 import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer } from '../../src/scanJob/book/draftReducer';
-import { fixEffect } from '../../src/scanJob/book/fixEffect';
+import { fixEffect } from '../../src/teach/fixResult';
 import type { ReadStatblock, StatblockFields } from '../../src/scanJob/scanJobTypes';
 import { bookPdf } from './scanFixtures';
 

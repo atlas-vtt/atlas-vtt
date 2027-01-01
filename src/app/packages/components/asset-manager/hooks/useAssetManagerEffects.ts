@@ -13,7 +13,7 @@ import { matchesMapHotkey } from '../../../../keyboard/mapHotkeys';
 import { isTextEntryTarget } from '../../../../keyboard/textEntry';
 import { SettingsService } from '../../../../services/SettingsService';
 import { handledByAnotherControl } from '../../../../keyboard/tooltipEscape';
-import { isMenuOpenOver } from '../../../../keyboard/openMenus';
+import { hasOpenOverlay, isMenuOpenOver } from '../../../../keyboard/openMenus';
 import { hasOpenDialog } from '../utils/openDialogs';
 import { isPressOutsideWindow } from '../utils/outsidePress';
 import { typeToSearch } from '../components/search/typeToSearch';
@@ -23,7 +23,7 @@ const OPEN_LAYERS = '.modal-container, .prompt, .suggestion-container, .atlas-te
 
 /** Whether a menu, picker or dialog is open over `manager`: Escape closes it, never the manager under it. */
 function isLayerOpenOver(doc: Document, manager: HTMLElement | null): boolean {
-  return doc.querySelector(OPEN_LAYERS) !== null || isMenuOpenOver(doc, manager);
+  return hasOpenOverlay(doc, OPEN_LAYERS) || isMenuOpenOver(doc, manager);
 }
 
 /** Keys that bring focus into the grid from anywhere in the manager that does not use them itself. */
@@ -79,13 +79,13 @@ export function useAssetManagerEffects({
     if (!isOpen || isAnySubModalOpen) return;
     const doc = modalRef.current?.doc ?? activeDocument;
     const handler = (e: KeyboardEvent): void => {
-      if (doc.querySelector('.atlas-onboarding-overlay')) return;
+      if (hasOpenOverlay(doc, '.atlas-onboarding-overlay')) return;
       if (!isShortcutScopeActive(modalRef.current)) return;
       // Map shortcuts are suspended while this modal is open, so it owns closing
       // via the asset-manager binding. Consume the event before it reaches the map.
       if (!e.defaultPrevented && matchesMapHotkey(e, 'assets', SettingsService.forApp(data.app))) {
         if (isTextEntryTarget(e.target)) return;
-        if (doc.querySelector('.modal-container, .prompt, .suggestion-container, .menu, .atlas-ctx-menu')) return;
+        if (isLayerOpenOver(doc, modalRef.current)) return;
         e.preventDefault();
         onClose();
         return;
@@ -130,7 +130,7 @@ export function useAssetManagerEffects({
         onClose();
         sel.setSelectedAssetIds([]);
         sel.setSelectedFolderIds([]);
-        crud.setEditingToken(null);
+        crud.setEditingTokens([]);
       }
     };
     const doc = containerRef.current?.doc ?? activeDocument;

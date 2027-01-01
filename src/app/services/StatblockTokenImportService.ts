@@ -5,6 +5,7 @@ import { AssetRegistrationUncertainError } from './assetRegistrationRecovery';
 import { t } from '../i18n';
 import { requireResolvedBestiary, statblockImportCandidate, statblockLookup, type StatblockImportCandidate, type StatblockLookup } from './statblockImportCandidates';
 import { saveConvertedToken } from './convertedToken';
+import { NEW_TOKEN_LOOK } from '../tokenLooks/newTokenLook';
 import { vaultImageFile } from '../packages/components/asset-manager/token-creator/vaultImageFile';
 import type { ProcessedImage } from '../imageProcessing/imageProcessing';
 import { convertTokenArt } from '../packages/components/asset-manager/token-creator/tokenImages';
@@ -136,7 +137,7 @@ export class StatblockTokenImportService {
     const { path, name, showRing, size } = entry;
     try {
       const asset = await saveConvertedToken(this.app, this.assets, {
-        name, statblockPath: path, showRing, tags: [], collection, ...(size !== undefined && { size }),
+        name, statblockPath: path, showRing, look: { ...NEW_TOKEN_LOOK }, tags: [], collection, ...(size !== undefined && { size }),
       }, await entry.converted);
       return { path, name, status: 'created', message: t('sbToken.created'), asset };
     } catch (error) {

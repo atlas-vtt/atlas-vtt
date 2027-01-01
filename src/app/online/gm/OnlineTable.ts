@@ -245,6 +245,7 @@ export class OnlineTable {
       message: (from, body) => void (this.bound()?.share.heard(from, body), this.covers.receive(from, body) || this.log.receive(from, body) || this.hands.receive(from, body) || this.sound?.receive(from, body) || this.found.receive(from, body) || this.books.receive(from, body) || (this.bound() === null || namesNoScene(body) ? this.offMap.receive(from, body) : this.bound()?.share.receive(from, body))),
       access: (closesAt) => this.setClosing(closesAt),
       time: (t1, t2) => this.sound?.heardTime(t1, t2),
+      waiting: (pushed) => this.books.collectWaiting(pushed),
     }, this.gate);
     // Each player hears only how far the assets they were sent references of have come.
     this.connection.onSent = (text, to) => this.assets?.sent(text, to);

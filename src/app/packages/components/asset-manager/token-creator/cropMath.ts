@@ -1,7 +1,7 @@
 import type { FramePlacement } from '../../../../imageProcessing/imageProcessing';
 import { frameImageRect } from '../../../../imageProcessing/imageLayout';
 import type { LookArt } from '../../../../tokenLooks/lookTypes';
-import type { ImagePosition, TokenPreview, TokenPreviewPatch } from './types';
+import { ZOOM_MAX, ZOOM_MIN, type ImagePosition, type TokenPreview, type TokenPreviewPatch } from './types';
 
 /** Diameter of the circular token crop as a fraction of the well. Mirrors the 10% mask inset in _card.scss. */
 export const TOKEN_CROP_FRACTION = 0.8;
@@ -27,12 +27,26 @@ function cropOfArt(art: LookArt, size: ImageAspect, framed: boolean): Crop {
  * Fresh uploads and art stored without a ring, both the whole artwork, fill the
  * well; a stored ringed image fits the crop circle while the card is framed
  * (`cardFramed`). Ringless images fit the whole well at their natural aspect ratio.
- * An edited token's whole art lies where the token has it.
+ * An edited token's whole art lies where the token has it, and art a plugin handed over where it laid it.
  */
-export function cropReset(preview: Pick<TokenPreview, 'file' | 'storedRing' | 'storedArt'>, framed: boolean): Crop {
+export function cropReset(preview: Pick<TokenPreview, 'file' | 'storedRing' | 'storedArt' | 'framing'>, framed: boolean): Crop {
+  if (preview.file && preview.framing && preview.framing.framed === framed) return preview.framing.crop;
   if (!preview.file && preview.storedArt?.size) return cropOfArt(preview.storedArt.art, preview.storedArt.size, framed);
   const storedCrop = framed && !preview.file && preview.storedRing !== false;
   return { imageScale: storedCrop ? STORED_IMAGE_SCALE : 1, imagePosition: { x: 0, y: 0 } };
+}
+
+/** How far out a card zooms: an edited token's whole art, or art a plugin framed, until all of it fits the ring, however tall it is. */
+export function zoomMin(preview: Pick<TokenPreview, 'file' | 'storedArt' | 'framing'>, framed: boolean): number {
+  const size = preview.file ? preview.framing?.size : preview.storedArt?.size;
+  return size && framed ? ZOOM_MIN * Math.min(1, size.width / size.height) : ZOOM_MIN;
+}
+
+/** A card zoomed to `scale`, within its range: what lies in the middle of the ring stays there. */
+export function zoomedTo(preview: Pick<TokenPreview, 'file' | 'storedArt' | 'framing' | 'imageScale' | 'imagePosition'>, framed: boolean, scale: number): Crop {
+  const imageScale = Math.min(ZOOM_MAX, Math.max(zoomMin(preview, framed), scale));
+  const by = imageScale / preview.imageScale;
+  return { imageScale, imagePosition: { x: preview.imagePosition.x * by, y: preview.imagePosition.y * by } };
 }
 
 export interface ImageAspect {

@@ -155,7 +155,7 @@ function sweep(origin: Point, radius: number, walls: readonly WallSegment[], cha
 const FAR = { t: Infinity };
 
 /** Even-odd point-in-polygon test. */
-export function pointInPolygon(point: Point, polygon: Polygon): boolean {
+export function pointInPolygon(point: Point, polygon: readonly Point[]): boolean {
   let inside = false;
   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
     const a = polygon[i]!;

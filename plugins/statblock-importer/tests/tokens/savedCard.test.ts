@@ -9,7 +9,7 @@ import { bookPdf } from '../scanJob/scanFixtures';
 import { renderInBook, type BookHarness } from '../ui/bookViewHarness';
 
 const DRAFT = draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [], { templateId: null, createMode: 'new', folder: 'Deep Dwellers' });
-const NOTHING: SaveSummary = { statblocks: 0, pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: null, patched: 0, conflicts: 0, keptPictures: 0 };
+const NOTHING: SaveSummary = { statblocks: 0, notes: [], pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: null, leftOut: [], patched: 0, conflicts: 0, keptPictures: 0 };
 
 let view: BookHarness | null = null;
 afterEach(() => view?.unmount());

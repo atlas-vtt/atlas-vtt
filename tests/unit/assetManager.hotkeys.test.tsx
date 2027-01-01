@@ -37,7 +37,7 @@ function setup({ subModalOpen = false, changeTab = vi.fn(), toolbar = null as st
       crud: {
         isTokenCreatorOpen: false, isMapCreatorOpen: false, isCreateSceneModalOpen: false,
         isMoveModalOpen: false, isCreateFolderModalOpen: false, settingsModalCollectionId: null, transfer: null,
-        inputModalState: { isOpen: subModalOpen }, setEditingToken: vi.fn(),
+        inputModalState: { isOpen: subModalOpen }, setEditingTokens: vi.fn(),
       } as unknown as EffectDeps['crud'],
       tags: { isTagManagerOpen: false } as EffectDeps['tags'],
       statblock: { linkingStatblockAsset: null } as EffectDeps['statblock'],
@@ -191,6 +191,14 @@ const NO_OPEN_MENU: readonly (readonly [string, () => HTMLElement])[] = [
   ['hidden in a leaf not shown', () => document.body.createDiv({ cls: 'workspace-leaf', attr: { style: 'display: none' } }).createDiv({ cls: 'menu' })],
   ['inside a rendered note', () => document.body.createDiv({ cls: 'markdown-preview-view markdown-rendered' }).createDiv({ cls: 'menu' })],
 ];
+
+it.each(NO_OPEN_MENU)('closes with the manager shortcut beside a menu class %s', (_, stand) => {
+  setup();
+  fireEvent.keyDown(document.body, { key: 'a' });
+  stand();
+  fireEvent.keyDown(screen.getByTestId('manager'), { key: 'a' });
+  expect(screen.queryByTestId('manager')).toBeNull();
+});
 
 it.each(NO_OPEN_MENU)('takes Escape and Tab while an element of the class of Obsidian\'s menu stands %s', (_, stand) => {
   const { changeTab } = setup();

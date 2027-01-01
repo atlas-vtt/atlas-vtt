@@ -52,6 +52,7 @@ describe('the DM screen beside open sidebars', () => {
 
   afterEach(() => {
     leaf.remove();
+    document.body.removeAttribute('data-atlas-pointer');
     style.remove();
   });
 
@@ -78,6 +79,36 @@ describe('the DM screen beside open sidebars', () => {
     expect(view.right - notes.right).toBeCloseTo(inset, 0);
     expect(view.bottom - statblocks.bottom).toBeCloseTo(inset, 0);
     expect(statblocks.top - control.bottom).toBeCloseTo(16, 0);
+  });
+
+  it.each<[number, string, string, 'coarse' | 'fine']>([
+    [390, 'Bloques de estadísticas', '', 'fine'], [600, 'Statblocks', 'Sidekick', 'fine'],
+    [700, 'Bloques de estadísticas', '', 'coarse'], [700, 'Bloques de estadísticas', 'Sidekick', 'coarse'], [780, 'Bloques de estadísticas', '', 'coarse'],
+    [320, 'Statblocks', '', 'coarse'], [320, 'Bloques de estadísticas', '', 'coarse'], [390, 'Bloques de estadísticas', '', 'coarse'], [640, 'Statblocks', '', 'coarse'],
+    [320, 'Statblocks', 'Sidekick', 'coarse'], [390, 'Bloques de estadísticas', 'Sidekick', 'coarse'], [600, 'Statblocks', 'Sidekick', 'coarse'],
+  ])('gives every button of the header its own press, in a view %i px wide (%s, %s, %s pointer)', async (width, label, sidekick, pointer) => {
+    document.body.setAttribute('data-atlas-pointer', pointer);
+    await openIn({ width, height: 800 }, { left: 0, width });
+    const screen = document.querySelector<HTMLElement>('.atlas-dm-screen')!;
+    screen.classList.add('atlas-dm-screen--pages');
+    const header = document.createElement('div');
+    header.className = 'atlas-dm-screen-header';
+    header.innerHTML = `
+      ${sidekick && `<div class="atlas-gm-screen-control"><button class="btn btn--ghost atlas-gm-screen-control__button"><svg class="atlas-gm-screen-control__icon"></svg><span>${sidekick}</span></button></div>`}
+      <kbd class="atlas-dm-screen-key"></kbd>
+      <div class="atlas-segmented atlas-dm-screen-pages"><button class="btn atlas-segmented__option atlas-active">${label}</button><button class="btn atlas-segmented__option">Sound</button></div>
+      <kbd class="atlas-dm-screen-key"></kbd>
+      <button class="btn btn--secondary btn--icon atlas-dm-screen-show-note"></button>
+      ${pointer === 'coarse' ? '<button class="atlas-close-btn atlas-dm-screen-close"></button>' : ''}`;
+    screen.prepend(header);
+    const buttons = [...header.querySelectorAll('button')];
+    for (const button of buttons) {
+      const { left, right, top, bottom } = button.getBoundingClientRect();
+      expect(left, button.className).toBeGreaterThanOrEqual(0);
+      expect(right, button.className).toBeLessThanOrEqual(width);
+      const [middle, height] = [(left + right) / 2, (top + bottom) / 2];
+      for (const x of [left + 3, middle, right - 3]) expect(document.elementFromPoint(x, height)?.closest('button'), `${button.className} at ${x}`).toBe(button);
+    }
   });
 
   it('keeps the panes side by side within a pane narrowed by sidebars', async () => {

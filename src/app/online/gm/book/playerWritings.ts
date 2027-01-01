@@ -1,4 +1,4 @@
-import { isFilingType, MAX_BOOK_NOTES, MAX_BOOK_PINS, type FilingMessage, type PlayerBookMessage } from '../../protocol/index.ts';
+import { isCharacterEdit, isFilingType, MAX_BOOK_NOTES, MAX_BOOK_PINS, type FilingMessage, type PlayerBookMessage } from '../../protocol/index.ts';
 import type { BookShelf } from './BookShelf.ts';
 import { applyBookMessage, type ShelfMessage, type StoredBook } from './bookStore.ts';
 
@@ -13,8 +13,7 @@ type TextMessage = Extract<ShelfMessage, { readonly t: 'book-note' | 'book-note-
 /** All a player may write without a character: a note or pin, and how they are filed, ordered and shared. */
 export type WritingMessage = TextMessage | FilingMessage;
 
-const TEXTS: readonly string[] = ['book-note', 'book-note-delete', 'book-pin', 'book-pin-delete'];
-export const isWriting = (message: PlayerBookMessage): message is WritingMessage => TEXTS.includes(message.t) || isFilingType(message.t);
+export const isWriting = (message: PlayerBookMessage): message is WritingMessage => !isCharacterEdit(message);
 const isFiling = (message: WritingMessage): message is FilingMessage => isFilingType(message.t);
 
 /** What became of a writing: taken, or taken and the page now holds all it takes though the own book has room, so it needs its book again. */
@@ -73,6 +72,7 @@ export function writeWriting(shelf: BookShelf, keys: readonly string[], message:
       const book = applyBookMessage(shelf.of(key), message, now, quests);
       if (book !== null) shelf.keep(key, book);
     }
+    shelf.together(keys);
     return 'taken';
   }
   const { id, list, puts } = aboutOf(message);
@@ -84,6 +84,7 @@ export function writeWriting(shelf: BookShelf, keys: readonly string[], message:
     written.push([key, book]);
   }
   for (const [key, book] of written) shelf.keep(key, book);
+  if (holding.length) shelf.together([...keys.slice(0, 1), ...holding]);
   if (!puts || holding.length > 0) return 'taken';
   const books = keys.map((key) => shelf.of(key));
   const held = new Set(books.flatMap((book) => book[list].map((entry) => entry.id))).size;

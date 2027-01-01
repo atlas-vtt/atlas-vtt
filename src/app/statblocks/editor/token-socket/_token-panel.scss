@@ -104,6 +104,17 @@
     overflow-y: auto;
   }
 
+  .atlas-sb-token-panel__pick {
+    flex-shrink: 0;
+    width: 100%;
+    gap: $spacing-s;
+
+    svg {
+      width: $icon-s;
+      height: $icon-s;
+    }
+  }
+
   .atlas-sb-token-panel__make {
     align-self: flex-start;
     gap: $spacing-xs;

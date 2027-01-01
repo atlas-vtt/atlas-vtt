@@ -1,8 +1,8 @@
-import type * as CryptoModule from 'node:crypto';
+import { nodeBuiltin } from '../source/nodeBuiltin';
 import { normalizePath, type App, type TAbstractFile, type TFile } from 'obsidian';
 import { safeNoteName, withoutExtension } from '../scanJob/noteNames';
 import { sha256Hex } from './pdfLocator';
-import { diskPathOf, nodeFs } from './vaultDisk';
+import { diskPathOf } from './vaultDisk';
 
 /**
  * A PDF from outside the vault kept in it: copied in parts, so a large one is never held in memory whole, through a
@@ -16,11 +16,6 @@ const UNDER_WAY = '.atlas-adding';
 const PART_BYTES = 1024 * 1024;
 /** The longest Obsidian takes to tell of a file a copy made, before the copy counts as failed. */
 const SHOWN_WITHIN_MS = 10_000;
-
-function nodeCrypto(): typeof CryptoModule | null {
-  if (typeof process === 'undefined' || typeof process.getBuiltinModule !== 'function') return null;
-  return process.getBuiltinModule('node:crypto') ?? null;
-}
 
 /** The vault's PDF a copy came to. */
 export interface KeptPdf {
@@ -80,8 +75,8 @@ export async function copyIntoVault(app: App, file: File, folder: string, copied
   const made = (kept: TFile): KeptPdf => ({ file: kept, drop: () => app.fileManager.trashFile(kept) });
   const there = (kept: TFile): KeptPdf => ({ file: kept, drop: () => Promise.resolve() });
   await ensureFolder(app, folder);
-  const fs = nodeFs();
-  const crypto = nodeCrypto();
+  const fs = nodeBuiltin('fs');
+  const crypto = nodeBuiltin('crypto');
   const dir = diskPathOf(app, folder);
   const taken = (path: string): boolean => app.vault.getAbstractFileByPath(path) !== null || (fs !== null && dir !== null && fs.existsSync(`${dir}${path.slice(path.lastIndexOf('/'))}`));
   if (!fs || !crypto || !dir) {

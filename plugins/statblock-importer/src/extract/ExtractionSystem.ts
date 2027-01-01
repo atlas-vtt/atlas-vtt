@@ -95,7 +95,7 @@ export class ExtractionSystem {
 
   /** Ranks `templates` for the statblocks of the book's template, and works out the template the notes name again. */
   fit(templates: readonly FitTemplate[]): void {
-    const fits = rankTemplates(keyCounts(bookStatblocks(this.deps.store.getState())), templates, this.deps.reading.template);
+    const fits = rankTemplates(keyCounts(bookStatblocks(this.deps.store.getState())), templates, this.deps.reading.template ?? this.deps.store.getState().draft?.templateId ?? null);
     this.deps.store.setState({ templates, fits });
     this.deps.book.refit();
   }

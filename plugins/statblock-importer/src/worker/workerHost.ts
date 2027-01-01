@@ -1,16 +1,27 @@
 import type { MupdfRuntime } from '../source/mupdfLoader';
+import { figureName } from '../cutOut/names/figureName';
+import { figurePrint } from '../cutOut/names/figurePrint';
+import { pixelsOf } from '../cutOut/work/figurePixels';
 import { MAX_FILE_BYTES, openMupdf } from '../source/mupdfSource';
 import { openByteSource, PdfSourceGoneError } from '../source/pdfByteSource';
-import type { PdfSource } from '../source/PdfSource';
+import type { PageText, PdfSource } from '../source/PdfSource';
 import type { PageContent, RenderedImage } from '../source/pdfTypes';
 import type { RawIndexPage } from '../read/headingDetect';
-import { readLayout } from '../textReader/readLayout';
+import type { LayerLine } from '../scan/scanTypes';
+import { contentLines } from '../textReader/letters/contentLines';
+import { glyphCounts, learningPages } from '../textReader/letters/learningPages';
+import { unpackOcrText, type OcrTextJson } from '../textReader/ocr/ocrText';
+import { withOcrText } from '../textReader/ocr/textSource';
+import type { OwnReading } from '../ownSchema/bookSchemaRecord';
+import { readOwnBook, teachOwnBook } from '../ownSchema/ownBook';
+import { knownProfile, readLayout } from '../textReader/readLayout';
 import { layOutTextBook, type TextBookRequest, type TextPages } from '../textReader/readTextBook';
 import { teachBook } from '../textReader/teach/teachBook';
 import { TeachingBook } from '../textReader/teach/teachingBook';
+import { offersGrammar } from '../textReader/threeActions/grammarFor';
 import { ScanTasks } from './scanTasks';
 import { BUILD_EXTRACTS } from '../plugin/extracts';
-import { BOOK_HANG_MS, HANG_MS, type ErrorKind, type IndexedPageEntry, type OpenResult, type PageBitmap, type PictureSpec, type WorkerMethod, type WorkerProgress, type WorkerRequest, type WorkerResults } from './protocol';
+import { BOOK_HANG_MS, HANG_MS, type ErrorKind, type IndexedPageEntry, type OpenResult, type PageBitmap, type PagesWithoutText, type PictureSpec, type WorkerMethod, type WorkerProgress, type WorkerRequest, type WorkerResults } from './protocol';
 
 /**
  * What the worker does with each request, apart from the message plumbing (`pdfWorker.ts`), so
@@ -50,6 +61,9 @@ export interface HostReply {
   readonly transfer: Transferable[];
 }
 
+/** How the Book is read by its own print; `null` where a profile or a grammar knows it, or its reading is laid over the scan reader's. */
+const ownReading = (book: TeachingBook, { profiles, templates, own = null }: TextBookRequest): OwnReading | null => (own && !(book.hasGrammar && offersGrammar(templates)) && knownProfile(profiles, book.facts) === null ? own : null);
+
 const KEPT_PAGES = 12;
 /** A build that extracts no statblocks asks its worker for no reading of them, and its worker holds no reader. */
 const NO_STATBLOCKS = 'This build reads no statblocks.';
@@ -59,6 +73,10 @@ export class WorkerHost {
   private mayExtract = false;
   private readonly pages = new Map<number, PageContent>();
   private laidOut: TeachingBook | null = null;
+  /** The recognised pages the book was laid out with. */
+  private laidOutWith: OcrTextJson | null = null;
+  /** The book's pages with the letters last asked for, learned once. */
+  private lettered: { readonly from: OcrTextJson; readonly pages: TextPages } | null = null;
   private readonly scan = new ScanTasks(() => this.readable());
 
   constructor(private readonly deps: HostDeps) {}
@@ -104,19 +122,37 @@ export class WorkerHost {
         const encoded = await Promise.all(images.map((image, index) => encode(image, request.pictures[index]!)));
         return { result: encoded, transfer: encoded };
       }
+      case 'figure-name': {
+        if (!this.mayExtract) return { result: { name: null }, transfer: [] };
+        const source = this.readable();
+        const page = figurePrint(source.page(request.page));
+        const other = request.facing === null || !page.lines.length ? null : figurePrint(source.page(request.facing));
+        return { result: { name: figureName(page, request.rect, other) }, transfer: [] };
+      }
+      case 'page-art': {
+        const source = this.opened();
+        if (!source.pageArt) throw new Error('This source cuts nothing out.');
+        const art = source.pageArt(request.page, request.area, request.framed, request.scale, request.onlyArt);
+        return { result: art, transfer: pixelsOf(art) };
+      }
       case 'read-text': {
         if (!BUILD_EXTRACTS) throw new Error(NO_STATBLOCKS);
         const book = await this.layOut(request, progress);
         const { lines, detection, skipped } = book.laidOut;
+        const own = ownReading(book, request);
+        if (own) return { result: { read: readOwnBook(book, own), skipped }, transfer: [] };
         return { result: { read: readLayout(lines, request.profiles, request.templates, { detection, facts: book.facts, reading: book.reading(request.templates) }), skipped }, transfer: [] };
       }
       case 'teach-text': {
         if (!BUILD_EXTRACTS) throw new Error(NO_STATBLOCKS);
-        const book = this.laidOut ?? (await this.layOut(request, progress));
+        const book = this.laidOut && this.laidOutWith === (request.ocr ?? null) ? this.laidOut : await this.layOut(request, progress);
         await progress({ pass: 'book' }, BOOK_HANG_MS);
+        const own = ownReading(book, request);
+        if (own) return { result: { ...teachOwnBook(book, request.teaching, own), skipped: book.laidOut.skipped }, transfer: [] };
         return { result: { ...teachBook(book, request.teaching, request.profiles, request.templates), skipped: book.laidOut.skipped }, transfer: [] };
       }
-      case 'scan-layer': return { result: this.scan.layer(request.page), transfer: [] };
+      case 'pages-without-text': return { result: this.withoutText(request.pages), transfer: [] };
+      case 'scan-layer': return { result: this.layer(request.page, request.letters ?? null), transfer: [] };
       case 'reader-page': {
         const page = this.opened().readerPage(request.page, this.mayExtract);
         return { result: this.mayExtract ? page : { ...page, lines: [] }, transfer: [] };
@@ -178,6 +214,8 @@ export class WorkerHost {
     this.mayExtract = false;
     this.pages.clear();
     this.laidOut = null;
+    this.laidOutWith = null;
+    this.lettered = null;
   }
 
   /** The open book laid out by its text, kept for teaching in place of the one laid out before. */
@@ -185,6 +223,7 @@ export class WorkerHost {
     if (!BUILD_EXTRACTS) throw new Error(NO_STATBLOCKS);
     const book = new TeachingBook(await layOutTextBook(this.textPages(), request, (step) => progress(step, step.pass === 'book' ? BOOK_HANG_MS : HANG_MS)));
     this.laidOut = book;
+    this.laidOutWith = request.ocr ?? null;
     return book;
   }
 
@@ -212,6 +251,31 @@ export class WorkerHost {
         }
       },
     };
+  }
+
+  /** Those of `pages` that show no text; one that cannot be read has none to tell of. */
+  private withoutText(pages: readonly number[]): PagesWithoutText {
+    const source = this.readable();
+    const textOf = (page: number): PageText => {
+      try {
+        return source.pageText(page);
+      } catch (error: unknown) {
+        if (error instanceof PdfSourceGoneError) throw error;
+        return 'text';
+      }
+    };
+    const texts = pages.map(textOf);
+    const unlettered = pages.filter((_, at) => texts[at] === 'unlettered');
+    return { pictured: pages.filter((_, at) => texts[at] === 'none'), learning: unlettered.length > 0 ? learningPages(glyphCounts(this.textPages()), unlettered) : [] };
+  }
+
+  /** A page's lines of words, with the letters `letters` teaches where its fonts say none. */
+  private layer(page: number, letters: OcrTextJson | null): LayerLine[] {
+    if (letters && this.readable().pageText(page) === 'unlettered') {
+      if (this.lettered?.from !== letters) this.lettered = { from: letters, pages: withOcrText(this.textPages(), unpackOcrText(letters)) };
+      return this.lettered.pages.read(page, contentLines) ?? [];
+    }
+    return this.scan.layer(page);
   }
 
   private content(page: number): PageContent {

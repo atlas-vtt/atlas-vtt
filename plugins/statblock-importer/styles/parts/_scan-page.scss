@@ -1,4 +1,4 @@
-// What stands over a page of a book: statblock boxes with their tick, doubt, art and art buttons,
+// What stands over a page of a book: statblock boxes with their tick, doubt, art, grips and actions,
 // and the boxes drawn around missed statblocks. The squares of art and tokens, and the one being
 // drawn, are in `_scan-squares.scss`.
 @use '../kit/tokens' as *;
@@ -8,6 +8,10 @@
 $box-mark: 22px;
 /// The statblock's art on its box's top-right corner.
 $box-art: 30px;
+/// The width along an edge, and the side of a corner, by which a picked frame is held; the corner's mark is smaller.
+$frame-edge: 12px;
+$frame-corner: 20px;
+$frame-corner-mark: 10px;
 /// The ring around that art, as around a token's.
 $box-art-ring: 2px;
 
@@ -18,9 +22,11 @@ $box-art-ring: 2px;
 
 @mixin scan-page {
   .asi-importer {
-    // A statblock's box: ticked ones framed, unticked ones dimmed, the one under the pointer lit.
+    // A statblock's box: ticked ones framed, unticked ones outlined, the print readable in both, the one under the pointer lit.
     .asi-book-box {
       position: absolute;
+      // Its marks stay its own: those of the statblock below never lie over a picked frame's grips.
+      z-index: 0;
       box-sizing: border-box;
       border: $border-width-m solid color-mix(in oklch, var(--interactive-accent) 70%, transparent);
       border-radius: $radius-s;
@@ -28,8 +34,7 @@ $box-art-ring: 2px;
 
       &:not([data-included]) {
         border-style: dashed;
-        border-color: var(--text-faint);
-        background: color-mix(in oklch, var(--background-primary) 60%, transparent);
+        border-color: color-mix(in oklch, var(--interactive-accent) 55%, dimgray);
       }
 
       // The one the strip shows stays marked when the pointer has left it.
@@ -44,15 +49,14 @@ $box-art-ring: 2px;
         box-shadow: 0 0 0 3px color-mix(in oklch, var(--interactive-accent) 25%, transparent);
       }
 
-      // Its art is offered once the pointer came over it and lit it: not over a page that appeared under a pointer
-      // standing still, which the browser counts as hovering without telling the box, nor for a hover on the strip.
-      &[data-hovered]:hover .asi-book-box__actions {
-        opacity: 1;
-        pointer-events: auto;
+      // Its grips and actions lie over the statblocks beside it.
+      &[data-picked] {
+        z-index: 2;
+        border-style: solid;
       }
     }
 
-    .asi-book-box__toggle {
+    .asi-book-box__pick {
       position: absolute;
       inset: 0;
       width: 100%;
@@ -93,15 +97,60 @@ $box-art-ring: 2px;
       }
     }
 
+    // The mark that ticks: over the frame's grips, and pressed a little beyond its circle.
     .asi-book-box__tick {
       left: calc(#{$box-mark} / -2);
+      z-index: 2;
+      padding: 0;
+      border: 0;
       background: var(--interactive-accent);
       color: var(--text-on-accent);
+      cursor: pointer;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -$spacing-xs;
+      }
+
+      &:hover {
+        background: var(--interactive-accent-hover);
+      }
+
+      &:focus-visible {
+        outline: none;
+      }
     }
 
     .asi-book-box:not([data-included]) .asi-book-box__tick {
-      border: $border-width-m solid var(--text-faint);
+      border: $border-width-m solid color-mix(in oklch, var(--interactive-accent) 55%, dimgray);
       background: var(--background-primary);
+
+      &:hover {
+        border-color: var(--interactive-accent);
+      }
+    }
+
+    // Imported as it stands: a check that stands back, in a frame that does.
+    .asi-book-box[data-imported] {
+      &:not([data-shown], [data-hovered]) {
+        border-style: solid;
+        border-color: color-mix(in oklch, dimgray 45%, transparent);
+      }
+
+      .asi-book-box__tick {
+        border: 0;
+        background: color-mix(in oklch, dimgray 82%, white);
+        color: white;
+
+        &:hover:not([aria-disabled]) {
+          background: var(--interactive-accent-hover);
+        }
+
+        &[aria-disabled] {
+          cursor: default;
+        }
+      }
     }
 
     .asi-book-box__doubt {
@@ -156,22 +205,134 @@ $box-art-ring: 2px;
       opacity: 0.5;
     }
 
-    // Centred on the box's top edge, over the page's border if it must, and over the art; moved down by
-    // `--asi-actions-drop` where the line over the spread would cover them there (`useClearOfStatus`).
+    // The picked frame's place once more, over the art squares (`_scan-squares.scss`), which lie over the frame itself:
+    // a ring under the frame never covers what can be done with it.
+    .asi-book-box-over {
+      position: absolute;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    // What can be done with the picked statblock, centred under its frame, clear of the edge it is resized by; inside it
+    // where the page ends, and from the frame's outer side where it stands at a side of the page, whose edge cuts it off.
     .asi-book-box__actions {
+      @include atlas-elevated-surface;
       @include atlas-flex-row($spacing-xs);
       position: absolute;
-      top: 0;
+      top: calc(100% + #{$spacing-m});
       left: 50%;
-      z-index: 2;
-      transform: translate(-50%, calc(-50% + var(--asi-actions-drop, 0px)));
-      opacity: 0;
-      pointer-events: none;
+      padding: $surface-inset;
+      transform: translateX(-50%);
+      border-radius: $surface-radius;
+      white-space: nowrap;
+      pointer-events: auto;
+
+      &[data-inside] {
+        top: auto;
+        bottom: $spacing-m;
+      }
+
+      &[data-side='left'] {
+        left: 0;
+        transform: none;
+      }
+
+      &[data-side='right'] {
+        right: 0;
+        left: auto;
+        transform: none;
+      }
+
       transition: opacity $transition-fast $transition-ease;
 
-      .btn {
-        box-shadow: $shadow-sm;
+      .btn--icon {
+        width: $button-height-s;
+        height: $button-height-s;
       }
+    }
+
+    // They give way to the print under them while an edge is aimed at, which may be drawn there.
+    .asi-book-box:has(> .asi-frame-grips :hover) + .asi-book-box-over > .asi-book-box__actions {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    // The picked frame's edges and corners, drawn to where it should end; only the corners show a mark.
+    .asi-frame-grips {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .asi-frame-grips__edge,
+    .asi-frame-grips__corner {
+      position: absolute;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .asi-frame-grips__edge {
+      &[data-edge='n'],
+      &[data-edge='s'] {
+        right: 0;
+        left: 0;
+        height: $frame-edge;
+        cursor: ns-resize;
+      }
+
+      &[data-edge='e'],
+      &[data-edge='w'] {
+        top: 0;
+        bottom: 0;
+        width: $frame-edge;
+        cursor: ew-resize;
+      }
+
+      &[data-edge='n'] { top: calc(#{$frame-edge} / -2); }
+      &[data-edge='s'] { bottom: calc(#{$frame-edge} / -2); }
+      &[data-edge='e'] { right: calc(#{$frame-edge} / -2); }
+      &[data-edge='w'] { left: calc(#{$frame-edge} / -2); }
+    }
+
+    // The doubt mark or the art stands on this corner, which is held there all the same.
+    .asi-book-box:has(> .asi-book-box__doubt, > .asi-book-box__art) .asi-frame-grips__corner[data-corner='ne']::before {
+      content: none;
+    }
+
+    .asi-frame-grips__corner {
+      display: grid;
+      place-items: center;
+      width: $frame-corner;
+      height: $frame-corner;
+
+      &::before {
+        content: '';
+        box-sizing: border-box;
+        width: $frame-corner-mark;
+        height: $frame-corner-mark;
+        border: $border-width-m solid var(--interactive-accent);
+        border-radius: $radius-s;
+        background: var(--background-primary);
+      }
+
+      &[data-corner='nw'],
+      &[data-corner='ne'] { top: calc(#{$frame-corner} / -2); }
+
+      &[data-corner='sw'],
+      &[data-corner='se'] { bottom: calc(#{$frame-corner} / -2); }
+
+      &[data-corner='nw'],
+      &[data-corner='sw'] { left: calc(#{$frame-corner} / -2); }
+
+      &[data-corner='ne'],
+      &[data-corner='se'] { right: calc(#{$frame-corner} / -2); }
+
+      &[data-corner='nw'],
+      &[data-corner='se'] { cursor: nwse-resize; }
+
+      &[data-corner='ne'],
+      &[data-corner='sw'] { cursor: nesw-resize; }
     }
 
     // Where the value pointed at in the strip was read: a marker's yellow over the printed words, which
@@ -205,6 +366,21 @@ $box-art-ring: 2px;
 
       @media (prefers-reduced-motion: reduce) {
         animation: none;
+      }
+    }
+
+    // Where the statblock shown may go on: only its outline, over the statblocks' frames.
+    .asi-book-drawn-box--offered {
+      z-index: 2;
+      display: grid;
+      place-items: center end;
+      border-color: color-mix(in oklch, var(--interactive-accent) 60%, transparent);
+      background: none;
+
+      .btn {
+        background: var(--background-primary);
+        box-shadow: $shadow-sm;
+        pointer-events: auto;
       }
     }
 

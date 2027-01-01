@@ -26,6 +26,12 @@ describe('ligature splits', () => {
     expect(kept.map((index) => text[index]).join('')).toBe(text);
   });
 
+  it.each([['of a line set tight to fit', 0.6], ['of a tracked heading, whose letters overlap', -0.6]])('keeps the word spaces %s', (_, space) => {
+    const text = 'spells and it takes';
+    const kept = keptChars(text, quads(text, 4, space), 0, 8);
+    expect(kept.map((index) => text[index]).join('')).toBe(text);
+  });
+
   it('reads quads from the span’s place in the page', () => {
     const before = 'ab';
     const text = 'fl ying';

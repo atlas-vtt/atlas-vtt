@@ -1,5 +1,6 @@
 import type { BookDraft } from '../scanJob/book/bookDraft';
 import type { ExtractionState } from '../extract/extractionState';
+import { onlyTokens } from '../scanJob/book/tokenDraft';
 import { draftProgress, type BookProgress } from '../store/bookEntry';
 
 /**
@@ -10,12 +11,12 @@ import { draftProgress, type BookProgress } from '../store/bookEntry';
 export type BookStage =
   | BookProgress
   /** Its pages are read in this session; `share` from 0 to 1. */
-  | { readonly kind: 'reading'; readonly share: number; readonly found: number };
+  | { readonly kind: 'reading'; readonly share: number };
 
 export interface BookStatus {
   /** `null` for a reading that failed: the book's entry says how far it came. */
   readonly stage: BookStage | null;
-  /** What waits for the user; `null` once nothing does: imported, nothing found, or never searched for statblocks. */
+  /** What waits for the user; `null` once nothing does: imported, or no statblock drawn in it. */
   readonly pending: 'reading' | 'review' | null;
 }
 
@@ -23,7 +24,7 @@ export interface BookStatus {
 export const UNREAD: BookStatus = { stage: { kind: 'unread' }, pending: null };
 
 /** What of an extraction's state the status follows. */
-export type StatusSource = Pick<ExtractionState, 'step' | 'phase' | 'statblocks' | 'draft'>;
+export type StatusSource = Pick<ExtractionState, 'step' | 'phase' | 'draft'>;
 
 const drafted = new WeakMap<BookDraft, BookStage>();
 
@@ -37,18 +38,23 @@ function draftStage(draft: BookDraft): BookStage {
   return stage;
 }
 
-function stageOf({ phase, statblocks, draft }: StatusSource): BookStage | null {
-  if (draft) return draftStage(draft);
-  const found = statblocks.length;
-  if (phase.kind === 'idle') return found > 0 ? { kind: 'reading', share: 0, found } : { kind: 'unread' };
-  if (phase.kind === 'reading' || phase.kind === 'stopped') return { kind: phase.kind, share: Math.min(1, Math.max(0, (phase.page - 1) / Math.max(1, phase.total))), found };
-  return phase.kind === 'read' ? { kind: 'read', found } : null;
+function stageOf({ phase, draft }: StatusSource): BookStage | null {
+  if (draft && !((phase.kind === 'reading' || phase.kind === 'stopped') && onlyTokens(draft))) return draftStage(draft);
+  switch (phase.kind) {
+    case 'idle': return { kind: 'unread' };
+    case 'reading': return { kind: 'reading', share: shareOf(phase) };
+    case 'stopped': return { kind: 'stopped', share: shareOf(phase) };
+    case 'read': return { kind: 'read' };
+    case 'failed': return null;
+  }
 }
 
-function pendingOf({ step, phase, statblocks }: StatusSource): BookStatus['pending'] {
-  const nothing = statblocks.length === 0 && (phase.kind === 'idle' || phase.kind === 'read');
-  if (step === 'saved' || nothing) return null;
-  return step === 'reading' && phase.kind !== 'read' ? 'reading' : 'review';
+const shareOf = ({ page, total }: { readonly page: number; readonly total: number }): number => Math.min(1, Math.max(0, (page - 1) / Math.max(1, total)));
+
+function pendingOf({ step, phase, draft }: StatusSource): BookStatus['pending'] {
+  if (step === 'saved' || phase.kind === 'idle') return null;
+  if (phase.kind !== 'read') return 'reading';
+  return draft && draft.statblocks.length > 0 ? 'review' : null;
 }
 
 const statuses = new WeakMap<StatusSource, BookStatus>();

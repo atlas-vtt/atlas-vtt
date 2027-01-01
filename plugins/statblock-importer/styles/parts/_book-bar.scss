@@ -3,8 +3,6 @@
 @use '../kit/tokens' as *;
 @use '../kit/mixins' as *;
 
-/// The mode switch: wide enough for both modes in every language it is written in.
-$mode-width: 220px;
 /// Below this width Extract's bar no longer holds all its controls in one row, and puts some into its menu.
 $bar-full-width: 1440px;
 
@@ -39,16 +37,6 @@ $bar-full-width: 1440px;
         width: var(--input-height);
         height: var(--input-height);
       }
-
-      // The bar's buttons keep their own width; the switch's segments share its track equally instead.
-      .asi-book-bar__mode .asi-segmented__option {
-        flex: 1 1 0;
-      }
-    }
-
-    .asi-book-bar__mode {
-      flex: none;
-      width: $mode-width;
     }
 
     // The way back to the library stands first, its chevron on the bar's text edge.
@@ -109,7 +97,7 @@ $bar-full-width: 1440px;
     }
 
     // Pressable no further, and still pointed at: its tooltip says why.
-    .btn[aria-disabled='true'] {
+    .btn[aria-disabled='true']:not(.asi-why) {
       opacity: 0.5;
       cursor: default;
 
@@ -165,11 +153,6 @@ $bar-full-width: 1440px;
       text-align: end;
     }
 
-    // As wide for either of its labels, so nothing beside it moves.
-    .asi-book-bar__tick-all.btn {
-      min-width: 13ch;
-    }
-
     // Import and the caret to its choices, as one button split in two.
     .asi-book-bar__import {
       display: flex;
@@ -197,8 +180,7 @@ $bar-full-width: 1440px;
     @container asi-view (max-width: #{$bar-full-width}) {
       .asi-book-bar--extract {
         > .asi-book-marks,
-        > .asi-book-bar__zoom,
-        .asi-book-bar__tick-all {
+        > .asi-book-bar__zoom {
           display: none;
         }
       }

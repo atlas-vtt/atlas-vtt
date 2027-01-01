@@ -1,3 +1,4 @@
+import type { GrayImage } from '../../scan/scanTypes';
 import type { OcrTextPage } from './ocrText';
 import { readOcrPage, type PageDrawer, type PageRecogniser } from './readOcrPage';
 
@@ -12,6 +13,8 @@ export interface BookToRecognise {
   pageWidth(page: number): number;
   readonly draw: PageDrawer;
   readonly recogniser: PageRecogniser;
+  /** Whether the numbers of a page are looked at again; every page's where not given. */
+  readonly checksNumbers?: (page: number) => boolean;
   /** How many pages are drawn and recognised at once: the recogniser's workers, as many page pictures are held. */
   readonly pagesInFlight: number;
   /** The pages recognised before, which are not recognised again. */
@@ -32,7 +35,9 @@ export async function recogniseBook(book: BookToRecognise): Promise<void> {
   const worker = async (): Promise<void> => {
     for (let page = waiting.shift(); page !== undefined; page = waiting.shift()) {
       book.signal.throwIfAborted();
-      book.onPage(await readOcrPage(page, book.pageWidth(page), book.draw, book.recogniser));
+      const { recogniser, checksNumbers } = book;
+      const reader = checksNumbers?.(page) === false ? { recognisePage: (image: GrayImage) => recogniser.recognisePage(image) } : recogniser;
+      book.onPage(await readOcrPage(page, book.pageWidth(page), book.draw, reader));
       if (++sinceKept >= KEEP_EVERY) {
         sinceKept = 0;
         await book.keep();

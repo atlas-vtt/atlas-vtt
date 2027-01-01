@@ -4,6 +4,7 @@ import { levelIn } from './level.ts';
 import { roomKind, type RoomKind } from './roomKind.ts';
 import { type CampaignSeat, parseSeats } from './seat.ts';
 import { isRecord } from './shape.ts';
+import { waitingFrame, type WaitingFrame } from './waitingList.ts';
 
 export * from './closeCodes.ts';
 export * from './identity.ts';
@@ -137,6 +138,7 @@ export type RelayFrame =
   | { readonly v: 1; readonly t: 'access'; readonly closesAt: number | null }
   /** The table's answer to a time exchange: the client's `t1` and the table's clock (`t2`), which is one clock for everyone at the table. */
   | { readonly v: 1; readonly t: 'time'; readonly t1: number; readonly t2: number }
+  | WaitingFrame
   /** A game message; `from` names the player on the GM's side, stamped by the relay. */
   | { readonly v: 1; readonly t: 'game'; readonly from?: string; readonly body: unknown };
 
@@ -266,6 +268,9 @@ export function parseRelayFrame(text: string): RelayFrame | null {
     case 'gm':
       if (typeof value.online !== 'boolean') return null;
       return value.level === undefined ? { v: 1, t: 'gm', online: value.online } : { v: 1, t: 'gm', online: value.online, level: levelIn(value, 'level') };
+    case 'waiting-writes':
+    case 'waiting-list':
+      return waitingFrame(value.t, value);
     case 'access':
       if (value.closesAt === null) return { v: 1, t: 'access', closesAt: null };
       return typeof value.closesAt === 'number' && Number.isFinite(value.closesAt) ? { v: 1, t: 'access', closesAt: value.closesAt } : null;

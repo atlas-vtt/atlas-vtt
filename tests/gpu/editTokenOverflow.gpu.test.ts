@@ -63,7 +63,7 @@ describe('the overflow area in Edit token', () => {
     await pressOverflow();
     expect(mask()).toBe(first);
     await toggle();
-    act(() => document.querySelectorAll<HTMLButtonElement>(tools)[2]!.click());
+    act(() => one('.atlas-eraser-tools .lucide-rotate-ccw').closest('button')!.click());
     expect(mask()).toBe(original);
     expect(await pixel(80, 7)).toEqual(kept);
   });
@@ -77,7 +77,7 @@ describe('the overflow area in Edit token', () => {
     const panel = createElement(AdjustOver, { art: null, arc: { at: 0, width: 180 }, look, onDone: arc => saved.push(arc) });
     render(createElement('div', { className: 'atlas-vtt-plugin', style: { width: 400 } }, panel));
     await press('.atlas-eraser-tools button');
-    const box = one('.atlas-adjust-over__token').getBoundingClientRect();
+    const box = one('.atlas-eraser').getBoundingClientRect();
     const from = { x: box.left + box.width * 0.4, y: box.top - box.height * 0.1 };
     const to = { ...from, x: from.x + box.width * 0.3 };
     await touch.down(from);
@@ -87,7 +87,8 @@ describe('the overflow area in Edit token', () => {
     await press('.atlas-adjust-opening__actions button:last-child');
     expect(saved[0]?.erasures).toHaveLength(1);
     const stroke = saved[0]!.erasures![0]!;
-    expect(stroke[0]).toBe(250);
+    // 10 % of the token as it is unzoomed: art twice its size is seen at 83 %, so all of it is in view.
+    expect(stroke[0]).toBe(302);
     expect(Math.abs(stroke[1]!)).toBeLessThan(30);
     expect(Math.abs(stroke[2]! + 3000)).toBeLessThan(30);
     expect(Math.abs(stroke.at(-2)! - 1500)).toBeLessThan(30);

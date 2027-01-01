@@ -27,6 +27,7 @@ export const reader: Translation = {
   'reader.map.preview': 'Предпросмотр карты',
   'reader.map.rotateLeft': 'Повернуть на 90° влево',
   'reader.map.rotateRight': 'Повернуть на 90° вправо',
+  'reader.unopened.unavailable': 'Atlas не удалось прочитать файл {file}. Убедитесь, что файл доступен на этом устройстве.',
   'reader.unopened.password': '{file} защищён паролем, и Atlas не может его открыть.',
   'reader.unopened.not-pdf': '{file} — не PDF-файл.',
   'reader.unopened.too-large': '{file} слишком велик для открытия в Atlas.',

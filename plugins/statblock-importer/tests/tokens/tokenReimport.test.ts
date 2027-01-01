@@ -18,6 +18,7 @@ describe('a book\'s tokens imported again', () => {
     if (!deleted || !moved) throw new Error('The import made no tokens.');
     books.atlas.delete(deleted);
     books.atlas.move(moved, 'c2');
+    work.book.edit({ type: 'again', kind: 'token', id: tokenNamed(work, 'Token 1') });
     work.book.edit({ type: 'moveToken', id: tokenNamed(work, 'Token 2'), rect: [300, 300, 420, 420] });
     await importInto(work, 'c1');
     const [made, updated] = tiedIds(work);
@@ -46,6 +47,7 @@ describe('a book\'s tokens imported again', () => {
     await importInto(book.work, 'c1');
     books.atlas.deleteCollection('c1');
     book.work.book.reopen();
+    book.work.book.edit({ type: 'again', kind: 'token', id: tokenNamed(book.work, 'Token 1') });
     const panel = mountPanel({ job: book.job, vault: { app: books.app } });
     await panel.settle();
     panel.click(panel.host.querySelector('.asi-reader-tools button'));

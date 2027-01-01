@@ -19,13 +19,6 @@ function below(anchor: HTMLElement): { x: number; y: number } {
   return { x: bounds.left, y: bounds.bottom };
 }
 
-/** Select all or Deselect all, as the bar and its menu both offer it. */
-export interface TickAll {
-  readonly label: string;
-  readonly disabled: boolean;
-  readonly run: () => void;
-}
-
 /** The bar's zoom group is hidden: the bar is narrow and its menu holds what it took out of its row (`_book-bar.scss`). */
 function barIsNarrow(anchor: HTMLElement): boolean {
   const zoom = anchor.closest('.asi-book-bar')?.querySelector<HTMLElement>('.asi-book-bar__zoom');
@@ -33,10 +26,10 @@ function barIsNarrow(anchor: HTMLElement): boolean {
 }
 
 /**
- * The book bar's menu: the game system the book is read for, the fixes taught it, and what a narrow bar takes out of its row: the bookmark
- * of the page in view and the bookmarks to turn to, one page or two, the zoom, and Select all or Deselect all.
+ * The book bar's menu: the game system the book is read for, where it is read for one, the fixes taught it, and what a narrow bar takes out of its row: the bookmark
+ * of the page in view and the bookmarks to turn to, one page or two, and the zoom.
  */
-export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: TickAll; onSystem: () => void; onFixes?: (() => void) | null }): React.JSX.Element {
+export function BookBarMore({ onSystem, onFixes }: { onSystem: (() => void) | null; onFixes?: (() => void) | null }): React.JSX.Element {
   const job = useBookSession();
   const choices = useViewChoices();
   const draft = useDraft();
@@ -45,12 +38,14 @@ export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: TickAll; 
   const bookmarks = useStore(job.reader.store, (record) => record.bookmarks);
   const bookmarkNames = useStore(job.reader.store, (record) => record.bookmarkNames);
   const fixCount = listedFixes(useExtractionState((state) => state.teach.fixes)).length;
+  const corrections = useExtractionState((state) => state.teach.corrections).length;
   const [menuOpen, setMenuOpen] = useState(false);
 
   const openMenu = (anchor: HTMLElement): void => {
     const menu = new Menu();
-    menu.addItem((item) => item.setTitle(t('book.system.menu')).onClick(onSystem));
-    if (onFixes && fixCount > 0) menu.addItem((item) => item.setTitle(t('fix.list', { count: fixCount })).onClick(onFixes));
+    if (onSystem) menu.addItem((item) => item.setTitle(t('book.system.menu')).onClick(onSystem));
+    const made = draft.schema ? corrections : fixCount;
+    if (onFixes && made > 0) menu.addItem((item) => item.setTitle(t('fix.list', { count: made })).onClick(onFixes));
     const show = (): void => {
       setMenuOpen(true);
       menu.onHide(() => setMenuOpen(false));
@@ -73,8 +68,6 @@ export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: TickAll; 
     for (const choice of zoomChoices(viewer.zoom)) {
       menu.addItem((item) => item.setTitle(choice.label).setDisabled(choice.disabled).onClick(() => dispatch({ type: 'zoom', zoom: choice.zoom })));
     }
-    menu.addSeparator();
-    menu.addItem((item) => item.setTitle(tickAll.label).setDisabled(tickAll.disabled).onClick(tickAll.run));
     show();
   };
 

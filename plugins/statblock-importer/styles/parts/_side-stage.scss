@@ -1,0 +1,72 @@
+// A list in the strip and the one thing of it that is open, one in place of the other (`SideStage.tsx`), and the head of
+// what is open. How one gives way to the other is played by `sideMotion.ts`: here each stands as it does at rest.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin side-stage {
+  .asi-importer {
+    .asi-side-stage {
+      display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 0;
+      overflow: clip;
+    }
+
+    .asi-side-stage__side {
+      display: flex;
+      flex-direction: column;
+      grid-area: 1 / 1;
+      min-width: 0;
+      min-height: 0;
+
+      &[data-away] {
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+
+    // Of the two tabs' lists each comes in from its own side as it is chosen.
+    .asi-book-strip .asi-side-stage__side > * > .asi-import-list,
+    .asi-book-strip .asi-side-stage__side > * > .asi-token-list {
+      animation: asi-list-comes 240ms $transition-ease-out;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+
+    .asi-book-strip .asi-side-stage__side > * > .asi-import-list {
+      --asi-list-from: -16px;
+    }
+
+    // As high as the tabs it stands in place of, so what is under either begins at one height.
+    .asi-back-bar {
+      @include atlas-flex-row($spacing-xs);
+      flex: none;
+      box-sizing: border-box;
+      min-height: calc(var(--input-height) + #{$spacing-m});
+      padding: $spacing-m $spacing-m 0;
+    }
+
+    .asi-back-bar__back {
+      gap: $spacing-xs;
+      margin-inline: calc(-1 * #{$spacing-xs}) auto;
+      padding-inline-start: $spacing-xs;
+
+      svg {
+        width: $icon-m;
+        height: $icon-m;
+      }
+    }
+  }
+
+  @keyframes asi-list-comes {
+    from {
+      opacity: 0;
+      transform: translateX(var(--asi-list-from, 16px));
+    }
+  }
+}

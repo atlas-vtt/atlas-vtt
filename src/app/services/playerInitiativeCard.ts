@@ -40,11 +40,10 @@ export function renderPlayerCard(parent: HTMLElement, { entry, token }: Combatan
   if (flash) card.style.setProperty('--atlas-turn-color', flash);
   const shown = look.cardArt?.(entry.tokenId, entry.imagePath) ?? { path: entry.imagePath, fill: token.showRing };
   const src = shown.path ? look.portraitSrc(shown.path) : null;
-  // A combatant the GM's map leaves unnamed shows a placeholder for its name
   const name = nameShownToPlayers(entry.name, token, look.mapShowsNameplates, look.showNames);
   // Players read hit points as the GM's card shows them: red rising in the art (`woundShare`), where they may see them
   const wound = token.hp ? woundShare([{ definition: { direction: 'drains' }, value: token.hp }]) : null;
-  const art = src ? renderArt(card, src, name === entry.name ? name : '', shown.fill, wound) : null;
+  const art = src ? renderArt(card, src, name ?? '', shown.fill, wound) : null;
   // Its art alone, where the image has transparent margins (a token cropped zoomed out), as the GM's card shows it
   const img = art?.querySelector('img');
   if (img && shown.fill) look.artViewBox?.(shown.path, (viewBox) => img.style.setProperty('--atlas-art-view-box', viewBox));

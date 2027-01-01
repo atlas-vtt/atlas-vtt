@@ -92,7 +92,7 @@ describe('Atlas\'s list of its books', () => {
     await running.idle();
     // A reading's progress changes: Atlas's list is asked for again, made at once and answered once the test lets it.
     answersAtOnce = false;
-    library.set([book(A, { collectionId: 'c2', stage: { kind: 'read', found: 13 } })]);
+    library.set([book(A, { collectionId: 'c2', stage: { kind: 'read' } })]);
     await turns();
     expect(listing.asked()).toBe(true);
     // The user renames Crypt's folder to Tombs and makes a new Crypt: Atlas moves the book along to Tombs, and says so.
@@ -117,7 +117,7 @@ describe('Atlas\'s list of its books', () => {
     await running.idle();
     // Atlas holds the book in Crypt now, as its books file came from another device; no provider was told.
     stand.books.held.set(A, held(A, 'c2'));
-    library.set([book(A, { collectionId: 'c1', stage: { kind: 'read', found: 13 } })]);
+    library.set([book(A, { collectionId: 'c1', stage: { kind: 'read' } })]);
     await turns();
     await running.idle();
     expect([stand.books.held.get(A)?.collectionId, library.collectionOf(A)]).toEqual(['c2', 'c2']);

@@ -12,10 +12,14 @@ import { usePanel, type Panel } from '../../src/ui/panel/PanelContext';
 import type { ImporterSettings } from '../../src/plugin/importerSettings';
 import { ScanKeys } from '../../src/ui/read/scanKeys';
 import { t } from '../../src/i18n';
+import { newReaderRecord } from '../../src/read/readerRecord';
 import { PlaceInbox } from '../../src/read/placeInbox';
 import { useExtractionStateOr } from '../../src/ui/scan/useExtraction';
-import { fiveE } from '../scanJob/scanFixtures';
-import { makeJob } from '../scanJob/scanJobFixtures';
+import { bookPdf, fiveE } from '../scanJob/scanFixtures';
+import { pdfVault } from '../library/librarySupport';
+import { atlasSource, makeJob, storeOn } from '../scanJob/scanJobFixtures';
+import { bytes, importerRig, pdfApp, pdfWorkers, PAGES } from '../support/importerRig';
+import { unloadAfterTest } from '../support/unloadAfterTest';
 
 /** The panel's value as the book's screens get it. */
 const seen: { panel: Panel | null } = { panel: null };
@@ -71,6 +75,43 @@ async function settle(): Promise<void> {
 }
 
 describe('the page of a book whose PDF is missing', () => {
+  it.each(['Find PDF', 'a vault write'])('opens a previously unreadable book at the same path after %s', async (event) => {
+    const path = 'Books/Guide.pdf';
+    const store = storeOn();
+    await store.readers.write(newReaderRecord(bookPdf(SHA, 'Guide.pdf', PAGES, { vaultPath: path })));
+    const vault = pdfVault({ [path]: SHA });
+    let readable = false;
+    const app = pdfApp(new Map([[path, SHA]]), async () => {
+      if (!readable) throw new Error('Offline');
+      return bytes(SHA);
+    });
+    const rig = importerRig({ app, store, workers: pdfWorkers((_sha, answer) => answer()), vault, atlas: atlasSource(), stampOf: () => null });
+    unloadAfterTest(rig.importer, rig.library, rig.sessions);
+    await rig.library.load();
+    const importer = importerWith({
+      library: rig.library, sessions: rig.sessions, openBook: (sha) => rig.importer.openBook(sha),
+      findPdf: ({ sha256 }) => void rig.library.found(sha256, path),
+    });
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    unloadAfterTest(() => root.unmount());
+    act(() => root.render(React.createElement(BookPage, { sha256: SHA, keys: new ScanKeys(), inbox: new PlaceInbox(), name: NAME, importer })));
+    await settle();
+    expect(host.textContent).toContain(t('reader.unopened.unavailable', { file: 'Guide.pdf' }));
+    expect(host.textContent).not.toContain(t('library.missing.title'));
+    readable = true;
+    act(() => vault.add('Books/Other.pdf', 'other'));
+    await settle();
+    expect(rig.sessions.forBook(SHA)).toBeNull();
+    act(() => {
+      if (event === 'Find PDF') host.querySelector<HTMLButtonElement>('.asi-library-missing__actions button:last-child')?.click();
+      else vault.add(path, SHA);
+    });
+    await settle();
+    expect(rig.sessions.forBook(SHA)?.sha256).toBe(SHA);
+    expect(host.querySelector('.step')).not.toBeNull();
+  });
+
   it('opens the book once its PDF is found, though the tab already shows it', async () => {
     const { library, place } = libraryWith({ kind: 'missing' });
     // Not found where the library last looked; opened, a moment later, once it is found.

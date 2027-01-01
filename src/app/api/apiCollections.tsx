@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import type { App } from 'obsidian';
 import { CreateCollectionModal } from '../packages/components/asset-manager/CreateCollectionModal';
 import { AtlasUIContext } from '../react/root/AtlasUIContext';
@@ -40,13 +40,10 @@ interface NewCollectionDialogProps {
   app: App;
   existingNames: readonly string[];
   onCreated: (collectionId: string) => void;
-  /** The dialog went, also without being closed: taken away with its window or with Atlas. */
-  onGone: () => void;
   onClose: () => void;
 }
 
-function NewCollectionDialog({ app, existingNames, onCreated, onGone, onClose }: NewCollectionDialogProps): React.JSX.Element {
-  useEffect(() => onGone, [onGone]);
+function NewCollectionDialog({ app, existingNames, onCreated, onClose }: NewCollectionDialogProps): React.JSX.Element {
   return (
     <AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}>
       <CreateCollectionModal existingNames={existingNames} onCreated={onCreated} onClose={onClose} />
@@ -71,7 +68,7 @@ export async function createCollectionWithDialog(app: App, running: Running): Pr
     };
     const gone = (): void => settle(null);
     showHostedDialog(activeDocument, 'atlas-vtt-plugin atlas-api-collection-host', (close) => (
-      <NewCollectionDialog key="new-collection" app={app} existingNames={existingNames} onCreated={created} onGone={gone} onClose={() => { gone(); close(); }} />
-    ));
+      <NewCollectionDialog key="new-collection" app={app} existingNames={existingNames} onCreated={created} onClose={() => { gone(); close(); }} />
+    ), gone);
   });
 }

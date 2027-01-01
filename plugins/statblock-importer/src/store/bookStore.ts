@@ -3,6 +3,7 @@ import { seenPdf, type DraftPdf } from '../book/pdfRecord';
 import { sameChoice, type SystemChoice } from '../extract/bookSystem';
 import type { BookDraft } from '../scanJob/book/bookDraft';
 import { draftFile, parseDraft } from '../scanJob/book/draftParse';
+import { cutsFile } from '../scanJob/book/keptCuts';
 import { keptReadingFile, parseKeptReading, type KeptReading } from '../scanJob/reading/keptReading';
 import { parseReaderRecord, readerFile } from '../read/readerRecord';
 import type { KeptTeaching } from '../teach/bookTeaching';
@@ -11,6 +12,7 @@ import type { ReaderRecord } from '../read/readerTypes';
 import { catalogueText, draftProgress, parseCatalogue, readingProgress, sameProgress, type BookEntry } from './bookEntry';
 import { BookFiles, CoverFiles, setAsideUnreadable, writeWhole, type BookAdapter, type Disk } from './bookFiles';
 import { KeyedQueue } from './keyedQueue';
+import { NoteOrigins } from './noteOrigins';
 import { RecognitionFiles } from './recognitionFiles';
 import { reconcileStore } from './reconcileStore';
 import { SearchIndexFiles } from './searchIndexFiles';
@@ -52,6 +54,8 @@ export class BookStore {
   readonly recognitions: RecognitionFiles;
   /** Per-book cached text search indexes (derived cache, rebuilt if unreadable or outdated). */
   readonly searchIndexes: SearchIndexFiles;
+  /** Where in which book the statblocks of the imported notes are printed; it stays as a book is forgotten. */
+  readonly origins: NoteOrigins;
   private readonly disk: Disk;
   private entries: ReadonlyMap<string, BookEntry> = new Map();
   private loading: Promise<boolean> | null = null;
@@ -74,7 +78,7 @@ export class BookStore {
       notices.unwritten?.(sha256);
     };
     const setAside = (pdf: DraftPdf, part: SetAsidePart): void => notices.setAside?.(pdf, part);
-    this.drafts = new BookFiles(disk, `${dir}/drafts`, { kind: 'draft', parse: parseDraft, hashOf: (draft) => draft.pdf.sha256, file: draftFile, setAside: (pdf) => setAside(pdf, 'draft'), unwritten }, (draft, worked) => {
+    this.drafts = new BookFiles(disk, `${dir}/drafts`, { kind: 'draft', parse: parseDraft, hashOf: (draft) => draft.pdf.sha256, file: draftFile, apart: { dir: `${dir}/cuts`, of: cutsFile }, setAside: (pdf) => setAside(pdf, 'draft'), unwritten }, (draft, worked) => {
       const progress = draftProgress(draft);
       const alreadyLoaded = this.loaded;
       return this.change(draft.pdf.sha256, (entry) => (
@@ -106,6 +110,8 @@ export class BookStore {
     this.covers = new CoverFiles(disk, `${dir}/covers`);
     this.recognitions = new RecognitionFiles(disk, `${dir}/recognition`);
     this.searchIndexes = new SearchIndexFiles(disk, `${dir}/search`);
+    this.origins = new NoteOrigins(disk, dir);
+    this.drafts.onWritten((draft) => void this.origins.learn(draft));
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -165,11 +171,12 @@ export class BookStore {
     }, (before) => (before?.openedAt === null ? 'now' : 'soon'));
   }
 
-  /** Whether a deferred catalogue change or in-flight catalogue write still waits to reach disk. */
-  get hasPending(): boolean { return this.dirty || this.later !== null || this.inFlight !== null; }
+  /** Whether a deferred change or in-flight write of the catalogue or the notes' origins still waits to reach disk. */
+  get hasPending(): boolean { return this.origins.hasPending || this.dirty || this.later !== null || this.inFlight !== null; }
 
-  /** Writes any deferred catalogue change now and resolves once every in-flight catalogue write finishes. */
+  /** Writes any deferred catalogue change now and resolves once every in-flight write of it and of the notes' origins finishes. */
   async flush(): Promise<void> {
+    await this.origins.flush();
     if (this.loading) await this.loading;
     await Promise.resolve();
     if (this.dirty || this.later !== null) await this.save();
@@ -183,7 +190,7 @@ export class BookStore {
    */
   async close(written: Promise<unknown>): Promise<void> {
     await written;
-    await this.loading;
+    await Promise.all([this.loading, this.origins.close()]);
     await Promise.resolve();
     const last = this.dirty || this.later !== null ? this.save() : this.inFlight ?? Promise.resolve();
     this.closed = true;

@@ -1,0 +1,287 @@
+// The strip's list of statblocks (`StatblockList.tsx`), and the heads of a list's sections, which the tokens' grid has too: what
+// waits for the next import over what earlier ones took, which stands back until it is pointed at.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// A token in a row of the list (`ROW_HEIGHT` less its padding).
+$art: 48px;
+/// A section's head (`HEAD_HEIGHT`).
+$head: 32px;
+/// The buttons at a row's end.
+$act: 28px;
+/// What was imported, beside what waits.
+$behind: 0.62;
+/// A row or cell goes to its new place as the list changes around it.
+$glide-duration: 260ms;
+
+@mixin scan-list {
+  .asi-importer {
+    .asi-list-head {
+      position: absolute;
+      top: 0;
+      inset-inline: 0;
+      display: flex;
+      align-items: end;
+      height: $head;
+      margin: 0;
+      padding: 0 $spacing-s $spacing-xs;
+      box-sizing: border-box;
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+      font-weight: $font-weight-medium;
+      line-height: 1.3;
+      transition: transform $glide-duration $transition-ease-out;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+
+    .asi-import-list {
+      gap: 0;
+      padding: 0 $spacing-s $spacing-s;
+    }
+
+    .asi-import-list__empty {
+      margin: 0;
+      padding: $spacing-m;
+      font-size: $font-ui-small;
+      line-height: 1.4;
+      text-wrap: pretty;
+    }
+
+    .asi-import-row {
+      position: absolute;
+      top: 0;
+      inset-inline: 0;
+      display: grid;
+      grid-template: 'art name acts' auto 'art told acts' auto / #{$art} minmax(0, 1fr) auto;
+      align-content: center;
+      column-gap: $spacing-m;
+      box-sizing: border-box;
+      height: $art + $spacing-s * 2;
+      padding: $spacing-s;
+      border-radius: $radius-m;
+      contain: layout style;
+      transition: background-color $transition-fast $transition-ease, transform $glide-duration $transition-ease-out;
+
+      &:hover {
+        background: var(--background-modifier-hover);
+        transition-duration: 0s, $glide-duration;
+      }
+
+      .asi-book-token-art {
+        width: $art;
+        height: $art;
+      }
+    }
+
+    // The whole row opens it: under what else can be pressed in it.
+    button.asi-import-row__open {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      border-radius: inherit;
+      background: none;
+      box-shadow: none;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
+    }
+
+    .asi-import-row__art {
+      grid-area: art;
+      position: relative;
+      pointer-events: none;
+    }
+
+    // A ring still empty asks for its art.
+    button.asi-import-row__pick {
+      position: relative;
+      display: block;
+      width: $art;
+      height: $art;
+      padding: 0;
+      border: 0;
+      border-radius: $radius-full;
+      background: none;
+      box-shadow: none;
+      cursor: pointer;
+      pointer-events: auto;
+
+      .asi-book-token-art {
+        opacity: 0.55;
+        transition: opacity $transition-fast $transition-ease;
+      }
+
+      svg {
+        position: absolute;
+        inset: 0;
+        width: $icon-s;
+        height: $icon-s;
+        margin: auto;
+        color: rgb(0 0 0 / 0.6);
+      }
+
+      &:hover .asi-book-token-art {
+        opacity: 1;
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
+    }
+
+    .asi-book-token-art__picture > img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .asi-import-row__name {
+      @include atlas-truncate;
+      grid-area: name;
+      align-self: end;
+      font-size: $font-ui-small;
+      font-weight: $font-weight-medium;
+      line-height: 1.35;
+      pointer-events: none;
+    }
+
+    .asi-import-row__told {
+      @include atlas-flex-row($spacing-xs);
+      grid-area: told;
+      align-self: start;
+      min-width: 0;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.35;
+      pointer-events: none;
+    }
+
+    .asi-import-row__said {
+      @include atlas-truncate;
+      min-width: 0;
+
+      &::before {
+        content: '·';
+        margin-inline-end: $spacing-xs;
+      }
+    }
+
+    button.asi-import-row__page {
+      flex: none;
+      height: auto;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      color: inherit;
+      font: inherit;
+      pointer-events: auto;
+
+      &:not(:disabled) {
+        cursor: pointer;
+
+        &:hover {
+          background: none;
+          box-shadow: none;
+          color: var(--text-normal);
+          text-decoration: underline;
+        }
+      }
+
+      &:disabled {
+        opacity: 1;
+        pointer-events: none;
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
+    }
+
+    .asi-import-row__acts {
+      @include atlas-flex-row(0);
+      grid-area: acts;
+      position: relative;
+      margin-inline-end: calc(($act - $icon-s) / -2);
+
+      .btn--icon {
+        width: $act;
+        height: $act;
+        color: var(--text-muted);
+
+        &:hover {
+          color: var(--text-normal);
+        }
+
+        svg {
+          width: $icon-s;
+          height: $icon-s;
+        }
+      }
+    }
+
+    .asi-import-row,
+    .asi-token-cell {
+      &[data-done]:not(:hover, :focus-within) > :not(.asi-import-row__open, .asi-token-cell__open, .asi-token-cell__remove) {
+        opacity: $behind;
+      }
+
+      > * {
+        transition: opacity $transition-fast $transition-ease;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition-property: background-color;
+      }
+    }
+
+    // What an import just did, over the list whose rows show what it took; long only where notes were left as they were.
+    .asi-import-result {
+      @include atlas-flex-col($spacing-m);
+      max-height: 45vh;
+      margin: $spacing-m $spacing-m 0;
+      padding: $spacing-m;
+      box-sizing: border-box;
+      overflow-y: auto;
+      border-radius: $radius-m;
+      background: var(--background-secondary);
+      @include atlas-scrollbar;
+    }
+
+    .asi-import-result__says {
+      @include atlas-flex-col($spacing-xs);
+      font-size: $font-ui-small;
+      line-height: 1.4;
+
+      p {
+        margin: 0;
+      }
+    }
+
+    .asi-import-result__title {
+      margin: 0;
+      font-size: $font-ui-medium;
+      font-weight: $font-weight-semibold;
+      line-height: 1.3;
+    }
+
+    .asi-import-result__acts {
+      @include atlas-flex-row($spacing-s);
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+  }
+}

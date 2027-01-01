@@ -59,9 +59,10 @@ function doubtsOf(result: RecordResult): Doubt[] {
   return [...fields, ...result.leftOut.map((text) => detailDoubt('stray', text))];
 }
 
-/** The Book's template: that of the kind most statblocks are of. */
-export function bookTemplate(read: Pick<TextRecords, 'results' | 'templates'>): string | null {
+/** The Book's template: that of the kind most statblocks are of; `others`: the templates of those read without records. */
+export function bookTemplate(read: Pick<TextRecords, 'results' | 'templates'> & { readonly others?: readonly string[] }): string | null {
   const counts = new Map<string, number>();
+  for (const template of read.others ?? []) counts.set(template, (counts.get(template) ?? 0) + 1);
   for (const result of read.results) {
     const template = read.templates[result.variant];
     if (template) counts.set(template, (counts.get(template) ?? 0) + 1);

@@ -188,20 +188,10 @@
     }
 
     .asi-reader-end.asi-token-side {
-
-      .asi-token-tabs {
-        padding: $sidebar-padding $sidebar-padding 0;
-
-        .asi-segmented {
-          width: auto;
-        }
-      }
-
-      // Its rows end where its tabs and its foot end, the rail's inset from the panel's edge, a section's room under
-      // the tabs.
+      // Its cells end where its foot does, the rail's inset from the panel's edge.
       .asi-token-list {
         flex: 1 1 auto;
-        padding: $sidebar-section-gap $sidebar-padding $spacing-s;
+        padding: $sidebar-padding $sidebar-padding $spacing-s;
       }
     }
 

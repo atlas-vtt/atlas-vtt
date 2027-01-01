@@ -46,6 +46,11 @@ export function useExtractionStateOr<T>(select: (state: ExtractionState) => T, a
   return useStore(work?.store ?? NO_EXTRACTION, (state) => (state ? select(state) : absent));
 }
 
+/** The book is read by its own print: its statblocks name templates made of the book itself. */
+export function useOwnPrint(): boolean {
+  return useExtractionState((state) => state.draft?.schema !== undefined);
+}
+
 /** Whether a box drawn on the book teaches it (`Extraction.teaches`), followed as a scanned book's recognition ends. */
 export function useTeaches(): boolean {
   const work = useBookWork();

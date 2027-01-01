@@ -1,13 +1,11 @@
 import type { Translation } from '../../../types';
 
 export const scan = {
-  'scan.names': 'Bloques de estadísticas leídos hasta ahora',
+  'scan.preparing': 'Preparando este libro',
   'scan.stopped': 'Lectura detenida en la página {page} de {total}.',
-  'scan.useRead': { one: 'Continuar con {count} bloque de estadísticas', other: 'Continuar con {count} bloques de estadísticas' },
   'scan.readAgain': 'Volver a leer',
   'scan.readOn': 'Seguir leyendo desde la página {page}',
   'scan.fit.loading': 'Revisando tus plantillas',
-  'scan.zeroHint': 'Traza un recuadro alrededor de un bloque de estadísticas en su página y el importador lo leerá.',
   'scan.flag.abilityDoubtful': 'No se pudo confirmar {ability} a partir del modificador.',
   'scan.flag.abilityAmbiguous': '{ability} podría ser perfectamente otro número.',
   'scan.flag.tableRows': 'No se encontró completa la tabla de puntuaciones de característica.',

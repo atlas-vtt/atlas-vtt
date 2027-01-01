@@ -1,18 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { draftOf, includedCount, type BookDraft } from '../../src/scanJob/book/bookDraft';
+import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer } from '../../src/scanJob/book/draftReducer';
-import { bookPdf, fiveE } from './scanFixtures';
+import { bookPdf, fiveE, tickedDraftOf } from './scanFixtures';
 
 const CHOICE = { templateId: 'builtin:5e-2024-monster', createMode: 'with', folder: 'Deep Dwellers' } as const;
 
 function book(): BookDraft {
-  return draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [fiveE(1, 'Aboleth'), fiveE(4, 'Goblin'), fiveE(7, 'Ogre')], CHOICE);
+  return tickedDraftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [fiveE(1, 'Aboleth'), fiveE(4, 'Goblin'), fiveE(7, 'Ogre')], CHOICE);
 }
 
 describe('ticking every statblock of a book', () => {
   it('unticks every one, ticks every one again, and leaves a book as it is where all are already so', () => {
     const partly = draftReducer(book(), { type: 'toggle', id: 'statblock-4' });
-    expect(includedCount(partly)).toBe(2);
     const none = draftReducer(partly, { type: 'tickAll', included: false });
     expect(none.statblocks.map((statblock) => statblock.included)).toEqual([false, false, false]);
     const all = draftReducer(none, { type: 'tickAll', included: true });

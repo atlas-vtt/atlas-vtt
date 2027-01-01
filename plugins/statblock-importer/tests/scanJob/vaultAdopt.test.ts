@@ -6,7 +6,7 @@ import { readNotes } from '../../src/scanJob/book/vaultNotes';
 import { ART, book, bytesOf, pictures, propertiesOf, save } from './bookSaveSupport';
 import { bookOver, gate } from './scanBookSupport';
 import { fiveE, memoryVault, tokenLibrary, type MemoryVault } from './scanFixtures';
-import { makeExtraction, settled } from './scanJobFixtures';
+import { drawnOn, makeExtraction } from './scanJobFixtures';
 
 const ABOLETH = 'Bestiary/Aboleth.md';
 const WITH_ART: DraftAction = { type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: ART } };
@@ -62,7 +62,17 @@ describe('a note the user changed in the vault, taken back into the book', () =>
     expect(propertiesOf(vault.files.get(ABOLETH)).image).toBe('Atlas/tokens/Aboleth 1.png');
   });
 
-  it('keeps the library token of a statblock whose picture the user took out of the note, which art removed in the book takes out', async () => {
+  it('keeps the art it has while the note names a picture the vault does not have, and takes the picture once it is there', async () => {
+    const vault = memoryVault();
+    const first = await save(vault, book(WITH_ART), pictures().draw);
+    await vault.patchProperties(ABOLETH, { image: 'Art/Mine.png' }, []);
+    const typing = await adopted(vault, first.draft);
+    expect(aboleth(typing)?.art).toEqual(aboleth(first.draft)?.art);
+    vault.pictures.set('Art/Mine.png', bytesOf('png mine'));
+    expect(aboleth(await adopted(vault, typing))?.art).toEqual({ kind: 'vault', path: 'Art/Mine.png' });
+  });
+
+  it('keeps the library token of a statblock whose picture the user took out, in its note or in the book', async () => {
     const vault = memoryVault();
     const library = tokenLibrary();
     const first = await save(vault, book({ type: 'chooseCollection', collectionId: 'c1' }, WITH_ART), pictures().draw, 'with', library);
@@ -73,7 +83,7 @@ describe('a note the user changed in the vault, taken back into the book', () =>
     expect([second.failed, library.removed, library.updated, second.draft.library.map((token) => token.tokenId)]).toEqual([0, [], [], ['t1']]);
     expect(propertiesOf(vault.files.get(ABOLETH))).not.toHaveProperty('image');
     const inBook = await save(vault, draftReducer(first.draft, { type: 'setArt', id: 'statblock-1', art: null }), pictures().draw, 'with', library);
-    expect([library.removed, inBook.draft.library]).toEqual([[['t1']], []]);
+    expect([library.removed, inBook.draft.library.map((token) => token.tokenId)]).toEqual([[], ['t1']]);
   });
 
   it('takes nothing from a note as a save wrote it, one gone, or one whose properties cannot be read', async () => {
@@ -157,9 +167,9 @@ describe('a book that reads its notes back', () => {
 
 describe('a scan extraction\'s book and the vault', () => {
   it('reads back a note its save wrote once the user changes it in the vault, and no other', async () => {
-    const { extraction, vault } = makeExtraction([fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')], 8);
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
-    await settled(extraction, (state) => state.step === 'book');
+    const printed = [fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')];
+    const { extraction, vault } = makeExtraction(printed, 8);
+    await drawnOn(extraction, printed);
     await extraction.book.save();
     const before = extraction.store.getState().draft;
     vault.change('Elsewhere.md', '---\nhp: 1\n---\n');

@@ -36,6 +36,14 @@ async function dicePdf(): Promise<ArrayBuffer> {
       sheet.drawText('Strike deals 2d6 + 3 fire damage on a hit.', { x: 85, y: 520, size: 13, font, color: rgb(0.1, 0.1, 0.1) });
       sheet.drawText('Weak blow deals 1d8 \u2013 1 cold damage, roll d20 to resist.', { x: 85, y: 480, size: 13, font, color: rgb(0.1, 0.1, 0.1) });
       sheet.drawText('Traps: 3D view, 5 ft reach, +4 bonus, year 2024.', { x: 85, y: 440, size: 13, font, color: rgb(0.1, 0.1, 0.1) });
+      // The text layer has spaces whose boxes overlap the digits, as in an OCR layer.
+      const first = 'Fort + ';
+      const second = '16, Cha +1 ';
+      const middle = 85 + font.widthOfTextAtSize(first.trimEnd(), 12) + 0.4;
+      sheet.drawText(first, { x: 85, y: 400, size: 12, font });
+      sheet.drawText(second, { x: middle, y: 400, size: 12, font });
+      sheet.drawText('3', { x: middle + font.widthOfTextAtSize(second.trimEnd(), 12) - 0.5, y: 400, size: 12, font });
+      sheet.drawText('Move +10 feet. See page 16.', { x: 85, y: 360, size: 12, font });
       sheet.drawText('Footer line for page bounds.', { x: 85, y: 110, size: 12, font, color: rgb(0.1, 0.1, 0.1) });
     } else {
       sheet.drawText(`Chapter page ${i + 1}`, { x: 85, y: 520, size: 14, font, color: rgb(0.1, 0.1, 0.1) });
@@ -99,7 +107,7 @@ describe('click-to-roll dice in PDF text', () => {
     const buttons = await waitForDiceButtons(one);
 
     // 2d6+3, 1d8-1, d20 and the bare +4 are dice links; 3D, 5 ft and 2024 render nothing.
-    expect(buttons.map((btn) => btn.getAttribute('data-dice-formula'))).toEqual(['2d6+3', '1d8-1', 'd20', '+4']);
+    expect(buttons.map((btn) => btn.getAttribute('data-dice-formula'))).toEqual(['2d6+3', '1d8-1', 'd20', '+4', '+16', '+13']);
 
     const first = buttons[0]!;
     expect(first.getAttribute('aria-label')).toBe(t('reader.dice.roll', { formula: '2d6+3' }));
@@ -122,12 +130,16 @@ describe('click-to-roll dice in PDF text', () => {
     await userEvent.click(buttons[1]!);
     await userEvent.click(buttons[2]!);
     await userEvent.click(buttons[3]!);
+    await userEvent.click(buttons[4]!);
+    await userEvent.click(buttons[5]!);
     await settle(150);
     expect(one.rolls).toEqual([
       { formula: '2d6+3', options: { label: 'Book', collectionId: 'dragons', document } },
       { formula: '1d8-1', options: { label: 'Book', collectionId: 'dragons', document } },
       { formula: 'd20', options: { label: 'Book', collectionId: 'dragons', document } },
       { formula: '+4', options: { label: 'Book', collectionId: 'dragons', document } },
+      { formula: '+16', options: { label: 'Book', collectionId: 'dragons', document } },
+      { formula: '+13', options: { label: 'Book', collectionId: 'dragons', document } },
     ]);
 
     // Right-click opens dice context menu with normal, advantage, and disadvantage items.
@@ -164,7 +176,7 @@ describe('click-to-roll dice in PDF text', () => {
   it('keeps text selection across dice working without firing a roll and keeps hit boxes aligned under margin crop', async () => {
     const one = await openDiceBook(true);
     const buttons = await waitForDiceButtons(one);
-    expect(buttons.length).toBe(4);
+    expect(buttons.length).toBe(6);
 
     // Hover the page so TextLayer mounts.
     const sheet = sheetOf(one);

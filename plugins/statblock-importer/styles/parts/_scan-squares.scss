@@ -117,6 +117,11 @@ $square-dim-fade: 120ms;
       display: block;
     }
 
+    // Over the frame of the statblock picked, which may hold it.
+    .asi-book-art {
+      z-index: 3;
+    }
+
     .asi-book-art::before {
       border: $square-ring dashed color-mix(in oklch, var(--interactive-accent) 80%, transparent);
     }
@@ -128,6 +133,36 @@ $square-dim-fade: 120ms;
 
     .asi-book-token::before {
       border: $square-ring solid var(--interactive-accent);
+    }
+
+    // A square nobody points at is a fine ring on its page: what Atlas's ring will cover, its name and what can be done
+    // with it come with the pointer, on the page or in the list. A page may hold ten.
+    .asi-book-square--quiet {
+      &::before {
+        border-width: 1.5px;
+      }
+
+      .asi-book-ring,
+      .asi-book-token__name {
+        opacity: 0;
+      }
+
+      &:not(:focus-within) .asi-book-token__acts {
+        opacity: 0;
+      }
+    }
+
+    .asi-book-ring,
+    .asi-book-token__name,
+    .asi-book-token__acts {
+      transition: opacity $square-dim-fade $transition-ease;
+    }
+
+    // Under a finger nothing is pointed at.
+    @media (hover: none) and (pointer: coarse) {
+      .asi-book-square--quiet .asi-book-token__acts {
+        opacity: 1;
+      }
     }
 
     // The square being drawn, over the page it dims, with the circle a token takes of it.
@@ -198,18 +233,28 @@ $square-dim-fade: 120ms;
       font-size: $font-ui-smaller;
     }
 
-    .asi-book-token__remove.btn--icon {
+    // What can be done with the token, in one small bar on its square's upper edge as its name is on the lower one: over
+    // the ring's band, so it covers little of a small figure and no corner.
+    .asi-book-token__acts {
+      display: flex;
       position: absolute;
       top: 0;
-      right: 0;
+      left: 50%;
       z-index: 1;
-      width: $token-remove;
-      height: $token-remove;
+      transform: translate(-50%, -50%);
       border-radius: $radius-full;
+      background: var(--background-primary);
+      box-shadow: $shadow-sm;
 
-      svg {
-        width: $icon-xs;
-        height: $icon-xs;
+      .btn--icon {
+        width: $token-remove;
+        height: $token-remove;
+        border-radius: $radius-full;
+
+        svg {
+          width: $icon-xs;
+          height: $icon-xs;
+        }
       }
     }
   }

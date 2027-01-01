@@ -5,11 +5,11 @@
  * shown keeps its plain numbers (`2d8 - 1`).
  *
  * A reference is named where its number is a term of a sum: after a sign, or opening the roll, in a
- * formula that is a plain sum (`ParsedFormula.linear`). A dice count (`@level d6`) and a factor
- * (`2 * @str`) stay plain numbers, as do a number written with a label of its own (`@str[Might]`)
- * and every number of a formula that multiplies, divides or counts. A named formula the parser
- * refuses (one a label takes past the length limit) is none. The online player page keeps a copy of
- * this rule (`book/rolls/referenceRolls.ts`). Pure.
+ * formula that is a plain sum (`ParsedFormula.linear`). A dice count (`@level d6`), a die's size
+ * (`1d@dex`) and a factor (`2 * @str`) stay plain numbers, as do a number written with a label of
+ * its own (`@str[Might]`) and every number of a formula that multiplies, divides or counts. A named
+ * formula the parser refuses (one a label takes past the length limit) is none. The online player
+ * page keeps a copy of this rule (`book/rolls/referenceRolls.ts`). Pure.
  */
 
 import { parseFormula } from '../../tools/parseFormula';
@@ -37,9 +37,10 @@ export function referenceLabel(path: string): string {
 function namedRoll(filled: Filled, from: number, to: number): string | null {
   let piece = writtenSide(filled.text.slice(from, to)).formula;
   let named = false;
-  for (const reference of [...filled.filled].reverse()) {
+  const added = filled.filled.filter((reference) => reference.added && reference.at >= from && reference.end <= to && filled.text[reference.end] !== '[');
+  for (const reference of added.reverse()) {
     const label = referenceLabel(reference.path);
-    if (!reference.added || label === '' || reference.at < from || reference.end > to || filled.text[reference.end] === '[') continue;
+    if (label === '') continue;
     const at = reference.end - from;
     piece = `${piece.slice(0, at)}[${label}]${piece.slice(at)}`;
     named = true;

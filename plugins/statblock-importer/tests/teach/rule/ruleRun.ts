@@ -148,7 +148,7 @@ export async function runSeed(seed: number, actions: number): Promise<SeedRun> {
   const first = teachBook(taught, NO_TEACHING, book.profiles, TEMPLATES);
   const freshReading = reading(fresh.statblocks);
   const scannedFirst = doubtedThroughout(fresh.statblocks);
-  let session: Session = { book, teaching: NO_TEACHING, growing: null, reply: first, shown: fresh.statblocks, keys: KEYS, labels: LABELS, lines: laidOut.lines };
+  let session: Session = { book, teaching: NO_TEACHING, reply: first, shown: fresh.statblocks, keys: KEYS, labels: LABELS, lines: laidOut.lines };
   const log: string[] = [];
   const report = (broken: readonly string[]): SeedRun => ({
     broken,
@@ -161,7 +161,7 @@ export async function runSeed(seed: number, actions: number): Promise<SeedRun> {
     const facts = { book, fresh: freshReading, before: reading(session.shown), after: reading(reply.read.statblocks), about: step.about, takenBack: step.takenBack, taught: taughtAbout(book, step.teaching), fixedOn: fixedOn(book, step.teaching) };
     const broken = ruleBroken(step.fixed ? { ...facts, fixed: step.fixed } : facts);
     const anew = step.takenBack ? JSON.stringify(teachBook(new TeachingBook(laidOut), step.teaching, book.profiles, TEMPLATES)) : null;
-    session = { ...session, teaching: step.teaching, growing: step.growing, reply, shown: reply.read.statblocks };
+    session = { ...session, teaching: step.teaching, reply, shown: reply.read.statblocks };
     const scanned = step.fixed ? scanPathBroken(book, step, reply.read.statblocks, scannedFirst) : [];
     return [...broken, ...scanned, ...(anew === null || anew === JSON.stringify(reply) ? [] : ['what was taken back still shows: the step reads otherwise than teaching only what remains'])];
   };
@@ -174,7 +174,7 @@ export async function runSeed(seed: number, actions: number): Promise<SeedRun> {
     }
   }
   for (let drawn = pick(random, takeBacks(session)); drawn; drawn = pick(random, takeBacks(session))) {
-    const broken = apply({ ...drawn, growing: null, takenBack: true });
+    const broken = apply({ ...drawn, takenBack: true });
     if (broken.length > 0) return report(broken);
   }
   const last = session.reply;

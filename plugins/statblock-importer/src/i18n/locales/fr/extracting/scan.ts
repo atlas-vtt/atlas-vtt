@@ -1,13 +1,11 @@
 import type { Translation } from '../../../types';
 
 export const scan = {
-  'scan.names': 'Fiches lues jusqu\'ici',
+  'scan.preparing': 'Préparation de ce livre',
   'scan.stopped': 'Lecture arrêtée à la page {page} sur {total}.',
-  'scan.useRead': { one: 'Continuer avec {count} fiche', other: 'Continuer avec {count} fiches' },
   'scan.readAgain': 'Relire',
   'scan.readOn': 'Reprendre la lecture à la page {page}',
   'scan.fit.loading': 'Analyse de vos modèles',
-  'scan.zeroHint': 'Tracez un cadre autour d\'une fiche sur sa page pour que l\'outil la lise.',
   'scan.flag.abilityDoubtful': '{ability} n\'a pas pu être confirmée à partir du modificateur.',
   'scan.flag.abilityAmbiguous': '{ability} pourrait tout aussi bien être un autre nombre.',
   'scan.flag.tableRows': 'La table des valeurs de caractéristiques n\'a pas été trouvée en entier.',

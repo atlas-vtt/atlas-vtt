@@ -3,7 +3,9 @@ import { pdfOf, type DraftPdf } from '../../book/pdfRecord';
 import { listOf, rectOf } from '../../store/fileParse';
 import { fieldsOf } from '../book/draftParse';
 import { parseDoubts, storedStatblocks } from '../doubtKind';
-import { parseRegions } from '../fieldRegions';
+import { bookSchemaOf, type BookSchema } from '../../ownSchema/bookSchemaRecord';
+import type { Rect } from '../../geometry/rect';
+import { placesOf } from '../fieldRegions';
 import { FIVE_E_TEMPLATE_ID } from '../fiveEValues';
 import type { ReadStatblock } from '../scanJobTypes';
 import { checkpointOf } from './checkpointParse';
@@ -30,6 +32,8 @@ export interface KeptReading {
   /** The template its statblocks are keyed for where they name none of their own. */
   readonly template: string | null;
   readonly statblocks: readonly ReadStatblock[];
+  /** The templates the reading made of the Book itself; absent where it read into the vault's. */
+  readonly schema?: BookSchema;
   /** Zero-based pages that could not be read. */
   readonly skippedPages: readonly number[];
   readonly progress: ReadingProgress;
@@ -59,6 +63,11 @@ export function readShare(reading: KeptReading): number {
 const isString = (value: unknown): value is string => typeof value === 'string';
 const isPage = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
+function partOf(value: unknown): { readonly page: number; readonly rect: Rect } | null {
+  const rect = isPlainRecord(value) ? rectOf(value.rect) : null;
+  return rect && isPlainRecord(value) && isPage(value.page) ? { page: value.page, rect } : null;
+}
+
 function statblockOf(value: unknown): ReadStatblock | null {
   if (!isPlainRecord(value) || !isString(value.id) || !isPage(value.page)) return null;
   const rect = rectOf(value.rect);
@@ -66,8 +75,9 @@ function statblockOf(value: unknown): ReadStatblock | null {
   const fields = fieldsOf(value.fields);
   const doubts = parseDoubts(value.flags);
   if (!rect || continuation === null || !fields || !doubts || !(value.templateId === undefined || isString(value.templateId))) return null;
-  const regions = parseRegions(value.regions);
-  return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), fields, doubts, ...(isString(value.templateId) ? { templateId: value.templateId } : {}), ...(regions ? { regions } : {}) };
+  const further = value.furtherParts === undefined ? undefined : listOf(value.furtherParts, partOf);
+  if (further === null) return null;
+  return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), fields, doubts, ...(isString(value.templateId) ? { templateId: value.templateId } : {}), ...placesOf(value) };
 }
 
 /**
@@ -106,5 +116,6 @@ export function parseKeptReading(text: string, sha256: string): KeptReading | nu
   const progress = pdf ? progressOf(raw.progress, pdf.pageCount) : null;
   const reader = progress ? stampOf(raw.reader, progress.kind === 'partial') : null;
   if (!pdf || !reader || !statblocks || !skippedPages || !progress) return null;
-  return { version: 1, pdf, reader, template: templateOf(raw.template), statblocks, skippedPages, progress };
+  const schema = bookSchemaOf(raw.schema);
+  return { version: 1, pdf, reader, template: templateOf(raw.template), statblocks, ...(schema ? { schema } : {}), skippedPages, progress };
 }

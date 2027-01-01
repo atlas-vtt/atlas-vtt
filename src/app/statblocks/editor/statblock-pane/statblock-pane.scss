@@ -64,25 +64,6 @@ $header-control-radius: atlas-panel-inset-radius-value($surface-inset, calc(var(
     height: var(--input-height);
   }
 
-  .atlas-sb-pane-menu-button {
-    @include atlas-flex-row($spacing-xs);
-    min-width: 0;
-    max-width: 100%;
-
-    svg {
-      width: $icon-xs;
-      height: $icon-xs;
-      flex-shrink: 0;
-      color: var(--text-muted);
-    }
-  }
-
-  .atlas-sb-pane-menu-button__text {
-    @include atlas-flex-row($spacing-xs);
-    @include atlas-truncate;
-    min-width: 0;
-  }
-
   // ── Card ────────────────────────────────────────────────────────────────
   // Centred; a one-column template keeps the DM screen's widest feed.
   .atlas-sb-pane-card {

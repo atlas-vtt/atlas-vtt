@@ -8,13 +8,19 @@
 import type { FieldRecord } from './fieldValues';
 import { readField } from './fieldValues';
 import { referenceNumber, roundForDisplay } from './numberText';
+import { FORMULA_LIMITS } from '../../tools/formulaTypes';
+import { DIE_BEFORE_REFERENCE } from '../../tools/rollSyntax';
 import { writtenSide } from '../../tools/writtenAdvantage';
-import { DICE_AFTER, namesReference, readReference, type FieldLookup } from './references';
+import { DICE_AFTER, DIE_BEFORE, namesReference, readReference, type FieldLookup } from './references';
 import type { TemplateField } from '../model/templateTypes';
 
-/** An `@` right after a letter or digit is part of a word (an address, `art@2x.png`), never a reference. */
+/** An `@` right after a letter or digit is part of a word (an address, `art@2x.png`), never a reference, but after a die's `d` (`DIE_BEFORE`). */
 const IN_WORD = /[\p{L}\p{N}]/u;
 const SPACES = /^[ \t]*/;
+/** More characters than a die's count and what must stand before it ever take. */
+const DIE_LENGTH = 24;
+/** Whether a number is the size of a die the parser takes. */
+const isDieSize = (value: number): boolean => Number.isInteger(value) && value >= 2 && value <= FORMULA_LIMITS.faces;
 /** An operator the number comes after, with the spaces after it: `+ ` in `1d8 + @str`, a typeset minus too. */
 const OPERATOR_BEFORE = /([+\-−–*/×÷])([ \t]*)$/;
 const MINUS = /[-−–]/;
@@ -46,7 +52,7 @@ function mergedSigns(text: string): string {
  * Where a reference stood in the written text (`from`, `to`) and where its number stands in the
  * filled one (`at`, `end`). A negative number whose sign took over the one before it (`+ @x` reading
  * `- 1`) takes in that sign on both sides. `path` is the path read, as written; `added` says the
- * number is a term of a sum (after a sign, or opening the text), not a dice count or a factor.
+ * number is a term of a sum (after a sign, or opening the text), not a dice count, a die's size or a factor.
  */
 export interface FilledReference {
   readonly from: number;
@@ -65,8 +71,8 @@ export interface Filled {
   readonly filled: FilledReference[];
 }
 
-/** `text` with every reference that names a number written as it; `unresolved` lists those that name none. */
-export function fillReferences(text: string, lookup: FieldLookup): Filled {
+/** `text` with every reference that names a number written as it; `unresolved` lists those that name none, or no size a die can have (`sizes` reads those). */
+export function fillReferences(text: string, lookup: FieldLookup, sizes: FieldLookup = lookup): Filled {
   if (!namesReference(text)) return { text, unresolved: [], filled: [] };
   let out = '';
   const unresolved: string[] = [];
@@ -75,7 +81,9 @@ export function fillReferences(text: string, lookup: FieldLookup): Filled {
   while (cursor < text.length) {
     const at = text.indexOf('@', cursor);
     if (at < 0) break;
-    const reference = at > 0 && IN_WORD.test(text[at - 1]!) ? null : readReference(text, at, lookup);
+    const sizesDie = at > 0 && /d/i.test(text[at - 1]!) && DIE_BEFORE.test((out + text.slice(cursor, at)).slice(-DIE_LENGTH));
+    const inWord = at > 0 && IN_WORD.test(text[at - 1]!) && !sizesDie;
+    const reference = inWord ? null : readReference(text, at, sizesDie ? sizes : lookup);
     if (reference === null) {
       out += text.slice(cursor, at + 1);
       cursor = at + 1;
@@ -83,7 +91,7 @@ export function fillReferences(text: string, lookup: FieldLookup): Filled {
     }
     out += text.slice(cursor, at);
     const value = 'missing' in reference ? null : referenceNumber(reference.value);
-    if (value === null || 'missing' in reference) {
+    if (value === null || 'missing' in reference || (sizesDie && !isDieSize(value))) {
       unresolved.push('missing' in reference ? reference.missing : reference.field);
       out += text.slice(at, reference.end);
       cursor = reference.end;
@@ -92,6 +100,13 @@ export function fillReferences(text: string, lookup: FieldLookup): Filled {
     const start = out.length;
     const path = reference.field;
     const rest = text.slice(reference.end);
+    if (sizesDie) {
+      // A die's size stands against its `d`: `1d@dex` reads `1d8`
+      out += numberText(value);
+      cursor = reference.end;
+      filled.push({ from: at, to: cursor, at: start, end: out.length, path, added: false });
+      continue;
+    }
     if (DICE_AFTER.test(rest)) {
       // A dice count stands against its die: `@level d6` reads `3d6`
       out += numberText(value);
@@ -153,17 +168,23 @@ export function namedReferences(value: unknown): string[] {
   return stringsIn(value).flatMap((text) => fillReferences(text, () => undefined).unresolved);
 }
 
-/** A reference written as part of a formula: next to an operator or a dice term, `+ @str`, `@level d6`. */
-const IN_FORMULA = /(?:[+\-−–*/×(]\s*@[\w.-]+|@[\w.-]+\s*(?:[+\-−–*/×)]|[dD]\d))/;
+/** A reference written as part of a formula: next to an operator or a dice term, `+ @str`, `@level d6`, `1d@dex` (as `DIE_BEFORE` reads it). */
+const IN_FORMULA = new RegExp(String.raw`(?:(?:[+\-−–*/×(]\s*|${DIE_BEFORE_REFERENCE})@[\w.-]+|@[\w.-]+\s*(?:[+\-−–*/×)]|d\d))`, 'iu');
 
 /** The unresolved references of a shown value that stand in a formula, strings at any depth: where prose names someone (`Ask @DM`) is none. */
 export function formulaReferences(value: unknown): string[] {
   return namedReferences(stringsIn(value).filter((text) => IN_FORMULA.test(text)));
 }
 
-/** Typed text with every reference read as 1, to check what it would be once filled in (`2d6 + @str` reads `2d6 + 1`). */
-export function withReferencesAsOne(text: string): string {
-  return fillReferences(text, () => 1).text;
+/** A die whose size is a reference, written against the reference before it: its count's (`@leveld@dex`) or one it is taken from (`@dex-1d@str`). */
+const COMPACT_DIE = /(@[A-Za-z_][\w.-]*?)((?:-\d*)?[dD])(?=@[A-Za-z_])/g;
+
+/**
+ * Typed text with every reference read as 1, and as 2 where it is a die's size (no die has one side), to
+ * check what it would be once filled in: `2d6 + @str` reads `2d6 + 1`, `1d@dex` reads `1d2`.
+ */
+export function withStandIns(text: string): string {
+  return fillReferences(text.replace(COMPACT_DIE, '$1 $2'), () => 1, () => 2).text;
 }
 
 /** Whether any string inside a value names a reference. */

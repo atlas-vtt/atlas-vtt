@@ -1,4 +1,4 @@
-import { isPlayerBookType, isRecord, parseBookTokenMessage, type BookQuest } from '../../protocol/index.ts';
+import { isPlayerBookType, isRecord, parseBookParts, parseBookTokenMessage, type BookQuest } from '../../protocol/index.ts';
 import type { ResourceDefinition } from '../../../resources/resourceTypes';
 import { ArtRefs } from '../artRefs.ts';
 import { every } from '../companionTimers.ts';
@@ -86,7 +86,7 @@ export class BookShare {
   /** What each connected player was last sent. */
   private readonly sent = new Map<string, SentBook>();
   /** The players whose page reads its book in parts (`book-parts`): they get a changed world map or quests alone. */
-  private readonly parts = new Set<string>();
+  private readonly parts = new Map<string, string | undefined>();
   /** The whole books players are owed for writes of theirs that were refused. */
   private readonly owed: OwedBooks;
   /** The people an item can be handed to. */
@@ -96,13 +96,13 @@ export class BookShare {
   /** The notes and pins players share with everyone. */
   private readonly shared: SharedWritings;
   /** The books each player's notes and pins lie in. */
-  private readonly writingBooks: WritingBooks;
+  readonly writingBooks: WritingBooks;
   private stopEdits: () => void = () => undefined;
   /** The passes over the books asked for, made once per burst. */
   private readonly passes = new BookPasses((scope) => this.whileRunning(() => this.pass(scope)));
   private stopPoll: (() => void) | null = null;
   /** What players write, taken once the quests a note may name and the characters are read. */
-  private readonly writes: PlayerWrites;
+  readonly writes: PlayerWrites;
   private readonly writer: BookWriter;
 
   constructor(ports: BookSharePorts, shelf: BookShelf) {
@@ -113,7 +113,7 @@ export class BookShare {
     this.maps = new WorldMaps({ stat: (path) => ports.stat(path), readImage: (path) => ports.readImage(path), stored: ports.stored, source: () => ports.worldMap(), read: () => this.update(), drawLights: ports.drawLights, ...fogPicture });
     this.mapForms = new WorldMapForms(this.maps, new WorldMapSigns(() => ports.randomId()));
     this.owed = new OwedBooks(ports, (player) => this.sendBook(player));
-    this.writes = new PlayerWrites({ send: (body, to) => ports.send(body, to), take: (player) => this.rate.take(player, ports.now()), write: (...write) => this.writer.write(...write), owe: (player) => this.whileRunning(() => this.owed.owe(player)) }, shelf);
+    this.writes = new PlayerWrites({ list: (player) => this.parts.get(player), send: (body, to) => ports.send(body, to), take: (player) => this.rate.take(player, ports.now()), write: (...write) => this.writer.write(...write), owe: (player) => this.whileRunning(() => this.owed.owe(player)) }, shelf);
     this.party = new PartyShare({ send: (body, to) => ports.send(body, to), clock: () => ports.clock(), playersOf: (key) => this.characters.playersOf(key).filter((player) => this.isOnline(player)), sendBook: (player) => this.sendBook(player) }, shelf);
     this.writingBooks = new WritingBooks(ports, this.characters);
     this.shared = new SharedWritings({
@@ -267,7 +267,7 @@ export class BookShare {
   receive(from: string, body: unknown): boolean {
     if (!isRecord(body)) return false;
     if (body.t === 'book-parts') {
-      this.parts.add(from);
+      this.parts.set(from, parseBookParts(body).list);
       this.party.reads(from, body.bag === true);
       this.shared.reads(from, body.shared === true);
       this.rests.party.reached(from);

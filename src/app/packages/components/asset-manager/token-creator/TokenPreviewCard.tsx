@@ -1,9 +1,13 @@
 import { TokenSizeSelect } from './TokenSizeSelect';
 import { CardFigure } from '../../../../ringPanel/CardFigure';
-import { useCardRingDefaults, useOptionalApp } from '../../../../ringPanel/creatorCards';
+import { cssUrl } from '../../../../tokenLooks/portraitLayout';
+import { keepsStoredArt, useCardRingDefaults, useOptionalApp } from '../../../../ringPanel/creatorCards';
 import { cardFramed } from '../../../../ringPanel/cardFrame';
 import { previewLookPatch } from '../../../../ringPanel/creatorLook';
 import { CardArc } from '../../../../ringPanel/CardArc';
+import { cardShownLook } from '../../../../ringPanel/cardShown';
+import { artReach } from '../../../../ringPanel/overReach';
+import { fitZoom } from '../../../../ringPanel/useEraserView';
 import { arcOf } from '../../../../tokenLooks/overArc';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Check, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
@@ -12,10 +16,10 @@ import { Button } from '../../primitives/button';
 import { Slider } from '../../primitives/slider';
 import { LabelTooltip } from '../../primitives/tooltip';
 import { Skeleton } from '../../primitives/Skeleton';
-import { clampImagePosition, cropReset, renderedImageRect } from './cropMath';
+import { clampImagePosition, cropReset, renderedImageRect, zoomedTo, zoomMin } from './cropMath';
 import type { ImageAspect } from './cropMath';
 import type { ScaleDown } from '../../../../imageProcessing/imageJob';
-import { clampZoom, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './types';
+import { ZOOM_MAX, ZOOM_STEP } from './types';
 import type { CreatorMode, ImagePosition, TokenPreview, TokenPreviewPatch } from './types';
 import { t } from '../../../../i18n';
 
@@ -27,7 +31,13 @@ interface TokenPreviewCardProps {
   /** Stable callbacks that take the preview's id, so an unchanged card never renders again. */
   onChange: (id: string, patch: TokenPreviewPatch) => void;
   onToggleSelected: (id: string) => void;
-  onRemove: (id: string) => void;
+  /** Left out, the card cannot be taken out. */
+  onRemove?: ((id: string) => void) | undefined;
+  /** Its overflow area is being set, one card's at a time; `leaving`: the handles are away and it goes back to its place. */
+  stage?: 'open' | 'leaving' | null;
+  /** It grows out of the grid for that. */
+  lifted?: boolean;
+  onHandles?: (id: string, open: boolean) => void;
 }
 
 /** How much smaller a token whose art comes over its ring stands in its well (`--over` in `_card.scss`), so a drag moves the art as far as the hand. */
@@ -36,17 +46,17 @@ const WHEEL_ZOOM_SENSITIVITY = 0.0025;
 const ENTER_STAGGER_CAP = 12;
 
 /** Natural size of the image behind a URL, for aspect-aware drag limits. */
-function useImageAspect(url: string): ImageAspect | null {
+function useImageAspect(url: string, known?: ImageAspect): ImageAspect | null {
   const [aspect, setAspect] = useState<ImageAspect | null>(null);
   useEffect(() => {
-    if (!url) return;
+    if (!url || known) return;
     let cancelled = false;
     const image = new Image();
     image.onload = () => { if (!cancelled) setAspect({ width: image.naturalWidth, height: image.naturalHeight }); };
     image.src = url;
     return () => { cancelled = true; };
-  }, [url]);
-  return aspect;
+  }, [url, known]);
+  return known ?? aspect;
 }
 
 /**
@@ -86,7 +96,7 @@ function ScaledDownBadge({ scaledDown }: { scaledDown: ScaleDown }): React.JSX.E
  * import changes a few cards at a time, and rendering every card for each
  * change made thousands of previews crawl.
  */
-export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, mode, enterIndex = 0, onChange: onChangePreview, onToggleSelected, onRemove }: TokenPreviewCardProps): React.JSX.Element {
+export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, mode, enterIndex = 0, onChange: onChangePreview, onToggleSelected, onRemove, stage = null, lifted = false, onHandles }: TokenPreviewCardProps): React.JSX.Element {
   const onChange = (patch: TokenPreviewPatch): void => onChangePreview(preview.id, patch);
   // Decided once, at mount: switching it later would cut the enter animation short
   const [entrance] = useState(enterIndex);
@@ -101,7 +111,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
   const isCropEditable = mode === 'token';
   const ringDefaults = useCardRingDefaults(app);
   const framed = isCropEditable && cardFramed(preview, ringDefaults);
-  const aspect = useImageAspect(preview.previewUrl);
+  const aspect = useImageAspect(preview.previewUrl, preview.file ? preview.framing?.size : preview.storedArt?.size);
   const wellSize = useWellSize(artElement);
 
   const clampPosition = useCallback(
@@ -110,7 +120,8 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
   );
 
   useEffect(() => {
-    if (!isCropEditable) return;
+    // A saved crop can lie on a rounded edge. Only a user edit should move it.
+    if (!isCropEditable || keepsStoredArt(previewRef.current, ringDefaults)) return;
     const { imagePosition, imageScale } = previewRef.current;
     const clamped = clampPosition(imagePosition, imageScale);
     if (clamped.x !== imagePosition.x || clamped.y !== imagePosition.y) onChangeRef.current({ imagePosition: clamped });
@@ -122,18 +133,22 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       e.preventDefault();
       if (artElement.querySelector('.atlas-eraser')) return;
       const next = previewRef.current.imageScale * Math.exp(-e.deltaY * WHEEL_ZOOM_SENSITIVITY);
-      onChangeRef.current({ imageScale: clampZoom(next) });
+      onChangeRef.current(zoomedTo(previewRef.current, framed, next));
     };
     artElement.addEventListener('wheel', handleWheel, { passive: false });
     return () => artElement.removeEventListener('wheel', handleWheel);
-  }, [artElement, isCropEditable]);
+  }, [artElement, isCropEditable, framed]);
 
   const over = framed && app && aspect ? arcOf(preview.look?.over) : null;
   // Which part comes over the ring is chosen with the handles out, and the token seen as it will be with them away.
-  const [arcAsked, setArcOpen] = useState(false);
-  const arcOpen = arcAsked && over !== null;
-  if (arcAsked && !over) setArcOpen(false);
-  const setScale = (scale: number): void => onChange({ imageScale: clampZoom(scale) });
+  const arcOpen = stage === 'open' && over !== null;
+  const setArcOpen = (open: boolean): void => onHandles?.(preview.id, open);
+  // Its art put back inside the ring, by the ring sidebar or with the ring itself, there is no area left to set.
+  const [erasing, setErasing] = useState(false);
+  const nothingToSet = stage === 'open' && !over;
+  useEffect(() => { if (nothingToSet) onHandles?.(preview.id, false); }, [nothingToSet, onHandles, preview.id]);
+  const setScale = (scale: number): void => onChange(zoomedTo(preview, framed, scale));
+  const leastZoom = zoomMin(preview, framed);
   const initialCrop = cropReset(preview, framed);
   const resetCrop = (): void => onChange(initialCrop);
 
@@ -143,13 +158,15 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
     const target = e.currentTarget;
     const startPosition = preview.imagePosition;
     const size = (target.getBoundingClientRect().width || 1) * (over ? OVER_VIEW : 1);
+    // With the handles out the token is seen as small as its art needs to be seen whole.
+    const seen = (): number => (arcOpen && aspect ? fitZoom(artReach(cardShownLook(previewRef.current, ringDefaults, aspect).art, aspect)) : 1);
     target.setPointerCapture(e.pointerId);
     target.classList.add('atlas-dragging');
 
     const handleMove = (move: PointerEvent): void => {
       const next = {
-        x: startPosition.x + (move.clientX - e.clientX) / size,
-        y: startPosition.y + (move.clientY - e.clientY) / size,
+        x: startPosition.x + (move.clientX - e.clientX) / (size * seen()),
+        y: startPosition.y + (move.clientY - e.clientY) / (size * seen()),
       };
       onChange({ imagePosition: clampPosition(next, previewRef.current.imageScale) });
     };
@@ -172,7 +189,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
     : { backgroundSize: 'contain', backgroundPosition: 'center' };
   // A token's card draws its art through its look (`CardFigure`); the layer under it only takes the drag and the wheel.
   const drawsLook = isCropEditable && app !== null;
-  const imageStyle: React.CSSProperties = preview.previewUrl && !drawsLook ? { backgroundImage: `url(${preview.previewUrl})`, ...placement } : {};
+  const imageStyle: React.CSSProperties = preview.previewUrl && !drawsLook ? { backgroundImage: cssUrl(preview.previewUrl), ...placement } : {};
 
   const zoomPercent = Math.round(preview.imageScale * 100);
 
@@ -190,8 +207,8 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       {/* The card never shows the upload itself: its place is held until the converted image is there. */}
       {preview.isOptimizing && <Skeleton className="atlas-token-card__pending" live />}
       {preview.refused !== undefined && <p className="atlas-token-card__refused" role="alert">{preview.refused}</p>}
-      {drawsLook && aspect && !preview.isOptimizing && preview.refused === undefined && <CardFigure app={app} preview={preview} size={aspect} />}
-      {drawsLook && aspect && <CardArc size={aspect} preview={preview} arc={over} framed={framed} open={arcOpen} onOpen={setArcOpen} onChange={(change) => onChange(previewLookPatch(preview, change))} />}
+      {drawsLook && aspect && !preview.isOptimizing && preview.refused === undefined && <CardFigure app={app} preview={preview} size={aspect} lean={!arcOpen} sharp={stage !== null} />}
+      {drawsLook && aspect && <CardArc size={aspect} preview={preview} arc={over} framed={framed} open={arcOpen} onOpen={setArcOpen} onChange={(change) => onChange(previewLookPatch(preview, change))} onErasing={setErasing} />}
 
       <LabelTooltip label={t('creator.select', { name: preview.name })}>
         <button
@@ -204,7 +221,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
           <Check />
         </button>
       </LabelTooltip>
-      <LabelTooltip label={t('common.remove')}>
+      {onRemove && <LabelTooltip label={t('common.remove')}>
         <Button
           variant="ghost"
           size="icon"
@@ -213,7 +230,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
         >
           <Trash2 />
         </Button>
-      </LabelTooltip>
+      </LabelTooltip>}
 
       {mode === 'map' && preview.scaledDown && <ScaledDownBadge scaledDown={preview.scaledDown} />}
     </div>
@@ -221,7 +238,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
 
   return (
     <div
-      className={cn('atlas-token-card', `atlas-token-card--${mode}`, preview.isSelected && 'atlas-selected', !framed && 'atlas-token-card--unframed', over && 'atlas-token-card--over', arcOpen && 'atlas-token-card--arc', entrance === null && 'atlas-token-card--settled')}
+      className={cn('atlas-token-card', `atlas-token-card--${mode}`, preview.isSelected && 'atlas-selected', !framed && 'atlas-token-card--unframed', over && 'atlas-token-card--over', arcOpen && 'atlas-token-card--arc', lifted && stage !== null && 'atlas-token-card--staged', entrance === null && 'atlas-token-card--settled')}
       style={{ '--atlas-enter-index': Math.min(entrance ?? 0, ENTER_STAGGER_CAP) } as React.CSSProperties}
       onKeyDown={arcOpen ? (e) => {
         if (e.key !== 'Escape') return;
@@ -230,7 +247,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
         setArcOpen(false);
       } : undefined}
     >
-      {isCropEditable ? <LabelTooltip label={t('creator.cropHint')}>{art}</LabelTooltip> : art}
+      {isCropEditable ? <LabelTooltip label={t(erasing ? 'ringPanel.eraseHint' : 'creator.cropHint')}>{art}</LabelTooltip> : art}
 
       <span id={nameLabelId} hidden>{t(`creator.${mode}.name`)}</span>
       <input
@@ -248,14 +265,14 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       {isCropEditable && (
         <div className="atlas-token-card__zoom">
           <LabelTooltip label={t('creator.zoomOut')}>
-            <Button variant="ghost" size="icon" className="atlas-token-card__zoom-btn" onClick={() => setScale(preview.imageScale - ZOOM_STEP)} disabled={preview.imageScale <= ZOOM_MIN}>
+            <Button variant="ghost" size="icon" className="atlas-token-card__zoom-btn" onClick={() => setScale(preview.imageScale - ZOOM_STEP)} disabled={preview.imageScale <= leastZoom}>
               <ZoomOut />
             </Button>
           </LabelTooltip>
           <LabelTooltip label={t('creator.zoom')}>
             <Slider
               value={[preview.imageScale]}
-              min={ZOOM_MIN}
+              min={leastZoom}
               max={ZOOM_MAX}
               step={0.01}
               onValueChange={(v) => setScale(v[0] ?? preview.imageScale)}

@@ -11,6 +11,7 @@ import { gridScoreCells, labelGrids } from './labelGrid';
 import { besidePairs } from './segments';
 import { recordColumns } from './recordColumns';
 import { withRaisedSpans } from './spanLines';
+import { LIST_ITEM } from '../../scanJob/bookText';
 
 /**
  * A record read into slots, label pairs, entries and free text (spikes-reading §3): paragraphs in
@@ -180,7 +181,7 @@ export function readRecord(lines: readonly BookLine[], record: StatRecord, bookR
     // Bullets under an entry that is no bullet itself are its list (the outcomes an entry lists).
     const bulleted = paragraph.lines[0]?.line.bullet === true;
     if (lastEntry && !lastEntry.bullet && lastEntry.head === head && head !== null && bulleted && seenStat) {
-      lastEntry.desc = `${lastEntry.desc}\n- ${stripBullet(text).trim()}`;
+      lastEntry.desc = `${lastEntry.desc}\n${LIST_ITEM}${stripBullet(text).trim()}`;
       lastEntry.spans.push(...spansOf(paragraph));
       continue;
     }

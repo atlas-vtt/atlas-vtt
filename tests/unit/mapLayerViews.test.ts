@@ -186,13 +186,13 @@ describe("the players' initiative list", () => {
     expect(empty.childElementCount).toBe(0);
   });
 
-  it('names only the combatants whose nameplate the GM\'s map shows, a placeholder standing for the rest', () => {
+  it('names only the combatants whose nameplate the GM\'s map shows, and leaves the rest without a name', () => {
     const own = { ...tokens, ogre: { ...tokens.ogre!, showNameplate: true } };
     const list = playersListOf({ entries, isActive: true, round: 1 }, own, { initiative: TURN_ORDER });
     const container = createDiv();
     renderPlayerInitiative(container, list, { showNames: true, mapShowsNameplates: false, portraitSrc: () => 'art.png' });
     const names = [...container.querySelectorAll('.atlas-initiative-card__name')].map((name) => name.textContent);
-    expect(names).toEqual(['Unknown Creature', 'ogre']);
+    expect(names).toEqual(['ogre']);
     expect(container.textContent).not.toContain('hero');
   });
 

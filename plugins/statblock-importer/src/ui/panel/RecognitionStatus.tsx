@@ -1,5 +1,6 @@
 import React from 'react';
 import { t } from '../../i18n';
+import { holdsReading } from '../../scanJob/book/tokenDraft';
 import type { RecognitionState } from '../../scanJob/recognition/bookRecognition';
 import { Button, ProgressBar } from '../common/primitives';
 import { useExtractionStateOr, useOptionalExtraction } from '../scan/useExtraction';
@@ -13,7 +14,7 @@ const IDLE: RecognitionState = { kind: 'idle' };
 export function RecognitionStatus(): React.JSX.Element | null {
   const extraction = useOptionalExtraction();
   const state = useExtractionStateOr((each) => each.recognition, IDLE);
-  const read = useExtractionStateOr((each) => each.draft !== null || each.phase.kind === 'read', false);
+  const read = useExtractionStateOr((each) => holdsReading(each.draft) || each.phase.kind === 'read', false);
   const recognition = extraction?.recognition;
   if (!recognition || state.kind === 'idle' || state.kind === 'done') return null;
   const said = state.kind === 'failed'

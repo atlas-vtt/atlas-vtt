@@ -9,7 +9,7 @@ import { parseMovementRules, savedMovementRules, type MovementRules } from '../.
 import { collectionResources } from '../../../resources/collectionResources';
 import { keepingPlayerVisibility, savedResources } from '../../../resources/resourceDefinitions';
 import type { ResourceDefinition } from '../../../resources/resourceTypes';
-import { barsToShowOnScenes, withChangedBars } from '../../../resources/sceneVisibility';
+import { barsToShowOnScenes, UNSET_BAR_WIDGETS, withChangedBars } from '../../../resources/sceneVisibility';
 import type { CollectionGridDefaults, ConditionDefinition } from '../../../types/collectionSettingsTypes';
 import type { DiceRules } from '../../../types/diceRulesTypes';
 import type { DiceSet } from '../../../types/diceSetTypes';
@@ -84,7 +84,6 @@ export function useRulesDraft(): RulesDraft {
 
   const load = useCallback((settings: RulesSettings): void => {
     setGridDefaults(settings.gridDefaults ?? structuredClone(DEFAULT_GRID_DEFAULTS));
-    setDefaultWidgets(settings.defaultWidgets ?? {});
     setDefaultTokenVision(settings.defaultTokenVision);
     setSenses(parseSenseDefinitions(settings.senses));
     // An empty list is no list of its own: the rules then read their preset's.
@@ -95,6 +94,7 @@ export function useRulesDraft(): RulesDraft {
     loadedResources.current = loaded;
     systemApplied.current = false;
     setResources(loaded);
+    setDefaultWidgets(settings.defaultWidgets ?? UNSET_BAR_WIDGETS);
     setDice(settings.dice);
     setDiceSetId(settings.diceSetId);
     setInitiative(parseInitiativeRules(settings.initiative));

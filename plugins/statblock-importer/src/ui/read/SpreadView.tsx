@@ -5,7 +5,7 @@ import type { PageTone } from '../../read/readerTypes';
 import { viewOf, viewPages, viewSlots } from '../../read/spreads';
 import { warmTonedBitmap } from '../common/drawTonedBitmap';
 import { useBookSession, usePageCount } from '../panel/PanelContext';
-import { useSpreadLayerHost } from '../tools/toolHosts';
+import { useSpreadLayerHost, useSpreadMoverHost } from '../tools/toolHosts';
 import { usePages } from './PagesContext';
 import { largestPage, SPINE } from './spreadShape';
 import { pageRenderScale } from './spreadZoom';
@@ -165,6 +165,7 @@ export function SpreadView({
   }, []);
 
   const pan = useSpreadZoom(area, layer, base, room, viewer.zoom, dispatch, warmZoom);
+  useSpreadMoverHost(pan.mover);
   useWheelTurns(area, useCallback((step: number) => dispatch({ type: 'step', step, pageCount }), [dispatch, pageCount]));
   const travel = useRef<{ view: number; at: number; direction: 1 | -1; fast: boolean }>({ view, at: Number.NEGATIVE_INFINITY, direction: 1, fast: false });
   if (travel.current.view !== view) {

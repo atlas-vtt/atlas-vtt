@@ -28,7 +28,7 @@ function storedBackground(background: ShownBackground | null): LookBackground | 
 export function placedPanelValue(shown: ShownLook, stored?: LookBackground | null): PanelValue {
   // A vellum tells the panel what was chosen, which what it shows no longer says; one that came by itself shows only with a ring that takes it.
   const background = vellumOf(stored) !== null && shown.background !== null && (!isAutoVellum(stored) || takesAutoVellum(shown.ring)) ? stored : storedBackground(shown.background);
-  return { ring: shown.ring?.id ?? null, colour: shown.colour, background, over: shown.over !== null };
+  return { ring: shown.ring?.id ?? null, colour: shown.colour, background, over: shown.over !== null, depth: shown.depth };
 }
 
 /** What a placed token's own look, over its library token's (`library`), says of its background; undefined for nothing chosen. */

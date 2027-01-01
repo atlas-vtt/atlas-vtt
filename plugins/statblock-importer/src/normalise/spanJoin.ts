@@ -1,12 +1,13 @@
 /**
  * Ligature splits: InDesign books set "fi", "fl" and "ffi" as one glyph, and the text layer breaks
  * the word there ("Diffi  culty", "fl ying"). MuPDF then puts a space where no gap is: measured on
- * one book, the ink of the two halves touches (gap 0.000 em), while the narrowest real word
- * space was 0.16 em and the median 0.24 em. A space run between two letters whose ink is closer
- * than `LIGATURE_GAP_EM` is dropped.
+ * 42 books, the ink of the two halves touches (gap within 0.02 em of none), while a line set tight
+ * to fit has real word spaces from 0.04 em, and spaces of a tracked heading let the boxes of the
+ * letters beside them overlap by 0.05 em and more. A space run between two letters is dropped only
+ * where their ink is within `LIGATURE_GAP_EM` of touching.
  */
 
-export const LIGATURE_GAP_EM = 0.1;
+export const LIGATURE_GAP_EM = 0.03;
 
 const LETTER = /\p{L}/u;
 
@@ -39,7 +40,7 @@ export function keptChars(text: string, quads: Float32Array, charStart: number, 
     const before = text[i - 1];
     const after = text[end];
     const split = end < text.length && before !== undefined && after !== undefined && LETTER.test(before) && LETTER.test(after)
-      && edges(quads, charStart + end)[0] - edges(quads, charStart + i - 1)[1] < LIGATURE_GAP_EM * size;
+      && Math.abs(edges(quads, charStart + end)[0] - edges(quads, charStart + i - 1)[1]) < LIGATURE_GAP_EM * size;
     if (!split) for (let k = i; k < end; k++) kept.push(k);
     i = end;
   }

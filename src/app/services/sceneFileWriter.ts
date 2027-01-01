@@ -21,6 +21,9 @@ const KEPT_SAVERS = 5;
  * save, so frequent store writes (drags, selection) never pay for a full-map JSON.stringify.
  */
 export class SceneFileWriter<V> {
+  /** A flush may give up on a failed or stuck save. A book receipt for that scene cannot. */
+  private readonly unwritten = new Set<string>();
+  private retry: { path: string; snapshot: V } | null = null;
   private readonly pendingWrites = new Map<string, Promise<void>>();
   private readonly savers = new Map<string, DebouncedFunction<[path: string, snapshot: V]>>();
   /**
@@ -70,9 +73,10 @@ export class SceneFileWriter<V> {
   }
 
   /** Writes every scheduled snapshot now and waits for the writes, but not forever. */
-  async flush(): Promise<void> {
+  async flush(required?: string): Promise<void> {
     // ALL scenes, not just the current one: a scene switch must see the old scene's saves complete
     for (const saver of this.savers.values()) saver.flush();
+    if (required !== undefined && this.retry?.path === required && this.isBoundTo(required)) this.queue(required, this.retry.snapshot);
     // A timer may already have started a save before flush was called.
     while (this.pendingWrites.size > 0) {
       if (await settledWithin(Promise.all(this.pendingWrites.values()), STALLED_SAVE_MS)) continue;
@@ -85,9 +89,17 @@ export class SceneFileWriter<V> {
       }
       this.pendingWrites.clear();
     }
+    if (required === undefined || !this.unwritten.has(required)) return;
+    // A missing file still needs its first save only while the store holds that new map.
+    if (this.app.vault.getAbstractFileByPath(getDataFilePath(required)) || (!this.seenOnDisk.has(required) && this.isBoundTo(required))) {
+      throw new Error('The scene could not be saved.');
+    }
+    this.unwritten.delete(required);
+    if (this.retry?.path === required) this.retry = null;
   }
 
   private nextGeneration(path: string): number {
+    if (this.retry?.path === path) this.retry = null;
     const generation = (this.generations.get(path) ?? 0) + 1;
     this.generations.set(path, generation);
     return generation;
@@ -95,6 +107,7 @@ export class SceneFileWriter<V> {
 
   private queue(path: string, snapshot: V): void {
     // Preserve snapshot order even when a previous disk write is still running.
+    this.unwritten.add(path);
     const previous = this.pendingWrites.get(path) ?? Promise.resolve();
     const generation = this.nextGeneration(path);
     const write = previous.then(() => this.write(path, snapshot, generation));
@@ -105,11 +118,12 @@ export class SceneFileWriter<V> {
   }
 
   private async write(path: string, snapshot: V, generation: number): Promise<void> {
-    if (!(await this.writeFile(path, snapshot, generation))) this.onUnwritten(path);
+    if (!(await this.writeSnapshot(path, snapshot, generation))) this.onUnwritten(path);
+    else if (this.generations.get(path) === generation) this.unwritten.delete(path);
   }
 
-  /** Whether the file holds the snapshot now, or is left alone on purpose. */
-  private async writeFile(path: string, snapshot: V, generation: number): Promise<boolean> {
+  /** Whether the file holds the snapshot now. */
+  private async writeSnapshot(path: string, snapshot: V, generation: number): Promise<boolean> {
     const isLatest = (): boolean => this.generations.get(path) === generation;
     try {
       const data = this.serialize(snapshot);
@@ -126,17 +140,19 @@ export class SceneFileWriter<V> {
         return written;
       } else if (!this.seenOnDisk.has(path)) {
         await ensureFolder(this.app, dataPath.substring(0, dataPath.lastIndexOf('/')));
-        if (!this.isBoundTo(path)) return true;
+        if (!this.isBoundTo(path)) return false;
         if (!isLatest()) return false;
         await this.app.vault.create(dataPath, data);
         this.seenOnDisk.add(path);
+        return true;
       }
       // Otherwise the map was deleted, or renamed while this save waited; the
       // store has already scheduled its state for the new path, so recreating
       // the old file would bring back a deleted scene or leave a stale copy,
       // and making its folder again would stand in the way of a folder that was only moved.
-      return true;
+      return false;
     } catch (error) {
+      if (isLatest() && this.isBoundTo(path)) this.retry = { path, snapshot };
       console.error(`[AtlasStorage] Error writing map file ${path}:`, error);
       return false;
     }

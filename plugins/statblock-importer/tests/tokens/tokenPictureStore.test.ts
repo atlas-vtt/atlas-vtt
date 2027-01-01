@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Crop, DraftToken } from '../../src/scanJob/book/bookDraft';
-import { FIRST_SIDE, TokenPictures } from '../../src/tokens/TokenPictures';
+import { FIRST_SIDE, TokenPictures, type HeldPicture } from '../../src/tokens/TokenPictures';
 
 interface Drawn {
   readonly crop: Crop;
@@ -140,5 +140,58 @@ describe('a token\'s picture in the list', () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+
+  it('is drawn again where its figure is cut out otherwise, its square the same', async () => {
+    const { pictures, drawn } = rig();
+    const wight = token('wight', 2);
+    pictures.follow([wight]);
+    pictures.want(wight, 90);
+    drawn[0]?.finish();
+    await settled();
+    const cut: DraftToken = { ...wight, crop: { ...wight.crop, cut: {} } };
+    const touched: DraftToken = { ...wight, crop: { ...wight.crop, cut: { marks: [{ keep: false, radius: 3, points: [20, 20] }] } } };
+    pictures.follow([cut]);
+    drawn[1]?.finish();
+    await settled();
+    pictures.follow([touched]);
+    pictures.follow([{ ...touched, crop: { ...touched.crop } }]);
+    expect(drawn.map(({ crop }) => crop.cut)).toEqual([undefined, {}, touched.crop.cut]);
+  });
+
+  it('stays as it is where a change is taken back before its picture was drawn', async () => {
+    const { pictures, drawn } = rig();
+    const wight = token('wight', 2);
+    pictures.follow([wight]);
+    pictures.want(wight, 90);
+    drawn[0]?.finish();
+    await settled();
+    pictures.follow([{ ...wight, crop: { ...wight.crop, cut: {} } }]);
+    pictures.follow([wight]);
+    drawn[1]?.finish();
+    await settled();
+    expect([drawn[1]?.signal.aborted, pictures.picture('wight') === drawn[0]?.picture, drawn[1]?.picture.closed]).toEqual([true, true, true]);
+  });
+
+  it('are drawn anew where the pages show otherwise, each shown as it was until then', async () => {
+    let layers = 0;
+    const drawn: { finish: () => void; picture: { width: number; height: number; close: () => void } }[] = [];
+    const pictures = new TokenPictures((_crop, side) => new Promise<HeldPicture>((resolve) => {
+      const picture = { width: side, height: side, close: () => undefined };
+      drawn.push({ picture, finish: () => resolve(picture) });
+    }), () => layers);
+    const wight = token('wight', 2);
+    pictures.follow([wight]);
+    pictures.want(wight, 90);
+    drawn[0]?.finish();
+    await settled();
+    pictures.drawAnew();
+    const same = drawn.length;
+    layers = 1;
+    pictures.drawAnew();
+    const meanwhile = pictures.picture('wight') === drawn[0]?.picture;
+    drawn[1]?.finish();
+    await settled();
+    expect([same, meanwhile, drawn.length, pictures.picture('wight') === drawn[1]?.picture]).toEqual([1, true, 2, true]);
   });
 });

@@ -63,16 +63,16 @@ export class CampaignBooks extends RecordFiles<StoredBooks> {
    * function of the file it is given: it runs more than once, on the copy in memory now and on what
    * the disk holds once the write lands, so anything random or timed is drawn before and passed in.
    */
-  change(campaignId: string, change: (stored: StoredBooks) => StoredBooks): boolean {
+  change(campaignId: string, change: (stored: StoredBooks) => StoredBooks, report?: (saved: boolean) => void): boolean {
     const stored = this.filed(campaignId);
     if (stored) {
       if (!isWritable(stored)) return false;
-      this.update(campaignId, change);
+      this.update(campaignId, change, report);
       return true;
     }
     const campaignPath = CampaignFiles.forApp(this.app)?.pathOf(campaignId);
     if (!campaignPath) return false;
-    this.createAt(booksPathIn(campaignFolderOf(campaignPath)), change(emptyBooks(campaignId)), change);
+    this.createAt(booksPathIn(campaignFolderOf(campaignPath)), change(emptyBooks(campaignId)), change, report);
     return true;
   }
 }

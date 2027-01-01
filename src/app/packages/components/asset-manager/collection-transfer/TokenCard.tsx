@@ -25,7 +25,7 @@ export const TokenCard = memo(function TokenCard({ item, state, media, onToggle 
     <>
       <span className="atlas-transfer-token__portrait">
         {image.url
-          ? <TokenLookPortrait src={image.url} alt="" token={token} reveal />
+          ? <TokenLookPortrait src={image.url} alt="" token={token} fit="card" reveal />
           : <Skeleton shape="circle" className="atlas-transfer-token__placeholder" live={image.pending} />}
         {token.statblockPath && <span className="atlas-transfer-token__statblock" aria-hidden="true"><ScrollText /></span>}
       </span>

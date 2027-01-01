@@ -28,7 +28,7 @@ export interface SavedBooksPorts extends Timers {
   /** The changes of the notes links lead to, counted: a book is read anew where it was read before the last. */
   noteChanges(): number;
   /** Sends a player's book to be saved for the running table. */
-  save(player: string, book: SavedBook): Promise<BookAnswer>;
+  save(player: string, book: SavedBook, characterTag?: string): Promise<BookAnswer>;
 }
 
 /** What is known of one player's saved book. */
@@ -45,6 +45,7 @@ interface Kept {
   /** When it was last sent to be saved, and the text the server took last. */
   sentAt: number;
   text?: string;
+  characterTag?: string | undefined;
   /** The newest save begun, which alone may send; null while none is under way. */
   newest: object | null;
   /** The answer the last book sent waits for: the next is sent only once it came, so none lands before one sent earlier. */
@@ -102,22 +103,26 @@ export class SavedBooks {
    * player's saves one after the other. Settles once each was answered, or `SAVE_END_MS`
    * after, and nothing is sent after; null where no book changed.
    */
-  end(): Promise<void> | null {
+  end(writing?: Promise<void>): Promise<void> | null {
     const due = this.phase === 'on' ? this.due() : [];
     this.stop();
-    if (due.length === 0) return null;
+    if (due.length === 0 && !writing) return null;
     this.phase = 'ending';
     const until = this.ports.now() + SAVE_READ_MS;
     const limit = { open: (): boolean => this.ports.now() < until, closed: this.after(SAVE_READ_MS) };
-    return Promise.race([this.settle(due, limit), this.after(SAVE_END_MS)]).then(() => this.stop());
+    return Promise.race([this.settle(due, limit, writing), this.after(SAVE_END_MS)]).then(() => this.stop());
   }
 
   /**
    * Saves the books of `due`, and any that changes until the last of these saves is done, since the table still
    * takes what players write: each by itself, so one that waits for a note or an answer holds up no other.
    */
-  private async settle(due: readonly string[], limit: Pick<ReadSpan, 'open' | 'closed'>): Promise<void> {
+  private async settle(due: readonly string[], limit: Pick<ReadSpan, 'open' | 'closed'>, writing?: Promise<void>): Promise<void> {
     const saves = new Set<Promise<void>>();
+    if (writing) {
+      const waiting = writing.finally(() => saves.delete(waiting));
+      saves.add(waiting);
+    }
     for (let players = due; ; players = this.due().filter((player) => this.kept(player).seen > this.kept(player).tried)) {
       for (const player of players) {
         const save: Promise<void> = this.save(player, limit).catch(() => undefined).then(() => void saves.delete(save));
@@ -187,15 +192,16 @@ export class SavedBooks {
       if (kept.answer !== null) await kept.answer;
       const saved = current() && !(whole && span.missed > 0) ? savedBookOf(built, notes) : null;
       if (saved === null) return;
-      if (saved.text !== kept.text) {
+      if (saved.text !== kept.text || built.characterTag !== kept.characterTag) {
         kept.sentAt = this.ports.now();
-        const answer = this.ports.save(player, saved.book);
+        const answer = this.ports.save(player, saved.book, built.characterTag);
         kept.answer = answer;
         const got = await answer;
         if (kept.answer === answer) kept.answer = null;
         if (got === 'never') this.stop();
         if (got !== 'taken') return;
         kept.text = saved.text;
+        kept.characterTag = built.characterTag;
       }
       kept.saved = Math.max(kept.saved, seen);
     } finally {

@@ -5,13 +5,20 @@
  * longest part of it that it holds and that ends before a `-` or a dice term is read, so `@con-1`
  * is `con` minus 1 and `@leveld6` is `level` before `d6`. Pure.
  */
+import { DIE_BEFORE_REFERENCE } from '../../tools/rollSyntax';
 
 /** Reads the statblock's value at a reference's path; undefined where it holds none. */
 export type FieldLookup = (path: string) => unknown;
 
 const REFERENCE = /@([A-Za-z_](?:[\w-]*\w)?(?:\.\w(?:[\w-]*\w)?)*)/y;
-/** What makes the text after a number a dice term: `d6`, `d%`, `dF`, after spaces or none. */
-export const DICE_AFTER = /^[ \t]*[dD](?:\d|%|[fF](?![A-Za-z]))/;
+/** What makes the text after a number a dice term: `d6`, `d%`, `dF`, or a die whose size is a reference (`d@dex`), after spaces or none. */
+export const DICE_AFTER = /^[ \t]*[dD](?:\d|%|[fF](?![A-Za-z])|@[A-Za-z_])/;
+
+/**
+ * What makes the text before an `@` a die whose size the reference gives: a `d`, with its count or
+ * none, that stands in no word (`1d@dex`, `d@dex`, never `mid@x`, `mail1d@x` or `jo-d@x`).
+ */
+export const DIE_BEFORE = new RegExp(`${DIE_BEFORE_REFERENCE}$`, 'iu');
 
 /** A reference found, and what the statblock holds at it. */
 export interface Reference {

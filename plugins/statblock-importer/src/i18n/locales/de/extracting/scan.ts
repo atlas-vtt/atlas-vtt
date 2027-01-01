@@ -1,13 +1,11 @@
 import type { Translation } from '../../../types';
 
 export const scan = {
-  'scan.names': 'Bisher gelesene Statblöcke',
+  'scan.preparing': 'Dieses Buch wird vorbereitet',
   'scan.stopped': 'Lesen bei Seite {page} von {total} angehalten.',
-  'scan.useRead': { one: 'Mit {count} Statblock fortfahren', other: 'Mit {count} Statblöcken fortfahren' },
   'scan.readAgain': 'Erneut lesen',
   'scan.readOn': 'Ab Seite {page} weiterlesen',
   'scan.fit.loading': 'Deine Vorlagen werden geprüft',
-  'scan.zeroHint': 'Ziehe einen Rahmen um einen Statblock auf seiner Seite, und der Importer liest ihn aus.',
   'scan.flag.abilityDoubtful': '{ability} konnte nicht anhand des Modifikators bestätigt werden.',
   'scan.flag.abilityAmbiguous': '{ability} könnte genauso gut eine andere Zahl sein.',
   'scan.flag.tableRows': 'Die Tabelle der Attributswerte wurde nicht vollständig gefunden.',

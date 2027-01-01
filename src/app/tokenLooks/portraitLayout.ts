@@ -11,7 +11,8 @@ export interface PortraitLook {
 }
 
 /**
- * A silhouette fits everything. An asset card fits the same parts except the art over the ring, which can use
+ * A silhouette fits everything, but art over the ring only as far as a ring's tile does: it can reach three tokens out,
+ * and would leave the token itself a dot. An asset card fits the same parts except the art over the ring, which can use
  * the card's padding. Close portraits cut off wings past `CLOSE_SPAN` token diameters. The token editor shows
  * the token's own square with everything past it overflowing. A tile of a ring stands around the ring's middle, whichever
  * way the art comes over it, with some room for that art (`RING_ROOM`).
@@ -20,7 +21,7 @@ export type PortraitFit = 'silhouette' | 'card' | 'close' | 'token' | 'ring';
 
 /** The most a close portrait shows: the band of a ring of up to 1.5 token diameters, its wings cut off. */
 const CLOSE_SPAN = 1.5;
-/** How much wider than its ring a ring's tile shows at most, for art that comes over it; what reaches further fades out beside it. */
+/** How much wider than its ring a ring's tile, or a silhouette, shows at most, for art that comes over it; what reaches further fades out beside it. */
 const RING_ROOM = 1.4;
 
 /**
@@ -74,7 +75,7 @@ export const PORTRAIT_PROPERTIES: readonly string[] = [
 const number = (value: number): string => String(Math.round(value * 10000) / 10000);
 const percent = (value: number): string => `${number(value * 100)}%`;
 /** `url("…")` for a custom property, its quotes and line breaks escaped. */
-const cssUrl = (url: string): string => `url("${url.replace(/["\\\n]/g, (char) => `\\${char === '\n' ? 'a ' : char}`)}")`;
+export const cssUrl = (url: string): string => `url("${url.replace(/["\\\n]/g, (char) => `\\${char === '\n' ? 'a ' : char}`)}")`;
 
 /** `box` as `inset` of `frame`, both in the same units. */
 function inset(box: LookBox, frame: LookBox): string {
@@ -119,13 +120,15 @@ function shownBox(part: LaidPart): LookBox | null {
 
 /** The side of the smallest square around the token's centre that holds `box`. */
 const reachOf = ({ x, y, width, height }: LookBox): number => 2 * Math.max(-x, -y, x + width, y + height);
+/** The square around the token's centre that holds its ring. */
+const ringReach = (parts: readonly LaidPart[]): number => reachOf(around([TOKEN, ...parts.flatMap((part) => (part.part === 'ring' ? [part.box] : []))]));
 const centred = (side: number): LookBox => ({ x: -side / 2, y: -side / 2, width: side, height: side });
 
 /**
  * The square of the token the portrait shows, never smaller than the token: around the whole silhouette, or, close and
  * for a ring's tile, around the token's centre and no wider than each allows; `cut` where something reaches past that.
  */
-function windowOf(parts: readonly LaidPart[], fit: PortraitFit): { view: LookBox; cut: boolean } {
+export function portraitWindow(parts: readonly LaidPart[], fit: PortraitFit): { view: LookBox; cut: boolean } {
   if (fit === 'token') return { view: TOKEN, cut: false };
   const fitted = fit === 'card' ? parts.filter((part) => part.part !== 'over') : parts;
   const bounds = around([TOKEN, ...fitted.flatMap((part) => shownBox(part) ?? [])]);
@@ -134,9 +137,14 @@ function windowOf(parts: readonly LaidPart[], fit: PortraitFit): { view: LookBox
     return { view: centred(Math.min(reach, CLOSE_SPAN)), cut: reach > CLOSE_SPAN };
   }
   if (fit === 'ring') {
-    const ring = reachOf(around([TOKEN, ...parts.flatMap((part) => (part.part === 'ring' ? [part.box] : []))]));
+    const ring = ringReach(parts);
     const reach = Math.max(ring, reachOf(bounds));
     return { view: centred(Math.min(reach, ring * RING_ROOM)), cut: reach > ring * RING_ROOM };
+  }
+  if (fit === 'silhouette') {
+    const rest = reachOf(around([TOKEN, ...parts.flatMap((part) => (part.part === 'over' ? [] : shownBox(part) ?? []))]));
+    const most = Math.max(rest, ringReach(parts) * RING_ROOM);
+    if (reachOf(bounds) > most) return { view: centred(most), cut: true };
   }
   const side = Math.max(bounds.width, bounds.height);
   return { view: { x: bounds.x + (bounds.width - side) / 2, y: bounds.y + (bounds.height - side) / 2, width: side, height: side }, cut: false };
@@ -166,8 +174,8 @@ function clipStyle(clip: LookClip, prefix: string, shape: string | null, round: 
  */
 export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | null, fit: PortraitFit = 'silhouette', ghost = false): PortraitDrawing {
   const layout = layOutLook(shown, PORTRAIT_FOOTPRINT, SQUARE);
-  const { view, cut } = windowOf(layout.parts, fit);
-  const classes: string[] = cut ? [`${MODIFIER}${fit === 'ring' ? 'faded' : 'close'}`] : [];
+  const { view, cut } = portraitWindow(layout.parts, fit);
+  const classes: string[] = cut ? [`${MODIFIER}${fit === 'close' ? 'close' : 'faded'}`] : [];
   const style: Record<string, string> = {};
   const effects: PortraitEffect[] = [];
   const { ring } = shown;
@@ -199,7 +207,9 @@ export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | 
     } else if (part.part === 'ring' && ring) {
       const box = inset(part.box, view);
       if (box !== '0% 0% 0% 0%') style['--atlas-look-ring'] = box;
-      const url = ring.id === IRON_RING_ID ? null : pictureUrl(ring.picture);
+      // The stylesheet draws iron from a data URI of 75 KB, read again whenever its ring restyles: a card that is
+      // zoomed restyles at every step, so there iron goes by its address too.
+      const url = ring.id === IRON_RING_ID && !ghost ? null : pictureUrl(ring.picture);
       if (url !== null) style['--atlas-look-ring-image'] = cssUrl(url);
       if (shown.colour !== null && ring.recolours) {
         ringColour = shown.colour;

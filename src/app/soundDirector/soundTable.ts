@@ -1,7 +1,8 @@
 import { LEAVE_DRIFT_MS } from '../sound/engine/soundVoice';
 import { soundingTrack } from './musicList';
 import { notePlayed } from './playedTracks';
-import { EMPTY_MIX, withStopStillMeant, type MixTiming, type SoundMix } from './soundMix';
+import { applySoonest, readyToJoin } from './libraryMix';
+import { EMPTY_MIX, joinReady, withoutSoonest, withStopStillMeant, type MixTiming, type SoundMix } from './soundMix';
 import { pauseOnShiftedClock, withPauseStillMeant } from './musicPause';
 import type { SoundOutput } from './soundOutput';
 import type { SoundShelf } from './soundShelf';
@@ -113,9 +114,33 @@ export class SoundTable {
     this.current = EMPTY_MIX;
   }
 
+  joinWaiting(): void {
+    const mix = this.withoutGiveUps(this.current);
+    const { waitingLayers, waitingMusic, soonest } = mix;
+    if (waitingLayers.length === 0 && !waitingMusic && !soonest) return;
+    const ready = this.shelf.readyOf([...this.waitingIds(), ...(soonest?.sounds ?? [])].flatMap((id) => this.shelf.recordOf(id) ?? []));
+    const timing = this.timing();
+    this.commit(applySoonest(joinReady(mix, readyToJoin(mix, ready), timing), ready, timing));
+  }
+
+  /** A selection waits for its first only while that can come: one refused or gone gives way to the next. */
+  private withoutGiveUps(mix: SoundMix): SoundMix {
+    return (mix.soonest?.sounds ?? []).reduce((held, id) => (this.shelf.mayCome(id) ? held : withoutSoonest(held, id)), mix);
+  }
+
+  /** Asks again for what waits, once a file may have come. */
+  requestWaiting(): void {
+    this.shelf.requestKeys(this.output.waitingKeys('copy'));
+    this.shelf.request(this.waitingIds().flatMap((id) => this.shelf.recordOf(id) ?? []), true);
+  }
+
+  private waitingIds(): string[] {
+    const { waitingLayers, waitingMusic } = this.current;
+    return [...waitingLayers.map((layer) => layer.sound), ...(waitingMusic?.tracks ?? [])];
+  }
+
   private isBusy(): boolean {
-    const { table, waitingMusic, waitingLayers } = this.current;
-    return isPlaying(table, this.now()) || [...(waitingMusic?.tracks ?? []), ...waitingLayers.map((layer) => layer.sound)].some((id) => this.shelf.mayCome(id));
+    return isPlaying(this.current.table, this.now()) || this.waitingIds().some((id) => this.shelf.mayCome(id));
   }
 
   /** What has played this session, in memory and on this side alone; a list goes on by itself, so the clock tells. */

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { writeOpusHead } from '@/app/sound/codec/opusFormat';
+import { sha256 } from '@/app/utils/hashing';
 import { desiredSound } from '@/app/sound/engine/desiredSound';
 import type { SceneSound, TableSound } from '@/app/sound/soundTypes';
 import { heldInMix } from '@/app/soundDirector/libraryDesk';
@@ -49,6 +51,93 @@ describe('the sound director', () => {
   afterEach(() => {
     rig?.director.destroy();
     vi.useRealTimers();
+  });
+
+  it.each(['missing', 'stale listing'])('resumes a layer when its unchanged copy syncs back (%s)', async (listing) => {
+    rig = directorRig([RAIN]);
+    rig.folder.choice = null;
+    await ready(rig);
+    const file = rig.copies.get(RAIN.filePath)!;
+    rig.copies.delete(RAIN.filePath);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      rig.director.press(mood('storm', ['rain']));
+      if (listing === 'missing') rig.files.delete(RAIN.filePath);
+      await settle();
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect(rig.director.snapshot().waitingKeys).toEqual([file.facts.key]);
+      rig.files.add(RAIN.filePath);
+      rig.copies.set(RAIN.filePath, file);
+      rig.fireFileChange();
+      await settle();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(rig.contexts[0]?.playing().some((source) => source.loop)).toBe(true);
+      expect(errors).toHaveBeenCalledTimes(1);
+      expect(rig.conversions).toHaveLength(0);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it.each([true, false])('restores every remaining holder of a shared copy (newest deleted: %s)', async (deleted) => {
+    const newer = { ...RAIN, id: 'rain-again' };
+    rig = directorRig([RAIN, newer]);
+    rig.folder.choice = null;
+    await ready(rig);
+    const file = rig.copies.get(RAIN.filePath)!;
+    expect(rig.director.shelf.idOfKey(file.facts.key)).toBe(newer.id);
+    if (deleted) {
+      rig.records.pop();
+      rig.fireLibraryChange();
+      await settle();
+    }
+    rig.copies.delete(RAIN.filePath);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      rig.director.press(mood('storm', [RAIN.id]));
+      rig.files.delete(RAIN.filePath);
+      await settle();
+      await vi.advanceTimersByTimeAsync(6_000);
+      rig.files.add(RAIN.filePath);
+      rig.copies.set(RAIN.filePath, file);
+      rig.fireFileChange();
+      await settle();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(rig.contexts[0]?.playing().some((source) => source.loop)).toBe(true);
+      for (const sound of rig.records) expect(rig.director.shelf.infoOf(sound)?.key).toBe(file.facts.key);
+      expect(errors).toHaveBeenCalledTimes(1);
+      expect(rig.conversions).toHaveLength(0);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it.each([RAIN, SONG])('waits through conversion and plays $kind again once stored', async (sound) => {
+    const key = await sha256(new TextEncoder().encode(sound.filePath).buffer);
+    rig = directorRig([sound]);
+    rig.copies.get(sound.filePath)!.facts.key = key;
+    await ready(rig);
+    rig.copies.delete(sound.filePath);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      rig.director.press(sound.kind === 'music'
+        ? mood('track', [], { tracks: [sound.id], shuffle: false, levelDb: 0, repeat: 'one' })
+        : mood('storm', [sound.id]));
+      await settle();
+      expect(rig.conversions).toHaveLength(1);
+      const conversion = rig.conversions[0]!;
+      if (conversion.job.stream) conversion.sink!.start({ head: writeOpusHead(2, 312), estimatedFrames: 480_000 });
+      await vi.advanceTimersByTimeAsync(16_000);
+      expect(errors.mock.calls.map(([message]) => message)).toEqual([`[Atlas] Could not play the sound ${key}`]);
+      expect(rig.director.snapshot().waitingKeys).toEqual([key]);
+      conversion.finish();
+      await settle();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(rig.contexts[0]?.playing().some((source) => source.loop)).toBe(true);
+      expect(errors).toHaveBeenCalledTimes(1);
+    } finally {
+      errors.mockRestore();
+    }
   });
 
   it('reads the waveform of music from its file, and none of ambience', async () => {
@@ -220,7 +309,6 @@ describe('the sound director', () => {
     await ready(rig);
     rig.director.shelf.request([rig.records[0]!], true);
     await settle();
-    const { sha256 } = await import('@/app/utils/hashing');
     expect(rig.conversions[0]?.job).toMatchObject({ key: await sha256(new TextEncoder().encode('audio/rain.ogg').buffer), from: 'rain.ogg', kind: 'music' });
   });
 

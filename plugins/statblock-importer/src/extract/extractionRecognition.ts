@@ -28,6 +28,9 @@ export interface ExtractionRecognitionDeps {
   readonly layOut: (signal: AbortSignal) => Promise<unknown>;
 }
 
+/** The statblocks whose edges the user set, or that they made of several boxes. */
+const setByHand = ({ boxes }: BookTeaching): ReadonlySet<string> => new Set(boxes.flatMap(({ id, exact, parts }) => (id !== undefined && (exact || parts.length > 1) ? [id] : [])));
+
 export class ExtractionRecognition {
   private readonly off: () => void;
   private closed = false;
@@ -79,7 +82,7 @@ export class ExtractionRecognition {
   /** The step's reading as the Draft takes it. */
   laid(reply: TeachReply, teaching: BookTeaching): TeachReply {
     const scanned = this.deps.scanned();
-    return scanned ? { ...reply, read: { ...reply.read, statblocks: overScanned(reply.read.statblocks, scanned, teaching.fixes ?? []) } } : reply;
+    return scanned ? { ...reply, read: { ...reply.read, statblocks: overScanned(reply.read.statblocks, scanned, teaching.fixes ?? [], setByHand(teaching)) } } : reply;
   }
 
   /** The Book is forgotten, or its job ends: nothing more is recognised, and once forgotten nothing written. */

@@ -22,7 +22,13 @@ export function useCreatorKeys(windowRef: RefObject<HTMLElement | null>, isOpen:
       if (e.key === 'Escape' && windowRef.current?.querySelector('[aria-haspopup="menu"][aria-expanded="true"]')) return;
       // A dialog or list inside the window (a note being edited) takes its own Escape, and so do a search for rings and a card's handles, which it ends.
       if (e.key === 'Escape' && e.targetNode?.instanceOf(Element) && e.targetNode.closest(`[role="dialog"] [role="dialog"], [role="listbox"], .atlas-ctx-menu, .atlas-token-card--arc, ${FILLED_SEARCH}`)) return;
-      if (e.key === 'Escape' && !isSubmitting) {
+      // With a card's overflow area being set, Escape ends that first, wherever the focus is.
+      const handles = e.key === 'Escape' ? windowRef.current?.querySelector<HTMLElement>('.atlas-token-card__arc[aria-pressed="true"]') : null;
+      if (handles) {
+        e.preventDefault();
+        e.stopPropagation();
+        handles.click();
+      } else if (e.key === 'Escape' && !isSubmitting) {
         e.preventDefault();
         e.stopPropagation();
         onClose();

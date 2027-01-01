@@ -1,4 +1,5 @@
 import { collectionIdOfPath, collectionFolderPath } from '../assetPaths';
+import { isLibraryOwnFile } from '../library/libraryPaths';
 import { SNAPSHOTS_FOLDER } from '../../snapshots/snapshotPaths';
 import { LOOT_HISTORY_FOLDER } from '../../loot/lootHistoryPaths';
 import { TABLES_FOLDER } from '../../randomTables/tablePaths';
@@ -16,4 +17,14 @@ export function isReservedCollectionPath(path: string): boolean {
   if (!collectionId) return false;
   const rest = path.slice(collectionFolderPath(collectionId).length + 1);
   return RESERVED_FOLDERS.some((folder) => rest.startsWith(`${folder}/`));
+}
+
+/**
+ * Whether the vault check may take `path`, found by its name alone, for the file of an asset that misses its own. JSON is
+ * an asset's only among the assets of a collection: anywhere else it is a campaign's, another record of Atlas's or
+ * someone's own, which the asset would then write over or take to the trash.
+ */
+export function isClaimable(path: string): boolean {
+  if (isReservedCollectionPath(path)) return false;
+  return !path.toLowerCase().endsWith('.json') || (collectionIdOfPath(path) !== null && !isLibraryOwnFile(path));
 }

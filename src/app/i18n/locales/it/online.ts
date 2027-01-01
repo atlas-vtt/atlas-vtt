@@ -176,6 +176,7 @@ export const online = {
   "online.seats.noCampaign": "Scegli prima una campagna.",
   "online.seats.noFolder": "Questa campagna non ha una cartella nel vault.",
   "online.seats.noTable": "Avvia prima un tavolo online.",
+  "online.saveAgain": "Atlas non ha potuto salvare “{file}”. Continuerà a riprovare.",
   "online.selectTokensFirst": "Seleziona prima dei token sulla mappa.",
   "online.selected": "{count} selezionati",
   "online.server.badAnswer": "Il server ha risposto con qualcosa che non è un tavolo.",

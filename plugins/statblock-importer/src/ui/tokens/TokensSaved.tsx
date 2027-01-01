@@ -7,14 +7,24 @@ import { CropToken, TokenRingPicture } from '../scan/book/CropToken';
 import { useBookWork, useExtractionState } from '../scan/useExtraction';
 import { useShowTokens } from './useShowTokens';
 
-/** The pictures the result shows at most: three rows of four; past that the last place counts the rest. */
+/** The pictures the result shows at most: four rows of three; past that the last place counts the rest. */
 const SHOWN = 12;
 const NO_TOKENS: readonly DraftToken[] = [];
 
-/** The book's tokens, in the order of its pages, as pictures: those that do not fit counted in the last place. */
+/** The tokens the import made or changed, else all of the book's that were ever imported, in the order of its pages, as pictures: those that do not fit counted in the last place. */
 const TokenPictures = React.memo(function TokenPictures(): React.JSX.Element | null {
   const tokens = useExtractionState((state) => state.draft?.tokens ?? NO_TOKENS);
-  const sorted = useMemo(() => tokens.toSorted((a, b) => a.crop.page - b.crop.page), [tokens]);
+  const library = useExtractionState((state) => state.draft?.library);
+  const files = useExtractionState((state) => state.draft?.saved);
+  const last = useExtractionState((state) => state.lastImport);
+  const sorted = useMemo(() => {
+    const now = new Set([...(last?.made ?? []), ...(last?.changed.keys() ?? [])]);
+    const inAtlas = library?.filter(({ of }) => of.kind === 'token') ?? [];
+    const made = inAtlas.filter(({ tokenId }) => now.has(tokenId));
+    // Without Atlas's library a token is a picture in the book's folder.
+    const ids = new Set((made.length > 0 ? made : [...inAtlas, ...files ?? []]).flatMap(({ of }) => (of.kind === 'token' ? [of.id] : [])));
+    return tokens.filter(({ id }) => ids.has(id)).toSorted((a, b) => a.crop.page - b.crop.page);
+  }, [tokens, library, files, last]);
   if (sorted.length === 0) return null;
   const shown = sorted.length > SHOWN ? sorted.slice(0, SHOWN - 1) : sorted;
   const rest = sorted.length - shown.length;
@@ -49,7 +59,7 @@ export const TokensSaved = React.memo(function TokensSaved({ tokensOnly, onUndo 
           {savedLines(summary, tokensOnly).map((line) => <p key={line.text} className={line.muted ? 'asi-muted' : undefined}>{line.text}</p>)}
         </div>
         <TokenPictures />
-        {showTokens && <Button type="button" variant="secondary" className="asi-tokens-saved__show" onClick={showTokens}>{t('book.saved.showTokens')}</Button>}
+        {showTokens && <Button type="button" variant="secondary" className="asi-tokens-saved__show" onClick={showTokens.open}>{t(showTokens.edits ? 'cut.editTokens' : 'book.saved.showTokens')}</Button>}
       </section>
       <div className="asi-token-foot">
         {undoable && <Button type="button" variant="ghost" size="sm" onClick={onUndo}>{t('undo.confirm')}</Button>}

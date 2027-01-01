@@ -57,18 +57,18 @@ describe('a book\'s file', () => {
     await expect(store.drafts.write(draftReducer(draft, { type: 'toggle', id: 'statblock-1' }))).rejects.toThrow('The disk is full.');
     disk.rename = rename;
     // The old draft was removed and the new one is complete beside it: that one is read.
-    expect((await store.drafts.read(A))?.statblocks[0]?.included).toBe(false);
+    expect((await store.drafts.read(A))?.statblocks[0]?.included).toBe(true);
     disk.files.set(`${DIR}/drafts/${A}.json.tmp`, '{"version":1,"pdf":');
     disk.files.set(`${DIR}/drafts/${A}.json`, JSON.stringify(draftFile(draft)));
-    expect((await store.drafts.read(A))?.statblocks[0]?.included).toBe(true);
+    expect((await store.drafts.read(A))?.statblocks[0]?.included).toBe(false);
   });
 
   it('is written, changed and removed in the order asked for, across every folder of the book', async () => {
     const store = new BookStore(memoryAdapter(), DIR);
     const draft = draftFor(bookPdf(A, 'Deep Dwellers.pdf', 8));
     const edited = draftReducer(draft, { type: 'setField', id: 'statblock-1', key: 'ac', value: 30 });
-    const [, updated] = await Promise.all([store.drafts.write(edited), store.drafts.update(A, (current) => draftReducer(current, { type: 'setFolder', folder: 'Monsters' })), store.drafts.write(draftReducer(edited, { type: 'chooseScope', scope: 'art' }))]);
-    expect([updated?.statblocks[0]?.fields.ac, updated?.folder, (await store.drafts.read(A))?.saveScope]).toEqual([30, 'Monsters', 'art']);
+    const [, updated] = await Promise.all([store.drafts.write(edited), store.drafts.update(A, (current) => draftReducer(current, { type: 'setFolder', folder: 'Monsters' })), store.drafts.write(draftReducer(edited, { type: 'chooseScope', scope: 'tokens' }))]);
+    expect([updated?.statblocks[0]?.fields.ac, updated?.folder, (await store.drafts.read(A))?.saveScope]).toEqual([30, 'Monsters', 'tokens']);
     await Promise.all([store.readings.write(readingFor(draft.pdf)), store.drafts.write(draft), store.forget(A)]);
     expect([await store.drafts.read(A), await store.readings.read(A), store.entry(A)]).toEqual([null, null, null]);
     await expect(store.drafts.update(B, (current) => current)).resolves.toBeNull();
@@ -106,9 +106,9 @@ describe('a book\'s entry', () => {
     await store.readers.write(newReaderRecord(pdf));
     expect(store.entry(A)).toMatchObject({ pdf, collectionId: null, progress: { kind: 'unread' } });
     await store.readings.write(readingFor(pdf, { kind: 'partial', checkpoint: { nextPage: 4, boxes: [], vocabulary: [], widths: [] } }));
-    expect(store.entry(A)?.progress).toEqual({ kind: 'stopped', share: 0.5, found: 1 });
+    expect(store.entry(A)?.progress).toEqual({ kind: 'stopped', share: 0.5 });
     await store.readings.write(readingFor(pdf));
-    expect(store.entry(A)?.progress).toEqual({ kind: 'read', found: 1 });
+    expect(store.entry(A)?.progress).toEqual({ kind: 'read' });
     await store.drafts.write(draftFor(pdf));
     await store.readings.write(readingFor(pdf));
     expect(store.entry(A)?.progress).toEqual({ kind: 'draft', statblocks: 2, withArt: 0, save: 'unsaved' });
@@ -362,8 +362,8 @@ describe('the files of an install from before the entries', () => {
     });
     expect(shown).toEqual([
       ['Deep Dwellers.pdf', 'Books/Deep Dwellers.pdf', 'Underdark', { kind: 'draft', statblocks: 2, withArt: 0, save: 'unsaved' }],
-      ['Sky Lords.pdf', 'Books/Sky Lords.pdf', 'Skies', { kind: 'read', found: 1 }],
-      ['Sea Kings.pdf', 'Old/Sea Kings.pdf', 'Seas', { kind: 'stopped', share: 0.5, found: 1 }],
+      ['Sky Lords.pdf', 'Books/Sky Lords.pdf', 'Skies', { kind: 'read' }],
+      ['Sea Kings.pdf', 'Old/Sea Kings.pdf', 'Seas', { kind: 'stopped', share: 0.5 }],
     ]);
     expect(disk.files.has(`${DIR}/books.json`)).toBe(true);
   });

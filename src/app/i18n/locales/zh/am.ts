@@ -31,6 +31,7 @@ export const am: Translation = {
   'am.manage.deleteItems': { other: '删除 {count} 项' },
   'am.menu.descending': '降序',
   'am.menu.editToken': '编辑指示物',
+  'am.menu.editTokens': { other: '编辑 {count} 个指示物' },
   'am.menu.linkStatblock': '关联数据卡',
   'am.menu.moveToCollection': '移动到合集',
   'am.menu.moveToFolder': '移动到文件夹',

@@ -346,11 +346,13 @@ export const CONVENTIONS = [
     selectors: [
       "CallExpression[callee.property.name=/^(process|modify|append)$/]:matches([callee.object.name='vault'], [callee.object.property.name='vault'])",
       "CallExpression[callee.property.name=/^(write|append|process)$/]:matches([callee.object.name='adapter'], [callee.object.property.name='adapter'])",
+      "CallExpression[callee.name='processKept']",
     ],
     message: "Write into a user's note only when the user asks for that write at that moment, and show what Atlas can work out from its own files instead of storing it in notes. A new module that writes vault text is added to this rule's owners in scripts/eslint/conventions.mjs, with the maintainer's agreement.",
     why: "A note belongs to its user: a line Atlas adds by itself lands where they did not choose and stays right only as long as Atlas sees every later change, and the call cannot tell a note from Atlas' own files, so every module that writes vault text is a reviewed owner.",
     owners: [
       // Atlas' own files: scenes, snapshots, records, the library, templates, settings and stores.
+      'src/app/plugin/cutWrites.ts',
       'src/app/services/MapPersistence.ts',
       'src/app/services/sceneFileWriter.ts',
       'src/app/services/collectionScenes.ts',
@@ -380,6 +382,7 @@ export const CONVENTIONS = [
       "import type { App, TFile } from 'obsidian';\nexport const link = (app: App, note: TFile): Promise<void> => app.vault.append(note, '[[Keep.atlasmap]]');",
       "import type { Vault, TFile } from 'obsidian';\nexport const clear = (vault: Vault, note: TFile): Promise<void> => vault.modify(note, '');",
       "import type { App } from 'obsidian';\nexport const save = (app: App): Promise<void> => app.vault.adapter.write('Notes/Keep.md', '');",
+      "import type { App, TFile } from 'obsidian';\nimport { processKept } from '../plugin/cutWrites';\nexport const clear = (app: App, note: TFile): Promise<string> => processKept(app, note, () => '');",
     ],
     good: [
       "import type { App, TFile } from 'obsidian';\nexport const text = (app: App, note: TFile): Promise<string> => app.vault.cachedRead(note);",
@@ -704,16 +707,19 @@ export const CONVENTIONS = [
   {
     name: 'directory-review-styles',
     selectors: [
+      "CallExpression[callee.object.property.name='style'][callee.property.name='setProperty'][arguments.1.type='Literal']",
       "CallExpression[callee.property.name='createEl'][arguments.0.value=/^(style|link)$/]",
       "CallExpression[callee.property.name=/^setCss(Props|Styles)$/] > ObjectExpression.arguments > Property[key.type='Literal']:not([key.value=/^--/])",
     ],
     message: 'Style through a class in the SCSS and pass dynamic values as custom properties (`setCssProps({ \'--atlas-x\': value })`); a shadow root adopts a constructed stylesheet (src/app/ui/overlayScrollbars/OverlayScrollbar.ts).',
     why: "Obsidian's directory review runs an older obsidianmd rule set than this repo's, which reports these even in a shadow root or with a dynamic value, and a release it reports is taken out of the community directory.",
     bad: [
+      "export const hide = (el: HTMLElement | null): void => el?.style.setProperty('--asi-cut-ghost', '0');",
       "export const motion = (root: ShadowRoot, css: string): HTMLStyleElement => root.createEl('style', { text: css });",
       "export const tint = (el: HTMLElement, colour: string): void => el.setCssProps({ 'background-color': colour });",
     ],
     good: [
+      "export const hide = (el: HTMLElement | null): void => el?.setCssProps({ '--asi-cut-ghost': '0' });",
       "export const tint = (el: HTMLElement, colour: string): void => el.setCssProps({ '--atlas-tint': colour });",
       "export const probe = (el: HTMLElement): HTMLElement => el.createEl('span', { cls: 'atlas-look-probe' });",
     ],

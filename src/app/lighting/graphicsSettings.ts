@@ -1,6 +1,6 @@
 import { isRecord } from '../utils/guards';
 import { FLICKER_INTERVAL_MS, MAX_TEXELS, TILE_RAYS } from './lightingConstants';
-import { LIGHTING_QUALITY, LIGHTING_QUALITY_LEVELS, isLightingQualityLevel, type LightingQuality, type LightingQualityLevel } from './lightingQuality';
+import { LIGHTING_QUALITY, LIGHTING_QUALITY_LEVELS, isLightingQualityLevel, type LightingQuality, type LightingQualityLevel, type TokenShadows } from './lightingQuality';
 
 /** The lighting picture: traced on the graphics device, or the rules' polygons filled. */
 export type PictureChoice = 'traced' | 'polygons';
@@ -16,6 +16,10 @@ export type ShadowsChoice = 'fine' | 'medium' | 'coarse';
 export type LiquidsChoice = 30 | 15 | 10;
 /** Whether the lit map is drawn at the screen's own pixels or at one device pixel per CSS pixel (`compositePixelRatio`). */
 export type LitMapChoice = 'sharp' | 'standard';
+/** Whether tokens set to 3D are drawn so, or all flat. */
+export type TokenDepthChoice = 'on' | 'off';
+/** The quality of the shadows tokens in 3D throw. */
+export type TokenShadowsChoice = Exclude<TokenShadows, 'off'>;
 
 /** Every choice the Graphics page offers; a preset is one row of them. */
 export interface GraphicsKnobs {
@@ -24,6 +28,8 @@ export interface GraphicsKnobs {
   readonly bounce: BounceChoice;
   readonly flames: FlamesChoice;
   readonly shadows: ShadowsChoice;
+  readonly tokenDepth: TokenDepthChoice;
+  readonly tokenShadows: TokenShadowsChoice;
   readonly liquids: LiquidsChoice;
   readonly litMap: LitMapChoice;
 }
@@ -32,9 +38,9 @@ export type GraphicsKnob = keyof GraphicsKnobs;
 
 /** The three presets: what `LIGHTING_QUALITY` holds, as knobs (`graphicsSettings.test.ts` holds them equal). */
 export const GRAPHICS_PRESETS: Record<LightingQualityLevel, GraphicsKnobs> = {
-  high: { picture: 'traced', detail: 'fine', bounce: 'all', flames: 'lively', shadows: 'fine', liquids: 30, litMap: 'sharp' },
-  balanced: { picture: 'traced', detail: 'medium', bounce: 'smaller', flames: 'calm', shadows: 'medium', liquids: 15, litMap: 'standard' },
-  saver: { picture: 'polygons', detail: 'coarse', bounce: 'off', flames: 'calm', shadows: 'coarse', liquids: 10, litMap: 'standard' },
+  high: { picture: 'traced', detail: 'fine', bounce: 'all', flames: 'lively', shadows: 'fine', tokenDepth: 'on', tokenShadows: 'fine', liquids: 30, litMap: 'sharp' },
+  balanced: { picture: 'traced', detail: 'medium', bounce: 'smaller', flames: 'calm', shadows: 'medium', tokenDepth: 'on', tokenShadows: 'medium', liquids: 15, litMap: 'standard' },
+  saver: { picture: 'polygons', detail: 'coarse', bounce: 'off', flames: 'calm', shadows: 'coarse', tokenDepth: 'off', tokenShadows: 'coarse', liquids: 10, litMap: 'standard' },
 };
 
 /** The values a knob may take, from the cheapest to the finest, as a game's options list them. */
@@ -44,6 +50,8 @@ const CHOICES: { readonly [K in GraphicsKnob]: readonly GraphicsKnobs[K][] } = {
   bounce: ['off', 'smaller', 'all'],
   flames: ['calm', 'lively'],
   shadows: ['coarse', 'medium', 'fine'],
+  tokenDepth: ['off', 'on'],
+  tokenShadows: ['coarse', 'medium', 'fine'],
   liquids: [10, 15, 30],
   litMap: ['standard', 'sharp'],
 };
@@ -60,8 +68,25 @@ const BOUNCE_SIDE: Record<BounceChoice, number> = { all: Infinity, smaller: 6144
 const FLICKER: Record<FlamesChoice, number> = { lively: FLICKER_INTERVAL_MS, calm: 66 };
 const RAYS: Record<ShadowsChoice, number> = { fine: TILE_RAYS, medium: 16, coarse: 8 };
 
-/** The knobs that only the traced picture reads: the polygon picture has no bounce, flicker or traced shadows. */
-export const TRACED_KNOBS: readonly GraphicsKnob[] = ['bounce', 'flames', 'shadows'];
+/** What a knob needs to change anything: the traced picture (the polygons have no bounce, flicker or traced shadows), or tokens in 3D. */
+export type KnobNeed = 'traced' | 'depth';
+
+const NEEDS: Partial<Record<GraphicsKnob, KnobNeed>> = { bounce: 'traced', flames: 'traced', shadows: 'traced', tokenShadows: 'depth' };
+const MET: Record<KnobNeed, (knobs: GraphicsKnobs) => boolean> = {
+  traced: ({ picture }) => picture === 'traced',
+  depth: ({ tokenDepth }) => tokenDepth === 'on',
+};
+
+/** What `knob` needs of another knob, or null where it always counts. */
+export function needOf(knob: GraphicsKnob): KnobNeed | null {
+  return NEEDS[knob] ?? null;
+}
+
+/** Whether `knob` changes nothing as `knobs` are. */
+export function isIdle(knobs: GraphicsKnobs, knob: GraphicsKnob): boolean {
+  const need = needOf(knob);
+  return need !== null && !MET[need](knobs);
+}
 
 /** The qualities of mixes of knobs made so far, by their knobs: the same knobs give the same object, as a preset gives `LIGHTING_QUALITY`'s. */
 const MIXES = new Map<string, LightingQuality>();
@@ -77,10 +102,10 @@ export function qualityOf(knobs: GraphicsKnobs): LightingQuality {
   const key = GRAPHICS_KNOBS.map((knob) => String(knobs[knob])).join('|');
   let quality = MIXES.get(key);
   if (!quality) {
-    const screen = knobs.litMap === 'standard' ? { compositePixelRatio: 1 } : {};
+    const both = { maxTexels: TEXELS[knobs.detail], liquidFps: knobs.liquids, tokenShadows: knobs.tokenDepth === 'on' ? knobs.tokenShadows : 'off' as const, ...(knobs.litMap === 'standard' && { compositePixelRatio: 1 }) };
     quality = knobs.picture === 'polygons'
-      ? { picture: 'polygons', maxTexels: TEXELS[knobs.detail], liquidFps: knobs.liquids, ...screen }
-      : { maxTexels: TEXELS[knobs.detail], bounceMaxSide: BOUNCE_SIDE[knobs.bounce], flickerMs: FLICKER[knobs.flames], tileRays: RAYS[knobs.shadows], liquidFps: knobs.liquids, ...screen };
+      ? { picture: 'polygons', ...both }
+      : { ...both, bounceMaxSide: BOUNCE_SIDE[knobs.bounce], flickerMs: FLICKER[knobs.flames], tileRays: RAYS[knobs.shadows] };
     MIXES.set(key, quality);
   }
   return quality;

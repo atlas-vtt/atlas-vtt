@@ -13,6 +13,7 @@ import type { AssetService } from './AssetService';
 import { ArtBatch } from './storedArt';
 import type { SettingsService } from './SettingsService';
 import { REFRESH_ASSETS } from './assetEvents';
+import { NEW_TOKEN_LOOK } from '../tokenLooks/newTokenLook';
 
 interface StarterToken {
   name: string;
@@ -71,7 +72,7 @@ export async function addStarterTokens(app: App, assets: AssetService, settings:
       const bytes = base64ToArrayBuffer(token.image.slice(token.image.indexOf(',') + 1));
       const { imagePath } = await art.write({ name: token.name, bytes });
       await art.register(() => assets.addTokenAsset(
-        { name: token.name, imagePath, collection, tags: [tag.name], showRing: true },
+        { name: token.name, imagePath, collection, tags: [tag.name], showRing: true, look: { ...NEW_TOKEN_LOOK } },
         { userImport: false, id: starterTokenId(token.name) },
       ));
     }

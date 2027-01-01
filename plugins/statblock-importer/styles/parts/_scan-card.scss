@@ -5,6 +5,11 @@
 @mixin scan-card {
   .asi-importer {
     // Atlas's sheet fills the card's width and never sets it: the strip keeps its width.
+    // Atlas draws its sheet's edge towards the note it stands beside: there is none here.
+    .asi-book-sheet > * {
+      border-inline-start: 0;
+    }
+
     .asi-book-sheet {
       min-width: 0;
       max-width: 100%;

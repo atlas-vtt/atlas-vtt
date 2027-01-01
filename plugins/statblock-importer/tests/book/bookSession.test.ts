@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { UNREAD } from '../../src/book/bookStatus';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
+import { draftReducer } from '../../src/scanJob/book/draftReducer';
 import { SHA } from '../support/jobFixtures';
 import { atlasWith, fiveE, tokenLibrary } from '../scanJob/scanFixtures';
-import { makeJob, settled } from '../scanJob/scanJobFixtures';
+import { drawnOn, makeJob, settled } from '../scanJob/scanJobFixtures';
 
 beforeAll(() => {
   vi.stubGlobal('window', globalThis);
@@ -23,9 +24,10 @@ describe('a book open in a session', () => {
   });
 
   it('read or drafted before has its extraction at once, on the Reading or Draft it left', () => {
-    const draft = draftOf(makeJob(book, 8).job.pdf, book, { templateId: null, createMode: 'new', folder: 'Deep Dwellers' });
+    // Only the ticked one is the user's: the other was found by an earlier version.
+    const draft = draftReducer(draftOf(makeJob(book, 8).job.pdf, book, { templateId: null, createMode: 'new', folder: 'Deep Dwellers' }), { type: 'toggle', id: 'statblock-1' });
     const { job, extractions } = makeJob(book, 8, { draft });
-    expect([extractions(), job.extraction?.store.getState().step, job.getStatus()]).toEqual([1, 'book', { stage: { kind: 'draft', statblocks: 2, withArt: 0, save: 'unsaved' }, pending: 'review' }]);
+    expect([extractions(), job.extraction?.store.getState().step, job.getStatus()]).toEqual([1, 'book', { stage: { kind: 'draft', statblocks: 1, withArt: 0, save: 'unsaved' }, pending: 'review' }]);
     job.dispose();
   });
 
@@ -35,8 +37,9 @@ describe('a book open in a session', () => {
     job.subscribe(() => told.push(job.getStatus()));
     const extraction = job.extract();
     expect(told).toHaveLength(1);
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.step === 'book');
+    await drawnOn(extraction, book);
     expect(told.at(-1)).toEqual({ stage: { kind: 'draft', statblocks: 2, withArt: 0, save: 'unsaved' }, pending: 'review' });
     expect(new Set(told).size).toBe(told.length);
     job.dispose();
@@ -46,10 +49,9 @@ describe('a book open in a session', () => {
     const tokens = tokenLibrary();
     const { job, document } = makeJob(book, 8, { atlas: atlasWith({ tokens }) });
     const extraction = job.extract();
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
-    await settled(extraction, (state) => state.step === 'book');
+    const [aboleth = ''] = await drawnOn(extraction, book.slice(0, 1));
     extraction.book.edit({ type: 'chooseCollection', collectionId: 'c1' });
-    extraction.book.edit({ type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: { page: 1, rect: [300, 80, 400, 180] } } });
+    extraction.book.edit({ type: 'setArt', id: aboleth, art: { kind: 'crop', crop: { page: 1, rect: [300, 80, 400, 180] } } });
     const importing = extraction.book.save();
     job.rest();
     await importing;

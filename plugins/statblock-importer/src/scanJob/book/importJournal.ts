@@ -1,7 +1,7 @@
 import type { TokenChange, TokenLibrary } from '../../atlas/atlasLibrary';
 import { bytesFingerprint, textFingerprint } from '../fingerprint';
 import type { NoteVault } from '../noteWriter';
-import type { SavedRecord } from './bookDraft';
+import type { Imported, SavedRecord } from './bookDraft';
 
 /**
  * What one Import does to the vault and to Atlas's library, written down as it happens, so Undo
@@ -20,11 +20,18 @@ export interface JournalFile {
   readonly before: FileContent | null;
   /** Whether the Import last wrote it as bytes (a picture). */
   readonly binary: boolean;
+  /** Its fingerprint as the Import last left it, so what the user changes in it since is told, also while the Import goes on; `null`: taken out. */
+  readonly after: string | null;
 }
 
 /** What the draft recorded of earlier saves before the Import, which Undo import gives back. */
 export interface RecordBefore extends SavedRecord {
-  readonly savedContent: string | null;
+  readonly imported: Imported;
+}
+
+/** `change` as the journal remembers it: that it brought a picture, not the picture, which would stay in memory until the next import. */
+function withoutBytes({ whole: _whole, ...change }: TokenChange): TokenChange {
+  return change.image ? { ...change, image: new ArrayBuffer(0) } : change;
 }
 
 export class ImportJournal {
@@ -44,13 +51,19 @@ export class ImportJournal {
     return [...this.touched.values()];
   }
 
+  /** What is written down of a file that still is as the Import left it. One the user changed since, before the Import was pressed again, is from then on as they left it: an undo goes back to that. */
+  private async untouchedSince(vault: NoteVault, path: string): Promise<JournalFile | undefined> {
+    const known = this.touched.get(path);
+    return known && (await fingerprintNow(vault, known)) === known.after ? known : undefined;
+  }
+
   /** `vault`, writing down each file as it was before the Import first changed it, once a write to it succeeded. */
   vault(vault: NoteVault): NoteVault {
     const written = async (path: string, binary: boolean, read: () => Promise<FileContent | null>, write: () => Promise<void>): Promise<void> => {
-      const known = this.touched.get(path);
+      const known = await this.untouchedSince(vault, path);
       const before = known ? known.before : await read();
       await write();
-      this.touched.set(path, { path, before, binary });
+      this.touched.set(path, { path, before, binary, after: await fingerprintNow(vault, { path, binary }) });
     };
     const text = async (path: string): Promise<FileContent | null> => {
       const value = await vault.read(path);
@@ -65,6 +78,7 @@ export class ImportJournal {
       exists: (path) => vault.exists(path),
       createFolder: (path) => vault.createFolder(path),
       fileNames: (folder, extension) => vault.fileNames(folder, extension),
+      folderNames: (folder) => vault.folderNames(folder),
       read: (path) => vault.read(path),
       readBinary: (path) => vault.readBinary(path),
       create: (path, value) => written(path, false, () => text(path), () => vault.create(path, value)),
@@ -73,10 +87,10 @@ export class ImportJournal {
       replaceBinary: (path, data) => written(path, true, () => bytes(path), () => vault.replaceBinary(path, data)),
       patchProperties: (path, set, remove) => written(path, false, () => text(path), () => vault.patchProperties(path, set, remove)),
       trash: async (path) => {
-        const known = this.touched.get(path);
+        const known = await this.untouchedSince(vault, path);
         const before = known ? known.before : await either(path);
         await vault.trash(path);
-        if (!known) this.touched.set(path, { path, before, binary: before !== null && 'bytes' in before });
+        this.touched.set(path, { path, before, binary: known?.binary ?? (before !== null && 'bytes' in before), after: null });
       },
     };
   }
@@ -84,7 +98,19 @@ export class ImportJournal {
   /** `tokens`, writing down what the Import makes, changes and takes out. */
   tokens(tokens: TokenLibrary | null): TokenLibrary | null {
     if (!tokens) return null;
+    const { makeWithUser } = tokens;
     return {
+      ...(makeWithUser ? {
+        makeWithUser: async (asked, collectionId) => {
+          const answers = await makeWithUser(asked, collectionId);
+          for (const token of answers) {
+            if (!token) continue;
+            this.made.push(token.id);
+            this.madeIn.set(token.id, token.collectionId);
+          }
+          return answers;
+        },
+      } : {}),
       collections: () => tokens.collections(),
       defaultCollection: () => tokens.defaultCollection(),
       newCollection: () => tokens.newCollection(),
@@ -98,7 +124,7 @@ export class ImportJournal {
       },
       update: async (id, change) => {
         const updated = await tokens.update(id, change);
-        if (updated && !this.made.includes(id)) this.changed.set(id, { ...this.changed.get(id), ...change });
+        if (updated && !this.made.includes(id)) this.changed.set(id, { ...this.changed.get(id), ...withoutBytes(change) });
         return updated;
       },
       remove: async (ids) => {

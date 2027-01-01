@@ -15,7 +15,7 @@ vi.mock('../../src/app/stores/history', () => ({
   },
 }));
 
-import { mapWithRing, setLibraryTokenRing } from '../../src/app/services/tokenRingSync';
+import { mapWithRings, setLibraryTokenRing } from '../../src/app/services/tokenRingSync';
 import { resolveShownLook } from '../../src/app/tokenLooks/resolveLook';
 import { shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 
@@ -32,21 +32,21 @@ describe('a token\'s ring, switched beside its statblock', () => {
     history.untracked = 0;
   });
 
-  const ofArt = (token: { imagePath?: string }): boolean => token.imagePath === ART;
+  const ofArt = (showRing: boolean) => (token: { imagePath?: string }): boolean | null => (token.imagePath === ART ? showRing : null);
 
   it('frames every token placed with the art in a map file, and leaves the others', () => {
-    const written = mapWithRing(mapFile({
+    const written = mapWithRings(mapFile({
       a: { id: 'a', imagePath: ART, showRing: false },
       b: { id: 'b', imagePath: 'other.webp', showRing: false },
-    }), ofArt, true);
+    }), ofArt(true));
     const tokens = JSON.parse(written!).state.objects.tokens;
     expect(tokens.a.showRing).toBe(true);
     expect(tokens.b.showRing).toBe(false);
   });
 
   it('writes no map file whose tokens already show it so', () => {
-    expect(mapWithRing(mapFile({ a: { id: 'a', imagePath: ART } }), ofArt, true)).toBeNull();
-    expect(mapWithRing(mapFile({ a: { id: 'a', imagePath: ART, showRing: false } }), ofArt, false)).toBeNull();
+    expect(mapWithRings(mapFile({ a: { id: 'a', imagePath: ART } }), ofArt(true))).toBeNull();
+    expect(mapWithRings(mapFile({ a: { id: 'a', imagePath: ART, showRing: false } }), ofArt(false))).toBeNull();
   });
 
   it('changes the asset, an open map untracked, and only the closed map files', async () => {

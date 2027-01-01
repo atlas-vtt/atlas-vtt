@@ -7,8 +7,8 @@ const placeholders = (text: string): string[] => [...text.matchAll(/\{(\w+)\}/g)
 
 describe('the importer\'s texts', () => {
   it('pick plural forms by count and fill placeholders', () => {
-    expect(t('found.countLive', { count: 1 })).toBe('1 statblock found');
-    expect(t('found.countLive', { count: 1520 })).toBe('1,520 statblocks found');
+    expect(t('library.statblocks', { count: 1 })).toBe('1 statblock');
+    expect(t('library.statblocks', { count: 1520 })).toBe('1,520 statblocks');
     expect(formatMessage('{a} and {b}', new Intl.PluralRules('en'), { a: 'x' })).toBe('x and {b}');
     expect(formatList(['Thresholds', 'Experience', 'Senses'])).toBe('Thresholds, Experience, and Senses');
     expect(resolveLocale('pt-BR')).toBe('pt');

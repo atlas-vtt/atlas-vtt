@@ -19,6 +19,8 @@ export function rectCentre(rect: Rect): readonly [number, number] {
   return [(rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2];
 }
 
+export const sameRect = (a: Rect, b: Rect): boolean => a.every((side, at) => side === b[at]);
+
 export function unionRect(a: Rect, b: Rect): Rect {
   return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
 }

@@ -39,7 +39,7 @@ function setup() {
   app.metadataCache.getFirstLinkpathDest = (path: string) => files.has(path) ? new TFile(path) : null;
   Object.assign(window, { FantasyStatblocks: { isResolved: () => true, getBestiaryCreatures: () => [] } });
   const assetService = AssetService.getInstance(app);
-  const preview: TokenPreview = { id: 'goblin', name: 'Custom Goblin', statblockPath: note, tags: ['Enemy'], showRing: false, size: 2, file: new File(['art'], 'goblin.webp'), previewUrl: 'blob:art', imageScale: 1, imagePosition: { x: 0, y: 0 }, isSelected: false, isOptimizing: false };
+  const preview: TokenPreview = { id: 'goblin', name: 'Custom Goblin', statblockPath: note, key: 'books|goblin', tags: ['Enemy'], showRing: false, size: 2, file: new File(['art'], 'goblin.webp'), previewUrl: 'blob:art', imageScale: 1, imagePosition: { x: 0, y: 0 }, isSelected: false, isOptimizing: false };
   const options = { app, assetService, mode: 'token' as const, previews: [preview], collection: 'Default', tags: [], waitForOptimized: async () => converted, onSaved: vi.fn() };
   return { app, files, assetService, preview, options };
 }
@@ -48,7 +48,7 @@ it('saves queued statblock identity, subset tags and ring choice with an owned i
   const { files, assetService, options } = setup();
   expect(await saveTokenPreviews(options)).toBe(1);
   const [token] = await assetService.getTokenAssets();
-  expect(token).toMatchObject({ name: 'Custom Goblin', statblockPath: note, tags: ['Enemy'], showRing: false, size: 2 });
+  expect(token).toMatchObject({ name: 'Custom Goblin', statblockPath: note, key: 'books|goblin', tags: ['Enemy'], showRing: false, size: 2 });
   expect(token!.imagePath).not.toBe(image);
   expect(files.get(image)).toBe('original art');
   expect(files.get(note)).toBe('original note');
@@ -310,4 +310,11 @@ it('allows saving a statblock token into another collection even when one exists
   expect(await saveTokenPreviews({ ...options, collection: 'Campaign' })).toBe(1);
   expect(await saveTokenPreviews({ ...options, collection: 'Campaign' })).toBe(0);
   expect((await assetService.getTokenAssets()).map(t => t.collection)).toEqual(['Default', 'Campaign']);
+});
+
+it('makes the cards a plugin marked player characters, and no other', async () => {
+  const { assetService, preview, options } = setup();
+  const plain = { ...preview, statblockPath: undefined };
+  await saveTokenPreviews({ ...options, onCreated: vi.fn(), previews: [{ ...plain, id: 'hero', name: 'Hero', playerCharacter: true as const }, { ...plain, id: 'rat', name: 'Rat' }] as TokenPreview[] });
+  expect((await assetService.getTokenAssets()).map((token) => [token.name, token.playerCharacter]).sort()).toEqual([['Hero', true], ['Rat', undefined]]);
 });

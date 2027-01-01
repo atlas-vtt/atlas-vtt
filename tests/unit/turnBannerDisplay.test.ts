@@ -73,7 +73,7 @@ describe('the turn banner in the player window', () => {
     expect(shown()).toBe('Round 2hero card');
     // A combatant whose nameplate the GM's map does not show goes unnamed
     turnTo('ogre', 2);
-    expect(shown()).toBe('TurnUnknown Creature');
+    expect(shown()).toBe('Turn');
   });
 
   it('shows none as a hidden combatant acts, and names the round it began with the first turn players see in it', () => {

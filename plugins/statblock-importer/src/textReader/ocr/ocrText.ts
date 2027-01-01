@@ -21,6 +21,8 @@ export interface OcrTextWord {
   readonly stroke: number;
   /** How far its letters lean: shift right per unit of height, about 0.2 for italic, 0 upright. */
   readonly slant: number;
+  /** A number or sign the second look at it did not bear out (`numberLooks.ts`). */
+  readonly unsure?: true;
 }
 
 export interface OcrTextLine {

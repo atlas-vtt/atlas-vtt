@@ -2,7 +2,7 @@ import { perceivedLevel, showsMap } from '../gameSystems/senseRules';
 import type { SceneLighting } from '../types/lightingTypes';
 import { exploredMemoryOn } from '../lighting/sceneLightingOptions';
 import { ambientLevel } from './lightLevels';
-import { litPolygons, type AmbientLight, type LightReach, type Sight, type SightRegion } from './sight';
+import { recordedPolygons, type AmbientLight, type LightReach, type Sight, type SightRegion } from './sight';
 import type { Point } from '../types/visionTypes';
 import type { Polygon } from './visibility';
 import type { TexelMask } from '../levels/stackClip';
@@ -82,7 +82,7 @@ export function exploredShapes(
   const shining = byLight.length > 0 ? lights.filter((light) => !light.darkness) : [];
   if (shining.length === 0 && inDarkness.length === 0) return null;
   // The light polygons count only inside a region that sees by light; a region that sees in darkness is seen whole.
-  const shapes = withPolygons({ clip: [...new Set([...byLight, ...inDarkness])], ...extras }, () => [...shining.flatMap(litPolygons), ...inDarkness]);
+  const shapes = withPolygons({ clip: [...new Set([...byLight, ...inDarkness])], ...extras }, () => [...recordedPolygons(shining, extras.fans), ...inDarkness]);
   if (shining.length > 1 && !extras.except) clippedLights.set(shapes, { shining, inDarkness });
   return shapes;
 }
@@ -98,7 +98,7 @@ export function lightsForStamp(shapes: ExploredShapes): { shining: readonly Ligh
 /**
  * The point each star-shaped polygon is seen from: every region's, every light's reach from its
  * flame and an area light's parts from their points. An area light's own outline and the area
- * its reflection lights are no star and are left out.
+ * its reflection lights are no star and are left out; a reflection told part by part adds its own (`recordedPolygons`).
  */
 function fansOf(regions: readonly MapRegion[], lights: readonly LightReach[]): Map<Polygon, Point> {
   const fans = new Map<Polygon, Point>(regions.map((region) => [region.polygon, region.origin]));
@@ -111,7 +111,7 @@ function fansOf(regions: readonly MapRegion[], lights: readonly LightReach[]): M
 
 /**
  * `shapes` whose polygons are worked out when first read: a drag records at most every 100 ms,
- * and a light's reflection makes them cost a union of its parts (`reflectedArea`).
+ * and a light's reflection may make them cost a union of its parts (`recordedPolygons`).
  */
 function withPolygons(shapes: Omit<ExploredShapes, 'polygons'>, polygons: () => Polygon[]): ExploredShapes {
   let found: Polygon[] | null = null;
@@ -123,7 +123,7 @@ function withPolygons(shapes: Omit<ExploredShapes, 'polygons'>, polygons: () => 
  * for those that see by light the lights and the ambient light where it is lit, zone by zone.
  */
 // ponytail: a sense that sees by light counts every lit level; one that sees bright light only would need the zones per level.
-function withZones(regions: readonly MapRegion[], scene: AmbientLight, lights: readonly LightReach[], extras: Pick<ExploredShapes, 'except' | 'fans'>): ExploredShapes | null {
+function withZones(regions: readonly MapRegion[], scene: AmbientLight, lights: readonly LightReach[], extras: Pick<ExploredShapes, 'except'> & { fans: Map<Polygon, Point> }): ExploredShapes | null {
   const byLight = regions.filter(seesByLight).map((region) => region.polygon);
   const inDarkness = regions.filter(seesInDarkness).map((region) => region.polygon);
   const clip = [...new Set([...byLight, ...inDarkness])];
@@ -131,7 +131,7 @@ function withZones(regions: readonly MapRegion[], scene: AmbientLight, lights: r
   const shining = byLight.length > 0 ? lights.filter((light) => !light.darkness) : [];
   const lit = (ambient: number): boolean => ambientLevel({ ...scene, ambient }) !== 'dark';
   const ambient = { base: lit(scene.ambient), zones: (scene.zones ?? []).map((zone) => ({ polygon: zone.polygon, lit: lit(zone.ambient) })) };
-  return withPolygons({ clip, ...(byLight.length > 0 && { ambient }), ...extras }, () => [...shining.flatMap(litPolygons), ...inDarkness]);
+  return withPolygons({ clip, ...(byLight.length > 0 && { ambient }), ...extras }, () => [...recordedPolygons(shining, extras.fans), ...inDarkness]);
 }
 
 /**

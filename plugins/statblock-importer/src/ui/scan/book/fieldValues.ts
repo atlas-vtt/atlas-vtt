@@ -3,6 +3,7 @@ import { isReservedKey } from '../../../atlasModel/statblocks/model/reservedKeys
 import type { EntryShape, FieldType, FieldValue, TemplateField } from '../../../atlasModel/statblocks/model/templateTypes';
 import { isEmptyValue } from '../../../atlasModel/statblocks/values/emptyValue';
 import { isPlainRecord } from '../../../atlasModel/statblocks/values/fieldValueOf';
+import { valueAsPrinted } from '../../../scanJob/bookText';
 import type { StatblockFields } from '../../../scanJob/scanJobTypes';
 import { isEntry } from '../../../scanJob/templateDraft';
 
@@ -80,7 +81,11 @@ export function editorFor(type: FieldType | null, value: FieldValue | undefined)
   return isPairItem(value) ? 'pairs' : 'json';
 }
 
-export function textOf(value: FieldValue | undefined): string {
+/** A draft's value as it reads. */
+export const textOf = (value: FieldValue | undefined): string => asWritten(value === undefined ? undefined : valueAsPrinted(value));
+
+/** The text of a value as it is held. */
+export function asWritten(value: FieldValue | undefined): string {
   if (value === undefined || value === null) return '';
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);

@@ -48,7 +48,7 @@ export class ImportJournal {
       this.backups.set(path, null);
       this.entries.push({ path, backup: null });
     }
-    await this.writeFile(path, content);
+    await this.putContent(path, content);
   }
 
   async remove(path: string): Promise<void> {
@@ -66,7 +66,7 @@ export class ImportJournal {
         }
         const content = await this.app.vault.adapter.readBinary(entry.backup);
         if (!(await this.exists(entry.path))) await this.createFolder(parentPath(entry.path));
-        await this.writeFile(entry.path, content);
+        await this.putContent(entry.path, content);
       } catch (error) {
         console.error(`[ImportJournal] Could not restore ${entry.path}:`, error);
         failed.push(entry.path);
@@ -110,7 +110,7 @@ export class ImportJournal {
     await ensureAdapterFolder(this.app, path);
   }
 
-  private async writeFile(path: string, content: ArrayBuffer): Promise<void> {
+  private async putContent(path: string, content: ArrayBuffer): Promise<void> {
     const existing = this.app.vault.getAbstractFileByPath(path);
     if (existing instanceof TFile) await this.app.vault.modifyBinary(existing, content);
     else if (isHiddenVaultPath(path)) await this.app.vault.adapter.writeBinary(path, content);

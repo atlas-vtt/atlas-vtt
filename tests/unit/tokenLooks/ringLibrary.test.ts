@@ -5,6 +5,9 @@ import { RingLibrary } from '../../../src/app/services/rings/RingLibrary';
 import { layOutLook } from '../../../src/app/tokenLooks/lookLayout';
 import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
 
+// A file that holds nothing usable is read again on the window's timer.
+vi.stubGlobal('window', globalThis);
+
 const FOLDER = 'atlas-vtt/rings';
 const ringFile = (id: string, fields: Record<string, unknown> = {}): string =>
   JSON.stringify({ format: 1, id, name: id, picture: `${id}.webp`, opening: { x: 0, y: 0, radius: 0.7 }, span: 1.2, colouring: 'recolour', ...fields }, null, 2);

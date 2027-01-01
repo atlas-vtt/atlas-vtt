@@ -1,6 +1,7 @@
 import type { CameraState, GridState } from '../types/gridTypes';
 import type { PersistStorage, StorageValue } from 'zustand/middleware';
 import type { App } from 'obsidian';
+import { recoverCutWrites } from '../plugin/cutWrites';
 import type { TokenEntity, TextElement, DrawingStroke, NotePin } from '../types';
 import type { WallSegment } from '../types/wallTypes';
 import type { LightSource, LightZone } from '../types/lightingTypes';
@@ -183,7 +184,7 @@ export function parseSceneFile(content: string): LoadableMapEnvelope {
   return { ...raw, state: raw.state };
 }
 
-export type AtlasPersistStorage<S> = PersistStorage<S> & { flush: () => Promise<void> };
+export type AtlasPersistStorage<S> = PersistStorage<S> & { flush: (required?: string) => Promise<void> };
 
 /**
  * Creates a Zustand PersistStorage adapter that reads/writes to the
@@ -227,6 +228,8 @@ export function createAtlasStorage<T extends { mapPath: string | null; mapLoaded
         return null;
       }
       writer.fileSeen(mapPath);
+      // A save the last session was stopped in is finished before its file is read.
+      await recoverCutWrites(app);
 
       let content: string;
       try {
@@ -328,7 +331,7 @@ export function createAtlasStorage<T extends { mapPath: string | null; mapLoaded
     /**
      * Flush any pending debounced saves immediately
      */
-    flush: () => writer.flush(),
+    flush: (required) => writer.flush(required),
   };
 }
 

@@ -10,6 +10,7 @@ import { PageView } from '../../src/ui/scan/book/PageView';
 import { initialViewer, viewerReducer, type ViewerAction, type ViewerState } from '../../src/ui/scan/book/viewerState';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { panelOf } from '../support/panelStandIn';
+import { createCutStage } from '../../src/ui/cut/cutStage';
 import { WordCache } from '../../src/ui/scan/book/wordCache';
 import { ScanKeys } from '../../src/ui/read/scanKeys';
 import { bookPdf } from '../scanJob/scanFixtures';
@@ -34,7 +35,7 @@ let root: Root | null = null;
 /** Two pages of a spread under the viewer `viewer`. */
 function spread(host: HTMLElement, scanJob: BookSession, viewer: ViewerState): void {
   const pages = [1, 2].map((page) => React.createElement(PageView, { key: page, page, width: 300, height: 400, scale: 1, base: 1, onEmptyPress: () => undefined }));
-  const value = { viewer, dispatch: () => undefined, drawn: () => undefined, art, keys: new ScanKeys(), words: new WordCache(async () => []) };
+  const value = { viewer, dispatch: () => undefined, drawn: () => undefined, art, keys: new ScanKeys(), words: new WordCache(async () => []), stage: createCutStage() };
   root ??= createRoot(host);
   const tree = React.createElement(PanelProvider, { value: panelOf(scanJob), children: React.createElement(BookViewProvider, { value, children: pages }) });
   act(() => root?.render(tree));

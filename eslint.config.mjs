@@ -62,9 +62,10 @@ export default defineConfig([
   // Atlas' own conventions, one named rule each (scripts/eslint/conventions.mjs). They are rules
   // of their own because a later block replaces the options of a rule for the files it matches:
   // as selectors of `no-restricted-syntax`, every block had to repeat the others'.
-  // A companion plugin in `plugins/` ships on its own and imports nothing of Atlas, so the
-  // conventions that send a finding to one of Atlas's helpers do not hold it.
-  ...conventionConfigs(SCRIPT_FILES).map(config => ({ ...config, ignores: [...(config.ignores ?? []), "plugins/**"] })),
+  // Companion plugins face the same directory review but have their own helpers.
+  ...conventionConfigs(SCRIPT_FILES).map(config => config.name === "atlas/directory-review-styles"
+    ? config
+    : { ...config, ignores: [...(config.ignores ?? []), "plugins/**"] }),
   // React: the rules of hooks, and what a render or an effect may not do. Only `.tsx` and
   // `use*.ts`, where components and hooks are written: in any other module `rules-of-hooks`
   // takes a callback that happens to be named `use` for a hook.

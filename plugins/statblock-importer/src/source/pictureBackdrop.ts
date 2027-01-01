@@ -49,7 +49,7 @@ function mostlyOpaque({ rgba }: RenderedImage): boolean {
 }
 
 /** The colour most of `around` shows where `alone` leaves the page uncovered, by 16 steps a channel; null if little does. */
-function paperColour(alone: RenderedImage, around: RenderedImage): Rgb | null {
+export function paperColour(alone: RenderedImage, around: RenderedImage): Rgb | null {
   const counts = new Uint32Array(4096);
   const sums = new Float64Array(4096 * 3);
   let samples = 0;

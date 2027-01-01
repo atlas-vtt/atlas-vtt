@@ -22,7 +22,7 @@ interface Stage {
 
 function stage(context: SoundContext, initial: number): Stage {
   const node = context.createGain();
-  return { node, track: new GainTrack(node.gain, initial) };
+  return { node, track: new GainTrack(node.gain, initial, context) };
 }
 
 /**

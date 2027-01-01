@@ -66,7 +66,7 @@ describe('a book an earlier build extracted, opened in a build that extracts no 
     panel.drag(host.querySelector('.asi-token-layer'), [10, 10], [140, 140]);
     await panel.settle();
     const drawnOn = rig.job.tokens?.store.getState().draft?.tokens[0]?.crop.page ?? -1;
-    expect(host.querySelector<HTMLInputElement>('.asi-token-row input')?.value).toBe(drawnName(rig.job, drawnOn));
+    expect(host.querySelector<HTMLTextAreaElement>('.asi-token-cell__name')?.value).toBe(drawnName(rig.job, drawnOn));
     panel.click(host.querySelector('.asi-book-bar__import button'));
     await vi.waitFor(() => expect(rig.library.made).toHaveLength(1));
     await panel.settle();

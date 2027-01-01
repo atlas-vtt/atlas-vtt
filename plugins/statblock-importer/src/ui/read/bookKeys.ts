@@ -1,4 +1,5 @@
 import { t, type MessageKey } from '../../i18n';
+import { BUILD_EXTRACTS } from '../../plugin/extracts';
 
 /**
  * Every keyboard binding and pointer gesture the book reader answers to, in one table: `ScanKeys` binds from the
@@ -17,7 +18,7 @@ export interface KeyChord {
   readonly key: string;
 }
 
-export type BookKeyGroup = 'pages' | 'navigation' | 'search' | 'zoom' | 'marks' | 'tools' | 'window';
+export type BookKeyGroup = 'pages' | 'navigation' | 'search' | 'zoom' | 'marks' | 'tools' | 'touchUp' | 'window';
 
 export const BOOK_KEY_GROUPS: readonly { readonly id: BookKeyGroup; readonly title: MessageKey }[] = [
   { id: 'pages', title: 'book.keys.group.pages' },
@@ -26,6 +27,7 @@ export const BOOK_KEY_GROUPS: readonly { readonly id: BookKeyGroup; readonly tit
   { id: 'zoom', title: 'book.keys.group.zoom' },
   { id: 'marks', title: 'book.keys.group.marks' },
   { id: 'tools', title: 'book.keys.group.tools' },
+  { id: 'touchUp', title: 'cut.touchUp' },
   { id: 'window', title: 'book.keys.group.window' },
 ];
 
@@ -44,13 +46,14 @@ export type ScopeKeyEntry =
   | (EntryBase & { readonly kind: 'find'; readonly chords: readonly KeyChord[] })
   | (EntryBase & { readonly kind: 'handout'; readonly chords: readonly KeyChord[] })
   | (EntryBase & { readonly kind: 'action'; readonly chords: readonly KeyChord[]; readonly action: BookAction })
+  | (EntryBase & { readonly kind: 'change'; readonly chords: readonly KeyChord[]; readonly direction: -1 | 1 })
   | (EntryBase & { readonly kind: 'help'; readonly chords: readonly KeyChord[] })
   | (EntryBase & { readonly kind: 'escape'; readonly chords: readonly KeyChord[] });
 
-/** A key handled inside a focused sub-control of the reader (search field, page field, page text, highlight note, handout box). */
+/** A key handled inside a focused sub-control of the reader (search field, page field, page text, highlight note, handout box) or while a figure is touched up. */
 export interface ContextKeyEntry extends EntryBase {
   readonly kind: 'context';
-  readonly context: 'search' | 'page' | 'pageField' | 'note' | 'handout';
+  readonly context: 'search' | 'page' | 'pageField' | 'note' | 'handout' | 'touchUp';
   readonly chords: readonly KeyChord[];
 }
 
@@ -64,6 +67,12 @@ export interface GestureEntry extends EntryBase {
 export type BookKeyEntry = ScopeKeyEntry | ContextKeyEntry | GestureEntry;
 
 const chord = (key: string, ...modifiers: KeyModifier[]): KeyChord => ({ modifiers, key });
+
+/** What only a build that extracts statblocks has to take back. */
+const EXTRACT_KEYS: readonly BookKeyEntry[] = BUILD_EXTRACTS ? [
+  { id: 'undo', kind: 'change', group: 'tools', label: 'book.keys.undo', direction: -1, chords: [chord('z', 'Mod')] },
+  { id: 'redo', kind: 'change', group: 'tools', label: 'book.keys.redo', direction: 1, chords: [chord('z', 'Mod', 'Shift')] },
+] : [];
 
 export const BOOK_KEYS: readonly BookKeyEntry[] = [
   // Pages
@@ -106,6 +115,14 @@ export const BOOK_KEYS: readonly BookKeyEntry[] = [
   { id: 'handout', kind: 'handout', group: 'tools', label: 'book.keys.handout', chords: [chord('h')] },
   { id: 'showHandout', kind: 'context', context: 'handout', group: 'tools', label: 'book.keys.showHandout', chords: [chord('Enter')], gesture: 'book.keys.gesture.clickOrDrag' },
   { id: 'rollDice', kind: 'gesture', group: 'tools', label: 'book.keys.rollDice', chords: [], gesture: 'book.keys.gesture.clickDice' },
+  { id: 'squareCorner', kind: 'gesture', group: 'tools', label: 'book.keys.squareCorner', chords: [chord('', 'Alt')], gesture: 'book.keys.gesture.drag' },
+  ...EXTRACT_KEYS,
+
+  // A figure touched up (`TouchUpBar`)
+  { id: 'brushSize', kind: 'context', context: 'touchUp', group: 'touchUp', label: 'cut.brushSize', chords: [chord('['), chord(']')] },
+  { id: 'brushSwap', kind: 'context', context: 'touchUp', group: 'touchUp', label: 'cut.keys.swap', chords: [chord('', 'Alt')], gesture: 'cut.keys.hold' },
+  { id: 'brushUndo', kind: 'context', context: 'touchUp', group: 'touchUp', label: 'cut.undo', chords: [chord('z', 'Mod')] },
+  { id: 'brushDone', kind: 'context', context: 'touchUp', group: 'touchUp', label: 'cut.done', chords: [chord('Enter'), chord('Escape')] },
 
   // Window
   { id: 'help', kind: 'help', group: 'window', label: 'book.keys.help', chords: [chord('?')] },

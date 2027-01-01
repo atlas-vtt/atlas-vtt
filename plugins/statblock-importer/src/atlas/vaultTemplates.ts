@@ -2,7 +2,7 @@ import type { App } from 'obsidian';
 import { parseTemplate } from '../atlasModel/statblocks/format/parseTemplate';
 import { shippedTemplates } from '../scanJob/shippedTemplates';
 import { isPlainRecord } from '../atlasModel/statblocks/values/fieldValueOf';
-import { freeName, pathIn, safeNoteName } from '../scanJob/noteNames';
+import { freeName, nameKey, pathIn, safeNoteName } from '../scanJob/noteNames';
 import { ensureFolder, type NoteVault } from '../scanJob/noteWriter';
 import type { FitTemplate } from '../scanJob/templateFit';
 import { ATLAS_FOLDER } from './atlasFolders';
@@ -72,7 +72,7 @@ export async function readVaultTemplates(app: App): Promise<FitTemplate[]> {
 
 /** A name no template of the vault has: `wanted`, else "wanted 2", "wanted 3", … */
 export function freeTemplateName(wanted: string, templates: readonly FitTemplate[], fallback: string): string {
-  return freeName(safeNoteName(wanted, fallback), new Set(templates.map((template) => template.name.toLowerCase())));
+  return freeName(safeNoteName(wanted, fallback), new Set(templates.map((template) => nameKey(template.name))));
 }
 
 /** Writes a template file named `name` into Atlas's template folder. */

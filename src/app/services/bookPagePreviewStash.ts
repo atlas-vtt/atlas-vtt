@@ -4,7 +4,7 @@ import { bookProvider } from '../books/bookProvider';
 import { BookStore } from '../books/BookStore';
 import { bookName } from '../books/bookTypes';
 import { t } from '../i18n';
-import { hotkeyFromEvent, MAP_BLOCKING_OVERLAYS, OVERLAY_HOST_CLASS } from '../keyboard/mapHotkeys';
+import { hasBlockingMapOverlay, hotkeyFromEvent, OVERLAY_HOST_CLASS } from '../keyboard/mapHotkeys';
 import { isTextEntryTarget } from '../keyboard/textEntry';
 import { everyLevelObjects } from '../levels/levelObjects';
 import type { ViewAtlasStore } from '../storeFactory';
@@ -100,7 +100,7 @@ export function ownsPagePreviewHotkey(element: HTMLElement, event?: KeyboardEven
   const doc = element.ownerDocument;
   const leaf = element.closest('.workspace-leaf');
   if (leaf && !leaf.classList.contains('mod-active')) return false;
-  if (element.closest('[inert]') || doc.querySelector(MAP_BLOCKING_OVERLAYS)) return false;
+  if (element.closest('[inert]') || hasBlockingMapOverlay(doc)) return false;
   const pluginOverlay = `.${OVERLAY_HOST_CLASS}`;
   if (event && isElement(event.target) && event.target.closest(pluginOverlay)) return false;
   if (doc.activeElement?.closest(pluginOverlay)) return false;

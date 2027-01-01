@@ -48,7 +48,7 @@ describe('what stands in a docked sidebar', () => {
     expect([tabs[1] - side[1], tabs[0] - side[0], side[2] - tabs[2]].map(round)).toEqual([INSET, INSET, INSET]);
   });
 
-  it('is the same room from the panel\'s sides for the tabs, the rows and the foot at the right, and from the window buttons over the tabs', async () => {
+  it('is the same room from the panel\'s sides for the grid and the foot at the right, and from the window buttons over the grid', async () => {
     book = await openToolBook({ mode: 'floating', width: 1100, height: 700, page: 3, theme: 'dark' });
     const { job, host } = book;
     await settle();
@@ -61,12 +61,12 @@ describe('what stands in a docked sidebar', () => {
       const part = box(one(host, selector));
       return [part[0] - end[0], end[2] - part[2]].map(round);
     };
-    expect([sides('.asi-token-tabs .asi-segmented'), sides('.asi-token-row'), [round(box(one(host, '.asi-token-foot > :first-child'))[0] - end[0]), round(end[2] - box(one(host, '.asi-token-foot > :last-child'))[2])]]).toEqual([[INSET, INSET], [INSET, INSET], [INSET, INSET]]);
+    expect([sides('.asi-token-list__track'), [round(box(one(host, '.asi-token-foot > :first-child'))[0] - end[0]), round(end[2] - box(one(host, '.asi-token-foot > :last-child'))[2])]]).toEqual([[INSET, INSET], [INSET, INSET]]);
     await page.screenshot({ path: '__screenshots__/side-insets.png' });
     const buttons = [...document.querySelectorAll('.asi-panel__buttons button')].map((each) => box(each));
     expect(buttons.length).toBeGreaterThan(0);
     const lowest = Math.max(...buttons.map((each) => each[3]));
-    expect(round(box(one(host, '.asi-token-tabs .asi-segmented'))[1] - lowest)).toBe(INSET);
+    expect(round(box(one(host, '.asi-token-list__track'))[1] - lowest)).toBe(INSET);
   });
 
   for (const [name, place] of [['floating', { mode: 'floating', width: 1100, height: 700 }], ['full', { mode: 'full' }], ['narrow', { mode: 'floating', width: 480, height: 640, layout: 'single' }]] as const satisfies readonly (readonly [string, ToolBookPlace])[]) {

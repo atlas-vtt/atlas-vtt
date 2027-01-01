@@ -8,6 +8,8 @@ $portrait-size: 72px;
 .atlas-sb-sheet {
   .atlas-sb-token-image {
     width: $portrait-size;
+    // Art reaches past its ring as far as on the map: under the words beside it, never over them.
+    z-index: -1;
   }
 
   // A portrait takes at most 40% of the card's width.

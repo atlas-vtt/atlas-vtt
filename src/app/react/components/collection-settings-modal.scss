@@ -251,11 +251,6 @@ $settings-stack-below: 520px;
   @include atlas-error-text;
 }
 
-.atlas-csm-dropdown.atlas-setting-dropdown {
-  width: 100%;
-  border-radius: $radius-m;
-}
-
 .atlas-csm-input {
   width: 100%;
   height: $input-height-m;
@@ -278,34 +273,10 @@ $settings-stack-below: 520px;
 }
 
 // ── Toggle row (used by Widgets and Measurement mode) ──────────────────────
-.atlas-csm-toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: $spacing-s;
-  padding: $spacing-s;
-  border-radius: $radius-m;
-  background: var(--background-secondary);
-  border: $border-width-s solid var(--background-modifier-border);
-}
 
 .atlas-csm-toggle-label {
   font-size: $font-ui-small;
   color: var(--text-normal);
-}
-
-// ── Folded-away fields: settings few collections change ────────────────────
-.atlas-csm-details {
-  > summary {
-    cursor: pointer;
-    font-size: $font-ui-small;
-    color: var(--text-muted);
-  }
-
-  // A margin, not a gap: the fields lie in the element's own content slot, which no flex rule reaches.
-  > .atlas-csm-field {
-    margin-top: $spacing-m;
-  }
 }
 
 // ── Range Bands editor ─────────────────────────────────────────────────────
@@ -594,57 +565,6 @@ $settings-stack-below: 520px;
     width: $icon-s;
     height: $icon-s;
   }
-}
-
-.atlas-csm-loot-base {
-  @include atlas-inset-surface;
-  @include atlas-flex-row($gap: $spacing-s);
-  padding: $spacing-s;
-  min-width: 0;
-}
-
-.atlas-csm-loot-base-icon {
-  display: flex;
-  flex-shrink: 0;
-  color: var(--text-muted);
-
-  svg {
-    width: $icon-s;
-    height: $icon-s;
-  }
-}
-
-.atlas-csm-loot-base-text {
-  @include atlas-flex-col(0);
-  flex: 1;
-  min-width: 0;
-}
-
-.atlas-csm-loot-base-name,
-.atlas-csm-loot-base-path {
-  @include atlas-truncate;
-}
-
-.atlas-csm-loot-base-name {
-  font-size: $font-ui-small;
-  font-weight: $font-weight-medium;
-  color: var(--text-normal);
-}
-
-.atlas-csm-loot-base-path {
-  font-size: $font-ui-smaller;
-  color: var(--text-faint);
-}
-
-.atlas-csm-loot-base-summary {
-  flex-shrink: 0;
-  font-size: $font-ui-smaller;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.atlas-csm-loot-base--problem :is(.atlas-csm-loot-base-icon, .atlas-csm-loot-base-summary) {
-  color: var(--text-warning);
 }
 
 .atlas-csm-loot-picker {

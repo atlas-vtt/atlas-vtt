@@ -26,6 +26,7 @@ export const reader = {
   'reader.map.preview': 'Kartenvorschau',
   'reader.map.rotateLeft': 'Um 90° nach links drehen',
   'reader.map.rotateRight': 'Um 90° nach rechts drehen',
+  'reader.unopened.unavailable': 'Atlas konnte {file} nicht lesen. Prüfe, ob die Datei auf diesem Gerät verfügbar ist.',
   'reader.unopened.password': '{file} verlangt ein Passwort, und Atlas kann es nicht öffnen.',
   'reader.unopened.not-pdf': '{file} ist kein PDF.',
   'reader.unopened.too-large': '{file} ist zu groß, als dass Atlas es öffnen könnte.',

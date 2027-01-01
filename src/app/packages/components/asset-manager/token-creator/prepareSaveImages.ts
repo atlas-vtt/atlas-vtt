@@ -11,8 +11,9 @@ export interface SaveImageContext {
   waitForOptimized: (id: string, kind: PreviewConversionKind) => Promise<ProcessedImage | undefined>;
 }
 
+/** Whether a card's crop is the one made of every image ahead of time; one a plugin laid in the ring is not. */
 export function isUntouchedCrop(preview: TokenPreview, framed: boolean): boolean {
-  const { imageScale, imagePosition } = cropReset(preview, framed);
+  const { imageScale, imagePosition } = cropReset({ ...preview, framing: undefined }, framed);
   return preview.imageScale === imageScale && preview.imagePosition.x === imagePosition.x && preview.imagePosition.y === imagePosition.y;
 }
 

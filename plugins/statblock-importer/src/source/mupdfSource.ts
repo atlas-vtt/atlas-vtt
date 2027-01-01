@@ -1,19 +1,21 @@
+import type { PageArt } from '../cutOut/cutOut';
+import { pageArt } from '../cutOut/page/pageArt';
 import type { Document, PDFPage, Page } from 'mupdf';
 import type { Rect } from '../geometry/rect';
 import { coverageOf, looksLikePdf, outlineOf, samplePages } from './docInfo';
-import { MIN_PAGE_LETTERS, type OpenOutcome, type OpenRequest, type PdfSource } from './PdfSource';
-import { markInvisible, unmappedGlyphs, walkGlyphs } from './mupdfGlyphWalk';
+import { MIN_PAGE_LETTERS, type OpenOutcome, type OpenRequest, type PageText, type PdfSource } from './PdfSource';
+import { markInvisible, unmappedGlyphs, walkGlyphs, withoutNumbers } from './mupdfGlyphWalk';
 import { resourceImages, withXrefs } from './mupdfImageRefs';
 import type { Mupdf } from './mupdfLoader';
 import { renderPageGray, renderRegion, renderRegions, type RegionRender } from './mupdfRender';
-import { STEXT_OPTIONS, toRect, walkText, type TextWalkResult } from './mupdfText';
+import { NAMELESS_STEXT_OPTIONS, STEXT_OPTIONS, toRect, walkText, type TextWalkResult } from './mupdfText';
 import type { GrayImage, LayerLine } from '../scan/scanTypes';
 import { LAYER_STEXT_OPTIONS, walkLayerLines } from './mupdfLayer';
 import { MupdfLayers } from './mupdfLayers';
 import { readPageLabels } from './mupdfPageLabels';
-import { pageImageDraws } from './mupdfPictures';
+import { pageImageDraws, type DrawDetails } from './mupdfPictures';
 import { renderPictureShown } from './mupdfPictureShown';
-import { samplePageCoverage } from './mupdfScanCheck';
+import { samplePageCoverage, type PageCoverageSample } from './mupdfScanCheck';
 import { outlineWithTops, readerPage } from './mupdfReader';
 import { readIndexPage } from './mupdfSearchIndex';
 import type { RawIndexPage } from '../read/headingDetect';
@@ -32,6 +34,11 @@ import type { ImageDraw, PageContent, PdfDocInfo, PdfLayer, RenderedImage } from
  */
 
 const UNKNOWN = '\uFFFD';
+
+function textOf({ letters, nameless, scanned }: PageCoverageSample): PageText {
+  if (scanned) return 'none';
+  return letters >= MIN_PAGE_LETTERS ? 'text' : nameless >= MIN_PAGE_LETTERS ? 'unlettered' : 'none';
+}
 
 /** MuPDF's wasm stream passes positions as signed 32-bit integers. */
 export const MAX_FILE_BYTES = 2 ** 31 - 1;
@@ -122,15 +129,17 @@ class MupdfSource implements PdfSource {
       const textCoverage = this.sampleText
         ? (() => {
             const sampled = samplePages(pageCount);
-            if (!extractable) return { ...coverageOf(sampled, sampled.map(() => 0)), scanned: [] };
+            if (!extractable) return { ...coverageOf(sampled, sampled.map(() => 0)), scanned: [], unlettered: [] };
             const letters: number[] = [];
             const scanned: number[] = [];
+            const unlettered: number[] = [];
             for (const index of sampled) {
               const sample = this.withOpenPage(index, (page) => samplePageCoverage(this.mupdf, page, MIN_PAGE_LETTERS));
               letters.push(sample.letters);
               if (sample.scanned) scanned.push(index);
+              if (textOf(sample) === 'unlettered') unlettered.push(index);
             }
-            return { ...coverageOf(sampled, letters), scanned };
+            return { ...coverageOf(sampled, letters), scanned, unlettered };
           })()
         : { sampled: [], withText: [], kind: 'all' as const };
       const encryption = this.doc.getMetaData('encryption') ?? 'None';
@@ -156,15 +165,19 @@ class MupdfSource implements PdfSource {
 
   private readPage(index: number): PageContent {
     return this.withOpenPage(index, (page) => {
-      const stext = page.toStructuredText(STEXT_OPTIONS);
-      let text: TextWalkResult;
-      try {
-        text = walkText(stext);
-      } finally {
-        stext.destroy();
-      }
-      const needsGids = text.spans.some((span) => span.text.includes(UNKNOWN));
+      const textWith = (options: string): TextWalkResult => {
+        const stext = page.toStructuredText(options);
+        try {
+          return walkText(stext);
+        } finally {
+          stext.destroy();
+        }
+      };
+      const lettered = textWith(STEXT_OPTIONS);
+      const needsGids = lettered.spans.some((span) => span.text.includes(UNKNOWN));
       const glyphs = walkGlyphs(this.mupdf, page, { visible: needsGids });
+      const unlettered = needsGids && textOf(samplePageCoverage(this.mupdf, page, MIN_PAGE_LETTERS)) === 'unlettered';
+      const text = unlettered ? withoutNumbers(textWith(NAMELESS_STEXT_OPTIONS), glyphs.drawn) : lettered;
       const size = pageSizeFromPage(page);
       return {
         index,
@@ -188,12 +201,20 @@ class MupdfSource implements PdfSource {
     return this.renderAndTrim(index, (page) => (draws && renderPictureShown(this.mupdf, page, rect, scale, draws)) || renderRegion(this.mupdf, page, rect, scale));
   }
 
+  pageArt(index: number, area: Rect, framed: Rect, scale: number, onlyArt = false): PageArt {
+    return this.renderAndTrim(index, (page) => pageArt(this.mupdf, page, area, framed, scale, onlyArt));
+  }
+
   renderRegions(index: number, regions: readonly RegionRender[]): RenderedImage[] {
     return this.renderAndTrim(index, (page) => renderRegions(this.mupdf, page, regions));
   }
 
   renderPageGray(index: number, width: number): GrayImage {
     return this.renderAndTrim(index, (page) => renderPageGray(this.mupdf, page, width));
+  }
+
+  pageText(index: number): PageText {
+    return textOf(this.withSource(() => this.withOpenPage(index, (page) => samplePageCoverage(this.mupdf, page, MIN_PAGE_LETTERS))));
   }
 
   layerLines(index: number): LayerLine[] {
@@ -216,7 +237,10 @@ class MupdfSource implements PdfSource {
   }
 
   imageDraws(index: number): ImageDraw[] {
-    return this.withPage(index, (page) => pageImageDraws(this.mupdf, page));
+    return this.withPage(index, (page) => {
+      const details: DrawDetails[] = [];
+      return pageImageDraws(this.mupdf, page, details).map((draw, at) => (details[at]?.masked ? { ...draw, masked: true as const } : draw));
+    });
   }
 
   indexPage(index: number): RawIndexPage {

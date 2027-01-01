@@ -12,12 +12,6 @@
   @include atlas-flex-col($spacing-s);
 }
 
-.atlas-loot-tree__head {
-  @include atlas-flex-row($spacing-s);
-  justify-content: space-between;
-  padding: 0 $spacing-xs;
-}
-
 .atlas-loot-tree__bases,
 .atlas-loot-tree__views {
   @include atlas-flex-col(1px);
@@ -41,36 +35,6 @@
     // On the sidebar under the wash, faint text reaches 4.5:1 only as dark as muted (stylesheetSidebarRowHover.test.ts).
     --text-faint: var(--text-muted);
   }
-}
-
-.atlas-loot-tree__toggle {
-  @include atlas-flex-row(0);
-  justify-content: center;
-  flex-shrink: 0;
-  width: $button-height-s;
-  height: $button-height-s;
-  padding: 0;
-  border: none;
-  border-radius: $radius-s;
-  box-shadow: none;
-  background: none;
-  color: var(--text-faint);
-  cursor: pointer;
-
-  svg {
-    width: $icon-xs;
-    height: $icon-xs;
-    transition: transform $transition-normal $transition-ease-out;
-  }
-
-  &:hover {
-    color: var(--text-normal);
-    background: none;
-  }
-}
-
-.atlas-loot-tree__base.is-open > .atlas-loot-tree__row .atlas-loot-tree__toggle svg {
-  transform: rotate(90deg);
 }
 
 .atlas-loot-tree__check {
